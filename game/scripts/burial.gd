@@ -56,8 +56,9 @@ const WATER_END := 30.0       # by then the pot has gone under and the flowers h
 const WAIT := 14.0            # seconds after which it begins even if somebody has not arrived
 const CASKET := {"melayu": "shroud", "cina": "coffin", "india": "urn", "kadazan": "jar", "iban": "boat"}
 const ROPES := ["cina", "iban"]                     # let down on ropes; the others by hand
-const PIT := {"india": Vector2(0.62, 0.36), "kadazan": Vector2(1.12, 0.52)}   # the size of the opening (others: 1, 1)
-const DEPTH := {"melayu": 0.14, "cina": 0.24, "india": 0.17, "kadazan": -0.02, "iban": 0.2}   # how far down (the jar stands in a hollow)
+const PIT := {"india": Vector2(0.62, 0.36), "kadazan": Vector2(1.12, 0.52), "iban": Vector2(1.0, 1.12)}   # the size of the opening (others: 1, 1)
+const DEEP := {"india": 0.16, "kadazan": 0.05}        # how deep it is dug (others: ModelsBurial.DEEP); the jar stands in a hollow
+const JAR_UP := 0.02                                # ...and as high as in the finished grave
 const REST := Vector2(0.3, 0.0)                     # where it waits, in the frame of the grave (x right, z front), times `side`
 const HEAP := Vector2(0.0, 0.56)                    # where the earth is heaped, likewise: both on the side the camera is on, and low
 const QUIET := ["mourn", "idle", "gong_mourn"]       # what goes on as it is while the others work
@@ -86,6 +87,8 @@ var root: Node3D
 var _n := {}
 var _roles := {}               # Part -> role
 var _was := {}                 # Part -> [anim, own_time, off] as the rite wants them afterwards
+var skin: ShaderMaterial        # what is seen down in the opening (diorama_grave)
+var _sunk := false
 var _hid: Array[Node3D] = []   # offerings that are set down only afterwards
 var _born := 0
 var _ran := false
@@ -186,22 +189,35 @@ func _build() -> void:
 	if water:
 		ids.append("garland")
 	else:
-		ids.append_array(["pit", "heap", "mound"])
+		ids.append_array(["pit", "rim", "heap", "mound"])
+		if comm == "melayu":
+			ids.append("mat")
 		if comm in ROPES:
 			ids.append("ropes")
 	for id: String in ids:
 		var m := MeshInstance3D.new()
 		m.mesh = ModelsBurial.mesh(id)
-		if Prefs.low or id in ["pit", "ropes", "garland"]:
+		if Prefs.low or id in ["pit", "rim", "mat", "ropes", "garland"]:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(m)
 		_n["casket" if id == CASKET[comm] else id] = m
 	if _n.has("heap"):
 		(_n["heap"] as Node3D).position = Vector3(heap.x, 0, heap.y)
-		(_n["pit"] as Node3D).position.y = bed
+		(_n["pit"] as Node3D).position.y = bed + ModelsBurial.LIP
+		(_n["rim"] as Node3D).position.y = bed
+		skin = ShaderMaterial.new()
+		skin.shader = load("res://shaders/diorama_grave.gdshader")
+		g.terrain.look.bind(skin)
+		_below(_n["pit"])
 		(_n["mound"] as Node3D).position.y = bed
 	_things()
 	ev._show()
+
+## From now on this is drawn as what is down in the opening (or partly).
+func _below(m: MeshInstance3D) -> void:
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for k in m.mesh.get_surface_count():
+		m.set_surface_override_material(k, skin)
 
 static func _u(x: float, a: float, b: float) -> float:
 	return smoothstep(a, b, x)
@@ -230,22 +246,39 @@ func _things() -> void:
 	var is_set := t >= float(AT["set"])
 	var open: Vector2 = PIT.get(comm, Vector2.ONE)
 	var pit: Node3D = _n["pit"]
-	pit.visible = dig > 0.0 and fill < 1.0 and not is_set
-	var k := lerpf(0.3, 1.0, dig) * (1.0 - fill * 0.85)
-	pit.scale = Vector3(open.x * k, 1.0, open.y * k)
+	var deep: float = DEEP.get(comm, ModelsBurial.DEEP)
+	var up := _u(fill, 0.0, 0.7)   # the floor rises until the ground is level, and then the mound
+	pit.visible = dig > 0.0 and up < 1.0 and not is_set
+	var k := lerpf(0.3, 1.0, _u(dig, 0.0, 0.5))
+	pit.scale = Vector3(open.x * k, maxf(0.02, (deep * dig * (1.0 - up) + ModelsBurial.LIP) / (ModelsBurial.DEEP + ModelsBurial.LIP)), open.y * k)
+	skin.set_shader_parameter("grave_in", (root.global_transform * Transform3D(Basis.from_scale(Vector3(open.x * k, 1.0, open.y * k)), Vector3(0, bed, 0))).affine_inverse())
+	skin.set_shader_parameter("grave_half", Vector2(ModelsBurial.PIT_W, ModelsBurial.PIT_D) * 0.5)
+	skin.set_shader_parameter("grave_deep", deep)
+	var rim: Node3D = _n["rim"]
+	rim.visible = pit.visible
+	rim.scale = Vector3(pit.scale.x, 1.0, pit.scale.z)
 	var heap: Node3D = _n["heap"]
 	heap.visible = dig > 0.02 and fill < 0.98 and not is_set
 	heap.scale = Vector3.ONE * maxf(0.05, dig * (1.0 - fill * 0.9)) * (0.7 if open.y < 0.6 else 1.0) * heap_k
 	var mound: Node3D = _n["mound"]
-	mound.visible = fill > 0.0 and not is_set and comm != "kadazan"
-	mound.scale = Vector3(open.x, maxf(0.05, fill), open.y)
+	var full := _u(fill, 0.6, 1.0)
+	mound.visible = full > 0.0 and not is_set and comm != "kadazan"
+	mound.scale = Vector3(open.x, maxf(0.05, full), open.y)
 	# brought over the grave, then let down slowly
 	var over := _u(t, AT["lower"], float(AT["lower"]) + 2.4)
 	var down := _u(t, float(AT["lower"]) + 2.4, float(AT["earth"]) - 0.4)
-	var depth: float = DEPTH[comm]
-	cas.position = Vector3(rest.x * (1.0 - over), sin(over * PI) * 0.035 + rest_up * (1.0 - over) - down * depth, rest.y * (1.0 - over))
+	var depth := deep - 0.004 if comm != "kadazan" else lerpf(deep - 0.01, -JAR_UP, up)
+	if down > 0.0 and not _sunk:
+		_sunk = true
+		_below(cas)
+	cas.position = Vector3(rest.x * (1.0 - over), sin(over * PI) * 0.035 + (rest_up + (0.018 if _n.has("mat") else 0.0)) * (1.0 - over) - down * depth, rest.y * (1.0 - over))
 	cas.rotation.y = PI * 0.5 * (1.0 - over) if across else 0.0
-	cas.visible = started and not is_set and (down < 1.0 or depth < 0.0)   # (it came with them: nothing lies there alone)
+	cas.visible = started and not is_set and (up < 0.6 or comm == "kadazan")   # (it came with them: nothing lies there alone; and then the earth is over it)
+	if _n.has("mat"):   # it stays where they took it up, until they have both hands free
+		var mat_: Node3D = _n["mat"]
+		mat_.position = Vector3(rest.x, rest_up, rest.y)
+		mat_.rotation.y = PI * 0.5 if across else 0.0
+		mat_.visible = started and t < float(AT["fill"])
 	if _n.has("ropes"):
 		(_n["ropes"] as Node3D).visible = t >= float(AT["dig"]) + 6.0 and t < float(AT["earth"]) and not is_set
 

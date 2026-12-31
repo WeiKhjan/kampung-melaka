@@ -76,6 +76,15 @@ float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px)
 #ifdef HANGING
 uniform vec4 hang = vec4(0.0);   // dip, sway, inverse free span, load bias
 #endif
+#ifdef GRAVE
+// An opening in the ground without cutting the ground (scripts/burial.gd): whatever lies below its mouth is drawn where the eye sees
+// it, but laid flat along the line of sight just above the grass, and only within the mouth. So it has depth from every side.
+uniform mat4 grave_in = mat4(1.0);          // from the world to the opening: its middle, on the ground
+uniform vec2 grave_half = vec2(0.13, 0.29);
+uniform float grave_deep = 0.21;
+const float LIP = 0.03;                     // its mouth lies so high above the ground (ModelsBurial.LIP)
+varying vec3 v_open;                        // where on the mouth it is seen, and how high above it or below
+#endif
 void vertex() {
 #ifdef BLOOM
 	// flowers set out for a feast (Year): each plant comes up in its own time as the day nears, and goes after it
@@ -113,6 +122,19 @@ void vertex() {
 			0.0, cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01);
 		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
 	}
+#ifdef GRAVE
+	vec3 low = (grave_in * vec4(v_wp, 1.0)).xyz;
+	v_open = vec3(low.xz, low.y);
+	vec3 eye = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : normalize(CAMERA_POSITION_WORLD - v_wp);
+	float k = 0.07;   // (a little nearer, before the blades of grass that stood there)
+	if (low.y < LIP - 0.0005) {
+		vec3 to = mat3(grave_in) * eye;
+		float up = (LIP - 0.008 * clamp((LIP - low.y) / (LIP + grave_deep), 0.0, 1.0) - low.y) / max(0.001, to.y);   // (what lies deeper stays behind)
+		v_open.xy += to.xz * up;
+		k += up;
+	}
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * eye * k;
+#endif
 }
 
 void fragment() {
@@ -134,11 +156,24 @@ void fragment() {
 	}
 #endif
 	vec3 c = COLOR.rgb;
+#ifdef GRAVE
+	if (v_open.z < LIP - 0.001) {
+		if (any(greaterThan(abs(v_open.xy), grave_half))) {
+			discard;
+		}
+		c *= mix(1.0, 0.72, smoothstep(0.0, grave_deep * 0.8, -v_open.z));   // the light does not reach far down
+	}
+#endif
 	vec2 uv = UV;
 	vec3 n0 = normalize(NORMAL);
 	vec3 up_v = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float up = dot(n0, up_v);
+#ifdef GRAVE
+	vec3 true_v = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;   // (where it is, not where it is laid)
+	vec3 dpx = dFdx(true_v), dpy = dFdy(true_v);
+#else
 	vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX);
+#endif
 	vec2 dux = dFdx(uv), duy = dFdy(uv);
 	float px = max(0.00001, max(length(dux), length(duy)));
 	float bend = length(fwidth(NORMAL));         // > 0 on round things (posts, trunks, jars)

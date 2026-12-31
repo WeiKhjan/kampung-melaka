@@ -325,9 +325,9 @@ static func house_cloth(b: MB) -> void:
 	for s: float in [-1.0, 1.0]:
 		_rod(b, Vector3(s * 0.6, 0, 0), Vector3(s * 0.6, 1.0, 0), 0.015, Color(0.78, 0.6, 0.32), MB.BAMBOO, 7)
 	_rod(b, Vector3(-0.66, 0.96, 0), Vector3(0.66, 0.96, 0), 0.014, Color(0.78, 0.6, 0.32), MB.BAMBOO, 7)
-	b.box(1.1, 0.78, 0.012, 0, 0.17, 0, Color(0.11, 0.1, 0.13), MB.CLOTH)
+	b.box(1.18, 0.78, 0.012, 0, 0.17, 0, Color(0.11, 0.1, 0.13), MB.CLOTH)   # (from pole to pole)
 	for q: Array in [[0.2, RED], [0.235, BRASS], [0.84, BRASS], [0.875, RED], [0.52, BRASS]]:
-		b.box(1.102, 0.024, 0.016, 0, q[0], 0, q[1], MB.SONGKET)
+		b.box(1.182, 0.024, 0.016, 0, q[0], 0, q[1], MB.SONGKET)
 	for k in 7:
 		b.box(0.05, 0.05, 0.015, -0.45 + 0.15 * k, 0.345, 0, [BRASS, RED, WHITE][k % 3], MB.SONGKET, Vector3(0, 0, PI * 0.25))
 		b.box(0.05, 0.05, 0.015, -0.45 + 0.15 * k, 0.66, 0, [RED, BRASS, WHITE][k % 3], MB.SONGKET, Vector3(0, 0, PI * 0.25))

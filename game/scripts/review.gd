@@ -6565,6 +6565,48 @@ static func check_hazard(m: Node) -> void:
 	if hz.watch_for(roof) != null:
 		print("bad: an empty fire watch answers")
 		bad += 1
+	# 4b. the heavy rain helps where nobody of the fire watch is at hand: every fire is out sooner and some roofs come off
+	# unhurt; without the rain, and in a short run, all is as it was
+	var roofs: Array[Game.Bld] = []
+	for b in g.blds:
+		if hz.can_burn(b) and roofs.size() < 12:
+			roofs.append(b)
+	var lasts := func(b: Game.Bld, wet: bool) -> float:   # seconds until it is out
+		hz.strike(b)
+		var secs := 0.0
+		while not hz.fires.is_empty() and secs < 90.0:
+			g.sky.heavy = wet
+			g.sky.raining = wet
+			g.sky.rain_strength = 1.0 if wet else 0.0
+			hz._burn(hz.fires[0], 0.2)
+			secs += 0.2
+		return secs
+	var dry_secs := 0.0
+	var wet_secs := 0.0
+	var spared := 0
+	var slower := 0
+	for b in roofs:
+		var one: float = lasts.call(b, false)
+		b.woe = ""
+		var two: float = lasts.call(b, true)
+		spared += 1 if b.woe == "" else 0
+		b.woe = ""
+		dry_secs += one
+		wet_secs += two
+		slower += 1 if two > one - 1.0 else 0
+	g.run = Cabaran.new()
+	var run_dry: float = lasts.call(roofs[0], false)
+	roofs[0].woe = ""
+	var run_wet: float = lasts.call(roofs[0], true)
+	roofs[0].woe = ""
+	g.run = null
+	g.sky.heavy = false
+	g.sky.raining = false
+	g.sky.rain_strength = 0.0
+	print("HAZARD fire in heavy rain, no watch: %d roofs, out in %.0f s on average (dry %.0f s), %d unhurt, %d no sooner; in a short run %.1f s dry and %.1f s wet" % [roofs.size(), wet_secs / roofs.size(), dry_secs / roofs.size(), spared, slower, run_dry, run_wet])
+	if roofs.size() < 3 or slower > 0 or spared < 1 or not is_equal_approx(run_dry, run_wet):
+		print("bad: the heavy rain does not help against a fire, or it does in a short run")
+		bad += 1
 	# 5. pulling down a burning house ends its fire; a scorched roof and the next storm survive a save
 	hz.strike(roof)
 	var keep := g.blds.size()
