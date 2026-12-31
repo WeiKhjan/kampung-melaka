@@ -1798,4 +1798,34 @@ const T := {
 	"res_close": ["把这张卡收起来", "Now put this card away", "Kini tutup kad ini"],
 	"res_mine": ["%s是你的了，随时点这里", "%s is yours: tap here", "%s watak anda: ketik di sini"],
 	"res_end": ["就这样，慢慢逛吧！", "That's all. Take your time!", "Itu sahaja. Jalan-jalanlah!"],
+	# the cards of the book of culture
+	"card_more": ["多读一点", "Read more", "Baca lagi"],
+	"card_see": ["去看看", "Show me", "Tunjukkan"],
 }
+
+# ---------- where a line of Chinese may be broken ----------
+
+## An app that is given out has no tables of where words end (4 MB more, for the engine): there a line is broken only at
+## a space, and Chinese has none. So a sentence with a foreign name in it, "印度煎饼（roti canai）是用……", was broken in the middle
+## of the name with half the line left empty. Between Chinese signs this puts the mark of no width that says "here too",
+## not before a full stop or a closing bracket and not after an opening one. The editor has the tables: there nothing is done.
+static var soften := OS.has_feature("template")   # (checks set it)
+const NOT_BEFORE := "，。、；：！？）》」』”’…—·%,.;:!?)]"
+const NOT_AFTER := "（《「『“‘—·([$"
+
+static func soft(text: String) -> String:
+	if not soften:
+		return text
+	var out := ""
+	var n := text.length()
+	var from := 0
+	for k in range(1, n):
+		var a := text.unicode_at(k - 1)
+		var b := text.unicode_at(k)
+		if (a < 0x2e80 and b < 0x2e80) or a <= 0x20 or b <= 0x20 or a == 0x200b or b == 0x200b or (a >= 0x30 and a <= 0x39):
+			continue
+		if NOT_BEFORE.contains(text[k]) or NOT_AFTER.contains(text[k - 1]):
+			continue
+		out += text.substr(from, k - from) + char(0x200b)
+		from = k
+	return text if from == 0 else out + text.substr(from)

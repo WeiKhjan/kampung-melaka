@@ -5,7 +5,7 @@ extends RefCounted
 ## the colour of its page, and the page can show a thing not yet found as its shadow.
 ##
 ##   CardPics.scene(key)      the thing itself: a small stage, built in code (never kept)
-##   CardPics.bake(thumbs)    the build draws each once (`-- --bake=thumbs`, after the thumbs) into baked/cards/<key>.webp
+##   CardPics.bake(thumbs)    the build draws each once (`-- --bake=thumbs`, after the thumbs) into baked/cards/<key>.pic
 ##
 ## Keys: a card's id ("satay"), "good:<id>" for a treasure (Story.GOODS), "tale:<id>" for what was seen (Threads.TALES).
 ## What the interface calls is in CardArt: this script knows the models and is read late (Later), that one is small.

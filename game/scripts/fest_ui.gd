@@ -23,6 +23,7 @@ func _init(u: UI) -> void:
 	box = PanelContainer.new()
 	box.visible = false
 	ui.hud.add_child(box)
+	ui.hud.move_child(box, ui.quest_box.get_index())   # under the panels, as the other chips
 	ui.tappable(box, go)
 
 # ---------- what is on ----------
@@ -217,7 +218,7 @@ func _foot(_year: bool) -> void:
 
 ## The button in the head of a feast's sheet that tells what it is about (the same words as its page in the calendar).
 func _info(id: String, comm := "") -> void:
-	var ib := ui.ibtn("info", func() -> void: ui.show_card(FestCard.title(id), FestCard.about(id, comm), FestCard.here(id)), 1)
+	var ib := ui.ibtn("info", func() -> void: Later.of("card_view").show_page(ui, Later.of("card_view").fest_page(id, comm)), 1)
 	ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	ui.head_box.add_child(ui.spacer())
 	ui.head_box.add_child(ib)

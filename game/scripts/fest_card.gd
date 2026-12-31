@@ -11,6 +11,11 @@ const FROM_CARDS := ["raya", "cny", "qingming", "thaipusam", "theemithi", "deepa
 const HOUSE := ["wedding", "birth", "funeral"]   # what happens in a house, not on a day of the year (Events)
 const EXTRA := {"raya": ["kubur"], "gawai": ["rumah_panjang"]}   # places a feast uses besides the hall and its place of worship
 
+# the picture of the book of culture that shows this day (CardArt); the others keep their own sign, large
+const ART := {"raya": "raya", "cny": "cny", "qingming": "qingming", "thaipusam": "thaipusam", "theemithi": "theemithi", "deepavali": "deepavali",
+	"kaamatan": "kaamatan_fest", "gawai": "gawai_fest", "fair": "gotong_royong", "sultan": "silat", "sukan": "sepak_raga", "ghost": "wayang_kulit",
+	"maulid": "kompang", "founding": "national", "ponggal": "kolam", "wedding": "wedding"}
+
 # What the day is about: [zh, en, ms], as everywhere. A wedding and a funeral are kept in the way of the community.
 const ABOUT := {
 	"haji": ["哈芝节在穆斯林前往麦加朝圣的时节。人们记念先知易卜拉欣：为了真主，他连最心爱的也愿意献出。早上大家一起祈祷，然后把肉分给家人、邻居和穷人。",
@@ -252,6 +257,7 @@ static func open(fui: FestUI, id: String, comm := "") -> void:
 	ui._open("fest_card", title(id))
 	var head: Label = ui.head_box.get_child(0)
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.text = L.soft(head.text)
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_theme_font_size_override("font_size", pt(ui, UI.F_L + 2))
 	var top := ui.hbox(UI.GAP + 2)

@@ -5,7 +5,6 @@ extends RefCounted
 ## Made anew with every UI.rebuild(), so what must outlive a turn of the screen is static.
 
 const TABS := [["log", "quest"], ["cards", "book"], ["finds", "ikan"], ["goods", "gift"], ["miles", "star"], ["album", "camera"]]
-const GROUP_ICON := {"building": "home", "festival": "star", "legend": "book", "wildlife": "tree", "food": "food", "craft": "build", "game": "fun", "people": "people", "history": "map"}
 const MILE_ICON := {"pop": "people", "day": "sun", "kinds": "star", "weddings": "heart", "births": "smile", "meals": "food", "keris": "shield", "trades": "trade",
 	"happy": "smile", "seri": "star", "comm": "harmony", "cards": "book", "goods": "gift", "photos": "camera", "friends": "heart", "errands": "quest", "places": "home", "found": "fd_kembung"}
 
@@ -87,9 +86,9 @@ func open(which := "") -> void:
 			album.show(list, w, room)
 			sc.custom_minimum_size.y = clampf(list.get_combined_minimum_size().y, 160.0, room)
 			refresh()
-		"cards": _cards(list, w)
-		"goods": _goods(list)
-		"finds": _finds(list, w)
+		"cards": Later.of("book_cards").cards(ui, list, w)
+		"goods": Later.of("book_cards").goods(ui, list, w)
+		"finds": Later.of("book_cards").finds(ui, list, w)
 		"miles": _miles(list)
 		_: _log(list, w)
 
@@ -105,52 +104,6 @@ func _panel(tone := "") -> PanelContainer:
 	p.add_theme_stylebox_override("panel", ui.sbox(UI.TONE_BG.get(tone, UI.PAPER2), UI.R_BTN, Color(UI.TEAK, 0.35), 1, 7))
 	p.mouse_filter = Control.MOUSE_FILTER_PASS
 	return p
-
-## What has been caught and found (Finds): a page for each kind, the ones still missing as shadows with a word on
-## where and when to look.
-func _finds(list: VBoxContainer, w: float) -> void:
-	var fi = g.finds
-	list.add_child(ui.chip(UI.row("ikan", "%d / %d" % [fi.found(), Finds.total()], "good" if fi.found() >= Finds.total() else ""), UI.F_M))
-	list.add_child(ui.lbl(L.t("book_finds_d"), 15, UI.TEAK, true))
-	for pg: String in Finds.PAGES:
-		var kinds: Array = []
-		var have := 0
-		for k: Dictionary in Finds.KINDS:
-			if Finds.page(k) == pg:
-				kinds.append(k)
-				have += 1 if fi.has(str(k["id"])) else 0
-		list.add_child(ui.lbl("%s  %d / %d" % [L.t("fd_pg_" + pg), have, kinds.size()], 17, UI.MAROON))
-		for k: Dictionary in kinds:
-			var id := str(k["id"])
-			var ok = fi.has(id)
-			var p := _panel("good" if ok else "")
-			list.add_child(p)
-			var h := ui.hbox(10)
-			p.add_child(h)
-			var pic := ui.pic("fd_" + id, 50)
-			if not ok:
-				(pic.get_child(0) as CanvasItem).modulate = Color(0.24, 0.17, 0.1, 0.5)
-			h.add_child(pic)
-			var v := ui.vbox(2)
-			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			h.add_child(v)
-			var wide := maxf(120.0, w - 110.0)
-			if ok:
-				var e: Array = fi.got[id]
-				v.add_child(ui.lbl(Finds.tx(k["n"]), 18, UI.INK))
-				var d := ui.lbl(Finds.tx(k["d"]), 15, UI.INK, true)
-				d.custom_minimum_size = Vector2(wide, 0)
-				v.add_child(d)
-				var bits: PackedStringArray = [L.t("fd_times", [int(e[0])])]
-				if int(e[1]) > 0:
-					bits.append(L.t("fd_longest", [int(e[1])]))
-				bits.append(L.t("day", [int(e[2])]))
-				v.add_child(ui.lbl(" · ".join(bits), 14, UI.TEAK))
-			else:
-				v.add_child(ui.lbl(L.t("fd_unknown"), 18, UI.TEAK))
-				var d := ui.lbl(fi.hint(k), 15, UI.TEAK, true)
-				d.custom_minimum_size = Vector2(wide, 0)
-				v.add_child(d)
 
 func _log(list: VBoxContainer, w: float) -> void:
 	list.add_child(ui.chips_live(season_rows))
@@ -177,79 +130,6 @@ func _log(list: VBoxContainer, w: float) -> void:
 		box.add_child(l)
 	if st.log.is_empty():
 		list.add_child(ui.lbl(L.t("book_empty"), UI.F_M, UI.TEAK, true))
-
-## What has been seen happen here (Threads): no count of what is missing, these are memories and not a collection.
-func _tales(list: VBoxContainer) -> void:
-	var th: Threads = g.fest.threads if g.fest != null else null
-	if th == null or th.seen.is_empty():
-		return
-	var hd := ui.hbox(6)
-	list.add_child(hd)
-	hd.add_child(ui.icon("star", 22))
-	hd.add_child(ui.lbl(L.t("book_tales"), 18, UI.MAROON))
-	list.add_child(ui.lbl(L.t("book_tales_d"), 15, UI.TEAK, true))
-	var ids: Array = th.seen.keys()
-	ids.sort_custom(func(a: String, b: String) -> bool: return int(th.seen[a][0]) < int(th.seen[b][0]) if int(th.seen[a][0]) != int(th.seen[b][0]) else a < b)
-	var fl := ui.flow(6, 6)
-	list.add_child(fl)
-	for id: String in ids:
-		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", ui.sbox(UI.CREAM, UI.R_CHIP, Color(UI.TEAK, 0.5), 1, 6))
-		p.mouse_filter = Control.MOUSE_FILTER_PASS
-		p.add_child(ui.lbl(Threads.title(id), 16, UI.INK))
-		fl.add_child(p)
-		var tid: String = id
-		ui.tappable(p, func() -> void: ui.show_card(Threads.title(tid), Threads.body(tid), L.t("book_tale_seen", [int(th.seen[tid][0]), int(th.seen[tid][1])])), true)
-
-func _cards(list: VBoxContainer, _w: float) -> void:
-	_tales(list)
-	list.add_child(ui.chip(UI.row("book", "%d / %d" % [st.seen.size(), st.cards_total()], "good" if st.seen.size() >= st.cards_total() else ""), UI.F_M))
-	list.add_child(ui.lbl(L.t("book_cards_d"), 15, UI.TEAK, true))
-	for grp: String in Cards.GROUPS:
-		var ids := Cards.ids(grp)
-		var n := 0
-		for id in ids:
-			if st.seen.has(id):
-				n += 1
-		var hd := ui.hbox(6)
-		list.add_child(hd)
-		hd.add_child(ui.icon(GROUP_ICON.get(grp, "book"), 22))
-		hd.add_child(ui.lbl("%s  %d/%d" % [L.t("cg_" + grp), n, ids.size()], 18, UI.MAROON))
-		var fl := ui.flow(6, 6)
-		list.add_child(fl)
-		for id in ids:
-			var known: bool = st.seen.has(id)
-			var p := PanelContainer.new()
-			p.add_theme_stylebox_override("panel", ui.sbox(UI.CREAM if known else Color(UI.PAPER2, 0.6), UI.R_CHIP, Color(UI.TEAK, 0.5 if known else 0.2), 1, 6))
-			p.mouse_filter = Control.MOUSE_FILTER_PASS
-			p.add_child(ui.lbl(Cards.title(id, L.lang) if known else "？", 16, UI.INK if known else Color(UI.INK, 0.35)))
-			fl.add_child(p)
-			if known:
-				var cid: String = id
-				ui.tappable(p, func() -> void: ui.show_card(Cards.title(cid, L.lang), Cards.body(cid, L.lang), Cards.era(cid, L.lang)), true)
-
-func _goods(list: VBoxContainer) -> void:
-	list.add_child(ui.chip(UI.row("gift", "%d / %d" % [st.goods.size(), Story.GOODS_ORDER.size()], "good" if st.goods.size() >= Story.GOODS_ORDER.size() else ""), UI.F_M))
-	list.add_child(ui.lbl(L.t("book_goods_d"), 15, UI.TEAK, true))
-	for id: String in Story.GOODS_ORDER:
-		var known: bool = st.goods.has(id)
-		var from := st.good_from(id)
-		var p := _panel("good" if known else "")
-		list.add_child(p)
-		var h := ui.hbox(10)
-		p.add_child(h)
-		var ic := ui.icon("gift", 30)
-		ic.modulate.a = 1.0 if known else 0.3
-		h.add_child(ic)
-		var v := ui.vbox(0)
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(v)
-		v.add_child(ui.lbl(st.good_title(id) if known else "？", 19, UI.INK if known else Color(UI.INK, 0.4)))
-		v.add_child(ui.lbl(L.t("goods_from", [L.t("land_" + from)]), 14, UI.TEAK, true))
-		if known:
-			h.add_child(ui.lbl(L.t("day", [int(st.goods[id])]), 14, UI.TEAK))
-			var gid := id
-			ui.tappable(p, func() -> void: ui.show_card(st.good_title(gid), st.good_body(gid), L.t("goods_from", [L.t("land_" + st.good_from(gid))])), true)
 
 func _miles(list: VBoxContainer) -> void:
 	list.add_child(ui.chip(UI.row("star", "%d / %d" % [st.done.size(), Story.MILES.size()], "good" if st.done.size() >= Story.MILES.size() else ""), UI.F_M))

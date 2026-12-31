@@ -471,7 +471,7 @@ func _draw_card() -> void:
 				var r := ui.hbox(6)
 				col.add_child(r)
 				r.add_child(ui.icon(e[0], 18))
-				var what := ui.lbl(e[1], 15, UI.TEAK)
+				var what := ui.lbl(L.soft(e[1]), 15, UI.TEAK)
 				if ui.text_w(e[1], 15) > wide - 26.0:   # (whom they live with can be a long line: it goes on below)
 					what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 					what.custom_minimum_size = Vector2(wide - 26.0, 0)
@@ -517,7 +517,7 @@ func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
 		col.add_child(t)
 		col.add_child(ui.lbl(hy.about(u), 15, UI.INK, true))
 		for o: Dictionary in hy.options(u):
-			var b := ui.btn(hy.way(u, o), _choose.bind(str(o["id"])), 2, 17)
+			var b := ui.btn(L.soft(hy.way(u, o)), _choose.bind(str(o["id"])), 2, 17)
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.custom_minimum_size = Vector2(wide, UI.TOUCH)
 			col.add_child(b)

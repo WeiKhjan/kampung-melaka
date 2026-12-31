@@ -160,7 +160,7 @@ func sbox(bg: Color, radius := 14, border := Color(0, 0, 0, 0), bw := 0, pad := 
 	return s
 
 func lbl(text: String, size := 22, col := INK, wrap := false) -> Label:
-	var l := Label.new()
+	var l: Label = SoftLabel.new() if wrap and L.soften else Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
@@ -1184,6 +1184,7 @@ func _layout() -> void:
 	bar.reset_size()
 	bar.position = Vector2((s.x - bar.size.x) * 0.5, s.y - bar.size.y - m - ins.y)
 	_place_sheet()
+	_clear_edge()
 	if place_bar.visible:
 		place_bar.reset_size()
 		place_bar.position = Vector2((s.x - place_bar.size.x) * 0.5, s.y - place_bar.size.y - m - ins.y)
@@ -1201,6 +1202,14 @@ func _layout() -> void:
 			_draw_sites()
 		elif cab_picking and (s.x > s.y) != _pick_wide:
 			rui.show_picker(_pick_back)
+
+## What lies at the edge of the screen (the quest, the day's feast, the orders) lies under an open sheet, and one that
+## is half covered by it is not seen at all: a cut word above a panel is only unrest.
+func _clear_edge() -> void:
+	var at := sheet.get_global_rect() if sheet.visible else Rect2()
+	for c: Control in [quest_box, order_box, me_box, kui.chip, fui.box if fui != null else null]:
+		if c != null:
+			c.modulate.a = 0.0 if at.has_area() and c.visible and at.intersects(c.get_global_rect()) else 1.0
 
 ## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
 ## heads keeps out from under them.)
@@ -1222,6 +1231,8 @@ func _sheet_w() -> float:
 		return minf(full, 1060.0)
 	if sheet_kind == "book" and BookUI.tab == "album" and _wide and not g.album.pics.is_empty():   # an open book: a picture on either side
 		return minf(full, 820.0)
+	if sheet_kind == "book" and BookUI.tab in ["cards", "goods", "finds"] and _wide:   # pictures side by side
+		return minf(full, 660.0)
 	return minf(full, 440.0 if _wide else 720.0)
 
 func _sheet_max_h() -> float:
@@ -1406,7 +1417,10 @@ func _reflow() -> void:
 		root.add_child(card)
 		root.move_child(card, bubble_layer.get_index())
 	if not page.is_empty():
-		kui.again(page)
+		if page[0] == "book":
+			Later.of("card_view").again(self)
+		else:
+			kui.again(page)
 
 func _back_up(kind: String, b: Game.Bld, had_title: bool, was_pick: bool, was_cab: bool, was_list: bool, was_pop: String, had_modal: bool, typed: String) -> void:
 	if had_title:
@@ -2663,16 +2677,7 @@ func open_culture(b: Game.Bld) -> void:
 	if k == "":
 		_info_card(b)
 		return
-	show_card(Cards.title(k, L.lang), Cards.body(k, L.lang), Cards.era(k, L.lang))
-	if D.is_decor(b.id):
-		return
-	var v := _card_box
-	var dim := _card_dim
-	var fb := ibtn("info", func() -> void:
-		dim.queue_free()
-		_info_card(b), 1, L.t("card_facts"), 22)
-	fb.size_flags_horizontal = Control.SIZE_SHRINK_END
-	v.add_child(fb)
+	Later.of("card_view").show_cards(self, PackedStringArray([k]), 0, [] if D.is_decor(b.id) else ["info", L.t("card_facts"), func() -> void: _info_card(b)])
 
 func _playbill(b: Game.Bld) -> void:
 	show_card(L.t("pentas_bill"), L.t("pentas_invite"))
