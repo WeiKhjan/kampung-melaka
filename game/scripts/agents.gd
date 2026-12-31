@@ -71,6 +71,7 @@ class Unit:
 	var hop := 0.0
 	var berth := Vector2.ZERO       # a fighting distance from a beast (drawn only: Fight.berths), and which side of it
 	var berth_a := 0.0
+	var eaves: Game.Bld             # on whose verandah they sit out the rain (Dry)
 	var bend := Vector2.ZERO        # the body rocked by a blow: which way and how far (radians)
 	var bend_v := Vector2.ZERO
 	var blow := Vector2.ZERO        # the way the last blow went
@@ -1616,6 +1617,8 @@ func _animate(u: Unit, dt: float) -> void:
 			_shrink(u, 1.0)   # called away in the doorway
 		if u.state == "enter" or u.state == "exit":
 			up = u.lift   # (the steps and the verandah of a house are not on the map of floors villagers walk)
+		if u.eaves != null:
+			up = Dry.feet(self, u)
 		if u.perch_y > 0.0:
 			up = maxf(up, _boards(u))   # on the way to a place behind the screen of the shadow play, or away from it
 		if u.sl != up:
@@ -1897,6 +1900,8 @@ func _morning(u: Unit, dt: float) -> void:
 
 ## Out of the rain: under the eaves of the nearest house.
 func shelter(u: Unit) -> void:
+	if Dry.send(self, u):
+		return
 	var best: Game.Bld = u.home
 	var bd := u.pos.distance_squared_to(g.door(u.home)) if u.home != null else 1e9
 	for b in g.blds:
@@ -1917,6 +1922,8 @@ func shelter(u: Unit) -> void:
 	u.speed = 1.25
 
 func _sheltering(u: Unit, dt: float) -> void:
+	if Dry.tick(self, u, dt):
+		return
 	if u.pi < u.path.size():
 		u.anim = "run"
 		step(u, dt)

@@ -2355,6 +2355,7 @@ static func _stick(rg: Anim.Rig, grade: int, variant: int) -> String:
 ## particular, and no stick (a portrait).
 static func set_person(n: Node3D, pid: int) -> void:
 	var rg: Anim.Rig = n.get_meta(&"rig")
+	rg.goes = true
 	if rg.pid == pid:
 		return
 	rg.pid = pid

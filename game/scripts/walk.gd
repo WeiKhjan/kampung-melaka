@@ -835,6 +835,10 @@ func _tote(u: Agents.Unit) -> void:
 		u.pack = pk
 		u.pack_own = pk != ""
 
+var _slid := 1.0                 # which side they last went round something by
+var _push_t := 0.0               # seconds they have hardly got on
+var _held_way := Vector2.ZERO    # the way that is shut
+
 func _drive(u: Agents.Unit, dt: float) -> void:
 	u.state = "led"
 	u.node.visible = true
@@ -868,14 +872,24 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 		_way = way.normalized()
 	if u.vel < 0.02:
 		u.anim = "idle"
+		_push_t = 0.0
+		_held_way = Vector2.ZERO
 		return
 	a._face(u, _way, dt)
+	if _held_way != Vector2.ZERO:   # something is in the way and there is no way along it: they stand, until the stick points elsewhere or the way is free
+		if _way.dot(_held_way) > 0.95 and _room(u.pos + _way * 0.05, _way, u.lift) < -0.5:
+			u.vel = 0.03
+			u.anim = "idle"
+			return
+		_held_way = Vector2.ZERO
+		_push_t = 0.0
+	var was := u.pos
 	var off := absf(angle_difference(u.node.rotation.y, a.yaw(_way)))
 	var mv := u.vel * dt * clampf(1.4 - off, 0.15, 1.0)
 	var y := u.lift
 	var done := false
 	var here := stand(u.pos, y) >= -0.5
-	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45]:
+	for turn: float in ([0.0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45] if _slid >= 0.0 else [0.0, -0.5, 0.5, -1.0, 1.0, -1.45, 1.45]):   # (on along the side they slide already, not to and fro)
 		var d := _way.rotated(turn)
 		var q := u.pos + d * mv * cos(turn * 0.8)
 		var f := _room(q, d, y)
@@ -884,9 +898,15 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 			if f > -0.5:
 				u.lift = f
 			done = true
+			if turn != 0.0:
+				_slid = turn
 			break
 	if not done:
 		u.vel = 0.0
+	# do they get anywhere? (a slow leaning along a wall counts for a while, so that one comes round a crate)
+	_push_t = maxf(0.0, _push_t - dt * 2.0) if (u.pos - was).dot(_way) > mv * 0.3 else _push_t + dt * (1.0 if done else 4.0)
+	if _push_t > 1.1:
+		_held_way = _way
 	if u.tipsy > 0 and done:   # tavern: the ground sways a little
 		_way = _way.rotated(sin(a.clock * 2.3) * dt * 0.9)
 	u.anim = "walk" if u.vel > 0.55 and done else ("stroll" if done else "idle")
