@@ -236,7 +236,7 @@ static func torch(b: MB) -> void:   # a bundle of dry palm leaf, its head alight
 	for k in 3:
 		b.torus(0.0145 + 0.001 * k, 0.003, 0, 0.0 + 0.045 * k, 0, Color(0.5, 0.36, 0.2), MB.ROPE, 8, 3)
 	b.sph(0.02, 0, 0.152, 0, Color(1.0, 0.45, 0.08), MB.GLOW, Vector3(1, 0.8, 1), 7, 4)
-	b.cyl(0.0, 0.022, 0.085, 0, 0.15, 0, Later.of("staged").FLAME, MB.FIRE, 6)
+	b.flame(0, 0.148, 0, 0.045, 0.14, 3, 1)
 
 static func hand_drum(b: MB) -> void:   # the flat drum of Bhogi, held upright by its rim; the skin faces +z
 	b.cyl(0.072, 0.072, 0.03, 0, 0, 0.0, TIMBER, MB.WOOD, 16, Vector3(PI * 0.5, 0, 0))
@@ -314,7 +314,7 @@ const WICK := Vector3(0.032, 0.038, 0.032)
 
 static func lamp_hand(b: MB) -> void:   # the same in the hand, alight
 	lamp(b)
-	b.cyl(0.0, 0.015, 0.07, WICK.x * 0.9, WICK.y, WICK.z * 0.9, Later.of("staged").FLAME, MB.FIRE, 5)
+	b.flame(WICK.x * 0.9, WICK.y, WICK.z * 0.9, 0.023, 0.085)
 
 static func lamp_cold(b: MB) -> void:
 	lamp(b)

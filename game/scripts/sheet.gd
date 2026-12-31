@@ -211,6 +211,8 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 				"b":
 					var vr := int(it.get_slice("#", 1)) if it.contains("#") else 0
 					it = it.get_slice("#", 0)
+					var burn := it.count("!")   # b:menara@2! has it on fire, b:menara@2!! in the long rain
+					it = it.replace("!", "")
 					var id := it.get_slice("@", 0)
 					var w := float(D.B[id]["w"]) if D.B.has(id) else float(FOOT.get(id, [3, 3])[0])
 					var d := float(D.B[id]["d"]) if D.B.has(id) else float(FOOT.get(id, [3, 3])[1])
@@ -223,6 +225,12 @@ static func build(root: Node3D, spec: String, aspect := 1.78) -> Array:
 					for lv: int in lvls:
 						var mi := MeshInstance3D.new()
 						mi.mesh = Models.mesh(id, lv, vr)
+						if burn > 0:
+							var fire := HouseFire.new(mi.mesh)
+							fire.heat = 1.0
+							fire._age = 60.0
+							fire.rain = burn - 1.0
+							mi.add_child(fire)
 						items.append([mi, w, d, "%s@%d#%d" % [id, lv, vr]])
 				"c":
 					var p := it.split(":")

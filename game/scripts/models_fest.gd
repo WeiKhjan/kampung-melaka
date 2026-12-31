@@ -23,7 +23,6 @@ const GREENB := Color(0.45, 0.6, 0.24)
 const TIMBER := Color(0.46, 0.31, 0.19)
 const DARK := Color(0.2, 0.13, 0.1)
 const BLACK := Color(0.1, 0.08, 0.08)
-const FLAME := Color(1.0, 0.62, 0.16)
 const LEAFC := Color(0.24, 0.52, 0.2)
 const TIN := Color(0.4, 0.43, 0.48)
 
@@ -76,7 +75,7 @@ static func _swag(p0: Vector3, p1: Vector3, sag: float, n: int) -> PackedVector3
 
 ## Little flame that always burns.
 static func _flame(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
-	b.cyl(0.0, 0.017 * s, 0.062 * s, x, y, z, FLAME, MB.FIRE, 4)
+	b.flame(x, y, z, 0.024 * s, 0.085 * s)
 
 ## Open clay lamp (diya) with a flame at the lip.
 static func _diya(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
@@ -1436,4 +1435,4 @@ static func fan_hand(b: MB) -> void:
 static func oil_lamp_hand(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.018, 0), Vector2(0.034, 0.012), Vector2(0.04, 0.026)]), 0, 0, 0, CLAY, MB.CLAY, 8)
 	_disc(b, 0, 0.0275, 0, 0.034, Color(0.85, 0.62, 0.2), MB.COL, 7)
-	b.lathe(PackedVector2Array([Vector2(0.008, 0), Vector2(0.015, 0.017), Vector2(0.001, 0.055)]), 0.012, 0.028, 0.02, FLAME, MB.FIRE, 5)
+	b.flame(0.012, 0.027, 0.02, 0.021, 0.075)

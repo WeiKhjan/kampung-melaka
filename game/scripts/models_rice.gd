@@ -113,8 +113,7 @@ static func basket_full(b: MB) -> void:
 static func light(b: MB) -> void:
 	b.cyl(0.007, 0.0075, 0.15, 0, -0.05, 0, Color(0.5, 0.36, 0.2), MB.WOOD, 6)
 	b.cyl(0.015, 0.009, 0.034, 0, 0.09, 0, Color(0.42, 0.28, 0.14), MB.BARK, 7)
-	b.cyl(0.0, 0.017, 0.062, 0, 0.121, 0, Color(1.0, 0.62, 0.22), MB.FIRE, 7)
-	b.cyl(0.0, 0.009, 0.042, 0, 0.125, 0, Color(1.0, 0.92, 0.55), MB.GLOW, 6)
+	b.flame(0, 0.12, 0, 0.025, 0.085, 1, 0, 0.0, 0.0, 0.25)
 
 # ---------- at the store ----------
 
