@@ -660,6 +660,10 @@ func _ready() -> void:
 			await ReviewCourt.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "templeroad":   # Thaipusam and Theemithi (ReviewTemple)
+			await ReviewTemple.check(self)
+			get_tree().quit()
+			return
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
 			ReviewCustoms.stage(self, arg("stage"))
 		if arg("check") == "hands":
@@ -813,6 +817,10 @@ func _ready() -> void:
 			return
 		if arg("raya") != "":   # review: the stories of the last nights, of Raya and Haji, moment by moment (ReviewRaya)
 			await ReviewRaya.strip(self, arg("raya"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("temple") != "":   # review: the road to the temple and the walk over the embers (ReviewTemple)
+			await ReviewTemple.strip(self, arg("temple"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("outline") != "":

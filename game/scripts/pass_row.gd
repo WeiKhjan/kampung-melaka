@@ -22,6 +22,7 @@ extends RefCounted
 ## Several things may be on their way at once, a few people apart. Whoever is missing (a small kampung) is passed over.
 ## holder(c) says who has it, over(k) when it is through; every picture follows from the second alone (Tale.jump).
 
+const AT := ["row_pass", "road_drink"]   # (the second: with a load on the shoulders or the head, one hand is free)
 const GIVE := 0.8
 const LEAD := 16.0     # so long before it is due they are counted
 const UP := 0.7        # taking up and setting down
@@ -139,7 +140,7 @@ func lead(c: float) -> void:
 		_one(n, minf(c, n.done), on, seen, c < n.done)
 	for r: String in row:
 		var p := tale.part(r)
-		if p == null or p.anim != "row_pass" or p.mode != Festival.AT:
+		if p == null or not p.anim in AT or p.mode != Festival.AT:
 			continue
 		var rig: Anim.Rig = p.u.node.get_meta(&"rig")
 		if on.has(r):

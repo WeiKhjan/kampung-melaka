@@ -84,6 +84,9 @@ func _check_others() -> void:
 	for f: Dictionary in (ModelsRaya as Script).get_script_method_list():
 		if not str(f["name"]).begins_with("_") and (f["args"] as Array).size() == 1 and str(f["args"][0]["name"]) == "b":
 			_look("Raya's " + str(f["name"]), "", ModelsRaya.mesh(f["name"]), false)
+	for f: Dictionary in (ModelsTemple as Script).get_script_method_list():
+		if not str(f["name"]).begins_with("_") and (f["args"] as Array).size() == 1 and str(f["args"][0]["name"]) == "b":
+			_look("the temple road's " + str(f["name"]), "", ModelsTemple.mesh(f["name"]), false)
 	for id: String in Anim.ITEMS:
 		var m := Anim.item(id)
 		if m != null:

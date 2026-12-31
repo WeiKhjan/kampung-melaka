@@ -180,6 +180,7 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsRaya.install(),   # the last nights of Ramadan, Hari Raya and Haji: the great pan, ketupat, lamps, the drum
 	func() -> void: AnimsTaboh.install(),   # the Iban gongs and drum, and those who dance to them one at a time
 	func() -> void: AnimsBegin.install(),   # small beginnings: a first bath, the last ears, the bird, sowing, treading the yarn
+	func() -> void: AnimsTemple.install(),   # the road to the temple, the walk over the embers
 ]
 
 static var ANIMS := {}      # name -> spec

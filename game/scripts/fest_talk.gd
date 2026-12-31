@@ -26,9 +26,9 @@ const TURN := 0.95           # how far somebody seated turns (radians)
 ## What people do who can stop and turn to one another...
 const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch", "ph_watch", "mat_warm", "mat_dust", "hd_queue", "hd_gift"]
 ## ...those who go on with their work and only turn the head...
-const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum", "row_pass", "mat_unroll", "mat_pat", "mat_fill", "mat_knees", "mat_gong", "gawai_gong", "one_gong", "line_walk", "line_light", "line_bear", "ry_paddle", "ry_paddle_low", "ry_heavy", "ry_weave", "ry_fill", "ry_knot", "ry_crooked", "ry_mend", "ry_roll", "ry_seek", "ry_count", "ry_sip", "ry_table", "ry_fold", "ry_even", "ry_leaf_meal", "ry_strip", "ry_weave_own", "ry_heavy_low", "ry_cool", "ry_time", "sit_floor", "look_up", "torch_look", "taboh_row", "taboh_great", "taboh_middle", "taboh_drum", "belikan", "bb_flag", "bb_drop"]
+const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum", "row_pass", "mat_unroll", "mat_pat", "mat_fill", "mat_knees", "mat_gong", "gawai_gong", "one_gong", "line_walk", "line_light", "line_bear", "ry_paddle", "ry_paddle_low", "ry_heavy", "ry_weave", "ry_fill", "ry_knot", "ry_crooked", "ry_mend", "ry_roll", "ry_seek", "ry_count", "ry_sip", "ry_table", "ry_fold", "ry_even", "ry_leaf_meal", "ry_strip", "ry_weave_own", "ry_heavy_low", "ry_cool", "ry_time", "sit_floor", "look_up", "torch_look", "taboh_row", "taboh_great", "taboh_middle", "taboh_drum", "belikan", "bb_flag", "bb_drop", "road_pull", "road_bear", "road_pot", "road_drink", "road_wash", "road_rake", "road_hush", "road_set"]
 ## ...and those who talk on the way.
-const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "drum_walk", "procession", "carry", "mat_drag", "mat_fold", "mat_pole"]
+const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "drum_walk", "procession", "carry", "mat_drag", "mat_fold", "mat_pole", "road_pull"]
 
 var b: Bubbles
 var g: Game
@@ -285,11 +285,11 @@ static var _known := 0
 
 ## The thing itself, or one it carries.
 static func _is(n: Node3D, id: String) -> bool:
-	var many := ModelsStage._cache.size() + ModelsFest._cache.size() + ModelsTamil._cache.size() + ModelsHands._cache.size() + ModelsRaya._cache.size()
+	var many := ModelsStage._cache.size() + ModelsFest._cache.size() + ModelsTamil._cache.size() + ModelsHands._cache.size() + ModelsRaya._cache.size() + ModelsTemple._cache.size()
 	if many != _known:
 		_known = many
 		_names.clear()
-		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache, ModelsTamil._cache, ModelsHands._cache, ModelsRaya._cache]:
+		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache, ModelsTamil._cache, ModelsHands._cache, ModelsRaya._cache, ModelsTemple._cache]:
 			for k: Variant in cache:
 				_names[cache[k]] = str(k).get_slice(":", 0)
 	if n is MeshInstance3D and _names.get((n as MeshInstance3D).mesh, "") == id:
