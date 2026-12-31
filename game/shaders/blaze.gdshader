@@ -44,12 +44,12 @@ void vertex() {
 		float on = seed * 41.0 + dot(p.xz, vec2(1.3, 1.9));   // (smooth: it may be carried)
 		float jump = mix(0.72, 0.86, small) + mix(0.5, 0.24, small) * vnoise(vec2(TIME * mix(2.2, 1.3, small) + on, seed * 41.0));
 		float tall = half_size.y * 2.0 * burn * jump * (1.0 + flare * 0.35);
-		float wide = half_size.x * (0.88 - 0.34 * thin) * (0.55 + 0.45 * burn) * (1.0 + flare * 0.25);
+		float wide = half_size.x * (0.88 - 0.34 * thin) * (0.55 + 0.45 * burn) * smoothstep(0.0, 0.3, burn) * (1.0 + flare * 0.25);
 		// so few points of the picture that a tongue would only glitter: it folds into a glow of the same strength
 		float w = max((PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0)).w, 0.001);
-		float points = tall * PROJECTION_MATRIX[1][1] / w * 0.5 * VIEWPORT_SIZE.y;
+		float points = half_size.y * 2.0 * PROJECTION_MATRIX[1][1] / w * 0.5 * VIEWPORT_SIZE.y;
 		far = 1.0 - smoothstep(3.5, 9.0, abs(points));
-		wide = mix(wide, max(wide * 1.5, tall * 0.62), far);
+		wide = mix(wide, tall * 0.62, far);
 		vec3 up = normalize(mix(vec3(0.0, 1.0, 0.0), cam_up, 0.3));
 		vec3 lean = vec3(0.5 + 0.5 * wind_power, 0.0, -0.3) * mix(0.16, 0.1, small) + vec3(sin(TIME * 1.9 + on), 0.0, cos(TIME * 1.6 + on * 1.7)) * mix(0.1, 0.05, small);
 		lean += normalize(-MODEL_MATRIX[2].xyz * vec3(1.0, 0.0, 1.0) + vec3(0.0001, 0.0, 0.0)) * COLOR.b * (0.85 + 0.15 * sin(TIME * 2.3 + on));

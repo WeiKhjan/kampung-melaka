@@ -38,7 +38,16 @@ const SINK := [0.1, 0.17, 0.16]    # how deep each stands at most
 const STEP := 0.6              # from one person's place on the bank to the next
 const SLOTS := {"pool": Vector2i(3, 6), "beach": Vector2i(6, 9), "river": Vector2i(4, 7)}   # a place is so many of them long: at least, at most
 const CAM := Vector2(0.70711, 0.70711)   # the way to the camera on the map
-const ROCK_OUT := 0.5         # how far from the rock a leap carries
+const ROCK_OUT := 0.5         # how far from the end of the stage a leap carries
+const DECK_BACK := 0.62       # how far back on its planks the run-up begins
+const FOOT := 1.04            # ...and how far behind its end one waits before its steps
+const JUMPERS := 3            # so many children at a time go round and round
+const LEAPS := ["tuck_jump", "pencil_jump", "star_jump", "pair_jump"]
+const LOOK := [0.75, 1.1, 0.5, 1.0]    # seconds each looks down first
+const RUN_UP := [0.5, 0.0, 0.5, 0.55]  # ...and runs up (straight as a pencil: from a stand at the edge)
+const DEEP := [0.65, 1.0, 0.3, 0.8]    # how deep each goes, and how much water it throws up
+const WIDE := [1.1, 0.8, 1.35, 1.0]
+const AIR := 0.72             # seconds in the air
 const WAVE_EVERY := 6.4        # the surf, as shaders/shore.gdshaderinc draws it
 const WAVE_OUT := 2.7
 const WAVE_IN := 0.52
@@ -47,7 +56,7 @@ const WAVE_IN := 0.52
 ## for two first (see _cast); "at": p pool, b beach, r river bank.
 const PARTS := {
 	"fall": {"at": "p", "who": "a"},         # under the fall, the head back (too deep for a child)
-	"jump": {"at": "p", "who": "k"},         # off the low rock, knees up
+	"jump": {"at": "pr", "who": "k"},        # off the jumping stage, one after another: knees up, straight, like a star, two hand in hand
 	"float": {"at": "pr", "who": "a"},       # on the back
 	"hair": {"at": "pr", "who": "k"},        # washing the hair (a child: the grown-ups keep their headcloths on)
 	"fill": {"at": "pr", "who": "a"},        # filling a bamboo tube
@@ -101,7 +110,7 @@ const WORDS := {
 	],
 }
 ## The motions that are ours alone (Life.doing reads them as "playing in the water" on the player's own villager).
-const MINE := ["fall_shower", "splash_at", "splash_hit", "tuck_jump", "come_up", "swing_hold", "swing_ride", "feet_in", "wash_hair",
+const MINE := ["fall_shower", "splash_at", "splash_hit", "tuck_jump", "pencil_jump", "star_jump", "pair_jump", "come_up", "swing_hold", "swing_ride", "feet_in", "wash_hair",
 	"fill_tube", "bank_watch", "wave_flee", "wave_jump", "sand_dig", "crab_hunt", "husk_boat", "skip_stone", "dry_off"]
 
 class Place:
@@ -117,7 +126,14 @@ class Place:
 	var slots: Array = []       # places along the bank: who has each (Mem or null)
 	var veil: Array = []        # ...and whether reeds stand before it (taken last: whoever plays there is half hidden)
 	var wait := 6.0             # seconds until the next party may set out
-	var rock := Vector2.INF     # pool: where the rock to jump from stands
+	var rock := Vector2.INF     # pool, river: the end of the stage to jump from
+	var round_ := 1.0           # ...and on which side of it one comes out again (1: to the left of the leap)
+	var top := 0.2              # ...and how high its planks are
+	var queue: Array = []       # who waits behind it (Mem), the first first
+	var turn: Mem               # whose leap it is,
+	var duo: Mem                # and who goes hand in hand with them
+	var hail := 0.0             # seconds of cheering left
+	var hailed := Vector2.ZERO
 	var under := Vector2.INF    # pool: the place in the spray at the foot of the fall
 	var way := PackedVector2Array()   # ...and the way there through the shallows, round the edge of the pool
 	var things: Array[Node3D] = []
@@ -147,6 +163,9 @@ class Mem:
 	var step_t := 0.0
 	var trail := PackedVector2Array()   # the way they have yet to wade before anything else (round the pool from the fall, or to it)
 	var place: Place
+	var leap := 0            # which of LEAPS it is
+	var hit := false         # ...and whether they have met the water
+	var soaked := 0.0        # seconds they still drip
 	var swam := false        # was, or is, where only a swimmer goes
 	var arc := Vector2.ZERO    # the swing: which way its middle points...
 	var arc_at := Vector2.INF  # ...from where
@@ -182,7 +201,7 @@ var _survey_t := 0.0
 var _went := {}               # pid -> the day they last went
 var _wt := 0.0                # the clock the surf is drawn by, near enough
 var _wt_from := -1.0
-var _fx: Array = []           # [node, age, life, kind, size]
+var _fx: Array = []           # footprints: [node, age, life]
 var _sound_t := {}
 var _laugh_t := 4.0
 # the walker's own
@@ -575,10 +594,10 @@ func along_of(pl: Place, p: Vector2, within := 1.2) -> float:
 	return best
 
 func _fit_out(pl: Place) -> void:
-	if pl.kind != "pool":
+	if pl.kind == "beach":
 		return
-	# the rock to jump from: at the end of the bank that is nearer the fall
-	var foot := fall_foot()
+	# the stage to jump from: at the end of the bank that is nearer the fall
+	var foot := fall_foot() if pl.kind == "pool" else pl.at
 	var n := pl.pts.size()
 	var first := pl.pts[0].distance_to(foot) < pl.pts[n - 1].distance_to(foot)
 	var least := INF
@@ -597,17 +616,33 @@ func _fit_out(pl: Place) -> void:
 			for at: Vector2 in [p, p + leap - side, p + leap + side]:
 				if _veiled(at):
 					cost += 1.5
+			for back: float in [0.4, 0.8, FOOT, FOOT + 0.3]:   # (room for its steps and for those who wait)
+				if not _dry_ok(p + _up(p) * back):
+					cost += 0.8
+			if _wd(_snap(p + leap, -0.32)) > -0.25:
+				cost += 3.0
 			if cost < least:
 				least = cost
 				pl.rock = p
+	if pl.kind == "river" and least > 2.0:   # (a river bank does without one where it would be in the way)
+		pl.rock = Vector2.INF
+		return
 	pl.rock_into = -_up(pl.rock)
+	var left := Vector2(pl.rock_into.y, -pl.rock_into.x)
+	pl.round_ = 1.0 if (pl.at - pl.rock).dot(left) > 0.0 else -1.0
+	pl.top = -0.03 + AnimsWater.STAGE_TOP
+	for back: float in [0.0, 0.35, 0.7]:
+		var q := pl.rock - pl.rock_into * back
+		pl.top = maxf(pl.top, g.terrain.height(q.x, q.y) + (0.16 if back == 0.0 else 0.09))
 	var rock := MeshInstance3D.new()
-	rock.mesh = AnimsWater.thing("rock")
-	rock.position = Vector3(pl.rock.x, -0.03, pl.rock.y)
+	rock.mesh = AnimsWater.thing("stage")
+	rock.position = Vector3(pl.rock.x, pl.top - AnimsWater.STAGE_TOP, pl.rock.y)
 	rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Prefs.low else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	rock.rotation.y = atan2(pl.rock_into.x, pl.rock_into.y) + PI * 0.5
+	rock.rotation.y = atan2(pl.rock_into.x, pl.rock_into.y)
 	add_child(rock)
 	pl.things.append(rock)
+	if pl.kind != "pool":
+		return
 	# in the spray: the nearest place to the foot of the fall where a grown-up stands to the waist, on the side one comes from
 	var best := 9.0
 	for q in 80:
@@ -876,9 +911,9 @@ func _cast(gr: Group, parts: Array = []) -> void:
 				left.remove_at(0)
 			k += 1
 	else:
-		# the rock and the fall first: they are what a pool is for, and take up none of its bank
+		# the stage and the fall first: they are what a pool is for, and take up none of its bank
 		for m: Mem in left.duplicate():
-			if m.u.age == 0 and pl.rock != Vector2.INF and not _taken(gr, "jump") and rng.randf() < 0.7:
+			if m.u.age == 0 and pl.rock != Vector2.INF and _jumpers(pl) < JUMPERS and rng.randf() < 0.7:
 				_solo(gr, "jump", m)
 				left.erase(m)
 			elif m.u.age == 1 and pl.under != Vector2.INF and not brim(m.u) and not _taken(gr, "fall") and rng.randf() < 0.6:
@@ -910,7 +945,7 @@ func _cast(gr: Group, parts: Array = []) -> void:
 			var def: Dictionary = PARTS[r]
 			if not (def["at"] as String).contains(code) or not (def["who"] as String).contains(AGE[m.u.age]):
 				continue
-			if (r == "fall" and (pl.under == Vector2.INF or _taken(gr, r))) or (r == "jump" and pl.rock == Vector2.INF) or (r in BARE_HEAD and brim(m.u)):
+			if (r == "fall" and (pl.under == Vector2.INF or _taken(gr, r))) or (r == "jump" and (pl.rock == Vector2.INF or _jumpers(pl) >= JUMPERS)) or (r in BARE_HEAD and brim(m.u)):
 				continue
 			var s := float(seen.get(r, 0.0)) + rng.randf() * 6.0 + (30.0 if _taken(gr, r) and r != "wave" else 0.0)
 			if s < low:
@@ -941,6 +976,14 @@ func _taken(gr: Group, r: String) -> bool:
 				if m.role == r and not m.gone:
 					return true
 	return false
+
+func _jumpers(pl: Place) -> int:
+	var n := 0
+	for o: Group in groups:
+		if o.place == pl:
+			for m: Mem in o.mem:
+				n += int(m.role == "jump" and not m.gone and not m.away)
+	return n
 
 func _solo(gr: Group, r: String, m: Mem) -> void:
 	m.role = r
@@ -1019,7 +1062,7 @@ func _place_part(gr: Group, m: Mem) -> void:
 	var d := 0.0
 	match m.role:
 		"fall": m.goal = pl.under
-		"jump": m.goal = pl.rock - pl.rock_into * 0.45
+		"jump": m.goal = _waits(pl, pl.queue.size())
 		"float": d = -0.48
 		"hair": d = -0.33
 		"fill": d = -0.14
@@ -1080,7 +1123,7 @@ func _run(gr: Group, dt: float) -> void:
 				if gr.t < 0.0:
 					gr.t = 0.0
 					_heap(gr, m.dry)
-		elif gr.going and not m.away:
+		elif gr.going and not m.away and not _aloft(pl, m):
 			m.away = true
 			m.st = 0
 			m.t = 0.0
@@ -1107,7 +1150,7 @@ func _run(gr: Group, dt: float) -> void:
 		g.agents._animate(u, dt)
 	if gr.t >= 0.0:
 		gr.t += dt
-		if not gr.swapped and gr.t > gr.stay * 0.5 and not gr.going and not gr.hold:
+		if not gr.swapped and gr.t > gr.stay * 0.5 and not gr.going and not gr.hold and not gr.mem.any(func(m: Mem) -> bool: return _aloft(pl, m)):
 			gr.swapped = true
 			for m: Mem in gr.mem:
 				if not m.gone:
@@ -1399,58 +1442,170 @@ func _every(m: Mem, dt: float, every: float, at := 0.0) -> bool:
 func _at(m: Mem, dt: float, ln: float, at: float) -> bool:
 	return m.t >= at and floorf((m.t - at) / ln) != floorf((m.t - at - dt) / ln)
 
-## Off the rock: up onto it, a crouch, the leap with the knees up, under, and up again laughing; then round once more.
+## Where one waits behind the stage: the first at the foot of its steps, the others after them.
+func _waits(pl: Place, k: int) -> Vector2:
+	var side := Vector2(pl.rock_into.y, -pl.rock_into.x) * pl.round_
+	return pl.rock - pl.rock_into * (FOOT + 0.05 * mini(k, 1) + 0.2 * k) + side * 0.09 * k
+
+## On the stage or in the air: nobody is called home, or to something else, from there.
+func _aloft(pl: Place, m: Mem) -> bool:
+	return m.role == "jump" and m.here and (pl.turn == m or pl.duo == m) and m.st >= 1 and m.st <= 3
+
+func _jumping(m: Mem) -> bool:
+	return m != null and not m.gone and is_instance_valid(m.u) and is_instance_valid(m.u.node) and (m == _me or (m.role == "jump" and not m.away))
+
+## Whose turn it is. The next goes up when the one before has come up and is out of the way; every few leaps two go together.
+func _next_turn(pl: Place) -> void:
+	pl.queue = pl.queue.filter(func(m: Mem) -> bool: return _jumping(m) and m.st == 1)
+	if pl.duo != null and (not _jumping(pl.duo) or pl.duo.st > 3):
+		pl.duo = null
+	if pl.turn != null and _jumping(pl.turn) and (pl.turn.st < 4 or (pl.turn.st == 4 and pl.turn.t < 1.3)):
+		return
+	pl.turn = null
+	if pl.duo != null and pl.duo.st < 4:   # (the other of the two was called away: they finish alone)
+		pl.turn = pl.duo
+		pl.duo = null
+		return
+	if pl.queue.is_empty() or (pl.queue[0] as Mem).u.pos.distance_to(_waits(pl, 0)) > 0.12:
+		return
+	var m: Mem = pl.queue.pop_front()
+	pl.turn = m
+	m.leap = (m.n + m.u.serial) % 3
+	if m.n % 2 == 1 and not pl.queue.is_empty() and (pl.queue[0] as Mem).u.pos.distance_to(_waits(pl, 1)) < 0.2:
+		pl.duo = pl.queue.pop_front()
+		pl.duo.leap = 3
+		m.leap = 3
+		pl.duo.t = 0.0
+	m.t = 0.0
+
+## Off the stage: a wait behind it, cheering those before; up its steps, a look down, the run-up and the leap (LEAPS); under, up again
+## laughing and dripping; then out beside it and round once more.
 func _jump(pl: Place, m: Mem, dt: float) -> void:
 	var u := m.u
-	var top := maxf(g.terrain.height(pl.rock.x, pl.rock.y), 0.0) - 0.03 + AnimsWater.ROCK_TOP
-	var land := _snap(pl.rock + pl.rock_into * ROCK_OUT, -0.32)   # (in water to a child's waist)
+	var into := pl.rock_into
+	var side := Vector2(into.y, -into.x)
+	_next_turn(pl)
+	if pl.duo == m and pl.turn != null and pl.turn.st <= 3 and m.st <= 3:   # hand in hand: one step for both
+		m.st = pl.turn.st
+		m.t = pl.turn.t
+	var mine := pl.turn == m or pl.duo == m
+	var both := mine and pl.duo != null and m.leap == 3
+	if m.leap == 3 and mine and not both and m.st < 3:   # (left alone after all)
+		m.leap = 0
+	var off := side * ((0.095 if pl.turn == m else -0.095) if both else 0.0)
+	var land := _snap(pl.rock + into * ROCK_OUT + off, -0.32)   # (in water to a child's waist)
 	match m.st:
-		1:   # up onto the rock
-			var f := minf(m.t / 0.6, 1.0)
-			u.pos = (pl.rock - pl.rock_into * 0.45).lerp(pl.rock, f)
+		1:
+			if not mine:   # in the queue
+				if not pl.queue.has(m):
+					pl.queue.append(m)
+				var k := pl.queue.find(m)
+				if _move(m, _waits(pl, k), 0.5, dt):
+					_turn(u, into if pl.hail <= 0.0 else pl.hailed - u.pos, dt)
+					u.anim = ("cheer" if k % 2 == 0 else "clap") if pl.hail > 0.0 else ("idle" if k > 0 or fmod(m.t, 5.0) < 3.2 else "wave")
+				pl.hail = maxf(0.0, pl.hail - dt / maxf(1.0, pl.queue.size()))
+				_drip(m, dt, 0.0)
+				return
+			# up the steps
+			var f := minf(m.t / 0.75, 1.0)
+			var from := _waits(pl, 0) + off
+			u.pos = from.lerp(pl.rock - into * DECK_BACK + off, f)
 			u.anim = "walk"
 			u.vel = 0.6
-			_turn(u, pl.rock_into, dt)
-			_high(u, lerpf(g.agents.ground_y(u.pos), top, smoothstep(0.2, 0.9, f)))
+			_turn(u, into, dt)
+			_high(u, lerpf(g.agents.ground_y(from), pl.top, smoothstep(0.12, 0.8, f)))
+			_drip(m, dt, pl.top)
 			if f >= 1.0:
 				m.st = 2
 				m.t = 0.0
-		2:   # a look down, and the crouch
-			u.pos = pl.rock
-			_high(u, top)
-			_turn(u, pl.rock_into, dt)
-			u.anim = "wave" if m.t < 0.9 else "tuck_jump"
-			Chars.set_cue(u.node, Vector3(0.1 * smoothstep(0.9, 1.3, m.t), 0, 0))
-			if m.t > 1.35:
+		2:   # a look down, the run-up, or a crouch at the edge
+			var look: float = LOOK[m.leap]
+			var run: float = RUN_UP[m.leap]
+			var back := pl.rock - into * DECK_BACK + off
+			var edge := pl.rock - into * 0.04 + off
+			_turn(u, into, dt)
+			u.vel = 0.0
+			if run <= 0.0:   # walks to the end, and stands
+				var f := clampf((m.t - 0.1) / 0.55, 0.0, 1.0)
+				u.pos = back.lerp(edge, f)
+				u.anim = "walk" if f < 1.0 else LEAPS[m.leap]
+				u.vel = 0.7 if f < 1.0 else 0.0
+				Chars.set_cue(u.node, Vector3(0.1 * smoothstep(0.7, look, m.t), 0, 0))
+			elif m.t < look:
+				u.pos = back
+				u.anim = "wave" if m.leap != 0 or m.n % 2 == 0 else "cheer"
+			else:
+				u.pos = back.lerp(edge, minf((m.t - look) / run, 1.0))
+				u.anim = "run"
+				u.vel = DECK_BACK / run
+				if _at(m, dt, 60.0, look + 0.05):
+					_sound("children_laugh", u.pos, 0.5)
+			_high(u, pl.top)
+			if m.t >= look + run:
 				m.st = 3
 				m.t = 0.0
-				_sound("children_laugh", u.pos, 0.5)
+				m.hit = false
 		3:   # in the air
-			var f := minf(m.t / 0.72, 1.0)
-			u.pos = pl.rock.lerp(land, f)
-			u.anim = "tuck_jump"
-			Chars.set_cue(u.node, Vector3(0.1 + 0.9 * f, 0, 0))
-			_high(u, lerpf(top, Terrain.WATER_Y - 0.15, f * f) + 0.24 * sin(f * PI))
+			var f := minf(m.t / AIR, 1.0)
+			u.pos = (pl.rock - into * 0.04 + off).lerp(land, f)
+			u.anim = LEAPS[m.leap]
+			Chars.set_cue(u.node, Vector3(0.1 + 0.9 * f, (1.0 if off.dot(side) < 0.0 else -1.0) if both else 0.0, 0))
+			var y := lerpf(pl.top, Terrain.WATER_Y - 0.15, f * f) + 0.25 * sin(f * PI)
+			_high(u, y)
+			if not m.hit and f > 0.5 and y + (0.09 if m.leap == 0 else 0.03) * u.node.scale.y <= Terrain.WATER_Y:   # the feet, or what is lowest, touch the water
+				_plunge(pl, m, into)
 			if f >= 1.0:
+				if not m.hit:
+					_plunge(pl, m, into)
 				m.st = 4
 				m.t = 0.0
 				m.n += 1
-				ring(u.pos, 1.5, true)
-				ring(u.pos, 1.0, false, 0.0, 0.25)
-				_sound("splash_leap", u.pos, 0.6)   # off the rock and in: the splash of a leap
 		4:   # under for a moment, and up
 			u.anim = "come_up"
+			Chars.set_cue(u.node, Vector3.ZERO)
 			_turn(u, CAM, dt)
 			_high(u, lerpf(Terrain.WATER_Y - 0.15, _foot_y(m), smoothstep(0.0, 0.4, m.t)))
-			if _every(m, dt, 0.5):
+			if _at(m, dt, 60.0, 0.2):   # the head breaks through, and the water runs off
+				ring(u.pos, 0.9, true)
+				m.soaked = 7.0
+				_run_off(u, Terrain.WATER_Y)
+			if _at(m, dt, 60.0, 0.95):
+				_run_off(u, Terrain.WATER_Y)
+			if _every(m, dt, 0.6, 0.4):
 				ring(u.pos, 0.8)
-			if m.t > 2.6:
+			if m.t > (2.3 if m.leap != 3 or off.dot(side) >= 0.0 else 2.7):
 				m.st = 5
 				m.t = 0.0
-		5:   # out, and round to the rock again
-			if _move(m, pl.rock - pl.rock_into * 0.45, 0.55, dt) or m.t > 9.0:
-				m.st = 1
-				m.t = 0.0
+				var way := side * pl.round_ * 0.42
+				if m != _me:
+					m.trail = PackedVector2Array([pl.rock + into * 0.28 + way, pl.rock - into * 0.35 + way, pl.rock - into * 0.95 + way])
+		5:   # out, and behind the others again
+			m.st = 1
+			m.t = 0.0
+
+## They are in: the water goes up and away before them, as high as they are heavy, and those who wait cheer.
+func _plunge(pl: Place, m: Mem, into: Vector2) -> void:
+	m.hit = true
+	rings += 1
+	Splash.of(g).leap(m.u.pos, into * 0.8, float(WIDE[m.leap]) * (1.0 if m.u.age == 0 else 1.7), DEEP[m.leap])
+	_sound("splash_leap", m.u.pos, 0.6)   # the splash of a leap
+	pl.hail = 1.6
+	pl.hailed = m.u.pos
+
+func _run_off(u: Agents.Unit, floor_y: float) -> void:
+	var at := u.node.position + Vector3(0, 0.58 * u.node.scale.y, 0)
+	Splash.of(g).run_off(at, maxf(at.y - floor_y, 0.05), 1.0 if u.age == 0 else 1.4)
+
+## Still dripping, and their feet leave wet marks on the planks.
+func _drip(m: Mem, dt: float, planks: float) -> void:
+	if m.soaked <= 0.0:
+		return
+	var was := m.soaked
+	m.soaked -= dt
+	if floorf(was / 2.2) != floorf(m.soaked / 2.2):
+		_run_off(m.u, maxf(planks, g.terrain.height(m.u.pos.x, m.u.pos.y)))
+	if planks > 0.0 and floorf(was / 0.22) != floorf(m.soaked / 0.22):
+		footprint(m.u.pos, m.u.node.rotation.y, int(was / 0.22), planks)
 
 ## A few strokes along the shore and back, in water a grown-up can stand in; then a breather.
 func _swim(pl: Place, m: Mem, dt: float) -> void:
@@ -1697,123 +1852,39 @@ func _sound(n: String, p: Vector2, gain: float) -> void:
 
 # ---------- the water answers ----------
 
-## A ripple on the water at p (and a crown of drops with `crown`), `up` above the water, after `wait` seconds.
-func ring(p: Vector2, size := 1.0, crown := false, up := 0.0, wait := 0.0) -> void:
+## A ripple on the water at p, or with `crown` a handful thrown up there; `up` above the water it bursts on somebody; after `wait` seconds.
+func ring(p: Vector2, size := 1.0, crown := false, up := 0.0, wait := 0.0, way := Vector2.ZERO) -> void:
 	rings += 1
-	if Agents.HEADLESS or _fx.size() >= (12 if Prefs.low else 36):
-		return
 	if _wd(p) > 0.05 and up <= 0.0:
 		return
-	for kind: int in ([0, 1] if crown else [0]):
-		if kind == 0 and up > 0.0:
-			continue
-		var n: GeometryInstance3D
-		if kind == 0:
-			n = MeshInstance3D.new()
-			(n as MeshInstance3D).mesh = AnimsWater.thing("ring")
-		else:
-			n = _drops()
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.position = Vector3(p.x, Terrain.WATER_Y + 0.012 + up, p.y)
-		n.visible = false
-		add_child(n)
-		_fx.append([n, -wait, 1.25 if kind == 0 else CROWN, kind, size])
-
-func _drops() -> MultiMeshInstance3D:
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = MultiMesh.new()
-	n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	n.multimesh.mesh = AnimsWater.thing("drop")
-	n.multimesh.instance_count = 14 if Prefs.low else DROPS
-	n.multimesh.custom_aabb = AABB(Vector3(-1, -0.2, -1), Vector3(2, 1.4, 2))
-	return n
+	if up > 0.0:
+		if crown:
+			Splash.of(g).hit(Vector3(p.x, Terrain.WATER_Y + up, p.y), way, size * 0.6, wait)
+	elif crown:
+		Splash.of(g).hand(p, way, size * 0.55, wait)
+	else:
+		Splash.of(g).ripple(p, size * 0.6, wait)
 
 ## A double handful of water thrown at somebody (null: straight ahead): from the hands in a widening arc to their chest.
 func jet(from: Agents.Unit, at: Agents.Unit) -> void:
 	rings += 1
-	if Agents.HEADLESS or _fx.size() >= (12 if Prefs.low else 36):
-		return
 	var a := from.node.position + Vector3(0, 0.36 * from.node.scale.y, 0)
 	var fwd := _fwd(from)
 	a += Vector3(fwd.x, 0, fwd.y) * 0.16
-	var b := at.node.position + Vector3(0, 0.3 * at.node.scale.y, 0) if at != null else a + Vector3(fwd.x * 0.5, -0.2, fwd.y * 0.5)
-	var n := _drops()
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.position = a
-	n.visible = false
-	add_child(n)
-	_fx.append([n, 0.0, JET, 3, 1.0, b - a])
+	Splash.of(g).throw(a, at.node.position + Vector3(0, 0.3 * at.node.scale.y, 0) if at != null else a + Vector3(fwd.x * 0.5, -0.2, fwd.y * 0.5))
 
 ## A wet footprint on the sand, drying away.
-func footprint(p: Vector2, yaw: float, k: int) -> void:
+func footprint(p: Vector2, yaw: float, k: int, planks := 0.0) -> void:
 	if Agents.HEADLESS or Prefs.low or _fx.size() >= 60:
 		return
 	var n := MeshInstance3D.new()
 	n.mesh = AnimsWater.thing("print")
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var side := Vector2(cos(yaw), -sin(yaw)) * (0.03 if k % 2 == 0 else -0.03)
-	n.position = Vector3(p.x + side.x, maxf(g.terrain.height(p.x, p.y), Terrain.WATER_Y) + 0.006, p.y + side.y)
+	n.position = Vector3(p.x + side.x, maxf(maxf(g.terrain.height(p.x, p.y), Terrain.WATER_Y), planks) + 0.006, p.y + side.y)
 	n.rotation.y = yaw
 	add_child(n)
-	_fx.append([n, 0.0, 7.0, 2, 1.0])
-
-const DROPS := 48              # in one splash (14 with Saver)
-static var _luck := PackedFloat32Array()   # four numbers for each drop, always the same: no dice of the game
-
-static func _lot(i: int, k: int) -> float:
-	if _luck.is_empty():
-		var r := RandomNumberGenerator.new()
-		r.seed = 7
-		for q in DROPS * 4:
-			_luck.append(r.randf())
-	return _luck[i * 4 + k]
-
-const JET := 0.55              # seconds a thrown handful is in the air
-const CROWN := 0.75            # seconds the drops of a splash are in the air
-const FALLS := 5.2             # how fast they come down again
-
-## The drops of a splash, `t` seconds after it: each flies its own arc, up and outwards, and is gone where it meets the water.
-func _crown(mm: MultiMesh, t: float, size: float) -> void:
-	var k := sqrt(size)
-	var buf := PackedFloat32Array()
-	buf.resize(mm.instance_count * 12)
-	for i in mm.instance_count:
-		var h1 := _lot(i, 0)
-		var h2 := _lot(i, 1)
-		var a := TAU * _lot(i, 2)
-		var out := (0.035 + (0.12 + 0.5 * h1) * t) * k
-		var y := (0.8 + 1.15 * h2) * k * t - 0.5 * FALLS * t * t
-		var d := (0.026 + 0.032 * _lot(i, 3) * _lot(i, 3)) * (1.0 - 0.45 * t / CROWN)
-		if y < -0.01:
-			d = 0.0
-		buf[i * 12] = d
-		buf[i * 12 + 3] = cos(a) * out
-		buf[i * 12 + 5] = d
-		buf[i * 12 + 7] = maxf(y, 0.0)
-		buf[i * 12 + 10] = d
-		buf[i * 12 + 11] = sin(a) * out
-	mm.buffer = buf
-
-## The drops of a thrown handful, `t` seconds after it left the hands, on their way along `way`: close together at first,
-## spread wide and strung out by the time they arrive.
-func _shower(mm: MultiMesh, t: float, way: Vector3) -> void:
-	var side := Vector3(-way.z, 0, way.x).normalized()
-	var buf := PackedFloat32Array()
-	buf.resize(mm.instance_count * 12)
-	for i in mm.instance_count:
-		var h1 := _lot(i, 0)
-		var f := (t - 0.14 * h1) / (0.3 + 0.1 * _lot(i, 1))
-		var d := 0.024 + 0.036 * _lot(i, 2) * _lot(i, 2)
-		if f < 0.0 or f > 1.15:
-			d = 0.0
-		var p := way * f + side * ((_lot(i, 3) - 0.5) * (0.07 + 0.36 * f)) + Vector3.UP * (0.55 * f * (1.0 - f) + (_lot(i, 2) - 0.5) * (0.05 + 0.24 * f))
-		buf[i * 12] = d
-		buf[i * 12 + 3] = p.x
-		buf[i * 12 + 5] = d
-		buf[i * 12 + 7] = p.y
-		buf[i * 12 + 10] = d
-		buf[i * 12 + 11] = p.z
-	mm.buffer = buf
+	_fx.append([n, 0.0, 7.0])
 
 func _fx_tick(dt: float) -> void:
 	for q in range(_fx.size() - 1, -1, -1):
@@ -1828,22 +1899,14 @@ func _fx_tick(dt: float) -> void:
 			continue
 		if w < 0.0:
 			continue
-		n.visible = true
-		var size: float = e[4]
-		match int(e[3]):
-			0:
-				var r := (0.6 + 3.2 * w) * size
-				n.scale = Vector3(r, maxf(0.05, 1.0 - w * w), r)
-				n.material_override = AnimsWater.clear_mat(AnimsWater.RING[mini(int(w * 4.0), 3)])
-			1:
-				_crown((n as MultiMeshInstance3D).multimesh, float(e[1]), size)
-			3:
-				_shower((n as MultiMeshInstance3D).multimesh, float(e[1]), e[5])
-			_:
-				var s := 1.0 - smoothstep(0.35, 1.0, w)
-				n.scale = Vector3(s, 1.0, s)
+		var s := 1.0 - smoothstep(0.35, 1.0, w)
+		n.scale = Vector3(s, 1.0, s)
 
 # ---------- the walker's own ----------
+
+## Beside the stage, or behind it where one waits.
+func _by_stage(pl: Place, p: Vector2, more: float) -> bool:
+	return pl.rock != Vector2.INF and (p.distance_to(pl.rock) < 0.7 + more or p.distance_to(pl.rock - pl.rock_into * 0.75) < 0.62 + more)
 
 ## "water" where the player's villager stands at a play place by day, in fair weather; "" anywhere else.
 func offer(w) -> String:
@@ -1861,17 +1924,17 @@ func offer(w) -> String:
 		_survey_t = 15.0
 		survey()
 	for pl: Place in places:
-		if along_of(pl, u.pos) != INF or (pl.rock != Vector2.INF and u.pos.distance_to(pl.rock) < 1.0):
+		if along_of(pl, u.pos) != INF or _by_stage(pl, u.pos, 0.3):
 			_off = "water"
 	return _off
 
-## The walker goes in: a leap off the rock where it is at hand, running from the wave on a beach, a splash anywhere.
+## The walker goes in: a leap off the stage where it is at hand, running from the wave on a beach, a splash anywhere.
 func begin(w) -> void:
 	var u = w.who
 	if u == null or offer(w) == "":
 		return
 	for pl: Place in places:
-		if along_of(pl, u.pos) != INF or (pl.rock != Vector2.INF and u.pos.distance_to(pl.rock) < 1.0):
+		if along_of(pl, u.pos) != INF or _by_stage(pl, u.pos, 0.3):
 			_me_place = pl
 	var pl := _me_place
 	_me = Mem.new()
@@ -1883,11 +1946,11 @@ func begin(w) -> void:
 	_me.a = along_of(pl, u.pos, 9.0)
 	_me_from = u.pos
 	_me_what = "splash"
-	if pl.kind == "pool" and pl.rock != Vector2.INF and u.pos.distance_to(pl.rock) < 0.7 and u.age < 2:
+	if _by_stage(pl, u.pos, 0.0) and u.age < 2:
 		_me_what = "jump"
 	elif pl.kind == "beach" and u.age == 0:
 		_me_what = "wave"
-	_me.goal = _snap(u.pos, -0.32 if u.age == 0 else -0.46) if _me_what == "splash" else pl.rock - pl.rock_into * 0.45
+	_me.goal = _snap(u.pos, -0.32 if u.age == 0 else -0.46) if _me_what == "splash" else _waits(pl, pl.queue.size())
 	_me.st = 0
 	w.act = "water"
 	w.act_t = 0.0
@@ -1904,8 +1967,8 @@ func let_go(_w) -> bool:
 	if _wd(_me.u.pos) > 0.1 and absf(_me.u.lift) < 0.01:
 		_me_end()
 		return true
-	if _me_what == "jump" and _me.st >= 1 and _me.st <= 3:
-		return false   # (in the air)
+	if _me_what == "jump" and _me.st >= 1 and _me.st <= 3 and (_me_place.turn == _me or _me_place.duo == _me):
+		return false   # (on the stage, or in the air)
 	_me.st = 9
 	return false
 
