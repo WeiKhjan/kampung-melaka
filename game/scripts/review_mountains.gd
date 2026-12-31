@@ -75,7 +75,7 @@ static func check(m: Node) -> void:
 	if not Gorge.on:
 		print("MOUNTAINS %d wrong" % _bad)
 		return
-	var part: String = m.arg("part")   # (--part=land|shut|plots|cross|home|older: that one alone, to look into it)
+	var part: String = m.arg("part")   # (--part=land|shut|plots|cross|day|home|older: that one alone, to look into it)
 	if part in ["", "land"]:
 		_land()
 	if part in ["", "shut"]:
@@ -315,6 +315,7 @@ static func _day(m: Node) -> void:
 	var g: Game = m.game
 	var a := g.agents
 	var air := {}
+	var was := {}
 	var over := {}
 	var t0: float = a.clock
 	Engine.time_scale = ReviewMoving.PACE
@@ -329,7 +330,11 @@ static func _day(m: Node) -> void:
 				if Gorge.deck_at(u.pos.x, u.pos.y, 0.1) != null:
 					over[u] = true
 				elif Gorge.drop(u.pos.x, u.pos.y) > 0.3 and u.lift == 0.0:
+					if not air.has(u):
+						print("        in the air: a %s (%s) at %s, on the way %s from %s" % [u.role, u.state, u.pos, u.path.slice(maxi(u.pi - 1, 0), u.pi + 3), was.get(u, "?")])
 					air[u] = true
+				if not air.has(u):
+					was[u] = [u.pos, u.state, u.pi, u.path]
 	Engine.time_scale = 1.0
 	g.sky.speed = 0.0
 	_ok(air.is_empty() and over.size() >= 5, "in %.0f s of the town's own life %d of its %d people went over a bridge, and %d walked where no bridge is" % [a.clock - t0, over.size(), a.folk.size() + a.kin.size(), air.size()])
@@ -339,6 +344,7 @@ const DAY_LOOK := 240.0
 static func _home(m: Node) -> void:
 	print("MOUNTAINS 6. goods from the farthest mountain")
 	var g: Game = m.game
+	g.sky.t = 0.3
 	g.recompute()
 	var id := "kebun"
 	var best := Vector2i(-1, -1)

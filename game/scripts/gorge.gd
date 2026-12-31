@@ -15,7 +15,7 @@ static var on := false
 static var slab := Terrain.SLAB_Y
 
 const CELL := 4          # tiles: the pieces of the valleys are sorted by where they lie
-const LIP := 0.42        # tiles inside the edge before the ground falls away: the tile beside a gorge is level to its rim
+const LIP := 0.76        # tiles inside the edge before the ground falls away: the tile beside a gorge is level to its rim
 
 static var _a := PackedVector2Array()
 static var _b := PackedVector2Array()
@@ -151,6 +151,18 @@ static func beside(grid: AStarGrid2D, a: Vector2i, b: Vector2i) -> PackedVector2
 			pts.append(Vector2(b) + Vector2(0.5, 0.5))
 			return pts
 	return PackedVector2Array()
+
+## The way from one tile to another by the bridges, whatever stands in it: right up to it, or to the ground beside it, or
+## through the yards. Nobody goes straight on through the air because a tile is taken.
+static func way(t: Terrain, grid: AStarGrid2D, a: Vector2i, b: Vector2i) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var from := open_by(grid, a, b)
+	if not grid.is_point_solid(from):
+		if not grid.is_point_solid(b):
+			pts = grid.get_point_path(from, b)
+		if pts.is_empty():
+			pts = beside(grid, from, b)
+	return pts if not pts.is_empty() else over_land(t, a, b)
 
 ## The way over the land as it was before anything was built on it, for whoever is shut in or out by the houses: through
 ## a yard rather than through the air.

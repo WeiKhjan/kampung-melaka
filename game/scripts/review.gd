@@ -9070,7 +9070,7 @@ static func check_waves(m: Node) -> void:
 	var was := Terrain.site_id
 	var wild := Terrain.wild_on
 	# as the land was before the waves came, place by place (land_sig of main at 25f4f69)
-	const SIG := [825201038, 3291241544, 573568484, 2209094685, 3806476231, 1058745832, 3986648742, 1147401030, 453672110, 2185535389, 292153122]
+	const SIG := [825201038, 3291241544, 573568484, 2209094685, 3806476231, 1058745832, 3986648742, 1147401030, 453672110, 2185535389, 292153122, 3640675283]
 	const WANT := {"melaka": [0.3, 0.6], "kinabalu": [0.4, 0.8], "langkawi": [0.9, 1.0], "negara": [0.0, 0.0], "rajang": [0.0, 0.0], "niah": [0.8, 1.0],
 		"kinabatangan": [0.0, 0.3], "cameron": [0.0, 0.0], "redang": [0.9, 1.0], "chini": [0.0, 0.0], "bujang": [0.2, 0.5], "bengoh": [0.0, 0.0]}
 	# the shaders: all three know the waves, and this place's water and sand were given the same amount

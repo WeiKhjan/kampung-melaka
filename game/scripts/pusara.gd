@@ -589,6 +589,10 @@ static func send(f: Festival, p: Festival.Part, v: Festival.Venue, from: Vector2
 			var pts := g.grid.get_point_path(a, b)
 			for k in range(1, pts.size() - 1):
 				u.path.append(pts[k] + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)))
+			if Gorge.on and pts.is_empty() and Gorge.between(from, gate):   # (over the bridges all the same)
+				pts = Gorge.way(g.terrain, g.grid, a, b)
+				for k in range(1, pts.size() - 1):
+					u.path.append(pts[k])
 		var jx := randf_range(-0.15, 0.15)
 		u.path.append(v.at(1.5 + jx, 3.4))
 		here = Vector2(1.5 + jx, 2.7)
