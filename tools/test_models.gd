@@ -16,10 +16,17 @@ func _initialize() -> void:
 	for id: String in D.B:
 		if D.is_decor(id):
 			var info: Dictionary = ModelsDecor.CATALOGUE[id]
+			var heaviest := 0
 			for variant in int(info.variants):
 				for mask in (16 if D.joins(id) else 1):
 					var v := ModelsDecor.pack(variant, mask)
-					_check("decor", "%s/%d" % [id, v], Models.mesh(id, 1, v))
+					var piece := Models.mesh(id, 1, v)
+					_check("decor", "%s/%d" % [id, v], piece)
+					if mask == 0 and piece != null:
+						heaviest = maxi(heaviest, Sheet.tris(piece))
+			if heaviest != int(info.tris):
+				push_error("%s has up to %d triangles standing alone, the catalogue says %d" % [id, heaviest, info.tris])
+				failures += 1
 			continue
 		for level in range(1, D.max_lvl(id) + 1):
 			var base := Models.mesh(id, level)
