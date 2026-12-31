@@ -206,6 +206,10 @@ static func pictures(m: Node, list: String) -> void:
 					await _pic(m, "woods_%.0f" % z)
 			"edge":
 				var n := float(Terrain.N)
+				var t0 := Time.get_ticks_msec()
+				if g.terrain.get("outland") != null:
+					g.terrain.outland.finish()
+					print("SIGHT the land beyond: %d trees, made in %d ms" % [g.terrain.outland.made, Time.get_ticks_msec() - t0])
 				_look(m, Vector3(n * 0.5, 0, n * 0.5), 999.0)
 				m.rig._zoom_by(1.0)
 				await _pic(m, "edge_all")

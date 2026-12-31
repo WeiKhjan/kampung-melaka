@@ -974,6 +974,8 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 	return Vector2(t.x + 0.5, t.y + 0.5)
 
 var turf          # the short grass of the lawns, seen from close by
+var outland: Outland  # and what lies beyond the edge of the land
+var _stand: MeshInstance3D   # the cut sides' stones and roots, and the wooden stand, until the land beyond is there
 signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
 var whole := false
 
@@ -1020,6 +1022,8 @@ func _ready() -> void:
 		11: Bengoh.build(self)
 	_build_slab_dressing()
 	_build_clearings()
+	outland = Outland.new(self)
+	add_child(outland)
 	whole = true
 	built.emit()
 
@@ -3093,7 +3097,8 @@ func _build_slab_dressing() -> void:
 	for k in 4:
 		b.cyl(0.045, 0.045, 0.014, N + 0.012, -1.62 - 0.03 * (k % 2), N * 0.46 + 0.35 + k * 0.1, Props._g("e0b040"), MB.GOLD, 7, Vector3(0.3, 0, -1.3))
 	if Gorge.on:   # these mountains stand in cloud, not on a table
-		add_child(b.instance())
+		_stand = b.instance()
+		add_child(_stand)
 		return
 	# stand
 	var rose := Props._g("4a3024")
@@ -3102,7 +3107,14 @@ func _build_slab_dressing() -> void:
 	b.box(N + 1.0, 0.2, N + 1.0, c, foot - 0.2, c, rose.lightened(0.06), MB.COL)
 	b.box(N + 0.9, 0.08, N + 0.9, c, foot - 0.28, c, Props._g("e0ac48"), MB.GOLD)
 	b.box(N + 1.3, 0.32, N + 1.3, c, foot - 0.6, c, rose, MB.COL)
-	add_child(b.instance())
+	_stand = b.instance()
+	add_child(_stand)
+
+## The land goes on beyond its edge (Outland): there is no cut side to be seen any more.
+func take_stand_away() -> void:
+	if _stand != null:
+		_stand.queue_free()
+		_stand = null
 
 ## Hide or restore the grass tufts on a tile (used when something is built or removed there).
 func set_tufts(i: int, j: int, on: bool) -> void:

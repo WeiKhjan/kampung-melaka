@@ -30,6 +30,7 @@ global uniform vec4 see_at;    // xyz: the chest of whoever is watched, w: how w
 global uniform vec3 see_dir;   // from them towards the camera
 uniform float see_fade[64];    // a building: how far each of its parts has gone (their numbers are in CUSTOM0: SeeParts)
 uniform vec4 see_crown = vec4(0.0);   // a wild plant: how wide its crown is, how high it begins, how high it ends; w: 1
+                                       // a tree beyond the edge of the land (Outland): from where to where it is lost in the haze; w: 2
 varying flat float v_gone;
 #endif
 
@@ -109,11 +110,15 @@ void vertex() {
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef SEE_HOLE
 	v_gone = 0.0;
+	if (see_crown.w > 1.5) {
+		vec2 beyond = max(max(-MODEL_MATRIX[3].xz, MODEL_MATRIX[3].xz - map_size), vec2(0.0));
+		v_gone = smoothstep(see_crown.x, see_crown.y, length(beyond));
+	}
 	// (only in the player's own flat view: its shadow stays, and it stands in the photographs of the album, taken from elsewhere)
 	if (PROJECTION_MATRIX[3][3] > 0.5 && dot(INV_VIEW_MATRIX[2].xyz, see_dir) > 0.9995) {
 		if (see_crown.w < 0.5) {
 			v_gone = see_fade[int(CUSTOM0.r * 255.0 + 0.5)];
-		} else if (see_at.w > 0.02) {
+		} else if (see_crown.w < 1.5 && see_at.w > 0.02) {
 			// the whole plant is judged by where it stands: does its crown reach into the way from there to the eye?
 			float size = length(MODEL_MATRIX[1].xyz);
 			float wide = see_crown.x * size, low = see_crown.y * size, top = see_crown.z * size;
@@ -124,7 +129,8 @@ void vertex() {
 			float clear = see_at.w * mix(0.25, 0.8, smoothstep(0.5, 1.2, top));   // (a bush only right before them)
 			float high = 0.35 + 0.35 * clear;
 			float in_way = min(min(clear + wide - side, s + wide - 0.25), min(to.y + top + high - max(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low));
-			v_gone = smoothstep(0.0, 0.3, in_way) * smoothstep(0.02, 0.5, see_at.w);
+			float trunk = min(min(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise);   // its trunk right before them
+			v_gone = smoothstep(0.0, 0.3, max(in_way, trunk)) * smoothstep(0.02, 0.5, see_at.w);
 		}
 	}
 #endif
