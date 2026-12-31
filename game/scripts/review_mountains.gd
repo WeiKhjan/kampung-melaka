@@ -315,16 +315,25 @@ static func _day(m: Node) -> void:
 	var g: Game = m.game
 	var a := g.agents
 	var air := {}
+	var came := false
+	var strange := {}
 	var was := {}
 	var over := {}
 	var t0: float = a.clock
 	Engine.time_scale = ReviewMoving.PACE
 	g.sky.speed = 1.0
-	while a.clock - t0 < DAY_LOOK:
+	var look := float(m.arg("daylong", str(DAY_LOOK)))   # (--daylong=<seconds>: longer, to search)
+	while a.clock - t0 < look:
 		ReviewBoat._quiet(g)
 		await m.get_tree().process_frame
-		for l: Array in [a.folk, a.kin]:
+		if a.clock - t0 > look * 0.6 and not came:   # (the pirates and a tiger find their way too, and the warriors to them)
+			came = true
+			a.spawn_raid(6)
+			a.spawn_tiger()
+		for l: Array in [a.folk, a.kin, a.guards, a.clergy, a.heroes, a.beasts, a.foes]:
 			for u: Agents.Unit in l:
+				if l == a.foes:
+					strange[u] = u.kind
 				if g.terrain.tile(floori(u.pos.x), floori(u.pos.y)) != Terrain.GORGE:
 					continue
 				if Gorge.deck_at(u.pos.x, u.pos.y, 0.1) != null:
@@ -337,6 +346,7 @@ static func _day(m: Node) -> void:
 					was[u] = [u.pos, u.state, u.pi, u.path]
 	Engine.time_scale = 1.0
 	g.sky.speed = 0.0
+	_ok(strange.size() >= 5, "%d pirates and tigers came up the mountains" % strange.size())
 	_ok(air.is_empty() and over.size() >= 5, "in %.0f s of the town's own life %d of its %d people went over a bridge, and %d walked where no bridge is" % [a.clock - t0, over.size(), a.folk.size() + a.kin.size(), air.size()])
 
 const DAY_LOOK := 240.0
