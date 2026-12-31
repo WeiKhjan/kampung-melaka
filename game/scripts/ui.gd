@@ -1209,7 +1209,9 @@ func _clear_edge() -> void:
 	var at := sheet.get_global_rect() if sheet.visible else Rect2()
 	for c: Control in [quest_box, order_box, me_box, kui.chip, fui.box if fui != null else null]:
 		if c != null:
-			c.modulate.a = 0.0 if at.has_area() and c.visible and at.intersects(c.get_global_rect()) else 1.0
+			var off := at.has_area() and c.visible and at.intersects(c.get_global_rect())
+			c.modulate.a = 0.0 if off else 1.0
+			c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if off else Control.MOUSE_BEHAVIOR_INHERITED   # (what is not seen is not pressed)
 
 ## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
 ## heads keeps out from under them.)

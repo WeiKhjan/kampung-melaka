@@ -160,6 +160,25 @@ const GOOD := {
 	"incense": ["几粒放在炭火上，满屋子都是香气。", "A few grains on hot coals fill a whole house with scent.", "Beberapa butir di atas bara mengharumkan seisi rumah."],
 }
 
+# the days that have a page of their own and no card (FestCard.ABOUT)
+const FEAST := {
+	"haji": ["早上一起祈祷，再把肉分给家人、邻居和穷人。", "Prayers together, then meat shared with family, neighbours and the poor.", "Solat bersama, lalu daging korban dikongsi dengan keluarga, jiran dan orang miskin."],
+	"maulid": ["大家诵念赞词，讲述先知的生平。", "People recite the Prophet's praises and tell the story of his life.", "Orang berselawat dan mendengar kisah hidup Nabi Muhammad SAW."],
+	"chapgoh": ["新年第一个月圆之夜，人们点起花灯。", "Lanterns are lit under the first full moon of the year.", "Tanglung dinyalakan di bawah bulan purnama yang pertama."],
+	"duanwu": ["人们赛龙舟、吃粽子，记念诗人屈原。", "Dragon boats race, and rice dumplings are eaten, for the poet Qu Yuan.", "Perahu naga berlumba dan kuih chang dimakan, mengenang penyair Qu Yuan."],
+	"ghost": ["戏也演给先人看，最前面的座位特地空着。", "Shows are played for the departed too, with the front seats left empty.", "Ada persembahan untuk roh juga, dan tempat duduk paling depan dibiarkan kosong."],
+	"autumn": ["一家人赏月、点灯笼，吃圆圆的月饼。", "The family looks at the moon, lights lanterns and eats round mooncakes.", "Sekeluarga memandang bulan, memasang tanglung dan makan kuih bulan."],
+	"solstice": ["一家人搓汤圆，再一起吃，就是团圆。", "The family rolls little balls of rice dough and eats them together.", "Sekeluarga menggentel tangyuan, lalu memakannya bersama."],
+	"ponggal": ["新米和牛奶煮到溢出来，大家就欢呼。", "When the pot of new rice and milk boils over, everyone cheers.", "Apabila periuk beras baharu dan susu melimpah, semua bersorak."],
+	"fair": ["稻谷进了仓，全村一起歇半天。", "The rice is in, and everybody rests for half a day together.", "Padi sudah masuk ke jelapang, dan semua berehat setengah hari bersama."],
+	"sultan": ["百姓向苏丹祝寿，黄伞是君王的标志。", "The people wish their sultan well; a yellow parasol is a ruler's sign.", "Rakyat mendoakan sultan; payung kuning tanda kebesaran raja."],
+	"sukan": ["三支队伍，每一队都有各个族群的人。", "Three teams, and every team has people of every community.", "Tiga pasukan, dan setiap pasukan dianggotai semua kaum."],
+	"founding": ["甘榜的生日，不属于哪一族，是大家的。", "Our kampung's birthday belongs to no one community but to all.", "Hari jadi kampung kita milik semua, bukan milik satu kaum."],
+}
+
+static func feast(id: String, lang: int, whole: String) -> String:
+	return str(FEAST[id][clampi(lang, 0, 2)]) if FEAST.has(id) else first(whole)
+
 static func of(id: String, lang: int) -> String:
 	var l: Array = LINE.get(id, [])
 	return str(l[clampi(lang, 0, 2)]) if not l.is_empty() else first(Cards.body(id, lang))

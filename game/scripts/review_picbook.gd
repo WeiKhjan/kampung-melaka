@@ -56,7 +56,8 @@ static func _some(g: Game) -> void:
 static func _words() -> void:
 	var wrong := PackedStringArray()
 	var longest := [0, 0, 0]
-	for l: Array in [[Cards.CARDS.keys(), CardLines.of, Cards.body], [Story.GOODS.keys(), CardLines.good, func(id: String, n: int) -> String: return Story.GOODS[id]["body"][n]]]:
+	for l: Array in [[CardLines.FEAST.keys(), func(id: String, n: int) -> String: return CardLines.FEAST[id][n], func(id: String, n: int) -> String: return FestCard.ABOUT[id][n]],
+			[Cards.CARDS.keys(), CardLines.of, Cards.body], [Story.GOODS.keys(), CardLines.good, func(id: String, n: int) -> String: return Story.GOODS[id]["body"][n]]]:
 		for id: String in l[0]:
 			for lang in 3:
 				var s: String = (l[1] as Callable).call(id, lang)
@@ -66,7 +67,7 @@ static func _words() -> void:
 					wrong.append("%s in %s: %d “%s”" % [id, L.NAMES[lang], n, s])
 				if str((l[2] as Callable).call(id, lang)).length() <= s.length():
 					wrong.append("%s in %s: the whole text is no longer than its sentence" % [id, L.NAMES[lang]])
-	_ok(wrong.is_empty(), "%d cards and %d treasures have a short sentence in three languages (longest %d signs, %d and %d words) %s" % [Cards.CARDS.size(), Story.GOODS.size(), longest[0], longest[1], longest[2], wrong])
+	_ok(wrong.is_empty(), "%d cards, %d treasures and %d feasts have a short sentence in three languages (longest %d signs, %d and %d words) %s" % [Cards.CARDS.size(), Story.GOODS.size(), CardLines.FEAST.size(), longest[0], longest[1], longest[2], wrong])
 	# the first sentence of the longer texts
 	wrong = []
 	var lang0 := L.lang

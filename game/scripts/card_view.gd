@@ -60,7 +60,7 @@ static func tale_page(ui: UI, id: String) -> Dictionary:
 
 static func fest_page(id: String, comm := "") -> Dictionary:
 	var a := FestCard.about(id, comm)
-	var d := {"icon": "f_" + id, "name": FestCard.title(id), "line": CardLines.first(a), "body": a, "extra": FestCard.here(id)}
+	var d := {"icon": "f_" + id, "name": FestCard.title(id), "line": CardLines.feast(id, L.lang, a), "body": a, "extra": FestCard.here(id)}
 	if FestCard.FROM_CARDS.has(id):
 		d["line"] = CardLines.of(Festival.entry(id)["card"], L.lang)
 	if FestCard.ART.has(id):
@@ -183,6 +183,11 @@ static func _fill(ui: UI, w: float, wide: bool) -> void:
 	for b: Button in acts.get_children():
 		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, FestCard.finger(ui))
 		b.add_theme_font_size_override("font_size", FestCard.pt(ui, 17))
+	if wide and _cards.size() > 1:
+		var turn := ui.hbox(8)
+		for k: int in [-1, 1]:
+			turn.add_child(_arrow(ui, k))
+		to.add_child(turn)
 
 ## The picture, with the arrows on its sides when there is a next one.
 static func _picture(ui: UI, page: Dictionary, w: float, h: float) -> Control:
@@ -200,20 +205,23 @@ static func _picture(ui: UI, page: Dictionary, w: float, h: float) -> Control:
 		pic.self_modulate = Color(0, 0, 0, 0.2)
 	pic.set_meta("pic", true)
 	cc.add_child(pic)
-	if _cards.size() > 1:
+	if _cards.size() > 1 and not beside(ui):   # (beside the words the picture is too narrow for them: they stand under the words)
 		var on := Control.new()
 		on.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(on)
 		for k: int in [-1, 1]:
-			var b := ui.ibtn("left" if k < 0 else "right", step.bind(ui, k), 1, "", 24)
-			b.set_meta("step", k)
+			var b := _arrow(ui, k)
 			b.modulate.a = 0.75
-			b.custom_minimum_size = Vector2(FestCard.finger(ui) * 0.8, FestCard.finger(ui))
-			b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, UI.TOUCH)
 			on.add_child(b)
 			b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT if k < 0 else Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
 			b.grow_horizontal = Control.GROW_DIRECTION_END if k < 0 else Control.GROW_DIRECTION_BEGIN
 	return p
+
+static func _arrow(ui: UI, k: int) -> Button:
+	var b := ui.ibtn("left" if k < 0 else "right", step.bind(ui, k), 1, "", 24)
+	b.set_meta("step", k)
+	b.custom_minimum_size = Vector2(maxf(FestCard.finger(ui) * 0.8, UI.TOUCH), FestCard.finger(ui))
+	return b
 
 static func step(ui: UI, k: int) -> void:
 	if _cards.size() < 2 or not ui.card_open():
@@ -271,5 +279,6 @@ static func fold(ui: UI, to: Container, short: Array, all: Array, word := "") ->
 	var b := _more(ui, short, all)
 	if word != "":
 		b.text = word
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	to.add_child(b)

@@ -162,6 +162,8 @@ static func grid(ui: UI, list: VBoxContainer, w: float, tiles: Array, shades: Ar
 	if few == 0:
 		few = cols
 	few = mini(mini(few, most), shades.size())
+	if shades.size() > few and shades[0].has("cb"):
+		few = mini(few, cols - 1 - tiles.size() % cols)   # (the last place of the row is for the number)
 	for k in few:
 		g.add_child(_tile(ui, shades[k], side, true))
 	if shades.size() > few and shades[few].has("cb"):   # each of these answers (where to look for it): the number brings them all
@@ -173,7 +175,7 @@ static func grid(ui: UI, list: VBoxContainer, w: float, tiles: Array, shades: Ar
 		for k in range(few, shades.size()):
 			rest.add_child(_tile(ui, shades[k], side, true))
 		list.add_child(rest)
-		CardView.fold(ui, list, [], [rest], "+%d" % (shades.size() - few))
+		CardView.fold(ui, g, [], [rest], "+%d" % (shades.size() - few))
 	elif shades.size() > few:
 		var more := ui.lbl("+%d" % (shades.size() - few), FestCard.pt(ui, 16), Color(UI.TEAK, 0.75))
 		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
