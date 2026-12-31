@@ -246,7 +246,7 @@ const SITES := [
 		"streams": [[[25.6, 23.4, 0.7], [29.0, 22.6, 0.55], [32.0, 21.4, 0.55], [35.4, 21.0, 0.6]]],
 		"pools": [[24.6, 23.8, 1.9]],
 		"peaks": [[1.6, 1.4, 5.4, 8.0], [0.2, 9.8, 3.4, 5.0], [-0.2, 18.4, 2.8, 4.0], [16.4, 0.2, 3.9, 6.2], [26.6, -0.4, 3.2, 4.4], [36.6, 0.0, 3.8, 5.6], [47.4, 0.8, 3.4, 5.0]],
-		"copses": [[17.4, 21.6, 1.7, 1.5], [31.0, 33.6, 2.0, 1.5], [10.0, 35.0, 1.8, 1.6], [42.6, 34.6, 1.8, 1.5]], "glades": [],
+		"copses": [[17.4, 21.6, 1.7, 1.5], [32.7, 18.6, 1.3, 1.1], [31.0, 33.6, 2.0, 1.5], [10.0, 35.0, 1.8, 1.6], [42.6, 34.6, 1.8, 1.5]], "glades": [],
 		"knolls": [[33.4, 11.7, 2.3, 0.75], [22.0, 38.0, 1.3, 0.6]],
 		"bridges": [[16, 30, 43], [14, 4, 16], [4, 4, 16]],
 		"spans": [[24, 4, 14], [4, 22, 34], [43, 22, 34], [42, 3, 12]],
@@ -731,6 +731,8 @@ static func river_dist(x: float, z: float) -> float:
 	var d := 99.0
 	if not _seg_a.is_empty():   # (a land of many rivers: the nearest of its arms)
 		d = stream_dist(x, z)
+		if Gorge.on:   # (it ends where it falls over the edge: water_dist)
+			d = maxf(d, -Gorge.LIP - Gorge.dist(x, z))
 	if _riv.is_empty() or z <= _s["z0"]:
 		return d
 	return minf(d, absf(x - river_x(z)) - _s["half"] - _s["mouth"] * smoothstep(SEA_Z - 5.0 * K, SEA_Z + 0.5, z))
