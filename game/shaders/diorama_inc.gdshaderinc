@@ -639,10 +639,10 @@ void fragment() {
 			float micro = seen(12.0, grit_px);
 			float grit = (grain.x - 0.5) * micro;
 			float seam = abs(fract(strata.y * 1.85 + band * 0.46 + grit * 0.16) - 0.5);
-			d *= 1.0 + grit * 0.36 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
-			float moss = smoothstep(0.43, 0.76, runoff + grit * 0.37 + band * 0.2) * smoothstep(-0.08, 0.86, up);
+			d *= 1.0 + grit * 0.7 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
+			float moss = smoothstep(0.46, 0.62, (runoff + grit * 0.9 + band * 0.2) * smoothstep(-0.3, 0.7, up));   // in tufts with an edge, not a green haze
 			c *= mix(vec3(1.0), vec3(0.53, 0.74, 0.35), moss * UV2.y);
-			g = -grain.yz * 0.19 * micro;
+			g = -grain.yz * 0.3 * micro;
 		}
 		float tidemark = 1.0 - smoothstep(-0.06, 0.12, v_wp.y + 0.07 * (runoff - 0.5));
 		c *= mix(vec3(1.0), vec3(0.52, 0.58, 0.61), tidemark);

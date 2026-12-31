@@ -194,7 +194,7 @@ static func ladang(b: MB, lvl: int) -> void:
 		b.box(0.04, 0.05, 0.006, 0.5 + k * 0.3, 0.46 + 0.02 * k, 1.12 - k * 0.22, [Color(0.9, 0.3, 0.2), Color(0.95, 0.85, 0.4), Color(0.3, 0.5, 0.75)][k], MB.COTTON)
 
 const DECK := 0.265                                          # where feet stand on a deck over the water
-const GRILL_TABLES := [Vector2(1.45, 1.42), Vector2(1.45, 2.32)]   # seaside grill: its low tables
+const GRILL_TABLES := [Vector2(1.45, 1.35), Vector2(1.45, 2.42)]   # seaside grill: its low tables, so far apart that the hats of two who sit back to back have room
 const GRILL_PIT := [Rect2(0.5, 1.8, 0.24, 1.08), Rect2(0.5, 1.8, 0.24, 1.08), Rect2(0.5, 1.72, 0.24, 1.18)]   # ... and its charcoal pit by level, at the sea end of the deck, in the open
 
 ## The deck both seaside places stand on: planks on kelong piles from the shore (z = z0) out over the water (+z),
@@ -267,7 +267,7 @@ static func wakaf(b: MB, lvl: int) -> void:
 ## The roof on the sand shelters the jar, the baskets, the serving table and a bench.
 # people: the cooks behind the pit at x 0.34 (z 1.8..2.76) face +x, so that nothing stands between them and the camera, which
 # always looks from the +x side: where the water lies the other way the whole grill is built mirrored (Game.Bld.flip).
-# The tables are GRILL_TABLES, four mats round each; the way to them is round the shore end of the pit to (1.14, 1.72..2.02), between the two.
+# The tables are GRILL_TABLES, four mats round each; the way to them is round the shore end of the pit to (1.14, 1.65..2.12), between the two.
 const WAYANG_FLOOR := 0.3      # the stage the dalang sits on
 const WAYANG_SCREEN_Z := 1.02   # the screen, facing the mats
 

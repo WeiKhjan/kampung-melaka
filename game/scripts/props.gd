@@ -224,7 +224,7 @@ static func _boulder(b: MB, x: float, y: float, z: float, rad: Vector3, col: Col
 		var p := flat[k]
 		var up := nor[k].normalized()
 		var c := col.lightened(0.05).lerp(col.darkened(0.2), 0.15 + 0.7 * tints[(k * 3) % tints.size()])
-		c = c.lerp(mossc, smoothstep(0.5, 0.92, up.y + (tints[(k * 7 + 2) % tints.size()] - 0.5) * 0.3) * moss)
+		c = c.lerp(mossc, smoothstep(0.5, 0.92, up.y + (tints[(k * 7 + 2) % tints.size()] - 0.5) * 0.3) * moss * 0.4)   # (a breath of it: the moss itself is the shader's, with an edge)
 		var g := 0.62 + 0.38 * smoothstep(0.0, 0.6, p.y / rad.y)
 		f.v.append(b.base * (p + at)); f.n.append((b.base.basis * up).normalized())
 		f.c.append(Color(c.r * g, c.g * g, c.b * g, 1.0))

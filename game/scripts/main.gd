@@ -674,6 +674,10 @@ func _ready() -> void:
 			await by("review_raya").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "close":   # heads, hats and faces that stay out of one another, benches, the edges of the icons (ReviewClose)
+			await by("review_close").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "taboh":   # the day of Gawai: the four players, guests at the ladder, one dancer at a time (ReviewTaboh)
 			await by("review_taboh").check(self)
 			get_tree().quit()
@@ -835,8 +839,8 @@ func _ready() -> void:
 			await by("review_sultan").strip(self, arg("shot"))
 			get_tree().quit()
 			return
-		if arg("close") == "probe":
-			by("review_close").probe(self)
+		if arg("close") != "":   # review: people from close by: a funeral, the pails at a fire, a landing (ReviewClose)
+			await by("review_close").picture(self, arg("close"))
 			get_tree().quit()
 			return
 		if arg("mat") != "":   # review: the night of the long mat, moment by moment (ReviewMat)

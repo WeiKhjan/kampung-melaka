@@ -32,7 +32,7 @@ export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
-	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter sitback moving armour sitnight onewell dayrhythm album dress rivers court hands raya taboh begin templeroad turn mountains photo"
+	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter sitback moving armour sitnight onewell dayrhythm album dress rivers court hands raya taboh begin templeroad turn mountains photo close"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things nature start"
 # visitors at each of the twelve places
@@ -146,6 +146,7 @@ how() {
 		shore) ARGS+=(--demo=city --placed=wakaf,ikan_bakar --check=shore); WELL="^SHORE all well" ;;   # the two places on the shore as well
 		boattrip|dayrhythm|raya) ARGS+=(--demo=town --check="$1"); WELL="^$up all well" ;;   # a kampung of some fifty people, as most are
 		mountains) ARGS+=(--site=11 --demo=city --check=mountains); WELL="^MOUNTAINS all well" ;;   # a town in the mountains
+		close) ARGS+=(--site=11 --demo=city --placed=wakaf,ikan_bakar --check=close); WELL="^CLOSE all well" ;;   # the town in the mountains, with a landing to sit on
 		turn) SCREEN=1; ARGS+=(--demo=town --check=turn); WELL="^TURN all well" ;;   # what is on the screen after a phone was turned
 		photo) SCREEN=1; ARGS+=(--demo=town --check=photo); WELL="^PHOTO all well" ;;   # the soft background of photographs: only a screen shows it
 		market|barter) ARGS+=(--demo=city --placed=tukar@2 --check="$1"); WELL="^MARKET all well" ;;   # nor a Barter Market: who comes and who keeps it; its prices
