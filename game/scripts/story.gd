@@ -180,6 +180,7 @@ var seen := {}               # card id -> the day it was found
 var goods := {}              # treasure id -> the day it came
 var done := {}               # milestone id -> the day it was reached
 var marks := {}              # things noted once: "b:<building id>", "tiger", "raid", "ship", "kancil", "durian", "pop<N>", "season"
+var unread := {}             # cards that came into the book and have not been looked at: a small dot on them (CardView)
 var fresh := 0               # entries in the book the player has not looked at yet
 var photos := 0
 var news: Array = []         # [language key, arguments] for the welcome-back card
@@ -199,6 +200,7 @@ func clear() -> void:
 	name = ""
 	log = []
 	seen = {}
+	unread = {}
 	goods = {}
 	done = {}
 	marks = {}
@@ -223,7 +225,10 @@ func begin() -> void:
 	_t = 25.0   # the first look round waits until the player has found their feet
 
 func save() -> Dictionary:
-	return {"name": name, "log": log, "seen": seen, "goods": goods, "done": done, "marks": marks.keys(), "fresh": fresh, "photos": photos, "nights": _nights}
+	var d := {"name": name, "log": log, "seen": seen, "goods": goods, "done": done, "marks": marks.keys(), "fresh": fresh, "photos": photos, "nights": _nights}
+	if not unread.is_empty():
+		d["unread"] = unread.keys()
+	return d
 
 func load_from(d: Dictionary) -> void:
 	clear()
@@ -237,6 +242,9 @@ func load_from(d: Dictionary) -> void:
 	for k: String in d.get("seen", {}):
 		if Cards.has(k):
 			seen[k] = int(d["seen"][k])
+	for k in d.get("unread", []):   # (a save from before there were dots has none: what was found is not new)
+		if seen.has(str(k)):
+			unread[str(k)] = true
 	for k: String in d.get("goods", {}):
 		if GOODS.has(k):
 			goods[k] = int(d["goods"][k])
@@ -328,6 +336,7 @@ func find(id: String, tell := "book_new") -> bool:
 	seen[id] = g.day
 	if quiet:
 		return true
+	unread[id] = true
 	fresh += 1
 	if tell != "":
 		g.toast.emit(L.t(tell, [Cards.title(id, L.lang)]), 0)
@@ -645,6 +654,7 @@ func came_back(secs: float) -> void:
 		var id := _tale()
 		if id != "":
 			seen[id] = g.day
+			unread[id] = true
 			news.append(["news_tale", [Cards.title(id, L.lang)]])
 	quiet = was
 	fresh += news.size()

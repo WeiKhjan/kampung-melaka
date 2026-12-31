@@ -103,6 +103,7 @@ jobs:
           if grep -E 'SCRIPT ERROR|SHADER ERROR|came out empty' bake.log; then exit 1; fi
           grep -q 'ok=true' bake.log
           test -s game/baked/thumbs.json
+          test -s game/baked/cards/roti_canai.pic
           ls -la game/baked
       - name: Make the bundle
         run: |
