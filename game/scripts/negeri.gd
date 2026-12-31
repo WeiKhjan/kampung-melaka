@@ -14,7 +14,7 @@ extends RefCounted
 const STATES: PackedStringArray = ["melaka", "sabah", "kedah", "pahang", "sarawak", "terengganu"]
 ## Terrain.SITES id -> state (Taman Negara reaches into three states; its heart, Kuala Tahan, is in Pahang).
 const OF := {"melaka": "melaka", "kinabalu": "sabah", "kinabatangan": "sabah", "langkawi": "kedah", "bujang": "kedah",
-	"negara": "pahang", "cameron": "pahang", "chini": "pahang", "rajang": "sarawak", "niah": "sarawak", "redang": "terengganu"}
+	"negara": "pahang", "cameron": "pahang", "chini": "pahang", "rajang": "sarawak", "niah": "sarawak", "redang": "terengganu", "bengoh": "sarawak"}
 const C_INK := Color("3b2416")
 
 static var _flags := {}   # state -> its picture (six small ones: they stay)

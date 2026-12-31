@@ -313,7 +313,7 @@ const COMM_INFO := {
 	"iban": {"m": "iban", "f": "iban_f", "faith": "gawai", "leader": "lemambang", "sig": ["gawai", "rumah_panjang"], "tuak": true},
 }
 # The founding families of each place (Terrain.SITES ids). Old saves, and anywhere not listed, are Malay.
-const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban", "niah": "iban", "kinabatangan": "kadazan", "cameron": "melayu", "redang": "melayu", "chini": "melayu", "bujang": "melayu"}
+const FOUNDERS := {"melaka": "melayu", "kinabalu": "kadazan", "langkawi": "melayu", "negara": "melayu", "rajang": "iban", "niah": "iban", "kinabatangan": "kadazan", "cameron": "melayu", "redang": "melayu", "chini": "melayu", "bujang": "melayu", "bengoh": "melayu"}
 const ARRIVE_TOAST := 45.0  # seconds between "a newcomer has arrived" messages (the first family of a community is always announced)
 
 # ---- what the places of worship do, per level [0, 1, 2, 3] ----

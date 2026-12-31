@@ -686,6 +686,12 @@ func _ready() -> void:
 			await by("review_court").check(self)
 			get_tree().quit()
 			return
+		if arg("titi") != "":   # review: people on a bamboo bridge, for a picture (ReviewMountains)
+			await by("review_mountains").pose(self, arg("titi"))
+		if arg("check") == "mountains":   # the land of mountains, gorges and bamboo bridges (ReviewMountains)
+			await by("review_mountains").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "templeroad":   # Thaipusam and Theemithi (ReviewTemple)
 			await by("review_temple").check(self)
 			get_tree().quit()

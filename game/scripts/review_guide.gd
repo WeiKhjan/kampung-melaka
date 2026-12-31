@@ -495,6 +495,10 @@ static func check(m: Node) -> void:
 	# ---- 7. marking trees and laying roads, by everything a finger may do ----
 	Prefs.tutor = 0
 	await _found(m, 0, Vector2i(390, 844), 1)
+	for k in 400:   # (the view is still on its way from where the last kampung was left)
+		if not m.rig._has_goal:
+			break
+		await _wait(m, 1)
 	bad += await ReviewMark.check(m)
 
 	# ---- 8. never in a short run, for the automatic player, the test towns or pictures ----

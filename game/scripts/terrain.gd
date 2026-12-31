@@ -17,6 +17,7 @@ const ROCK := 4
 const CLEARED := 5     # jungle whose trees have been felled: walkable, only roads may be laid on it
 const ORE := 6         # tin deposit: kept for the mine
 const CAVE := 7        # the floor of a cave: walked on, never built on
+const GORGE := 8       # a deep valley between mountains (Gorge): neither water nor rock, and only a bridge leads over it
 const SEA_Z := N - 6.0 * K     # open sea south of this line
 const WATER_Y := -0.07
 const LAND := SEA_Z - 6.0 * K    # length of the open country from north to south: scales what grows along the rivers
@@ -228,6 +229,35 @@ const SITES := [
 		"crag": ["canopy", "rain2", "tall"], "palms": 0.12,
 		"waves": 0.35, "shallow": Color(0.72, 0.7, 0.46), "middle": Color(0.4, 0.46, 0.3), "deep": Color(0.15, 0.28, 0.22), "surf": 0.3, "rapid": -0.4, "strata": Color(1.04, 0.94, 0.82),
 	},
+	{
+		# Banjaran Bengoh, Padawan, Sarawak: old Bidayuh country. Several mountains high above the clouds, the valleys
+		# between them sunk deep below the building land (see Gorge), and bamboo bridges from one to the next. The
+		# palace's mountain is joined by a saddle to a broad one in the south with a lake on it; that is the water there.
+		# peaks: the higher tops that nobody builds on [x, z, radius, height]
+		"id": "bengoh", "slab": -9.6, "ore": [[17, 13], [31, 22], [15, 36], [42, 12], [5, 14]], "istana": [26, 15], "was": [26, 15], "rumah": [21, 17], "view": [2.6, 0.4, 16.0], "mods": {"kebun": 0.2, "balak": 0.15, "sawah": -0.1, "trade": -0.15}, "tiger": 0.3,
+		"mark": [0.0, 0.0, 1.0],
+		"gorges": [
+			[[10.4, -3.0, 2.1, 6.6], [10.0, 4.0, 2.1, 6.6], [11.0, 9.0, 2.3, 6.8], [10.4, 15.0, 2.0, 6.6], [11.2, 21.0, 2.1, 6.6], [9.6, 25.6, 2.2, 6.6], [4.6, 28.0, 2.0, 6.8], [-3.0, 28.4, 2.1, 7.0]],
+			[[11.0, 9.0, 2.0, 6.8], [17.0, 8.4, 2.0, 6.6], [23.0, 9.5, 2.3, 6.6], [30.0, 8.6, 2.1, 6.8], [36.6, 9.2, 2.4, 7.0], [43.0, 8.0, 2.1, 7.0], [51.0, 8.6, 2.2, 7.4]],
+			[[36.6, 9.2, 2.3, 7.0], [36.9, 13.0, 2.7, 7.0], [36.9, 17.0, 3.0, 7.2], [37.0, 21.0, 2.7, 7.0], [38.0, 25.0, 2.4, 7.0], [43.0, 28.6, 2.2, 7.2], [51.0, 29.0, 2.3, 7.6]],
+			[[37.6, 25.6, 2.0, 6.6], [32.6, 27.2, 1.6, 4.6], [28.6, 27.8, 0.7, 2.2]],
+			[[9.8, 25.4, 2.0, 6.4], [15.0, 27.0, 1.6, 4.4], [19.4, 27.6, 0.7, 2.0]],
+		],
+		"streams": [[[25.6, 23.4, 0.7], [29.0, 22.6, 0.55], [32.0, 21.4, 0.55], [35.4, 21.0, 0.6]]],
+		"pools": [[24.6, 23.8, 1.9]],
+		"peaks": [[1.6, 1.4, 5.4, 8.0], [0.2, 9.8, 3.4, 5.0], [-0.2, 18.4, 2.8, 4.0], [16.4, 0.2, 3.9, 6.2], [26.6, -0.4, 3.2, 4.4], [36.6, 0.0, 3.8, 5.6], [47.4, 0.8, 3.4, 5.0]],
+		"copses": [[17.4, 21.6, 1.7, 1.5], [33.6, 18.0, 0.9, 0.8], [31.0, 33.6, 2.0, 1.5], [10.0, 35.0, 1.8, 1.6], [42.6, 34.6, 1.8, 1.5]], "glades": [],
+		"knolls": [[33.4, 11.7, 2.3, 0.75], [22.0, 38.0, 1.3, 0.6]],
+		"bridges": [[16, 30, 43], [14, 4, 16], [4, 4, 16]],
+		"spans": [[24, 4, 14], [4, 22, 34], [43, 22, 34], [42, 3, 12]],
+		"grass": ["55864e", "6f9e5a", "95ab62"], "floor": ["375c30", "50743a"], "sand": ["d8cba4", "c0b184"], "bank": "857250", "bed": ["b8b290", "6d8674"],
+		"layers": [[[0.2, "bamboo"], [0.34, "rain2"], [0.46, "banana"], [0.54, "canopy"]],
+			[[0.36, "canopy"], [0.5, "rain"], [0.62, "bamboo"], [0.74, "tall"]],
+			[[0.42, "canopy"], [0.64, "tall"], [0.78, "rain"]]],
+		"low": [[0.48, "fern"], [0.6, "bush"], [0.7, "pitcher"], [0.82, "rock"]],
+		"crag": ["canopy", "tall", "rain2"], "palms": 0.0,
+		"waves": 0.0, "shallow": Color(0.62, 0.78, 0.7), "middle": Color(0.3, 0.52, 0.5), "deep": Color(0.12, 0.31, 0.34), "surf": 0.1, "rapid": 0.6, "strata": Color(0.96, 0.96, 1.0),
+	},
 ]
 static var site_id := 0
 static var _s: Dictionary = SITES[0]
@@ -262,6 +292,7 @@ static func use_site(n: int) -> void:
 	_mo = Vector2(m[0], m[1])
 	_ms = m[2]
 	_lay_streams()
+	Gorge.lay(_s)
 
 const STREAM_CELL := 4      # tiles
 const STREAM_FAR := 6.0     # beyond this distance from every stream nobody asks how far it is
@@ -338,7 +369,7 @@ static func site() -> Dictionary:
 ## A place's measures on this land. SITES is written for a land of 48 tiles; "was48" keeps the palace tile of that land.
 static func _scaled(src: Dictionary) -> Dictionary:
 	var d := src.duplicate(true)
-	for k: String in ["ore", "istana", "rumah", "bridges", "ruins"]:   # whole tiles
+	for k: String in ["ore", "istana", "rumah", "bridges", "ruins", "spans"]:   # whole tiles
 		if d.has(k):
 			d[k] = _times(d[k], true)
 	for k: String in ["mark", "pools", "copses", "glades", "knolls", "bars", "shores", "brook", "streams", "green"]:
@@ -350,6 +381,14 @@ static func _scaled(src: Dictionary) -> Dictionary:
 	if d.has("river"):
 		var r: Array = d["river"]
 		d["river"] = [r[0] * K, r[1] * K, r[2] * K, r[3] / K, r[4] * K, r[5] / K]
+	if d.has("gorges"):   # (their depth is in tiles of this land)
+		for g: Array in d["gorges"]:
+			for e: Array in g:
+				for q in 3:
+					e[q] = float(e[q]) * K
+	for e: Array in d.get("peaks", []):
+		for q in 4:
+			e[q] = float(e[q]) * K
 	var v: Array = d["view"]
 	d["view"] = [v[0] * K, v[1] * K, v[2]]
 	d["was48"] = src["istana"]
@@ -467,6 +506,8 @@ static func hill(x: float, z: float) -> float:
 			h = 2.8 * smoothstep(7.0, 1.5, q.distance_to(Vector2(1.5, 1.5)))
 		10:   # Gunung Jerai
 			h = 6.2 * smoothstep(11.6 * K, 2.0 * K, jerai(x, z))
+		11:   # the peaks behind the villages
+			h = Bengoh.peaks(x, z)
 	h *= _ms
 	for k: Array in _knolls:
 		h = maxf(h, k[3] * smoothstep(k[2], k[2] * 0.35, Vector2(x - k[0], z - k[1]).length()))
@@ -579,7 +620,7 @@ static func shore(x: float, z: float) -> float:
 static func sea_w(x: float, z: float, wd: float) -> float:
 	var sea: float
 	if _shores.is_empty():
-		sea = SEA_Z + 0.25 * sin(x * 0.55) - z
+		sea = SEA_Z + 0.25 * sin(x * 0.55) - z - (Bengoh.bay(x) if Gorge.on else 0.0)
 	else:
 		sea = shore(x, z) + 0.25 * sin(x * 0.55) + 0.3 * sin(z * 0.7) * smoothstep(SEA_Z - 1.0, SEA_Z - 4.0, z)
 	return smoothstep(0.75, 0.2, sea - wd)   # (the sea is never nearer than the nearest water)
@@ -608,9 +649,11 @@ static func water_dist(x: float, z: float) -> float:
 		var wob := 0.14 * sin(x * 1.7 + z * 0.6) + 0.1 * sin(z * 2.3 - x) if k > 0 or site_id > 2 else 0.0   # no pond is quite round
 		d = minf(d, Vector2(x - p[0], z - p[1]).length() - p[2] + wob)
 	if _shores.is_empty():
-		d = minf(d, SEA_Z + 0.25 * sin(x * 0.55) - z)
+		d = minf(d, SEA_Z + 0.25 * sin(x * 0.55) - z - (Bengoh.bay(x) if Gorge.on else 0.0))
 	else:
 		d = minf(d, shore(x, z) + 0.25 * sin(x * 0.55) + 0.3 * sin(z * 0.7) * smoothstep(SEA_Z - 1.0, SEA_Z - 4.0, z))
+	if Gorge.on:   # a stream ends where it falls over the edge
+		d = maxf(d, -Gorge.LIP - Gorge.dist(x, z))
 	return d
 
 ## How deep inside the forest a point is (negative = open country). wild: the great forest alone, without the
@@ -645,6 +688,8 @@ static func forest(x: float, z: float, wild := false) -> float:
 			f = K * maxf(7.4 + 0.8 * sin(u * 0.6) - w, maxf(5.4 + 0.7 * sin(w * 0.6) - u, u - 45.6 - 0.6 * sin(w * 0.8)))
 		10:   # the skirts of the mountain, a thin belt in the north, and all of the far bank
 			f = maxf(14.2 * K - jerai(x, z), K * maxf(5.2 + 0.6 * sin(u * 0.7) - w, u - 43.2 - 0.7 * sin(w * 0.8)))
+		11:   # the feet of the peaks, and a belt round the far mountains
+			f = Bengoh.woods(x, z)
 	for g: Array in _glades:
 		f = minf(f, minf(g[2], g[3]) * (Vector2((x - g[0]) / g[2], (z - g[1]) / g[3]).length() - 1.0))
 	if wild:
@@ -664,6 +709,8 @@ static func _wild(x: float, z: float) -> float:
 	var g := sin(x * 0.43 + site_id) * sin(z * 0.39 + 1.7) + 0.35 * sin((x + z) * 0.21)
 	f = minf(f, (0.9 - g) * 5.0)
 	f = minf(f, water_dist(x, z) - 1.8)
+	if Gorge.on:
+		f = minf(f, Bengoh.rim(x, z))
 	return minf(f, shore(x, z) - 2.4 * K - 0.8)
 
 ## The same for the groves alone.
@@ -684,6 +731,8 @@ static func river_dist(x: float, z: float) -> float:
 	var d := 99.0
 	if not _seg_a.is_empty():   # (a land of many rivers: the nearest of its arms)
 		d = stream_dist(x, z)
+		if Gorge.on:   # (it ends where it falls over the edge: water_dist)
+			d = maxf(d, -Gorge.LIP - Gorge.dist(x, z))
 	if _riv.is_empty() or z <= _s["z0"]:
 		return d
 	return minf(d, absf(x - river_x(z)) - _s["half"] - _s["mouth"] * smoothstep(SEA_Z - 5.0 * K, SEA_Z + 0.5, z))
@@ -747,6 +796,8 @@ func _height(x: float, z: float, wd: float, hl: float) -> float:
 		h = 0.0
 	if hl > 0.0:
 		h += hl * (1.0 + 0.16 * _noise.get_noise_2d(x * 9.0, z * 9.0))
+	if Gorge.on:
+		h -= Gorge.drop(x, z)
 	return h
 
 ## Height agents stand at (bridges lift them over the water).
@@ -755,9 +806,13 @@ func walk_y(x: float, z: float) -> float:
 		if absf(z - e[2]) < 0.46 and x > e[0] and x < e[1]:
 			var o := minf(x - e[0], e[1] - x)
 			return 0.015 + 0.09 * smoothstep(0.0, 0.5, o) + 0.03 * sin((x - e[0]) / (e[1] - e[0]) * PI)
+	if Gorge.on:
+		var over := Gorge.deck_at(x, z)
+		if over != null:
+			return Gorge.foot(over, x, z)
 	var t := Vector2i(int(floor(x)), int(floor(z)))
 	if bridge.has(t):
-		return 0.13
+		return 0.13 if not Gorge.on else 0.05
 	if ferry.has(t) and water_dist(x, z) < 0.0:
 		return BOAT_Y   # in a boat (or on the pier of the landing, see Agents.ground_y)
 	return maxf(height(x, z), WATER_Y - 0.12)
@@ -821,7 +876,9 @@ func _init() -> void:
 			var x := i + 0.5
 			var z := j + 0.5
 			var t := GRASS
-			if water_dist(x, z) < 0.12 or _on_bar(x, z):
+			if Gorge.on and Gorge.dist(x, z) < 0.2:
+				t = GORGE
+			elif water_dist(x, z) < 0.12 or _on_bar(x, z):
 				t = WATER
 			elif hill(x, z) > 0.3 * K:
 				t = ROCK
@@ -846,6 +903,9 @@ func _init() -> void:
 				if di < 2 and dj < 2:
 					_ore[(d[1] + dj) * N + d[0] + di] = deposits.size()
 		deposits.append(Vector2i(d[0], d[1]))
+	if Gorge.on:
+		Gorge.lay_bridges(self)
+		Gorge.shut_ledges(self)
 	for e: Array in _s["bridges"]:
 		var j: int = e[0]
 		for i in range(e[1], e[2]):
@@ -957,6 +1017,7 @@ func _ready() -> void:
 		8: _landmarks_redang()
 		9: _landmarks_chini()
 		10: _landmarks_bujang()
+		11: Bengoh.build(self)
 	_build_slab_dressing()
 	_build_clearings()
 	whole = true
@@ -1101,8 +1162,13 @@ func _ground_zone(x: float, z: float, wd: float) -> Array:
 			var fr := raw / TEA_STEP - floorf(raw / TEA_STEP)
 			rockc = Props._g("47703a").lerp(Props._g("5b8244"), n2).lerp(Props._g("96704a"), smoothstep(0.7, 0.8, fr) * 0.7)
 			rockc = rockc.lerp(Props._g("3c6034").lerp(Props._g("55703c"), n2), smoothstep(TEA_TOP - 0.2, TEA_TOP + 0.3, raw))
+		if site_id == 11:   # green mountains: moss and leaves nearly up to the top
+			rockc = rockc.lightened(0.12).lerp(Props._g("4f7a3c").lerp(Props._g("6d9148"), n2), smoothstep(0.62, 0.3, n) * 0.8)
 		c = c.lerp(rockc, k)
 		grass -= k * 0.8
+	if Gorge.on and Gorge.dist(x, z) < -0.3:
+		c = Bengoh.wall(c, x, z, n, n2)
+		grass *= smoothstep(-0.8, -0.3, Gorge.dist(x, z))
 	grass = clampf(minf(grass, 1.0 - bank), 0.0, 1.0) * (1.0 - beach)
 	return [c, grass, beach, jungle * (1.0 - beach)]
 
@@ -1173,7 +1239,7 @@ func _build_ground() -> void:
 					p0.y = _look_h(p0.x, p0.z)
 					p1.y = _look_h(p1.x, p1.z)
 					var i0 := v.size()
-					v.append(p0); v.append(p1); v.append(Vector3(p1.x, SLAB_Y, p1.z)); v.append(Vector3(p0.x, SLAB_Y, p0.z))
+					v.append(p0); v.append(p1); v.append(Vector3(p1.x, Gorge.slab, p1.z)); v.append(Vector3(p0.x, Gorge.slab, p0.z))
 					for k in 4:
 						nn.append(out); cc.append(Color(0.3, 0.2, 0.1, 0.0)); uv.append(Vector2.ZERO); uv2.append(Vector2(9, 0))
 					if dir.cross(Vector3.DOWN).dot(out) < 0.0:
@@ -1278,7 +1344,7 @@ func _build_water() -> void:
 					var x := float(g % cnt) / res
 					@warning_ignore("integer_division")
 					var z := float(g / cnt) / res
-					v.append(Vector3(x, WATER_Y, z))
+					v.append(Vector3(x, WATER_Y if not Gorge.on else WATER_Y - minf(1.6, Gorge.drop(x, z)), z))   # (it bends over the edge of a gorge)
 					nn.append(Vector3.UP)
 					var flow := smoothstep(SEA_Z + 0.6, SEA_Z - 2.2, z if _shores.is_empty() else SEA_Z + 1.0)
 					cc.append(Color(clampf(-wd[g] / 0.8 + 0.12, 0.0, 1.0), flow, _churn(x, z), 0.75 if _on_pond(x, z) else 1.0))
@@ -1304,6 +1370,8 @@ func _build_water() -> void:
 			var h1 := _look_h(p1.x, p1.z)
 			if h0 > WATER_Y and h1 > WATER_Y:
 				continue
+			if Gorge.on and minf(Gorge.dist(p0.x, p0.z), Gorge.dist(p1.x, p1.z)) < 0.3:
+				continue   # (a dry valley cut open, not water)
 			var lift := out * 0.006
 			var i0 := v.size()
 			v.append(Vector3(p0.x, WATER_Y, p0.z) + lift); v.append(Vector3(p1.x, WATER_Y, p1.z) + lift)
@@ -1538,6 +1606,9 @@ func mark_ferry() -> void:
 ## Timber bridges: cross planks on two beams, posts with caps, handrails, X braces, lanterns.
 ## The upper one carries a small thatched shelter (wakaf).
 func _build_bridges() -> void:
+	if Gorge.on:   # over a gorge they are of bamboo and hang
+		Gorge.build(self)
+		return
 	var wood := Props._g("a98256")
 	var dark := Props._g("6e4f34")
 	for row in (_s["bridges"] as Array).size():
@@ -1768,6 +1839,8 @@ static func _open_view(x: float, z: float) -> int:
 					return 2
 				if z < m[4] + 4.2 * K and off < 1.2 * K and m[1] > 3.0 * K:
 					return 1
+		11:
+			return Bengoh.view(x, z)
 	return 0
 
 ## Small details disappear sooner than tree crowns, especially at Saver resolution.
@@ -1825,7 +1898,7 @@ func open_woods(want: Dictionary) -> void:
 func _cull_plants() -> void:
 	if is_inside_tree():
 		var cam := get_viewport().get_camera_3d()
-		_plants.update(cam, sun, SLAB_Y - 0.6)
+		_plants.update(cam, sun, Gorge.slab - 0.6)
 		if _plants.changed:   # (only a kind that is in the picture is worth its many small leaves)
 			_plants.changed = false
 			if _near:
@@ -1960,6 +2033,9 @@ func _build_plants() -> void:
 						front = false
 						if _open_view(x, z) == 2:
 							continue
+						if site_id == 11 and not _on_knoll(x, z):
+							Bengoh.clothe(put, rng, i, j, hl)
+							continue
 					if _on_knoll(x, z):   # an outcrop in the meadow: a bent tree, ferns, stones
 						if rng.randf() < 0.3:
 							put.call(_s["crag"][0], x, z, rng.randf_range(0.5, 0.65))
@@ -1970,6 +2046,8 @@ func _build_plants() -> void:
 						put.call(_s["crag"][rng.randi() % (_s["crag"] as Array).size()] if hl < 3.4 else ("rain" if site_id == 0 else "rain2"), x, z, rng.randf_range(0.7, 0.95) * (1.0 if site_id == 0 else 0.62))
 					if not front or rng.randf() < 0.4:
 						put.call(["fern", "bush"][rng.randi() % 2], i + rng.randf(), j + rng.randf(), rng.randf_range(0.8, 1.2))
+				GORGE:
+					Bengoh.overgrow(put, rng, i, j)
 				SAND:
 					var inland := _shores.size() > 2 and shore(x, z) > 3.2 * K   # the open sand of an island: palms and wrack thin out
 					if inland and rng.randf() < 0.62:
@@ -2961,6 +3039,8 @@ func _process(dt: float) -> void:
 		_swell += dt
 		for i in _moorings.size():
 			_moorings[i].transform = moored_pose(_swell, _berths[i])
+	if Gorge.on:
+		Gorge.swing(dt, get_viewport().get_camera_3d())
 	for w: Array in _wheels:
 		var pivot := w[0] as Node3D
 		pivot.rotation.y += float(w[1]) * dt
@@ -2977,6 +3057,8 @@ func _build_slab_dressing() -> void:
 		var y := rng.randf_range(-3.1, -0.9)
 		var s := rng.randf_range(0.08, 0.26)
 		var col := Props._g("8d8272").lerp(Props._g("6b665f"), rng.randf()).lerp(Props._g("a06a48"), rng.randf() * 0.4)
+		if on_x and Gorge.dist(N, u) < 0.5:
+			continue   # (a gorge opens here)
 		b.at(N if on_x else u, y, u if on_x else N)
 		Props._boulder(b, 0, 0, 0, Vector3(s * 0.35 if on_x else s * 1.3, s * 1.3, s * 1.3 if on_x else s * 0.35), col, rng, 0.0, 6)
 	b.reset()
@@ -2987,6 +3069,8 @@ func _build_slab_dressing() -> void:
 		var ln := rng.randf_range(0.6, 1.7) if k < big else rng.randf_range(0.25, 0.6)
 		if site_id > 0 and water_dist(N - 0.1, z) < 0.5:
 			continue   # sea on this side
+		if Gorge.dist(N, z) < 0.6:
+			continue   # nor where a gorge opens
 		var pts := PackedVector3Array()
 		var drift := rng.randf_range(-0.35, 0.35)
 		for q in 5:
@@ -3000,12 +3084,16 @@ func _build_slab_dressing() -> void:
 	b.torus(0.197, 0.012, N - 0.01, -1.3, N * 0.46 + 0.12, Props._g("eef2ee"), MB.GLAZE, 12, 4, Vector3(0.5, 0, -0.3))
 	for k in 4:
 		b.cyl(0.045, 0.045, 0.014, N + 0.012, -1.62 - 0.03 * (k % 2), N * 0.46 + 0.35 + k * 0.1, Props._g("e0b040"), MB.GOLD, 7, Vector3(0.3, 0, -1.3))
+	if Gorge.on:   # these mountains stand in cloud, not on a table
+		add_child(b.instance())
+		return
 	# stand
 	var rose := Props._g("4a3024")
 	var c := N * 0.5
-	b.box(N + 1.0, 0.2, N + 1.0, c, SLAB_Y - 0.2, c, rose.lightened(0.06), MB.COL)
-	b.box(N + 0.9, 0.08, N + 0.9, c, SLAB_Y - 0.28, c, Props._g("e0ac48"), MB.GOLD)
-	b.box(N + 1.3, 0.32, N + 1.3, c, SLAB_Y - 0.6, c, rose, MB.COL)
+	var foot := Gorge.slab
+	b.box(N + 1.0, 0.2, N + 1.0, c, foot - 0.2, c, rose.lightened(0.06), MB.COL)
+	b.box(N + 0.9, 0.08, N + 0.9, c, foot - 0.28, c, Props._g("e0ac48"), MB.GOLD)
+	b.box(N + 1.3, 0.32, N + 1.3, c, foot - 0.6, c, rose, MB.COL)
 	add_child(b.instance())
 
 ## Hide or restore the grass tufts on a tile (used when something is built or removed there).
@@ -3231,7 +3319,7 @@ func _on_deck(p: Vector2, out := 0.2) -> bool:
 	for e: Array in _decks:
 		if absf(p.y - e[2]) < 0.45 + out * 0.4 and p.x > e[0] - out and p.x < e[1] + out:
 			return true
-	return false
+	return Gorge.on and Gorge.deck_at(p.x, p.y, out) != null
 
 ## A path that goes round what stands in the way.
 func bend(from: Vector2, path: PackedVector2Array, body := 0.15) -> PackedVector2Array:

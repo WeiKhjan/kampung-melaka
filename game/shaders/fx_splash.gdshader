@@ -4,6 +4,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 global uniform float precipitation;
 global uniform float night_glow;
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
+uniform sampler2D gorge_map : repeat_disable, filter_nearest, hint_default_black;   // no ground to land on (Gorge.mask)
 uniform vec2 centre;
 uniform float reach = 13.0;   // how far round the centre, set from the zoom
 uniform float map_size = 48.0;
@@ -18,6 +19,7 @@ void vertex() {
 	vec2 seed = vec2(hash11(id * 1.7 + turn * 7.3), hash11(id * 2.9 + turn * 3.1 + 50.0));
 	vec2 at = centre + mod(seed * 2.0 * reach - centre + reach, 2.0 * reach) - reach;
 	float on = min(at.x, at.y) > 0.3 && max(at.x, at.y) < map_size - 0.3 ? 1.0 : 0.0;
+	on *= 1.0 - textureLod(gorge_map, at / map_size, 0.0).r;
 	// Fleeting pinpricks on grass, wider rings along the wet lanes.
 	float wear = textureLod(land_map, at / map_size, 0.0).r;
 	float diameter = (0.035 + life * 0.26) * (0.45 + 0.55 * wear) * (0.6 + 0.4 * precipitation);

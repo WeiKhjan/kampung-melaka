@@ -353,6 +353,8 @@ func _way(a: Vector2, c: Vector2) -> PackedVector2Array:
 	for p in pts:
 		if g.terrain.ferry.get(_tile(p), 0) == 1:
 			return out   # (that way goes by sampan: not for a buffalo)
+		if Gorge.on and g.terrain.bridge.has(_tile(p)):
+			return out   # (nor over a hanging bridge of bamboo)
 	out.append(a)
 	for k in range(1, pts.size() - 1):
 		out.append(pts[k])

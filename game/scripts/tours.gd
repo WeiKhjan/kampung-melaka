@@ -197,6 +197,30 @@ const ROUTES := {
 				{"anims": [["point", 4], ["talk", 4]], "off": [0.5, 0.0], "face": [26.5, 11.0]}]},
 		],
 	},
+	"bengoh": {
+		"gate": [16.0, 41.0], "boat": [16.6, 43.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5], "mark": [31.4, 13.2],
+		"stops": [
+			{"id": "lake", "at": [22.4, 40.6], "secs": 24, "acts": [
+				{"anim": "swim", "lap": [[22.0, 44.6], [25.0, 44.8]], "y": -0.03, "pace": 0.36},
+				{"anim": "splash", "to": [22.6, 43.8], "y": -0.2, "face": [23.6, 44.6], "kid": true},
+				{"anim": "sit_floor", "seat": "floor", "off": [0.6, 0.0], "face": [24.0, 48.0]}]},
+			{"id": "tarn", "at": [27.6, 24.6], "secs": 22, "acts": [
+				{"anim": "eat", "seat": "floor", "off": [-0.4, 0.0], "face": [28.0, 24.6]},
+				{"anim": "drink", "seat": "floor", "off": [0.4, 0.0], "face": [27.2, 24.6]},
+				{"anim": "doze", "seat": "floor", "off": [0.0, 0.7]}]},
+			{"id": "fall", "at": [33.0, 19.3], "secs": 20, "acts": [
+				{"anims": [["point", 4], ["look_up", 4]], "off": [0.2, 0.2], "face": [35.6, 21.6]},
+				{"anim": "listen", "off": [-0.4, 0.0], "face": [35.6, 21.6]},
+				{"anim": "squat", "seat": "squat", "off": [-0.2, 0.6], "face": [35.6, 21.6]}]},
+			{"id": "bridge", "at": [40.4, 16.4], "secs": 20, "see": [37.0, 15.9], "acts": [
+				{"anims": [["wave", 3], ["point", 4]], "off": [-0.4, 0.5], "face": [36.0, 15.9]},
+				{"anims": [["look_up", 4], ["talk", 4]], "off": [0.3, 0.5], "face": [36.0, 15.9]}]},
+			{"id": "baruk", "at": [31.4, 13.2], "secs": 24, "see": [33.5, 11.8], "acts": [
+				{"anims": [["look_up", 5], ["point", 4]], "off": [-0.5, 0.2], "face": [33.5, 11.8]},
+				{"anims": [["point", 4], ["talk", 5]], "off": [0.1, 0.4], "face": [33.5, 11.8]},
+				{"anim": "listen", "off": [0.5, 0.0], "face": [33.5, 11.8]}]},
+		],
+	},
 	"niah": {
 		"gate": [20.0, 40.9], "boat": [20.6, 42.9, 0.3], "most": 3, "size": [2, 4], "takes": [3, 5], "mark": [25.0, 9.9],
 		"stops": [

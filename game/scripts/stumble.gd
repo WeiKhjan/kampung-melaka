@@ -62,7 +62,7 @@ static func begin() -> void:
 				next = 2
 			for k in (shaders() if id.begins_with("diorama") else PackedStringArray([id])):   # (these are one shader in six cuts)
 				if k == id or k.begins_with("diorama"):
-					plain[k] = next
+					plain[k] = next if FileAccess.file_exists(KNOWN + k + ".gdshader") else 2   # (one that build 229 did not have yet)
 	gentle = fell > 0
 	_here = {"n": n, "fell": fell, "at": "begin", "plain": plain}
 	_write()

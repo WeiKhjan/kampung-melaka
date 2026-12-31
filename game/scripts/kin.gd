@@ -272,7 +272,7 @@ func _child(u: Agents.Unit, t: float) -> void:
 	var r := randf()
 	if near.size() >= 1 and r < 0.8:
 		var two: Array = [u, near[0]]
-		if r < 0.28:
+		if r < 0.28 and not (Gorge.on and Gorge.dist(c.x, c.y) < 1.6):   # (nobody plays tag at the edge of a gorge)
 			var all: Array = [u]
 			all.append_array(near)
 			_begin("tag", all, c, [], [], randf_range(22.0, 34.0))
@@ -534,6 +534,8 @@ func _tag(s: Scene, u: Agents.Unit, k: int, dt: float) -> void:
 	var goal := a.clear_spot(s.mid + Vector2(sin(th), cos(th)) * r, 2, 7)   # stand
 	var d := goal - u.pos
 	var mv := minf(d.length(), 1.5 * dt)
+	if Gorge.on and Gorge.dist(u.pos.x + d.x, u.pos.y + d.y) < 0.2:   # (never over the edge)
+		mv = 0.0
 	if d.length_squared() > 0.00001:
 		u.pos += d.normalized() * mv
 		a._face(u, d, dt)

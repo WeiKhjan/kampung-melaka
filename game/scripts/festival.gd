@@ -961,6 +961,12 @@ func route(stops: Array) -> PackedVector2Array:
 		if raw.is_empty():
 			raw.append(stops[k])
 		var grid := _walk_grid()
+		if Gorge.on and a != b and (grid.is_point_solid(a) or grid.is_point_solid(b)) and Gorge.between(stops[k], stops[k + 1]):
+			var round_ := Gorge.way(g.terrain, grid, a, b)   # (over the bridges, not straight on)
+			for q in round_.size() - 1:
+				raw.append(round_[q])
+			raw.append(stops[k + 1])
+			continue
 		if a == b or grid.is_point_solid(a) or grid.is_point_solid(b):
 			raw.append(stops[k + 1])
 			continue
@@ -1203,6 +1209,10 @@ func send(p: Part, dest: Vector2, v: Venue) -> void:
 		var pts := g.grid.get_point_path(a, b)
 		for k in range(1, pts.size() - 1):
 			u.path.append(pts[k] + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)))
+	if Gorge.on and u.path.size() < 2 and land.has_point(a) and land.has_point(b) and Gorge.between(from, gate):   # (over the bridges all the same)
+		var pts := Gorge.way(g.terrain, g.grid, a, b)
+		for k in range(1, pts.size() - 1):
+			u.path.append(pts[k])
 	if gate != dest:
 		u.path.append(gate + Vector2(randf_range(-0.15, 0.15), 0))
 	u.path.append(dest)

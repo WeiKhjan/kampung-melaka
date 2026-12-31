@@ -475,5 +475,5 @@ func apply(dt: float) -> void:
 		env.fog_depth_begin = 90.0 - minf(1.5, run * 0.05)
 		env.fog_depth_end = 90.0 + clampf(run * 1.16, 4.0, Terrain.N * 0.72)
 		env.fog_height_density *= lerpf(0.4, 1.0, smoothstep(3.0, 9.0, zoom))   # keep faces clear when watching one villager
-		env.fog_height_density *= lerpf(1.0, 0.22, smoothstep(22.0, 44.0, zoom))   # the whole island: the slab and its stand are solid, not half lost in fog
+		env.fog_height_density *= lerpf(1.0, 0.7 if Gorge.on else 0.22, smoothstep(22.0, 44.0, zoom))   # the whole island: the slab and its stand are solid, not half lost in fog
 		_draw_rain(dt, zoom)

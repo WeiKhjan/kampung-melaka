@@ -721,7 +721,7 @@ static func _casts(life: SmallLife, name: String) -> Array:
 ## --check=smalllife: the small animals. In the big town: each kind out alone is where it may be (not in a wall,
 ## on a roof it cannot reach, in a work spot or inside somebody), does its things and minds somebody coming close;
 ## the hour and the rain change who is out, four to six kinds at a time; the Saver setting halves them; a tap names
-## them; it costs little; the kampung's luck is not touched. Then on each of the eleven places: the places of every
+## them; it costs little; the kampung's luck is not touched. Then on each of the twelve places: the places of every
 ## kind fit the land, and the kinds that the town has not are tried there.
 static func check(m: Node) -> void:
 	_bad = 0
@@ -733,7 +733,7 @@ static func check(m: Node) -> void:
 	var sky: DaySky = m.sky
 	var g: Game = m.game
 	var luck0 := Luck._n
-	# (--only=bangau+itik: these kinds alone, --only=places: the eleven places alone - to look into one thing; the
+	# (--only=bangau+itik: these kinds alone, --only=places: the twelve places alone - to look into one thing; the
 	# check is passed by the whole of it only)
 	var only := PackedStringArray(m.arg("only").split("+", false))
 	# what it costs while the town goes about its day: its own time in a frame (the camera on the animals, so that
@@ -886,7 +886,7 @@ static func check(m: Node) -> void:
 	# the fields and the pen pulled down under them
 	if only.is_empty() or "razed" in only:
 		await _razed(m, life)
-	# the eleven places
+	# the twelve places
 	var home := Terrain.site_id
 	for n in Terrain.SITES.size():
 		if not only.is_empty() and not "places" in only:
@@ -922,7 +922,7 @@ static func check(m: Node) -> void:
 	SmallLife.live = life
 	for id: String in SmallLife.KINDS:
 		if not tried.has(id) and only.is_empty():
-			_fail("%s was never tried: it has no place in the town nor on any of the eleven places" % id)
+			_fail("%s was never tried: it has no place in the town nor on any of the twelve places" % id)
 	sky.t = t0
 	sky.night = night0
 	sky.raining = rain0
