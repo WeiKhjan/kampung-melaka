@@ -340,6 +340,8 @@ static func plan(id: String, lvl: int, turn: int, at: Vector2, others: Array[Rec
 		var p := _stand(free, want, at, side, taken, float(REACH[slot]), 0.85 if slot in CLOSE else 9.0, 0.4)
 		if p == Vector2.INF:   # no room near: wherever there is, as near the grave as can be
 			p = _stand(free, at, at, side, taken, 9.0, 9.0, 0.36)
+		if p == Vector2.INF:   # (a crowded ground: shoulder to shoulder then)
+			p = _stand(free, at, at, side, taken, 9.0, 9.0, 0.3)
 		if p == Vector2.INF:
 			p = want
 		taken.append(p)
@@ -360,6 +362,8 @@ static func plan(id: String, lvl: int, turn: int, at: Vector2, others: Array[Rec
 			if c.y > 3.0 and not (out.is_valid() and out.call(c)):
 				continue
 			p = c
+		if p == Vector2.INF and back.size() < 4:   # (a crowded ground: a few closer together, rather than next to nobody)
+			p = _stand(free, at, at, side, taken, 1.7, 9.0, 0.3)
 		if p != Vector2.INF:
 			taken.append(p)
 			back.append(p)
