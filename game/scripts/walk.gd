@@ -1744,6 +1744,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if mode == "walk" and not ui.covered() and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > 0:
 			(acts.get_child(0) as Button).pressed.emit()
 			get_viewport().set_input_as_handled()
+		elif mode == "walk" and ev.physical_keycode == KEY_HOME:
+			rig.home()
 		return
 	if mode != "walk":
 		if ev is InputEventMagnifyGesture or (ev is InputEventMouseButton and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN)):
@@ -1783,9 +1785,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 				rig._zoom_by(_pinch / d)
 				_glide = false
 				view.pinched()
-				rig.twist(k[0], k[1], false)
+				if play == null or not play.own_view:
+					rig.twist(k[0], k[1], false)
 			_pinch = d
-	elif rig.swing(ev):
+	elif (play == null or not play.own_view) and rig.swing(ev):
 		pass
 	elif rig.gesture(ev, false):   # wheel or pinch: the zoom is the player's again
 		_glide = false

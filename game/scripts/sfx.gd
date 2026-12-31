@@ -665,7 +665,7 @@ func _hear(pos: Vector3) -> Vector2:
 	g *= lerpf(1.0, 0.15, smoothstep(0.15, 0.7, _zt))   # close by every stroke is clear; the whole island at once is a faint blend
 	var vs := get_viewport().get_visible_rect().size
 	var half_w := maxf(1.0, 0.5 * _zoom * maxf(1.0, vs.x / maxf(1.0, vs.y)))
-	return Vector2(g, clampf(d.dot(RIGHT) / half_w, -1.0, 1.0))
+	return Vector2(g, clampf(d.dot(CamRig.out(RIGHT)) / half_w, -1.0, 1.0))
 
 func _read_rig() -> void:
 	if rig == null or not is_instance_valid(rig):

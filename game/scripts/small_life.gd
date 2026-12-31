@@ -3218,8 +3218,9 @@ func _hornbills(band: Band, dt: float) -> void:
 			var dir := Vector3(cos(a), 0, sin(a))
 			var h := 5.6
 			var lift := h / CamRig.DIR.y   # (towards the camera, so that they cross the middle of the picture)
+			var eye := CamRig.out(Vector3(lift, 0, lift))
 			var near: Vector3 = rig.target if rig != null else band.spots[0]
-			var mid := near + Vector3(lift + _rng.randf_range(-2.5, 2.5), h, lift + _rng.randf_range(-2.5, 2.5))
+			var mid := near + Vector3(eye.x + _rng.randf_range(-2.5, 2.5), h, eye.z + _rng.randf_range(-2.5, 2.5))
 			band.all[0].from = mid - dir * CROSSING
 			band.all[0].to = mid + dir * CROSSING
 			band.state = "cross"

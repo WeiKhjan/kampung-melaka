@@ -282,6 +282,15 @@ func home(now := false) -> void:
 		_back_from = spin
 		_back_t = 0.0
 
+## The angle the view has, or is on its way to.
+func heading() -> float:
+	return spin if _back_t < 0.0 else 0.0
+
+## Turned to this angle at once (Moments, back from the sitting back).
+func face(a: float) -> void:
+	home(true)
+	spin = a
+
 func _settle() -> void:
 	if absf(spin) < SETTLE:
 		home()
@@ -321,6 +330,9 @@ func swing(ev: InputEvent) -> bool:
 			_settle()
 			return true
 	elif ev is InputEventMouseMotion and _swing > 0:
+		if not ev.button_mask & (1 << (_swing - 1)):   # (let go where nobody heard it)
+			_swing = 0
+			return false
 		turn_by(-ev.relative.x * TAU / maxf(vp_size().x, 640.0))   # (across the whole screen: once round. What is near goes with the hand)
 		return true
 	return false

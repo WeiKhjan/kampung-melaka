@@ -8,6 +8,7 @@ const PX := 0.01
 var _big: Label3D
 var _small: Label3D
 var _lang := -1
+var _turned := 0.0                  # how the house stands
 
 static var _font: Font
 static var _mesh := {}
@@ -15,7 +16,8 @@ static var _mesh := {}
 static func make(lvl: int, turned := 0.0) -> TavernSign:
 	var s := TavernSign.new()
 	s.position = Vector3(1.4, 1.3 + 0.07 * lvl, 0.5)
-	s.rotation.y = PI * 0.25 - turned
+	s._turned = turned
+	s.rotation.y = PI * 0.25 - turned + CamRig.spin
 	var mi := MeshInstance3D.new()
 	mi.mesh = board(lvl)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (it would darken its own roof)
@@ -62,6 +64,7 @@ func _process(_dt: float) -> void:
 	if _lang != L.lang:
 		_say()
 	# from far off the board grows a little, so that the words can still be read
+	rotation.y = PI * 0.25 - _turned + CamRig.spin
 	var c := get_viewport().get_camera_3d()
 	if c != null and c.projection == Camera3D.PROJECTION_ORTHOGONAL:
 		var px := get_viewport().get_visible_rect().size.y / maxf(1.0, c.size)

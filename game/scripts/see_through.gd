@@ -292,6 +292,11 @@ func _box(m: Mesh) -> AABB:
 func _grown(i: int, j: int) -> bool:
 	return not g.occ.has(Vector2i(i, j)) and not g.terrain.is_cleared(i, j)
 
+## The tiles that can stand between this one and the eye (six to each side, as the view usually lies), and so many around them.
+func _before(c: Vector2i, dir: Vector2, more: int) -> Rect2i:
+	var far := Vector2i((dir.normalized() * 8.5).round())
+	return Rect2i(c, Vector2i.ONE).expand(c + far).grow(more).intersection(Rect2i(0, 0, Terrain.N, Terrain.N))
+
 func _trees(dt: float) -> void:
 	_woods_t -= dt
 	if _woods_t > 0.0:
@@ -310,9 +315,9 @@ func _trees(dt: float) -> void:
 		var wide := (sight.wide + 1.4) if sight.on else sight.woods_r + 1.0
 		var mid := Vector2(p.x, p.z)
 		var c := Vector2i(mid.floor())
-		var more := ceili(wide - 1.4)
-		for j in range(maxi(c.y - 3 - more, 0), mini(c.y + 9 + more, Terrain.N)):
-			for i in range(maxi(c.x - 3 - more, 0), mini(c.x + 9 + more, Terrain.N)):
+		var q := _before(c, dir, 3 + ceili(wide - 1.4))
+		for j in range(q.position.y, q.end.y):
+			for i in range(q.position.x, q.end.x):
 				var key := j * Terrain.N + i
 				if not g.terrain.tufts.has(key) or not _grown(i, j):
 					continue
@@ -364,8 +369,9 @@ func _in_leaves(q: Vector2, y: float, d: Vector3) -> bool:
 	if sight.on and Vector2(sight.at.x, sight.at.z).distance_to(q) < sight.r * 0.8:
 		return false   # (they have stepped aside)
 	var c := Vector2i(q.floor())
-	for j in range(maxi(c.y - 1, 0), mini(c.y + 7, Terrain.N)):
-		for i in range(maxi(c.x - 1, 0), mini(c.x + 7, Terrain.N)):
+	var near_ := _before(c, dir, 1)
+	for j in range(near_.position.y, near_.end.y):
+		for i in range(near_.position.x, near_.end.x):
 			var off := Vector2(i + 0.5, j + 0.5) - q
 			if absf(off.dot(side)) > 2.2 or not g.terrain.tufts.has(j * Terrain.N + i) or not _grown(i, j):
 				continue
