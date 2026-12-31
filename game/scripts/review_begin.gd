@@ -474,10 +474,10 @@ static func _apart(m: Node) -> void:
 	var f: Festival = g.fest
 	for id: String in ["bath", "pun", "sowing", "yarn"]:
 		Prefs.low = false
-		var full := stage(m, id).parts.size()
+		var full := (stage(m, id) as Staged.Tale).score.size()     # (the parts there are: who has time for them differs)
 		Prefs.low = true
-		var few := stage(m, id).parts.size()
-		_ok(few < full, "%s: %d people, %d with Saver on" % [id, full, few])
+		var few := (stage(m, id) as Staged.Tale).score.size()
+		_ok(few < full, "%s: %d parts to play, %d with Saver on" % [id, full, few])
 	Prefs.low = false
 	f.stop_all(true)
 	var was := g.run
