@@ -336,6 +336,15 @@ func _evening() -> void:
 	show._phase = ""
 	show._go_to(other)
 	await _wait(0.2)
+	# Ask to stay after the picture has already begun to fade.
+	var picture := show.now
+	ui._press(ui.tour_btn)
+	await _wait(1.1)
+	if not show.held or show.now != picture or show._dim > 0.0:
+		bad.append("'stay here' loses the picture during a fade")
+	ui._press(ui.tour_btn)
+	show._go_to(other)
+	await _wait(0.2)
 	var dark := show._phase
 	var by := rig.target + Vector3(1.0, 0, 1.0)
 	show._event_at = -999.0
