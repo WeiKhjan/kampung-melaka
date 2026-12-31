@@ -192,7 +192,9 @@ static func _drive(m: Node, till := "", turn := false) -> Dictionary:
 		match kind:
 			"tap":
 				var at := t.hand.at
+				var fingers := Tutor.touch
 				await ReviewGuide._tap(m, at)
+				Tutor.touch = fingers   # (for pictures it taps with a finger on any screen)
 				await _wait(m, 6)
 				since = Luck.ms()
 				if s == "me_tap" and t.name_now() == "me_tap" and w.mode == "" and not ui.sheet.visible:
@@ -326,6 +328,9 @@ static func check(m: Node) -> void:
 	var lang0 := L.lang
 	if m.ui.tutor.allowed():
 		_fail("the guide would come in a check's own town")
+	var want_lang := int(m.arg("lang", "1"))
+	var hour: String = m.arg("t")
+	var till: String = m.arg("till")   # pictures: the step to stop at
 	Loading.args = {"moments": ""}   # from here on the game is a player's own
 	Game.SAVE_OFF = false
 	SaveFile.slot = ""
@@ -338,13 +343,16 @@ static func check(m: Node) -> void:
 	if _strip != "":
 		DirAccess.make_dir_recursive_absolute(_strip)
 		RenderingServer.render_loop_enabled = false
-		await _fresh(m, size0, int(m.arg("lang", "1")), size0.x < 1000)
-		if m.arg("t") != "":
-			g.sky.t = float(m.arg("t"))
+		await _fresh(m, size0, want_lang, size0.x < 1000)
+		if hour != "":
+			g.sky.t = float(hour)
 		_palace(m, 2)
 		m.ui.tutor.again_me()
-		var got: Dictionary = await _drive(m)
+		var got: Dictionary = await _drive(m, till)
 		print("RESIDENT pictures in %s: %s" % [_strip, " ".join(got["steps"].keys())])
+		if till != "":
+			print("RESIDENT all well" if bad == 0 else "RESIDENT %d wrong" % bad)
+			return
 		await _secs(m, 1.0)
 		await _picture(m, "after")
 		m.ui.open_settings()
