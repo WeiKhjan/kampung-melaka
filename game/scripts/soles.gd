@@ -126,13 +126,15 @@ func _who(rig: CamRig) -> void:
 			continue
 		var p := Vector2(at.x, at.z)
 		var y := ag.ground_y(p)
+		if y == Terrain.BOAT_Y:
+			continue
 		var tilt := Vector2.ZERO
 		if absf(at.y - y) < 0.06:
 			tilt = Vector2(ag.ground_y(p + Vector2(0.1, 0)) - ag.ground_y(p - Vector2(0.1, 0)), ag.ground_y(p + Vector2(0, 0.1)) - ag.ground_y(p - Vector2(0, 0.1))) * 5.0
 			if absf(tilt.x) > 0.7 or absf(tilt.y) > 0.7:   # (the edge of a bank)
 				tilt = Vector2.ZERO
-		elif at.y > y + 0.2 and not g.occ.has(Vector2i(p.floor())) and ag.pier_at(p) == null:
-			continue   # (carried, riding, in the air)
+		elif at.y > y and not g.occ.has(Vector2i(p.floor())) and ag.pier_at(p) == null and (at.y > y + 0.2 or g.terrain.tile(int(p.x), int(p.y)) == Terrain.WATER):
+			continue   # (carried, riding, in the air, in a boat: what is under them there is narrower than a shade)
 		near.append(who)
 		lean.append(tilt)
 		if near.size() >= MOST:

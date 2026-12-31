@@ -115,6 +115,8 @@ func _ready() -> void:
 	yoke.mesh = ModelsMoving.yoke()
 	rig.body.add_child(yoke)
 	sled = Node3D.new()
+	sled.set_meta(&"shade_size", Vector2(1.0, 1.7))
+	sled.add_to_group(&"afoot")   # (Soles)
 	add_child(sled)
 	deck = MeshInstance3D.new()
 	deck.mesh = ModelsMoving.sledge()

@@ -4,6 +4,7 @@ extends RefCounted
 ## (tools, never in play).
 ##
 ## --feet=<who>[:<seconds between pictures>[:<zoom>[:<hour>]]] --shot=...   a film strip of somebody who sets off, turns and stops
+##        (--n=20 pictures, --cols=5, --on=<place>, --follow=1)
 ## --ground=<place>[:<zoom>[:<hour>[:<Saver, 1>[:<rain, 1>]]]],... --shot=...         people who stand and walk on it (PLACES)
 ## --check=feet                                                     all of it, measured (further down)
 ##
@@ -257,16 +258,45 @@ static func ground(m: Node, spec: String) -> void:
 		m.rig.refresh()
 		for k in 6:
 			await RenderingServer.frame_post_draw
-		m.get_viewport().get_texture().get_image().save_png(m.arg("shot").replace(".png", "_%d_%s.png" % [no, s[0]]))
+		var with: Image = m.get_viewport().get_texture().get_image()
+		with.save_png(m.arg("shot").replace(".png", "_%d_%s.png" % [no, s[0]]))
 		print("FEET %s at %s, sun %.2f, rain %.2f" % [s[0], at, 1.0 - sky.overcast, sky.rain_strength])
+		var soles: Array[Node] = m.game.agents.find_children("*", "Soles", false, false)
+		if not soles.is_empty():   # the same without the shade: how much darker is it for it?
+			soles[0].set_process(false)
+			soles[0].visible = false
+			for k in 3:
+				await RenderingServer.frame_post_draw
+			var bare: Image = m.get_viewport().get_texture().get_image()
+			var darker := PackedFloat32Array()
+			for y in range(0, bare.get_height(), 2):
+				for x in range(0, bare.get_width(), 2):
+					var b := bare.get_pixel(x, y).get_luminance()
+					if b > 0.06:
+						darker.append(1.0 - with.get_pixel(x, y).get_luminance() / b)
+			darker.sort()
+			print("FEET ...the ground by the feet is darker by %.0f%% with the shade (the darkest 1 in 200 of the picture), %.0f%% (1 in 50)" % [darker[darker.size() - darker.size() / 200 - 1] * 100.0, darker[darker.size() - darker.size() / 50 - 1] * 100.0])
+			soles[0].set_process(true)
 		no += 1
 		for u: Agents.Unit in us:
 			u.director = null
 			u.node.position = Vector3(1, -9, 1)
 			m.game.agents._held(u)
 
+const MEAN := 0.03         # tiles: so far a planted foot may slide, on the mean of a walk (somebody is 0.59 tall; before Tread up to 0.069)...
+const MOST := 0.11         # ...and the worst single one: turning on the spot (before Tread up to 0.156)
+const SOFT := 0.55         # so dark is the shade under somebody at least, in the measure of the shader
+
+static var _bad := 0
+
+static func _say(ok: bool, what: String) -> void:
+	if not ok:
+		_bad += 1
+		print("FEET wrong: " + what)
+
 static func check(m: Node) -> void:
 	var was := Agents.HEADLESS
+	_bad = 0
 	Agents.HEADLESS = false
 	still(m)
 	var at := open(m, Vector2(m.rig.target.x, m.rig.target.z))
@@ -274,11 +304,101 @@ static func check(m: Node) -> void:
 	m.rig.zoom = 3.0
 	for kind: String in KINDS:
 		var s := measure(m, kind, at, m.arg("dbg"))
-		if s != null:
-			print("FEET %s: %d steps, a planted foot slides %.3f on the mean, %.3f at most; no foot down in %d of %d looks" % [kind, s.each.size(), s.mean(), s.most(), s.air, s.looks])
+		if s == null:
+			_say(false, "nobody to walk as " + kind)
+			continue
+		print("FEET %s: %d steps, a planted foot slides %.3f on the mean, %.3f at most; no foot down in %d of %d looks" % [kind, s.each.size(), s.mean(), s.most(), s.air, s.looks])
+		_say(s.each.size() >= 8 and s.mean() <= MEAN and s.most() <= MOST, "%s: feet slide" % kind)
+		_say(s.air * 10 < s.looks or kind == "run", "%s: floats over the ground" % kind)
+	_shades(m)
+	_same(m, at)
+	_things(m)
 	Agents.HEADLESS = was
 	Anim.photo = Vector4.ZERO
-	print("FEET all well")
+	print("FEET all well" if _bad == 0 else "FEET %d wrong" % _bad)
+
+## A soft shade lies under everybody, wherever they stand, right on what they stand on.
+static func _shades(m: Node) -> void:
+	var soles: Node3D = Later.of("soles").new(m.game.agents)
+	m.game.agents.add_child(soles)
+	soles.set_process(false)
+	var low := Prefs.low
+	for place: String in PLACES:
+		var us := stand(m, place)
+		if us.is_empty():
+			print("FEET no %s here" % place)
+			_say(place in ["jetty", "slope", "shallows"], "no " + place)
+			continue
+		m.rig.target = us[0].node.position
+		m.rig.zoom = 3.0
+		m.rig.refresh()
+		for saver: bool in [false, true]:
+			Prefs.low = saver
+			soles._till = 0.0
+			soles.tick(STEP)
+			var worst := 1.0
+			var off := 0.0
+			var most := 0.0
+			for u: Agents.Unit in us:
+				var k: int = soles.near.find(u.node)
+				_say(k >= 0, "%s: nobody drew a shade under one of them" % place)
+				if k < 0:
+					continue
+				worst = minf(worst, soles.firm[k])
+				off = maxf(off, soles.lies[k].distance_to(u.node.global_position))
+				# the feet are where the shade has them, and the sole that bears is on the patch
+				var l: Array = sole(u.node, 0)
+				var r: Array = sole(u.node, 1)
+				most = maxf(most, absf(minf(l[2], r[2])))
+			_say(worst >= SOFT and off < 0.01 and most < 0.02, "%s: shade %.2f, %.3f away, feet %.3f from the ground" % [place, worst, off, most])
+			if not saver:
+				print("FEET %s: a shade of %.2f or more under %d people, their feet within %.3f of it" % [place, worst, us.size(), most])
+		for u: Agents.Unit in us:
+			u.director = null
+			u.node.position = Vector3(1, -9, 1)
+			m.game.agents._held(u)
+	Prefs.low = low
+	# whoever is drawn as standing in the picture has one: the buffalo, the hens, the cats and the guests too
+	var kinds := {}
+	for n: Node3D in m.get_tree().get_nodes_in_group(&"afoot"):
+		var b: Variant = n.get_meta("beast").kind if n.has_meta("beast") else ("person" if n.has_meta(&"rig") else "other")
+		kinds[b] = int(kinds.get(b, 0)) + 1
+	print("FEET a shade is ready for %s" % kinds)
+	_say(kinds.has("person") and kinds.size() >= 3, "only for these: %s" % kinds)
+	soles.queue_free()
+
+## Where somebody is and when they arrive is the same whether they are drawn or not.
+static func _same(m: Node, at: Vector2) -> void:
+	var ways: Array = []
+	for drawn: bool in [true, false]:
+		Agents.HEADLESS = not drawn
+		var u := _one(m, "grown", at)
+		seed(5)
+		var way := PackedVector2Array()
+		u.path = _way(at)
+		for k in 400:
+			_go(m, u, "grown", STEP)
+			way.append(u.pos)
+			way.append(Vector2(u.node.rotation.y, u.vel))
+		way.append(Vector2(randf(), 0.0))
+		ways.append(way)
+		u.director = null
+		m.game.agents._held(u)
+	Agents.HEADLESS = false
+	_say(ways[0] == ways[1], "the way of somebody hangs on whether they are drawn")
+	print("FEET the same way, turns and dice whether drawn or not: %s" % (ways[0] == ways[1]))
+
+## What stands about in a building has its small shades, few enough, and none of them hangs in the air.
+static func _things(m: Node) -> void:
+	var said := PackedStringArray()
+	for id: String in ["pasar", "perigi", "warung", "rumah", "wakaf", "jeti"]:
+		var mesh := Models.mesh(id, 1)
+		var st: PackedFloat32Array = mesh.get_meta(&"stands", PackedFloat32Array())
+		@warning_ignore("integer_division")
+		var n := st.size() / 6
+		said.append("%s %d" % [id, n])
+		_say(n >= 3 and n <= MB.STANDS, "%s: %d small shades" % [id, n])
+	print("FEET small shades under things: %s" % ", ".join(said))
 
 ## --feet=...
 static func strip(m: Node, spec: String) -> void:
@@ -307,6 +427,9 @@ static func strip(m: Node, spec: String) -> void:
 	for k in n:
 		for q in int(round(every / STEP)):
 			_go(m, u, kind, STEP)
+		if m.arg("follow") != "":   # --follow=1: the camera goes with them
+			m.rig.target = Vector3(u.pos.x, 0.15, u.pos.y)
+			m.rig.refresh()
 		for q in 2:
 			await RenderingServer.frame_post_draw
 		var im: Image = m.get_viewport().get_texture().get_image()
