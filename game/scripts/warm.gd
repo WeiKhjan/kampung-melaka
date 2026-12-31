@@ -12,7 +12,7 @@ extends RefCounted
 
 const SHADERS := {   # what is not on the land when the game begins, and whether it is drawn many at once
 	"blaze": false, "splash": true, "fx_smoke": false, "diorama_see": false, "diorama_leaf_see": false, "lens_far": false}
-# (Not fireworks, the shadow play and burnt paper: each comes once in a season and is five programs, a tenth of a second
+# (Not fireworks, the shadow play, burnt paper and an open grave: each comes once in a season and is five programs, a tenth of a second
 # at the most when it comes. Here all of them would make every start longer.)
 
 static var force := -1                   # checks: 0 never, 1 always

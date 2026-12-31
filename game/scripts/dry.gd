@@ -7,6 +7,7 @@ extends RefCounted
 
 const FAR := 16.0           # tiles: nobody runs further than this for it
 const SIDE := 0.24          # so far to either side of the door they sit
+const GROUND := 0.16        # nearer to the foot of the steps than this they stand on the ground (the lowest step begins at 0.1)
 const LEAF := [7.0, 12.0]   # seconds under a leaf before they look for a roof again
 
 ## Sends `u` to a verandah, or lets them stand under a leaf where they are. false: neither (a short run).
@@ -33,7 +34,7 @@ static func find(a: Agents, u: Agents.Unit) -> Array:
 	var taken := {}
 	for l: Array in [a.folk, a.kin]:
 		for v: Agents.Unit in l:
-			if v != u and v.eaves != null:
+			if v != u and v.eaves != null and v.state == "shelter":   # (not of those who have gone in, or gone off to something)
 				taken[[v.eaves, seat_of(a, v)]] = true
 	var best: Array = []
 	var bd := FAR * FAR
@@ -101,7 +102,8 @@ static func feet(a: Agents, u: Agents.Unit) -> float:
 	var w := a._door_way(b)
 	var off := minf(u.pos.distance_to(w[1]), u.pos.distance_to(w[0]))
 	if u.state != "shelter":
-		if off > 0.7 or not a.g.blds.has(b) or not u.node.visible or u.state == "enter" or u.state == "exit":
+		var out := (u.pos - w[0]).dot((w[0] - w[1]).normalized())   # 0 at the foot of the steps, less on them and on the verandah
+		if out > -GROUND or off > 0.7 or not a.g.blds.has(b) or not u.node.visible or u.state == "enter" or u.state == "exit":   # they are down, and free to go
 			u.eaves = null
 			return u.lift
 		u.seat = "" if u.seat == "floor" and u.director == null else u.seat

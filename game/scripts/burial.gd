@@ -89,6 +89,7 @@ var _roles := {}               # Part -> role
 var _was := {}                 # Part -> [anim, own_time, off] as the rite wants them afterwards
 var skin: ShaderMaterial        # what is seen down in the opening (diorama_grave)
 var _sunk := false
+static var _paint: Shader        # held, so that the graphics driver makes it once and not at every funeral
 var _hid: Array[Node3D] = []   # offerings that are set down only afterwards
 var _born := 0
 var _ran := false
@@ -206,7 +207,9 @@ func _build() -> void:
 		(_n["pit"] as Node3D).position.y = bed + ModelsBurial.LIP
 		(_n["rim"] as Node3D).position.y = bed
 		skin = ShaderMaterial.new()
-		skin.shader = load("res://shaders/diorama_grave.gdshader")
+		if _paint == null:
+			_paint = load("res://shaders/diorama_grave.gdshader")
+		skin.shader = _paint
 		g.terrain.look.bind(skin)
 		_below(_n["pit"])
 		(_n["mound"] as Node3D).position.y = bed

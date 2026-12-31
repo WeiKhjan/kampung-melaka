@@ -532,14 +532,20 @@ func _true_lines() -> void:
 	# ---- the rain comes down: where do they shelter? ----
 	g.sky.next_rain = 99999.0
 	g.sky.rain_left = 300.0
+	g.sky.t = 0.2   # (a working day, so that nobody is at home asleep)
+	await _wait(4.0)
+	var called := 0
 	for u: Agents.Unit in a.folk:
-		if u.state == "idle" and u.pi >= u.path.size():
+		if called < 14 and u.node.visible and u.role == "villager" and u.age == 1 and u.ill <= 0.0 and u.director == null and u.ride == null and not u.led and u.eaves == null:
+			called += 1
+			u.path = PackedVector2Array()
+			u.pi = 0
 			a.shelter(u)
-	await _wait(30.0)
+	await _wait(25.0)
 	var roofed := 0
 	var leaf := 0
 	var open_ := 0
-	for u: Agents.Unit in a.folk:
+	for u: Agents.Unit in a.folk + a.kin:   # (children and the old take the verandahs as well, and are often there first)
 		if u.state != "shelter" or u.pi < u.path.size() or not u.node.is_visible_in_tree():
 			continue
 		if Dry.dry_at(g, u.node.global_position):
@@ -548,9 +554,42 @@ func _true_lines() -> void:
 			leaf += 1
 		else:
 			open_ += 1
-	print("SITBACK sheltering from the rain: %d under a roof, %d under a leaf, %d in the open" % [roofed, leaf, open_])
-	if roofed < 2 or open_ > 0:
+	print("SITBACK sheltering from the rain: %d called to it; %d under a roof, %d under a leaf, %d in the open" % [called, roofed, leaf, open_])
+	if roofed < 4 or open_ > 0:
 		bad.append("%d shelter in the open, %d under a roof" % [open_, roofed])
+	# ---- it is over: everybody comes down the steps and goes on ----
+	g.sky.raining = false
+	var on_way := {}
+	var longest := 0.0
+	var doing := ""
+	var sat := 0
+	for u: Agents.Unit in a.folk + a.kin:
+		sat += int(u.eaves != null)
+	for k in 160:
+		await _wait(0.25)
+		for u: Agents.Unit in a.folk + a.kin:
+			if u.eaves != null and u.state != "shelter":
+				if not on_way.has(u):
+					on_way[u] = {}
+				var did := "%s, %s" % [u.state, "walking" if u.pi < u.path.size() else "standing or sitting"]
+				on_way[u][did] = float(on_way[u].get(did, 0.0)) + 0.25
+				var all_ := 0.0
+				for what: String in on_way[u]:
+					if what.ends_with("walking"):   # (who likes to rest up there for a while may)
+						all_ += on_way[u][what]
+				if all_ > longest:
+					longest = all_
+					doing = str(on_way[u])
+			else:
+				on_way.erase(u)
+	var still := 0
+	for u: Agents.Unit in a.folk + a.kin:
+		still += int(u.eaves != null)
+	print("SITBACK after the rain: %d had a verandah, %d still have one 40 seconds later; the longest walk down the steps took %.1f s: %s" % [sat, still, longest, doing])
+	if sat < 4 or still > 0 or longest > 4.0:
+		bad.append("whoever sheltered does not get away again: %d of %d still there, the longest way down %.1f s" % [still, sat, longest])
+	g.sky.raining = true
+	g.sky.rain_left = 300.0
 	# ---- a roof burns elsewhere ----
 	ui._press(ui.sit_btn)
 	await _wait(2.0)
