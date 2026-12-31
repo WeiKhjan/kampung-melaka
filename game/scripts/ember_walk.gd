@@ -144,7 +144,7 @@ class Embers extends Staged.Tale:
 			_cross(r, k + 1, [Vector2(1.5, 4.32), Vector2(1.08, 4.2), Vector2(0.66, 4.3)][k], {})
 		# she pours the milk, and takes each of them by the arm
 		var by := MILK + Vector2(-0.41, 0.03)
-		late.append(TamilMornings.who("A1", by, MILK, "listen", {"fem": 1}))
+		late.push_front(TamilMornings.who("A1", by, MILK, "listen", {"fem": 1}))   # (first of all: where few are free, rather one walker less than nobody at the milk)
 		score["A1"] = [[0.0, "listen", {"to": by, "a": right}], [POUR, "tm_pour", {"to": by, "a": right, "aim": TamilMornings.v3(MILK + Vector2(-0.12, 0.0), 0.05)}], [POUR + 9.4, "road_arm", {"a": right}]]
 		if not Prefs.low:
 			var by_ := PIT + Vector2(0.94, -0.45)
