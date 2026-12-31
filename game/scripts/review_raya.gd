@@ -63,6 +63,7 @@ static func strip(m: Node, spec: String, file: String) -> void:
 		m.walk.talk_layer.modulate.a = 0.0
 	if m.arg("saver") != "":
 		Prefs.low = true
+	m.rig.zoom = 3.0
 	var k := 0
 	for one: String in spec.split(","):
 		var s := one.split(":")
@@ -92,6 +93,8 @@ static func strip(m: Node, spec: String, file: String) -> void:
 				m.rig.target = Vector3(one_.x, 0, one_.y)
 			m.rig._has_goal = false
 			if m.arg("dbg") != "":
+				for e: Array in ElbowRoom.into(a.parts.map(func(p: Festival.Part) -> Agents.Unit: return p.u)):
+					print("INTO %d: %.3f %s %s with %s %s, shifted %s and %s" % [q, e[0], e[1].kind, e[1].anim, e[2].kind, e[2].anim, e[1].sep, e[2].sep])
 				for p: Festival.Part in a.parts:
 					var rg: Anim.Rig = p.u.node.get_meta(&"rig")
 					print("DBG %d %s %s mode %d at %.2f cue %s cue2 %s hips %s pos %s" % [q, p.u.kind, p.u.anim, p.mode, p.u.at, rg.cue, rg.cue2, rg.skel.get_bone_pose_position(Anim.B.HIPS), p.u.pos])

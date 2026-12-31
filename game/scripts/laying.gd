@@ -61,6 +61,7 @@ var _look_t := 0.0
 var _was := 0
 var _new := {}               # tile -> when it was marked: its sign springs up
 static var _sign: Glyphs.Shape
+static var _sign_fine := 0.0
 
 func _init(u: UI) -> void:
 	ui = u
@@ -500,7 +501,8 @@ func land() -> Rect2:
 func draw(on_: Control) -> void:
 	if not tool:
 		return
-	if _sign == null:
+	if _sign == null or _sign_fine != Glyphs.fine():
+		_sign_fine = Glyphs.fine()
 		var p := Glyphs.Pen.new()
 		p.d(0, 2, 15.0, Color(0.1, 0.06, 0.04, 0.45))
 		p.d(0, 0, 15.0, Color("8a4a08"))

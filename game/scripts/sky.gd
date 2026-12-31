@@ -308,16 +308,16 @@ func _make_flies() -> void:
 	flies.initial_velocity_min = 0.1
 	flies.initial_velocity_max = 0.35
 	var m := QuadMesh.new()
-	m.size = Vector2(0.17, 0.17)
+	m.size = Vector2(0.13, 0.13)   # (a spark in a faint halo: with a broad bright heart one before somebody's chest looked like a brooch that shone)
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.albedo_color = Color(1.9, 2.1, 0.7)
+	sm.albedo_color = Color(1.5, 2.1, 0.55)
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	sm.disable_fog = true
 	var tg := Gradient.new()
 	tg.set_color(0, Color(1, 1, 1, 1))
-	tg.add_point(0.16, Color(1, 1, 1, 0.9))
-	tg.add_point(0.3, Color(1, 1, 1, 0.22))
+	tg.add_point(0.07, Color(1, 1, 1, 0.9))
+	tg.add_point(0.18, Color(1, 1, 1, 0.16))
 	tg.set_color(tg.get_point_count() - 1, Color(1, 1, 1, 0))
 	var tex := GradientTexture2D.new()
 	tex.gradient = tg

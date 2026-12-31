@@ -368,7 +368,7 @@ func _build(text: String, px: int, w: float, ic: float, go: bool, slim: bool) ->
 	p.draw.connect(func() -> void:   # a dot for each that waits, three at most
 		var n := int(p.get_meta("dots"))
 		for k in n:
-			p.draw_circle(Vector2(p.size.x - 7.0, p.size.y * 0.5 + (k - (n - 1) * 0.5) * 7.0), 2.0, Color(UI.CREAM, 0.6)))
+			p.draw_circle(Vector2(p.size.x - 7.0, p.size.y * 0.5 + (k - (n - 1) * 0.5) * 7.0), 2.0, Color(UI.CREAM, 0.6), true, -1.0, true))
 	ui.toasts.add_child(p)
 	p.reset_size()
 	pill = p

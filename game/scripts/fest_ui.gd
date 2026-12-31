@@ -325,7 +325,7 @@ func draw() -> void:
 		if not g.blds.has(b) or b.idle_reason != "holiday":
 			continue
 		var p := ui.rig.screen_of(b.center() + Vector3(0, 1.2, 0))
-		ui.overlay.draw_circle(p, 15.0, Color(UI.PAPER, 0.92))
+		ui.overlay.draw_circle(p, 15.0, Color(UI.PAPER, 0.92), true, -1.0, true)
 		ui.overlay.draw_arc(p, 15.0, 0, TAU, 24, UI.MAROON, 2.0, true)
 		ui.overlay.draw_texture_rect(t, Rect2(p - Vector2(11, 11), Vector2(22, 22)), false)
 

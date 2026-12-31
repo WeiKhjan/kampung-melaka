@@ -175,6 +175,13 @@ class Unit:
 	var sip := 0.0            # seconds until the next cup is poured, or tried for
 	var cups := 0             # poured for them at this visit
 	var worn_t := 0
+	var sep := Vector2.ZERO       # how far they are drawn from where they stand, so that no head is in another (ElbowRoom)
+	var sep_to := Vector3.ZERO    # where they are on their way to
+	var sep_y := 0.0              # and by how much the ground there is higher
+	var sep_on := false
+	var sep_from := Vector2.ZERO  # where they stood at the last step, and how fast they come along (tiles a second)
+	var sep_vel := Vector2.ZERO
+	var rose := Vector2.INF       # the bench on a deck they have just got up from
 	var ride: Object = null       # boats: waiting for the landing boat or in it, on the way across with their errand (BoatTrips)
 	var owe := 0.0            # turns: seconds saved up until they are thought through again (Turns)
 	var ago := 0              # ...pictures since
@@ -374,7 +381,7 @@ func _place(u: Unit) -> void:
 		u.gy = ground_y(u.pos)
 		u.gy_pos = u.pos
 		u.gy_till = clock + LOOK_AGAIN
-	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y) + u.dv
+	var p := Vector3(u.pos.x + u.off.x + u.sep.x, u.gy + u.sl + u.sep_y - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y + u.sep.y) + u.dv
 	if u.aboard:
 		p.y = u.deck_y
 	if u.fighter:
@@ -416,9 +423,17 @@ func _floor_now(u: Unit) -> float:   # stand
 	if b == null or b.id == "jalan" or b.mesh == null:
 		return u.lift
 	var gr := Solid.seen(b) if u.led else Solid.of(b)
-	if not gr.ready:
-		return u.lift
-	return Solid.level(gr, _local(b, u.pos), u.sl)
+	var q := _local(b, u.pos)
+	if not gr.ready:   # (not read yet: over the water it is the deck all the same)
+		return ModelsPlay.DECK if b.id in Solid.DECKS and u.lift == 0.0 and q.y > 0.9 and absf(q.x - 1.0) < 0.72 else u.lift
+	if b.id in Solid.DECKS:   # sitting down and getting up: they turn round before the bench, they do not climb it
+		if u.visit == b and u.place >= 0 and u.place < _spots(b).size():
+			var s: Array = _spots(b)[u.place]
+			if s[4] == "stool" and q.distance_squared_to(Vector2(s[0], s[1])) < 0.06:
+				return s[2]
+		elif u.rose.distance_squared_to(u.pos) < 0.06:
+			return ModelsPlay.DECK
+	return Solid.level(gr, q, u.sl)
 
 ## A point of the map in a building's own frame.
 func _local(b: Game.Bld, q: Vector2) -> Vector2:   # stand
@@ -1369,6 +1384,8 @@ func _tick(dt: float) -> void:
 	_ship(dt)
 	if kancil:
 		_kancil(dt)
+	if not HEADLESS:
+		ElbowRoom.tick(self, dt)
 	if Prefs.low and not HEADLESS and rig != null and rig.cam != null and rig.zoom < CamRig.FAR:
 		_ground_people()
 	elif _foot_shade != null:
@@ -4183,7 +4200,12 @@ func _spots(b: Game.Bld) -> Array:
 			var tables := [Vector2(0.5, 1.6 if lv < 2 else 1.7), Vector2(1.46, 1.64)] if lv < 3 else [Vector2(0.42, 1.7), Vector2(1.66, 1.58)]
 			for t: Vector2 in tables:
 				l.append([t.x, t.y + 0.22, 0.02, PI, "floor", "eat"])
-				l.append([0.56 if lv > 1 and t.x < 1.0 else t.x, t.y - 0.22, 0.02, 0.0, "floor", "eat"])   # (between the stools behind)
+				if lv == 1 or t.x > 1.0:
+					l.append([t.x, t.y - 0.22, 0.02, 0.0, "floor", "eat"])
+				elif lv == 2:   # (behind the table are the counter's stools: their hats would touch)
+					l.append([0.62, 2.32, 0.0, 0.2, "floor", "eat"])   # on the ground before the mat
+				else:
+					l.append([t.x - 0.28, t.y, 0.02, PI * 0.5, "floor", "eat"])   # at the table's end
 				if lv < 3:
 					for sx: float in [-0.28, 0.28]:
 						var x := t.x + sx
@@ -4193,7 +4215,7 @@ func _spots(b: Game.Bld) -> Array:
 				l.append([0.16, 1.24, 0.0, 0.0, "stool", "eat"])
 				l.append([1.7, 1.26, 0.0, 0.0, "stool", "eat"])
 			else:
-				for x: float in [0.4, 0.72]:
+				for x: float in [0.34, 0.76]:
 					l.append([x, 1.33, 0.0, PI, "stool", "eat"])
 				l.append([0.98, 1.93, 0.0, 0.7, "floor", "eat"])   # on the ground before the stall, bowl in hand
 			if lv < 3:
@@ -4253,8 +4275,8 @@ func _spots(b: Game.Bld) -> Array:
 		"wakaf":   # seaside pavilion: the benches under the roof, the rail, and two with a line in the water
 			var top: float = ModelsPlay.DECK
 			for z: float in [2.02, 2.42]:
-				l.append([0.5, z, top, PI * 0.5, "stool", "shore"])
-				l.append([1.5, z, top, -PI * 0.5, "stool", "shore"])
+				l.append([0.56, z, top, PI * 0.5, "stool", "shore"])   # (on the front of the bench, the feet before it)
+				l.append([1.44, z, top, -PI * 0.5, "stool", "shore"])
 			l.append([0.78, 2.8, top, 0.0, "", "angle"])
 			l.append([1.22, 2.8, top, 0.0, "", "angle"])
 			l.append([0.42, 1.45, top, -PI * 0.5, "", "shore"])
@@ -4578,7 +4600,10 @@ func _walk_in(u: Unit, from_outside: bool) -> void:
 			u.path.append(_world(b, PASAR_GATE.x, PASAR_GATE.y))
 			u.path.append_array(_aisles(b, PASAR_GATE, Vector2(s[0], s[1])))
 		else:
-			u.path.append_array(indoors(b, u.path[u.path.size() - 1], _world(b, s[0], s[1])))   # stand
+			var before := _before_seat(b, s)
+			u.path.append_array(indoors(b, u.path[u.path.size() - 1], before))   # stand
+			if before != _world(b, s[0], s[1]):
+				u.path.append(_world(b, s[0], s[1]))
 	else:
 		var o := _local(b, here)   # stand: also in a bazaar that was turned round
 		u.path = _aisles(b, o, Vector2(s[0], s[1]))
@@ -4684,6 +4709,7 @@ func _at_place(u: Unit, dt: float) -> void:
 	if g.phase() == "sleep":
 		u.owl_day = g.day    # that was the night out
 	var here := _local(b, u.pos)   # stand
+	var before := _before_seat(b, s)
 	var out := g.door(b) + Vector2(randf_range(-0.4, 0.4), randf_range(0.0, 0.4))
 	_leave_place(u)
 	u.state = "ev_out"
@@ -4692,8 +4718,22 @@ func _at_place(u: Unit, dt: float) -> void:
 		u.path = _aisles(b, here, PASAR_GATE)
 		u.path.append(out)
 	else:
-		u.path = indoors(b, u.pos, out)   # stand
+		u.path = indoors(b, before, out)   # stand
+		if before.distance_squared_to(u.pos) > 0.01:
+			u.path.insert(0, before)
+			u.rose = u.pos
 	u.pi = 0
+
+## Where one stands to sit down on a seat of a building (one of its _spots): a step before the bench or the stool, if
+## there is floor to stand on; else the seat itself. So nobody walks to it through the bench, or away.
+func _before_seat(b: Game.Bld, s: Array) -> Vector2:
+	var at := Vector2(s[0], s[1])
+	if s[4] == "stool" and b.id in Solid.DECKS and b.mesh != null:
+		var q := at + Vector2(sin(s[3]), cos(s[3])) * 0.24
+		var gr := Solid.of(b)
+		if gr.ready and absf(Solid.level(gr, q, s[2]) - float(s[2])) < 0.05:
+			return _world(b, q.x, q.y)
+	return _world(b, at.x, at.y)
 
 # ---------- illness ----------
 

@@ -69,10 +69,25 @@ static func pose(p: Customs.Pair, t: float) -> void:
 			p.na.set_meta(&"stood", p.na.position)
 			p.na.set_meta(&"way", e.normalized())
 		p.na.position = (p.na.get_meta(&"stood") as Vector3) + (p.na.get_meta(&"way") as Vector3) * (Customs.STEP * p.na.scale.y * Customs.stepped(t))
-	for k in 2:
+	elif not p.na.has_meta(&"stood"):
+		p.na.set_meta(&"stood", p.na.position)
+	else:
+		p.na.position = p.na.get_meta(&"stood")
+	if not p.nb.has_meta(&"stood"):
+		p.nb.set_meta(&"stood", p.nb.position)
+	var a := p.na.position
+	var b: Vector3 = p.nb.get_meta(&"stood")
+	for k in 5:   # and as far apart as they are drawn in the kampung (ElbowRoom)
+		Customs.set_points(p)
 		Customs.set_cues(p)
 		Chars.pose_lod(p.na, an[0], t, 0)
 		Chars.pose_lod(p.nb, an[1], t, 0)
+		if k < 4:
+			p.na.position = a
+			p.nb.position = b
+			var s := ElbowRoom.apart(p.na, p.nb)
+			p.na.position = a + s
+			p.nb.position = b - s
 
 static func _head(n: Node3D) -> Vector3:   # the middle of the head
 	var r: Anim.Rig = n.get_meta(&"rig")

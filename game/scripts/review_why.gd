@@ -172,7 +172,7 @@ static func playing(m: Node, ok: Callable) -> void:
 	var again := 0
 	var total := 0
 	var seen := {}
-	var a_talk := {}
+	var places: Array[Dictionary] = []
 	while not (f.on_day(g.day).is_empty() and f.on_day(g.day + 1).is_empty()):
 		g.day += 1
 	var all: Array = []
@@ -220,8 +220,8 @@ static func playing(m: Node, ok: Callable) -> void:
 						fair = fair and x[1] == int(x[0]) % 2 and x[4] and float(x[3]) >= FestTalk.reading(x[2], L.lang)
 					if not fair:
 						wrong.append("%s (%d of %d lines)" % [d["key"], l.size(), say.size()])
-					if say.size() >= 3 and a_talk.is_empty() and d["two"][0].director != null and d["two"][1].director != null:
-						a_talk = {"feast": q[0], "hour": q[1], "at": at}
+					if say.size() >= 3 and d["two"][0].director != null and d["two"][1].director != null:
+						places.append({"feast": q[0], "hour": q[1], "at": at})
 		seen[id] = here
 		if here.is_empty():
 			dumb.append(id)
@@ -240,19 +240,25 @@ static func playing(m: Node, ok: Callable) -> void:
 	ok.call(again == 0, "none comes a second time before all of its place have been heard")
 
 	# one of them called away, a tap, Cabaran, the dice
-	if a_talk.is_empty():
+	if places.is_empty():
 		ok.call(false, "two people of a scene with three lines to say")
 		return
-	await stage(m, a_talk["feast"], a_talk["hour"])
-	_view(m, a_talk["at"])
-	await ReviewTalk._frames(m, 2)
-	why.told.clear()
 	var d := {}
-	for k in 12:
-		d = why.find()
-		if d.is_empty() or ((d["talk"]["say"] as Array).size() >= 3 and d["two"][0].director != null and d["two"][1].director != null):
+	var a_talk := {}
+	for place: Dictionary in places.slice(0, 6):   # (who stands where is thrown anew when a feast is staged again: not at each of them do the same two stand near enough)
+		a_talk = place
+		await stage(m, a_talk["feast"], a_talk["hour"])
+		_view(m, a_talk["at"])
+		await ReviewTalk._frames(m, 2)
+		why.told.clear()
+		for k in 12:
+			d = why.find()
+			if d.is_empty() or ((d["talk"]["say"] as Array).size() >= 3 and d["two"][0].director != null and d["two"][1].director != null):
+				break
+			why.told[d["key"]] = [g.day, Luck.ms() / 1000.0, 1]
+		if not d.is_empty():
+			print("TALK why staged again: %s at %.2f" % [a_talk["feast"], a_talk["hour"]])
 			break
-		why.told[d["key"]] = [g.day, Luck.ms() / 1000.0, 1]
 	if d.is_empty():
 		ok.call(false, "the same scene again, with three lines to say")
 		return

@@ -347,6 +347,18 @@ static func deck_y(along: float, length: float) -> float:
 	var t := clampf((along - RIM) / (length - 2.0 * RIM), 0.0, 1.0)
 	return 0.02 + 0.075 * smoothstep(0.0, 0.45, e) - 0.045 * (length - 2.0 * RIM) * 4.0 * t * (1.0 - t)
 
+## Does one of the tall crossed bamboos at the foot of a bridge stand on this tile or right beside it? (No feast is laid
+## out behind one: Festival.hidden.)
+static func mast_at(t: Vector2i) -> bool:
+	if not on:
+		return false
+	for d in decks:
+		for along: float in [from(d) + ANCHOR, to(d) - ANCHOR]:
+			var p := Vector2(d.lane + 0.5, along) if d.south else Vector2(along, d.lane + 0.5)
+			if p.distance_squared_to(Vector2(t) + Vector2(0.5, 0.5)) < 0.9:
+				return true
+	return false
+
 ## Where the feet are on a bridge (Terrain.walk_y): the bamboo gives a little under those who cross, and they with it.
 static func foot(d: Deck, x: float, z: float) -> float:
 	var length := to(d) - from(d)
@@ -366,7 +378,7 @@ static func build(t: Terrain) -> void:
 		var b := MB.new()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 300 + d.lane * 2 + int(d.south)
-		_bamboo(b, rng, length)
+		_bamboo(b, rng, length, 1.0 if d.south else -1.0)
 		var mi := b.instance()
 		mi.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(d.lane + 0.5, 0, from(d))) if d.south else Transform3D(Basis.IDENTITY, Vector3(from(d), 0, d.lane + 0.5))
 		d.skin = ShaderMaterial.new()
@@ -407,12 +419,13 @@ static func _flex(d: Deck, dt: float, ph: float) -> void:
 ## A hanging bridge as the Bidayuh of the hills build them, from its foot at x = 0 to the other at x = length: bamboos laid
 ## end to end to walk on, held in a row of crossed poles that carry the rails; crossed bamboos at either rim, and from
 ## their tops two ropes of palm fibre from which it all hangs by rattans. Tied throughout: no nail and no board.
-static func _bamboo(b: MB, rng: RandomNumberGenerator, length: float) -> void:
+## `away`: on which side the stays of the masts go down (the one turned from the camera).
+static func _bamboo(b: MB, rng: RandomNumberGenerator, length: float, away := -1.0) -> void:
 	var cane := Props._g("c3a963")
 	var fresh := Props._g("9aa457")
 	var old := Props._g("9c8450")
-	var fibre := Props._g("3a2c20")
-	var rattan := Props._g("7a5a34")
+	var fibre := Props._g("a07c4e")    # coir
+	var rattan := Props._g("b08e58")
 	var line := func(z: float, up: float, x0 := 0.0, x1 := -1.0) -> PackedVector3Array:
 		var pts := PackedVector3Array()
 		var end := x1 if x1 > 0.0 else length
@@ -440,11 +453,11 @@ static func _bamboo(b: MB, rng: RandomNumberGenerator, length: float) -> void:
 			var rail := Vector3(x + 0.021 * s, y + 0.36, 0.42 * s)
 			var lean := Vector3(0, 1, 0.7 * s)
 			b.tube(PackedVector3Array([rail - lean * 0.69, rail + lean * 0.08]), 0.021, cane.lerp(old, rng.randf() * 0.7), MB.BAMBOO, 5, 0.018)
-			_wrap(b, rail, Vector3.RIGHT, 0.039, fibre)
-			_wrap(b, rail - lean * 0.19, Vector3.RIGHT, 0.027, rattan)
-			_wrap(b, rail - lean * 0.46, Vector3.BACK, 0.034, fibre)
+			_wrap(b, rail, Vector3.RIGHT, 0.032, rattan)
+			_wrap(b, rail - lean * 0.19, Vector3.RIGHT, 0.022, rattan)
+			_wrap(b, rail - lean * 0.46, Vector3.BACK, 0.027, rattan)
 		b.tube(PackedVector3Array([Vector3(x, y - 0.1, -0.4), Vector3(x, y - 0.1, 0.4)]), 0.024, old, MB.BAMBOO, 5)
-		_wrap(b, Vector3(x, y - 0.24, 0), Vector3.RIGHT, 0.045, rattan)
+		_wrap(b, Vector3(x, y - 0.24, 0), Vector3.RIGHT, 0.034, rattan)
 	for s: float in [-1.0, 1.0]:
 		b.tube(line.call(0.42 * s, 0.36), 0.026, cane, MB.BAMBOO, 6, 0.023)
 		b.tube(line.call(0.287 * s, 0.17), 0.016, fresh.lerp(old, 0.4), MB.BAMBOO, 5, 0.014)
@@ -456,12 +469,13 @@ static func _bamboo(b: MB, rng: RandomNumberGenerator, length: float) -> void:
 		var back := -1.0 if q == 0 else 1.0
 		for s: float in [-1.0, 1.0]:
 			b.tube(PackedVector3Array([Vector3(x + 0.03 * s, -0.12, 0.72 * s), Vector3(x + 0.02 * s, mast * 0.55, 0.3 * s), Vector3(x, mast, 0.0), Vector3(x - 0.02 * s, mast + 0.3, -0.13 * s)]), 0.045, cane.lerp(fresh, 0.25), MB.BAMBOO, 8, 0.032)
-			b.tube(PackedVector3Array([Vector3(x, mast - 0.04, 0.0), Vector3(x + back * 0.62, 0.0, 0.5 * s)]), 0.014, fibre, MB.ROPE, 5)
-			b.cyl(0.03, 0.036, 0.16, x + back * 0.62, -0.03, 0.5 * s, old, MB.BAMBOO, 6)
-		b.cyl(0.062, 0.062, 0.13, x, mast - 0.07, 0, fibre, MB.ROPE, 8)
+		# one thin stay each: two thick ones stood like bars before whoever sat behind them
+		b.tube(PackedVector3Array([Vector3(x, mast - 0.05, 0.0), Vector3(x + back * 0.62, 0.0, 0.5 * away)]), 0.0065, fibre, MB.ROPE, 4)
+		b.cyl(0.02, 0.026, 0.14, x + back * 0.62, -0.03, 0.5 * away, old, MB.BAMBOO, 6)
+		_lash(b, Vector3(x, mast - 0.055, 0), Vector3.UP, 0.056, 6, rattan)
 		b.tube(PackedVector3Array([Vector3(x, 0.72, -0.52), Vector3(x, 0.72, 0.52)]), 0.024, old, MB.BAMBOO, 6)
 		for s: float in [-1.0, 1.0]:
-			b.cyl(0.05, 0.05, 0.06, x, 0.69, 0.43 * s, fibre, MB.ROPE, 6)
+			_lash(b, Vector3(x, 0.72, 0.43 * s), Vector3.BACK, 0.045, 4, rattan)
 	# the ropes it hangs from, and the rattans down to every fork
 	var low := deck_y(length * 0.5, length) + 0.6
 	for s: float in [-1.0, 1.0]:
@@ -472,9 +486,9 @@ static func _bamboo(b: MB, rng: RandomNumberGenerator, length: float) -> void:
 			var t := (p.x - ANCHOR) / (length - 2.0 * ANCHOR)
 			var hi := Vector3(p.x, low + (mast - low) * pow(2.0 * t - 1.0, 2.0), p.z * pow(sin(PI * t), 0.6))
 			pts.append(hi)
-			b.tube(PackedVector3Array([hi, p]), 0.009, rattan, MB.ROPE, 4, -1.0, 0.2, false)
+			b.tube(PackedVector3Array([hi, p]), 0.0055, rattan, MB.ROPE, 4, -1.0, 0.2, false)
 		pts.append(Vector3(length - ANCHOR, mast, 0))
-		b.tube(pts, 0.021, fibre, MB.ROPE, 6)
+		b.tube(pts, 0.012, fibre, MB.ROPE, 5)
 	# lanterns of split bamboo and paper: one under each crossing, and two along the way
 	for q in 2:
 		_lantern(b, Vector3(ends[q], mast - 0.04, 0), 0.15, 1.0)
@@ -488,13 +502,25 @@ static func _wrap(b: MB, centre: Vector3, axis: Vector3, radius: float, col: Col
 	var half := axis * radius
 	b.tube(PackedVector3Array([centre - half, centre + half]), radius, col, MB.ROPE, 4, -1.0, 0.2, false)
 
+## A lashing one can see: so many turns of split rattan wound side by side round what is tied, the last ones crossing it.
+static func _lash(b: MB, centre: Vector3, axis: Vector3, radius: float, turns: int, col: Color) -> void:
+	var u := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.9 else Vector3.UP).normalized()
+	var v := axis.cross(u)
+	var thick := 0.0085
+	var pts := PackedVector3Array()
+	var n := turns * 8
+	for k in n + 1:
+		var a := TAU * k / 8.0
+		pts.append(centre + (u * cos(a) + v * sin(a)) * radius + axis * thick * 2.0 * (float(k) / 8.0 - turns * 0.5))
+	b.tube(pts, thick, col, MB.ROPE, 4, -1.0, 0.35)
+
 static func _lantern(b: MB, hook: Vector3, drop: float, s: float, off := 0.0) -> void:
 	var first := b.solid.v.size()
-	var cord := Props._g("432b1e")
+	var cord := Props._g("6b4a2c")
 	var cane := Props._g("a26932")
 	var top := hook + Vector3(0, -drop, off)
 	var foot := top - Vector3.UP * 0.2 * s
-	b.tube(PackedVector3Array([hook, top]), 0.007, cord, MB.ROPE, 3, -1.0, 0.2, false)
+	b.tube(PackedVector3Array([hook, top]), 0.0045, cord, MB.ROPE, 3, -1.0, 0.2, false)
 	b.tube(PackedVector3Array([top, top - Vector3.UP * 0.024 * s]), 0.034 * s, cord, MB.BAMBOO, 6, 0.052 * s)
 	b.tube(PackedVector3Array([foot, foot - Vector3.UP * 0.019 * s]), 0.04 * s, cord, MB.BAMBOO, 6, 0.027 * s)
 	var paper := PackedVector2Array([Vector2(0.035, 0), Vector2(0.077, 0.046), Vector2(0.084, 0.115), Vector2(0.046, 0.18)])
