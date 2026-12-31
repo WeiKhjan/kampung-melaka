@@ -15,11 +15,20 @@ varying float age;
 varying float look;
 varying vec4 part;   // size, kind, deep, spare
 const float G = 5.2;       // how fast it all comes down: the people are small
+// From 1 down to 0 as x goes from a to b (a smoothstep the wrong way round means nothing on some phones).
+float fall(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); }
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(vec2 p) { p = fract(mod(p, 64.0) * vec2(0.1234, 0.4562)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+}
+// ...that comes round to its beginning after `turn` cells.
+float ringnoise(float x, float y, float turn) {
+	float i = floor(x), f = x - i, j = floor(y), g = y - j;
+	f = f * f * (3.0 - 2.0 * f); g = g * g * (3.0 - 2.0 * g);
+	float i0 = mod(i, turn), i1 = mod(i + 1.0, turn);
+	return mix(mix(hash21(vec2(i0, j)), hash21(vec2(i1, j)), f), mix(hash21(vec2(i0, j + 1.0)), hash21(vec2(i1, j + 1.0)), f), g);
 }
 // Where a drop starts and how fast: the same for the drop and for the ring it makes. x, z along the ground, y up.
 void drop(float n, float s, float k, vec2 way, float deep, out vec3 from, out vec3 speed, out float begun) {
@@ -44,7 +53,7 @@ void vertex() {
 	age = clock - born;
 	part = vec4(size, kind, deep, 0.0);
 	float k = sqrt(max(size, 0.0));
-	float s = fract(own * 0.618) * 61.0;
+	float s = fract(own * 0.618) * 61.0;   // (no two alike)
 	vec2 c = UV * 2.0 - 1.0;
 	look = age < 0.0 || size <= 0.0 ? 0.0 : 1.0;
 	vec3 p = at;
@@ -84,7 +93,7 @@ void vertex() {
 		vec2 dir = vec2(dot(v, right), dot(v, up));
 		float quick = length(dir);
 		dir = quick > 0.05 ? dir / quick : vec2(0.0, 1.0);
-		float stretch = 1.0 + quick * 0.42 + strand * 3.6 * smoothstep(0.42, 0.05, t);   // a strand of water, before it breaks
+		float stretch = 1.0 + quick * 0.42 + strand * 3.6 * fall(0.05, 0.42, t);   // a strand of water, before it breaks
 		float thin = 1.0 - 0.3 * strand;
 		d *= mix(0.85, 1.25, clamp(k - 0.6, 0.0, 1.0)) * (1.0 - 0.3 * smoothstep(0.3, 0.9, t));
 		vec2 o = vec2(-dir.y, dir.x) * c.x * d * thin + dir * c.y * d * stretch;
@@ -93,11 +102,10 @@ void vertex() {
 		float a = 6.2832 * UV.x;
 		vec2 d = vec2(cos(a), sin(a));
 		float ahead = dot(d, way.xz);
-		float torn = 0.55 + 0.7 * vnoise(vec2(UV.x * 11.0, s)) + 0.25 * sin(a * 13.0 + s);
-		if (UV.x > 0.95 || UV.x < 0.05) torn = mix(torn, 0.9, 1.0 - smoothstep(0.0, 0.05, min(UV.x, 1.0 - UV.x)));   // (its two ends meet)
-		float high = max((1.55 + 0.35 * deep) * k * age - 0.5 * G * 1.05 * age * age, 0.0) * torn * (1.0 + 0.3 * ahead);
-		float r = (0.055 + 0.62 * pow(max(age, 0.0), 0.8)) * k * (1.0 + 0.2 * ahead);
-		r *= 1.0 + COLOR.r * COLOR.r * (0.35 + 0.35 * age);
+		float swell = 1.0 + 0.16 * sin(a * 3.0 + s) + 0.1 * sin(a * 7.0 - s * 2.0);   // (its torn rim is drawn below, finer than the mesh is)
+		float high = max((1.42 + 0.3 * deep) * k * age - 0.5 * G * 1.15 * age * age, 0.0) * swell * (1.0 + 0.35 * ahead) * (kind > 0.5 ? 0.5 : 1.0);
+		float r = (0.05 + 0.5 * pow(max(age, 0.0), 0.75)) * k * (1.0 + 0.22 * ahead);
+		r *= 1.0 + COLOR.r * COLOR.r * (0.3 + 0.5 * age);
 		p += vec3(d.x * r + way.x * 0.12 * age, high * COLOR.r, d.y * r + way.z * 0.12 * age);
 		look *= (1.0 - smoothstep(0.3, 0.62, age)) * (1.0 - step(1.5, kind)) * step(0.02, high);
 	} else if (piece < 3.5) {   // the column, a moment later, where the hole closes
@@ -132,33 +140,43 @@ void fragment() {
 			float t = age - 0.3 * float(q);
 			float run = (0.05 + 0.44 * t * (1.0 - 0.13 * t)) * k;
 			float thick = (0.011 + 0.018 * t) * (0.7 + 0.3 * k);
-			float line = smoothstep(thick, 0.0, abs(at - run)) * step(0.0, t) * (1.0 - smoothstep(0.5, 1.5, t));
+			float line = fall(0.0, thick, abs(at - run)) * step(0.0, t) * (1.0 - smoothstep(0.5, 1.5, t));
 			a = max(a, line * (q == 2 ? whole * 0.4 : (q == 1 ? 0.45 : 0.62)));
 		}
 		// foam: it spreads, breaks into islands and is gone
-		float wide = (0.09 + 0.3 * (1.0 - exp(-age * 2.4))) * k * mix(0.72, 1.0, whole);
+		float wide = (0.1 + 0.36 * (1.0 - exp(-age * 2.4))) * k * mix(0.72, 1.0, whole);
 		float ang = atan(c.y, c.x);
-		float n = vnoise(vec2(c.x, c.y) * k * 9.0 + seed) * 0.6 + vnoise(vec2(c.x, c.y) * k * 23.0 - seed) * 0.4;
-		float left = smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.35, 1.9, age));
-		float foam = smoothstep(1.0, 0.55, at / wide + (n - 0.5) * 0.7) * smoothstep(1.02 - left, 1.3 - left, n + 0.42);
+		float big = vnoise(c * k * 7.0 + seed), small = vnoise(c * k * 19.0 - seed);
+		float n = big * 0.6 + small * 0.4;
+		float gone = smoothstep(0.15, 1.7, age);
+		float lace = 1.0 - smoothstep(0.04, 0.24, abs(small - 0.5) + 0.3 * abs(big - 0.5));   // the threads between the holes
+		float foam = fall(0.5, 1.0, at / wide + (n - 0.5) * 0.9) * smoothstep(0.0, 0.08, age);
+		foam *= mix(smoothstep(0.2 + 0.4 * gone, 0.42 + 0.4 * gone, n), lace, smoothstep(0.35, 1.0, age)) * (1.0 - gone * gone);
 		a = max(a, foam * 0.85 * hand);
 		a *= 1.0 - smoothstep(0.85, 1.0, r);
 	} else if (piece < 1.5) {
 		a = (1.0 - smoothstep(0.45, 1.0, r)) * 0.92;
-		col = mix(vec3(0.7, 0.88, 0.95), vec3(1.0), smoothstep(0.7, 0.1, length(c - vec2(-0.2, 0.3))));
+		col = mix(vec3(0.7, 0.88, 0.95), vec3(1.0), fall(0.1, 0.7, length(c - vec2(-0.2, 0.3))));
 	} else if (piece < 2.5) {
 		float up = COLOR.r;
-		float n = vnoise(vec2(UV.x * 26.0, up * 3.0 - age * 5.0 + seed));
-		float holes = smoothstep(0.05, 0.5, age) * (0.35 + 0.65 * up);
-		a = smoothstep(holes, holes + 0.22, n + 0.12) * (0.42 + 0.45 * up);
-		col = mix(vec3(0.62, 0.84, 0.92), vec3(1.0), smoothstep(0.35, 1.0, up + (n - 0.5) * 0.5));
+		float round_ = UV.x * 28.0;   // (comes round to where it began: the noise below repeats at 28)
+		float n = ringnoise(round_, up * 1.6 - age * 4.0 + seed, 28.0);
+		float fine = ringnoise(round_ * 2.0, up * 3.0 - age * 6.0 - seed, 56.0);
+		float finger = ringnoise(round_, seed * 3.0 + age * 1.5, 28.0) * 0.7 + ringnoise(round_ * 2.0, seed * 5.0, 56.0) * 0.3;
+		float rim = mix(0.62, 0.2, smoothstep(0.08, 0.5, age)) + 0.62 * finger;   // it stands in fingers, longer and thinner as it falls apart
+		float inside = fall(rim - 0.16, rim, up);
+		float holes = smoothstep(0.1, 0.55, age);
+		float whole = smoothstep(holes * 0.8 - 0.1, holes * 0.8 + 0.2, n * 0.7 + fine * 0.3);
+		float edge = smoothstep(rim - 0.34, rim - 0.1, up);   // thickest and whitest at the rim, clear below
+		a = inside * whole * mix(0.26 + 0.42 * fine * (1.0 - 0.5 * up), 0.95, edge);
+		col = mix(vec3(0.66, 0.86, 0.93), vec3(1.0), max(edge, fine * 0.7));
 	} else if (piece < 3.5) {
 		float n = vnoise(vec2(c.x * 2.0 + 7.0, UV.y * 6.0 - age * 6.0));
 		float body = mix(0.95, 0.4, UV.y) * (0.75 + 0.5 * n);
-		a = smoothstep(body, body - 0.4, abs(c.x)) * (1.0 - smoothstep(0.86, 1.0, UV.y)) * smoothstep(0.78, 0.45, age) * 0.8;
+		a = fall(body - 0.4, body, abs(c.x)) * (1.0 - smoothstep(0.86, 1.0, UV.y)) * fall(0.45, 0.78, age) * 0.9;
 		col = mix(vec3(0.75, 0.9, 0.96), vec3(1.0), n);
 	} else {
-		a = smoothstep(0.3, 0.0, abs(r - 0.7)) * 0.5 * (1.0 - smoothstep(0.1, 0.6, age));
+		a = fall(0.0, 0.3, abs(r - 0.7)) * 0.5 * (1.0 - smoothstep(0.1, 0.6, age));
 	}
 	ALBEDO = col * dim;
 	ALPHA = clamp(a * min(look, 1.0), 0.0, 1.0);

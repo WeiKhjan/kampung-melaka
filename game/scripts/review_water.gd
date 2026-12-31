@@ -41,6 +41,8 @@ static func _run(g: Game, secs: float, each := Callable()) -> void:
 	for k in int(ceil(secs / 0.05)):
 		g.agents.tick(0.05)
 		g.water.tick(0.05)
+		if not Splash.of(g).is_processing():
+			Splash.of(g).tick(0.05)
 		if each.is_valid():
 			each.call()
 
@@ -103,6 +105,7 @@ static func pose(m: Node, spec: String) -> WaterPlay.Group:
 		g.sky.t = 0.43
 	w.force = true
 	if m.arg("wstrip") != "":
+		Splash.of(g).set_process(false)
 		w.set_process(false)   # (the frames are stepped by hand: nothing runs on between them)
 	if m.arg("wclear") != "":   # (the big town of the demo has a stall on the pool's bank, before the camera: a picture of a kampung that has not)
 		for b in g.blds.duplicate():
@@ -176,6 +179,7 @@ static func _strip(m: Node, spec: String, path: String) -> void:
 	var cell := int(bits[2]) if bits.size() > 2 else 300
 	var cols := int(bits[3]) if bits.size() > 3 else n
 	var real := bits.size() > 4   # (...x<cols>xreal: as the clock runs, for the surf, which is drawn by the engine's own time)
+	Splash.of(g).set_process(real)
 	if real:
 		g.water.set_process(true)
 		RenderingServer.render_loop_enabled = true
@@ -212,6 +216,7 @@ static func check(m: Node) -> void:
 	_bad = []
 	_calm(g)
 	w.set_process(false)   # (the clock is in our hand)
+	Splash.of(g).set_process(false)
 	w.force = true
 	w._wt = 0.0   # (the surf from its beginning, not from when the engine was started)
 	w.rng.seed = 20241

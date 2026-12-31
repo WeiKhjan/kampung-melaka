@@ -733,7 +733,7 @@ class Swim extends Bout:
 	var form: Array = []
 	var came: Array = []
 	var pole: MeshInstance3D
-	var rings: Array = []        # [node, seconds]
+	var rings: Array = []        # the splashes of the last second: [place, seconds]
 	var home: Array = []         # where each one stood on the landing
 	func _per() -> Array:
 		return [st, c, form, home]
@@ -766,13 +766,15 @@ class Swim extends Bout:
 		return k >= 0 and k < st.size() and int(st[k]) >= 1 and int(st[k]) <= 5
 	func _x(k: int) -> float:
 		return float(home[k]) if k < home.size() else 1.0
+	## How high their feet are, so far through the leap (0..1).
+	static func _leap_y(f: float) -> float:
+		return lerpf(ModelsSport.DECK, Terrain.WATER_Y + TREAD_Y - 0.1, f * f) + 0.3 * sin(minf(f, 1.0) * PI)
 	func _splash(p: Vector2, big: float) -> void:
-		if Agents.HEADLESS and rings.size() > 3:
-			return
-		var n := thing(ModelsSport.splash_mesh())
-		n.position = Vector3(p.x, Terrain.WATER_Y + 0.012, p.y)
-		n.set_meta("big", big)
-		rings.append([n, 0.0])
+		rings.append([p, 0.0])
+		if big >= 1.0:   # (Splash: the same water as at the pool; they are grown up)
+			Splash.of(g).leap(p, dir(0.0) * 0.7, 1.5, 0.8)
+		else:
+			Splash.of(g).hand(p, Vector2.ZERO, 0.7)
 		sound("splash_leap" if big >= 1.0 else "net_splash", p, 0.5 * big)   # a whole body, or a hand
 	func tick(dt: float) -> void:
 		_sync()
@@ -804,13 +806,17 @@ class Swim extends Bout:
 					var z := lerpf(ModelsSport.DECK_END - 0.14, ModelsSport.DECK_END + 0.42, minf(f, 1.0))
 					put(u, loc(Vector2(x, z)), out, "jump_in")
 					cue(u, Vector3(minf(f, 1.0), 0, 0))
-					high(u, lerpf(ModelsSport.DECK, Terrain.WATER_Y + TREAD_Y - 0.1, f * f) + 0.3 * sin(minf(f, 1.0) * PI))
+					high(u, _leap_y(f))
+					var was := f - dt / 0.7
+					if f > 0.5 and _leap_y(f) <= Terrain.WATER_Y and _leap_y(was) > Terrain.WATER_Y:   # the feet touch the water
+						_splash(u.pos, 1.0)
 					if f >= 1.0:
 						st[k] = 2
 						c[k] = 0.0
-						_splash(u.pos, 1.0)
 				2:
 					put(u, u.pos, out, "tread")
+					if float(c[k]) >= 0.25 and float(c[k]) - dt < 0.25:   # up again, and the water runs off
+						Splash.of(g).run_off(u.node.position + Vector3(0, 0.58, 0) * u.node.scale.y, 0.2, 1.3)
 					high(u, Terrain.WATER_Y + lerpf(TREAD_Y - 0.1, TREAD_Y, minf(1.0, float(c[k]) * 2.0)))
 					if float(c[k]) > (0.5 if fest else 1.6):
 						st[k] = 3
@@ -851,14 +857,8 @@ class Swim extends Bout:
 		for q in range(rings.size() - 1, -1, -1):
 			var e: Array = rings[q]
 			e[1] = float(e[1]) + dt
-			var n: MeshInstance3D = e[0]
-			var w := float(e[1]) / 0.9
-			var big: float = n.get_meta("big")
-			n.scale = Vector3(0.4 + w * 1.5, maxf(0.02, sin(minf(1.0, w * 1.3) * PI)) * 1.2, 0.4 + w * 1.5) * big
-			if w >= 1.0:
+			if float(e[1]) > 0.9:
 				rings.remove_at(q)
-				props.erase(n)
-				n.queue_free()
 		if fest and not done and (came.size() >= who.size() and st.count(6) == who.size() or t > 70.0):
 			_result()
 	func _result() -> void:

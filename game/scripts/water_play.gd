@@ -1233,7 +1233,7 @@ func _part_end(m: Mem) -> void:
 		m.n = 2
 	Chars.set_cue(u.node, Vector3.ZERO)
 	Chars.set_mood(u.node, "")
-	if u.lift > 0.0:   # down off the rock
+	if u.lift > 0.0:   # down off the stage
 		u.lift = 0.0
 		u.sl = 0.0
 
@@ -1566,7 +1566,7 @@ func _jump(pl: Place, m: Mem, dt: float) -> void:
 			_turn(u, CAM, dt)
 			_high(u, lerpf(Terrain.WATER_Y - 0.15, _foot_y(m), smoothstep(0.0, 0.4, m.t)))
 			if _at(m, dt, 60.0, 0.2):   # the head breaks through, and the water runs off
-				ring(u.pos, 0.9, true)
+				ring(u.pos, 0.9)
 				m.soaked = 7.0
 				_run_off(u, Terrain.WATER_Y)
 			if _at(m, dt, 60.0, 0.95):
@@ -1709,7 +1709,7 @@ func _splash(m: Mem, dt: float) -> void:
 			jet(u, o.u)
 			_sound("net_splash", u.pos, 0.4)
 		if _at(m, dt, 1.7, 1.05):
-			ring(o.u.pos + (u.pos - o.u.pos).normalized() * 0.1, 0.9, true, o.sink + 0.18)
+			ring(o.u.pos + (u.pos - o.u.pos).normalized() * 0.1, 0.9, true, o.sink + 0.18, 0.0, (o.u.pos - u.pos).normalized() * 0.4)
 			ring(o.u.pos + (u.pos - o.u.pos) * 0.3, 0.7)
 	else:
 		u.anim = "splash_hit" if c > 0.62 or m.t < 1.7 else "splash_at"

@@ -100,7 +100,7 @@ void fragment() {
 		float blue = small * (1.0 - smoothstep(0.03, 0.17, q.y));
 		c = mix(c, vec3(0.2, 0.36, 1.0), blue * 0.75);
 		c = mix(c, c * vec3(1.0, 0.62, 0.45), thin * 0.6);
-		a *= smoothstep(1.0, 0.8, abs(UV.x * 2.0 - 1.0)) * (1.0 - smoothstep(0.86, 1.0, UV.y));   // never the edge of the sheet it is painted on
+		a *= (1.0 - smoothstep(0.8, 1.0, abs(UV.x * 2.0 - 1.0))) * (1.0 - smoothstep(0.86, 1.0, UV.y));   // never the edge of the sheet it is painted on
 		a *= (mix(0.86, 0.95, small) - mix(0.4, 0.25, small) * q.y) * smoothstep(0.0, mix(0.05, 0.3, wild), UV.y) * (1.0 - 0.45 * blue);
 		// from afar: a soft round light
 		vec2 g = vec2(UV.x * 2.0 - 1.0, UV.y * 2.0 - 0.9);

@@ -55,6 +55,10 @@ func _init() -> void:
 	custom_aabb = AABB(Vector3(-4, -2, -4), Vector3(Terrain.N + 8, 12, Terrain.N + 8))   # (an instance's own box means nothing: see the shader)
 
 func _process(dt: float) -> void:
+	tick(dt)
+
+## (The checks and the film strips move it on by hand.)
+func tick(dt: float) -> void:
 	clock += dt
 	var any := false
 	for t in _till:
