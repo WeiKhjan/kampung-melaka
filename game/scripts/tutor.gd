@@ -6,6 +6,8 @@ extends RefCounted
 ## player has done it (or after a while), a step that cannot be done here is left out, and a tap on its cross ends it
 ## for good. It asks only for what the task chip asks for. Where it stands is kept with the kampung (Game.guide);
 ## whether this device has finished or dismissed it in Prefs.tutor: then a new kampung only offers it, quietly.
+## There is a second course with the same hand and the same box: how to live here as one of the villagers, once the
+## Palace has reached level 2. Its steps and when they are over are TutorWalk's (`me`); the showing is all here.
 
 const STEPS: Array[String] = ["look", "zoom", "tap", "balak", "fell", "clear", "sawah", "rumah", "jalan", "speed", "walk", "end"]
 const FIRST := {"balak": "tut_build", "tebang": "tut_clear", "sawah": "tut_paddy", "rumah": "tut_house", "jalan": "tut_road"}
@@ -21,6 +23,8 @@ var ui: UI
 var g: Game
 var on := false
 var step := 0
+var me: TutorWalk           # the second course...
+var second := false         # ...and that it is the one being shown (or offered)
 var hand: GuideHand
 var hint := {}              # what is being shown: "key", "kind", "at", and "asks": what it asks the player for ("" nothing)
 var _t := 0.0               # seconds the present step has been shown
@@ -61,15 +65,51 @@ var _offer_t := 0.0
 func _init(u: UI, test := false) -> void:
 	ui = u
 	g = u.g
+	me = TutorWalk.new(self)
 	step = maxi(0, STEPS.find(g.guide))
 	on = g.guide != "" and Prefs.tutor >= 0 and allowed()
 	if not on and g.guide == "" and g.settled and g.quest <= 3 and Prefs.tutor >= 0 and allowed():   # a young kampung from before the guide
 		step = STEPS.find("balak")
 		on = true
 		g.guide = STEPS[step]
+	if not on and TutorWalk.STEPS.has(g.guide_me) and allowed():   # the second one was under way
+		second = true
+		step = TutorWalk.STEPS.find(g.guide_me)
+		on = true
 	if test:
 		on = true
 	_enter()
+
+## The steps of the course that is on.
+func steps() -> Array[String]:
+	return TutorWalk.STEPS if second else STEPS
+
+## Where it stands is kept with the kampung; "": it is over.
+func _keep(at: String) -> void:
+	if second:
+		g.guide_me = at if at != "" else "done"
+	else:
+		g.guide = at
+
+## Over, whether it was gone through or put away: this device has seen it.
+func _seen() -> void:
+	if second:
+		Prefs.tutor_me = -1
+	else:
+		Prefs.tutor = -1
+	Prefs.save_all()
+	_keep("")
+
+## The interface has been built anew (the screen was turned, another language): the one there was goes on in this one.
+func take_over(was) -> void:
+	_offer_t = was._offer_t   # (an offer still up is up again after a turn of the screen)
+	if was.on or not on:
+		second = was.second
+	if was.on and second:
+		step = was.step
+		on = true
+		_enter()
+	me.take_over(was.me)
 
 ## Not in a short run, not for the automatic player, the test towns or pictures.
 func allowed() -> bool:
@@ -85,6 +125,8 @@ func begin() -> void:
 	_clear()
 	_drop_offer()
 	on = false
+	second = false
+	g.guide_me = ""   # (the second course comes with this kampung's own Palace)
 	if not allowed():
 		return
 	if Prefs.tutor >= 0:
@@ -99,28 +141,41 @@ func again() -> void:
 	_drop_offer()
 	start()
 
-func start(at := 0) -> void:
+func start(at := 0, second_ := false) -> void:
 	_clear()
+	if on and second and not second_:
+		_keep("")
 	on = true
+	second = second_
 	step = at
 	_rest = 1.0
-	g.guide = STEPS[step]
+	_keep(steps()[step])
 	_enter()
+
+## The second course from its beginning (its offer, or its line in the settings): all of it, whatever has been done before.
+func again_me() -> void:
+	Prefs.tutor_me = 0
+	Prefs.save_all()
+	_drop_offer()
+	if on and not second:   # (the first one gives way)
+		g.guide = ""
+	start(0, true)
+	me.begin(true)
 
 ## The cross: over, for good.
 func stop() -> void:
 	on = false
 	_clear()
 	_drop_offer()
-	g.guide = ""
-	Prefs.tutor = -1
-	Prefs.save_all()
+	_seen()
 
 ## What the player has in their hands (UI._input).
 func saw(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch or ev is InputEventMagnifyGesture:
 		touch = true
 	elif ev is InputEventMouseButton and ev.button_index >= MOUSE_BUTTON_WHEEL_UP and ev.button_index <= MOUSE_BUTTON_WHEEL_DOWN:
+		touch = false
+	elif ev is InputEventKey and ev.pressed and ev.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D]:
 		touch = false
 
 func _clear() -> void:
@@ -154,22 +209,25 @@ func _enter() -> void:
 	_felled0 = g.cleared.duplicate()
 	if ui.rig != null:
 		_cam = Vector3(ui.rig.target.x, ui.rig.target.z, ui.rig.zoom)
+	if second:
+		me.enter()
 
 func _next() -> void:
-	step += 1
+	_to(step + 1)
+
+func _to(at: int) -> void:
+	step = at
 	_rest = 1.0
 	_clear()
 	_enter()
-	if step >= STEPS.size():
+	if step >= steps().size():
 		on = false
-		g.guide = ""
-		Prefs.tutor = -1
-		Prefs.save_all()
+		_seen()
 	else:
-		g.guide = STEPS[step]
+		_keep(steps()[step])
 
 func name_now() -> String:
-	return STEPS[step] if on and step < STEPS.size() else ""
+	return steps()[step] if on and step < steps().size() else ""
 
 # ---------- the steps ----------
 
@@ -527,6 +585,8 @@ func away() -> bool:
 		return true
 	if not ui._bars.is_empty() and ui._bars[0].visible:   # a feast or a great moment has the screen
 		return true
+	if second:
+		return me.away()
 	var s := name_now()
 	return m.walk != null and m.walk.mode != "" and s != "tap" and s != "walk"
 
@@ -534,8 +594,9 @@ func tick(dt: float) -> void:
 	if _offer_t > 0.0 or _offer != null:
 		_tick_offer(dt)
 	if not on:
+		me.wait(dt)
 		return
-	if step >= STEPS.size():
+	if step >= steps().size():
 		_next()
 		return
 	if away():
@@ -543,6 +604,9 @@ func tick(dt: float) -> void:
 			_clear()
 		return
 	_clock += dt
+	if second:
+		me.tick(dt)
+		return
 	if ui.rig._has_goal or ui.rig._zoom_goal > 0.0 or _rest > 0.0:   # the view is being moved by the game: that is not the player's doing
 		_cam = Vector3(ui.rig.target.x, ui.rig.target.z, ui.rig.zoom)
 	if _cheer != "":   # a moment to enjoy what has just happened
@@ -578,7 +642,7 @@ func tick(dt: float) -> void:
 	if _rest > 0.0:
 		return
 	var h := _hint()
-	if not h.is_empty() and h["at"] is Control and not (is_instance_valid(h["at"]) and (h["at"] as Control).is_visible_in_tree() and (h["at"] as Control).size.x > 1.0):
+	if not _there(h):
 		h = {}
 	if h.get("asks", "") == "claim":
 		if _claim_q != g.quest:
@@ -614,6 +678,10 @@ func tick(dt: float) -> void:
 			return
 	_put(h, dt)
 
+## A button that is pointed at must still be there.
+static func _there(h: Dictionary) -> bool:
+	return h.is_empty() or not h["at"] is Object or (is_instance_valid(h["at"]) and (h["at"] as Control).is_visible_in_tree() and (h["at"] as Control).size.x > 1.0)
+
 ## Shows a hint (or nothing): the words, the hand, what is ringed.
 func _put(h: Dictionary, dt: float) -> void:
 	hint = h
@@ -647,6 +715,7 @@ func _put(h: Dictionary, dt: float) -> void:
 	hand.box = _at if (at is Control or h.has("round") or h.has("ring")) else Rect2()
 	hand.round_spot = not (at is Control)
 	hand.plot = h.get("plot", PackedVector2Array())
+	hand.goal = h.get("goal", Vector2.INF)
 	hand.tiles = _way.get("ground", []) if h["kind"] == "slide" else []
 	hand.tick(dt)
 	if h["kind"] == "slide":
@@ -702,6 +771,8 @@ func _note_busy() -> void:
 	for c: Control in [ui.quest_box, ui.top, ui.pill2, ui.order_box, ui.me_box, ui.notes.pill]:
 		if c != null and is_instance_valid(c) and c.is_visible_in_tree() and c != meant and not (meant != null and c.is_ancestor_of(meant)):
 			_busy.append(c.get_global_rect())
+	if second:
+		_busy.append_array(me.busy())
 
 func _lay(dt: float) -> void:
 	_box.reset_size()
@@ -720,10 +791,20 @@ func _lay(dt: float) -> void:
 		keep = Rect2(hand.at - Vector2(110, 190), Vector2(220, 380))
 	elif hand.kind == "wheel":
 		keep = Rect2(hand.at - Vector2(34, 70), Vector2(68, 116))
+	elif hand.kind == "stick":
+		keep = Rect2(hand.at - Vector2(66, 66), Vector2(172, 160))
+	elif hand.kind == "keys":
+		keep = Rect2(hand.at - Vector2(76, 56), Vector2(152, 112))
+	elif hand.kind == "way":   # neither on whoever walks nor on the way before them
+		keep = Rect2(hand.at - Vector2(34, 60), Vector2(68, 84)).merge(Rect2(hand.to, Vector2.ZERO).grow(26))
+		if hand.goal != Vector2.INF:
+			keep = keep.merge(Rect2(hand.goal, Vector2.ZERO).grow(40))
 	var x := clampf(_at.get_center().x - sz.x * 0.5, 8.0, ui._vp.x - sz.x - 8.0)
 	var ys: Array[float] = [keep.position.y - sz.y - 10.0, keep.end.y + 10.0]
 	if ui.sheet.visible:
 		ys.append(ui.sheet.global_position.y - sz.y - 10.0)
+	if second:
+		ys.append_array(me.heights(sz.y))
 	ys.append_array([ui._top_bottom + 8.0, ui._top_bottom + 70.0, ui._vp.y * 0.5 - sz.y * 0.5, ui._vp.y * 0.3, ui._vp.y * 0.66])
 	var best := Vector2(x, ys[0])
 	var least := 1e12
@@ -771,7 +852,7 @@ func _tick_offer(dt: float) -> void:
 			_offer.visible = false
 		return
 	if _offer == null or not is_instance_valid(_offer):
-		_offer = ui.ibtn("quest", again, 2, L.t("tut_offer"), 22)
+		_offer = ui.ibtn("walk" if second else "quest", again_me if second else again, 2, L.t("res_offer" if second else "tut_offer"), 22)
 		_offer.custom_minimum_size = Vector2(0, UI.TOUCH)
 		_offer.modulate.a = 0.0
 		ui.bubble_layer.add_child(_offer)
@@ -782,3 +863,5 @@ func _tick_offer(dt: float) -> void:
 	_offer.modulate.a = clampf(minf((OFFER - _offer_t) * 3.0, _offer_t * 2.0), 0.0, 1.0)
 	if _offer_t <= 0.0:
 		_drop_offer()
+		if second:   # (offered once in a kampung; the settings have it always)
+			_keep("")
