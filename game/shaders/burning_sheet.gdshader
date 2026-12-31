@@ -17,13 +17,18 @@ void vertex() {
 	burnt = INSTANCE_CUSTOM.x;
 	seed = INSTANCE_CUSTOM.y;
 	silver = INSTANCE_CUSTOM.z;
-	float far = length(UV - corner(seed)) / 1.42;
-	eaten = burnt * 1.5 - far;                       // > 0: the fire has been here
-	float curl = smoothstep(-0.35, 0.2, eaten);
-	vec2 in_ = corner(seed) - 0.5;
-	VERTEX.y += curl * curl * 0.055 + sin(UV.x * 9.0 + seed * 20.0 + TIME * 7.0) * 0.0035 * curl;
+	vec2 start = corner(seed);
+	// The rim must still be outside the paper while it is in the giver's hand.
+	float lit = smoothstep(0.0, 0.07, burnt);
+	eaten = burnt * 1.42 - length(UV - start) / 1.42 - (1.0 - lit) * 0.46;
+	float curl = smoothstep(-0.29, 0.19, eaten);
+	vec2 in_ = start - 0.5;
+	// An uneven lengthwise crease catches the light as the foil turns over.
+	float wave = (UV.y + seed) * 5.0 + TIME * 6.0;
+	float fold = (0.007 + 0.004 * sin(wave)) * (1.0 - lit);
+	VERTEX.y += abs(UV.x - 0.5) * fold + curl * curl * 0.055;
 	VERTEX.xz -= in_ * curl * 0.045;
-	NORMAL = normalize(NORMAL + vec3(-in_.x, 0.0, -in_.y) * curl * 1.4);
+	NORMAL = normalize(NORMAL - vec3(sign(UV.x - 0.5) * fold / 0.074, 0.0, 0.0) - vec3(in_.x, 0.0, in_.y) * curl * 1.4);
 }
 void fragment() {
 	float n = vnoise(UV * 7.0 + seed * 30.0) - 0.5;
@@ -31,15 +36,16 @@ void fragment() {
 	if (e > 0.12) discard;
 	vec2 c = abs(UV - 0.5);
 	float foil = 1.0 - smoothstep(0.24, 0.25, max(c.x, c.y * 1.05));
-	vec3 paper = vec3(0.93, 0.82, 0.55) * (0.94 + 0.12 * vnoise(vec2(UV.x * 40.0, UV.y * 5.0)));
+	float grain = vnoise(vec2(UV.x * 40.0, UV.y * 5.0));
+	vec3 paper = vec3(0.93, 0.82, 0.55) * (0.94 + 0.12 * grain);
 	vec3 leaf = mix(vec3(0.98, 0.72, 0.2), vec3(0.8, 0.83, 0.87), silver);
 	vec3 col = mix(paper, leaf, foil);
-	float char_ = smoothstep(-0.3, -0.04, e);
-	col = mix(col, vec3(0.3, 0.15, 0.06), smoothstep(-0.42, -0.2, e));
+	float char_ = smoothstep(-0.16, -0.015, e);
+	col = mix(col, vec3(0.3, 0.15, 0.06), smoothstep(-0.3, -0.12, e));
 	col = mix(col, vec3(0.03, 0.026, 0.025), char_);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.85, 0.32, foil * (1.0 - char_));
+	ROUGHNESS = mix(0.85, 0.16 + 0.22 * grain, foil * (1.0 - char_));
 	METALLIC = 0.35 * foil * (1.0 - char_);
-	float rim = smoothstep(-0.03, 0.05, e) * step(0.001, burnt);
+	float rim = smoothstep(-0.035, 0.06, e) * (1.0 - smoothstep(0.085, 0.12, e));
 	EMISSION = vec3(2.6, 0.85, 0.12) * rim * (0.75 + 0.5 * vnoise(UV * 9.0 + TIME * 3.0)) + leaf * foil * 0.1 * (1.0 - char_);
 }

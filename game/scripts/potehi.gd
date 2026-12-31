@@ -51,7 +51,7 @@ class Doll:
 	func y() -> float:
 		return a[0]
 
-enum { P_Y, P_PITCH, P_ROLL, P_LIE, RAISE_L, OUT_L, RAISE_R, OUT_R, H_PITCH, H_YAW, H_ROLL, W_ROT, KICK_L, KICK_R, POSE }
+enum { P_Y, P_PITCH, P_ROLL, P_LIE, RAISE_L, OUT_L, RAISE_R, OUT_R, H_PITCH, H_YAW, H_ROLL, W_ROT, KICK_L, KICK_R, FAN_OPEN, POSE }
 
 var dolls := {}
 var boards := Node3D.new()  # the little stage, in the puppets' own measure: a hand's breadth is 0.1, the wings are at 0.43
@@ -77,9 +77,11 @@ var _end := 1.2
 var _was := ""
 var _lag := 0.0
 var _r := RandomNumberGenerator.new()
+var _target := PackedFloat32Array()   # scratch pose reused for each doll in _live
 var _on := {}               # who is on the stage when the score written so far is played: name -> where
 
 func _init(seed_ := 0) -> void:
+	_target.resize(POSE)
 	_r.seed = hash([seed_, "potehi"])
 	boards.position = Vector3(0, PotehiDolls.FLOOR + 0.004, PotehiDolls.PLAY_Z)
 	boards.scale = Vector3.ONE * PotehiDolls.BIG
@@ -608,10 +610,22 @@ func _live(d: Doll, dt: float) -> void:
 	var t := clock + d.seed
 	var g := d.gt
 	var step := sin(d.ph * PI)
-	# 0 height, bend, sway, lying, left arm up and out, right arm up and out, head, weapon, feet
-	var q := PackedFloat32Array([absf(step) * 0.016 * going, sin(t * 1.3) * 0.03 + 0.1 * going, step * 0.09 * going, 0.0,
-		0.4 + step * 0.4 * going + sin(t * 1.1) * 0.06, 0.24, 0.4 - step * 0.4 * going + sin(t * 1.24) * 0.06, 0.24,
-		sin(t * 1.7) * 0.05, sin(t * 0.7) * 0.18, sin(t * 0.9) * 0.05, 0.0, maxf(0.0, step) * 0.9 * going, maxf(0.0, -step) * 0.9 * going])
+	var q := _target
+	q[P_Y] = absf(step) * 0.016 * going
+	q[P_PITCH] = sin(t * 1.3) * 0.03 + 0.1 * going
+	q[P_ROLL] = step * 0.09 * going
+	q[P_LIE] = 0.0
+	q[RAISE_L] = 0.4 + step * 0.4 * going + sin(t * 1.1) * 0.06
+	q[OUT_L] = 0.24
+	q[RAISE_R] = 0.4 - step * 0.4 * going + sin(t * 1.24) * 0.06
+	q[OUT_R] = 0.24
+	q[H_PITCH] = sin(t * 1.7) * 0.05
+	q[H_YAW] = sin(t * 0.7) * 0.18
+	q[H_ROLL] = sin(t * 0.9) * 0.05
+	q[W_ROT] = 0.0
+	q[KICK_L] = maxf(0.0, step) * 0.9 * going
+	q[KICK_R] = maxf(0.0, -step) * 0.9 * going
+	q[FAN_OPEN] = 0.0
 	var quick := 15.0
 	match d.g:
 		TALK:
@@ -721,7 +735,13 @@ func _live(d: Doll, dt: float) -> void:
 			q[OUT_R] = 0.55 + cos(g * 2.5) * 0.35
 			q[RAISE_L] = 1.3 - sin(g * 2.5) * 0.85
 			q[OUT_L] = 0.7 - cos(g * 2.5) * 0.3
-			q[W_ROT] = sin(g * 9.0) * 0.35
+			# Lead the wrist with the gaze, gather the fan in the turn, then unfurl it.
+			var flourish := smoothstep(-0.85, 0.35, sin(g * 2.5 - 0.6))
+			var gather := Anim.hill(absf(d.spin) / TAU, 0.0, 0.28, 0.7, 1.0)
+			q[FAN_OPEN] = smoothstep(0.0, 0.42, g) * lerpf(0.26, 1.0, flourish) * (1.0 - gather)
+			q[W_ROT] = sin(g * 5.0 - 0.45) * 0.25 + sin(g * 9.0) * 0.1
+			q[H_YAW] = -sin(g * 2.5 + 0.48) * 0.32
+			q[H_PITCH] = 0.08 - sin(g * 2.5 + 0.32) * 0.18
 			q[P_ROLL] = sin(g * 1.25) * 0.15
 			q[H_ROLL] = -sin(g * 1.25) * 0.2
 			q[P_Y] += absf(sin(g * 2.5)) * 0.01
@@ -747,20 +767,38 @@ func _show(d: Doll) -> void:
 		return
 	var a := d.a
 	var s := d.bones
-	var yaw := Quaternion(Vector3.UP, d.turn + d.spin)
+	var turn := absf(d.spin) / TAU
+	var yaw := Quaternion(Vector3.UP, d.turn + signf(d.spin) * TAU * smoothstep(0.0, 1.0, turn))
 	var body := Quaternion(Vector3.BACK, a[P_LIE] * -d.side) * yaw * Quaternion.from_euler(Vector3(a[P_PITCH], 0, a[P_ROLL]))
 	s.set_bone_pose_rotation(PotehiDolls.BODY, body)
 	s.set_bone_pose_position(PotehiDolls.BODY, (PotehiDolls.AT[0] as Vector3) + Vector3(0, a[P_Y], 0))
 	s.set_bone_pose_rotation(PotehiDolls.HEAD, Quaternion.from_euler(Vector3(a[H_PITCH], a[H_YAW], a[H_ROLL])))
-	s.set_bone_pose_rotation(PotehiDolls.ARM_L, Quaternion(Vector3.RIGHT, -a[RAISE_L]) * Quaternion(Vector3.BACK, a[OUT_L]))
-	s.set_bone_pose_rotation(PotehiDolls.ARM_R, Quaternion(Vector3.RIGHT, -a[RAISE_R]) * Quaternion(Vector3.BACK, -a[OUT_R]))
+	var left := Quaternion(Vector3.RIGHT, -a[RAISE_L]) * Quaternion(Vector3.BACK, a[OUT_L])
+	var right := Quaternion(Vector3.RIGHT, -a[RAISE_R]) * Quaternion(Vector3.BACK, -a[OUT_R])
+	s.set_bone_pose_rotation(PotehiDolls.ARM_L, left)
+	s.set_bone_pose_rotation(PotehiDolls.ARM_R, right)
 	s.set_bone_pose_rotation(PotehiDolls.HEM, yaw.inverse() * Quaternion(Vector3.BACK, d.hem) * yaw)
-	var full := 1.0 + clampf(absf(d.spin), 0.0, 1.0) * 0.45 + absf(d.hem) * 0.15
+	var full := 1.0 + Anim.hill(turn, 0.0, 0.33, 0.5, 1.0) * 0.45 + absf(d.hem) * 0.15
 	s.set_bone_pose_scale(PotehiDolls.HEM, Vector3(full, 1, full))
 	s.set_bone_pose_rotation(PotehiDolls.FOOT_L, Quaternion(Vector3.RIGHT, -a[KICK_L]))
 	s.set_bone_pose_rotation(PotehiDolls.FOOT_R, Quaternion(Vector3.RIGHT, -a[KICK_R]))
 	s.set_bone_pose_rotation(PotehiDolls.HELD, Quaternion(Vector3.RIGHT, -a[W_ROT]))
 	s.set_bone_pose_scale(PotehiDolls.HELD, Vector3.ONE if d.armed else Vector3.ONE * 0.001)
+
+	if d.id == "lady":
+		# The white silk falls from the cuff even when the hand is lifted above the head.
+		for i in 2:
+			var down := (body * (left if i == 0 else right)).inverse() * Vector3.DOWN
+			var hanging := Quaternion.IDENTITY.slerp(Quaternion(Vector3.DOWN, down), 0.76)
+			s.set_bone_pose_rotation(PotehiDolls.BONES + PotehiDolls.FAN_RIBS + i, hanging)
+		if not d.armed:
+			return
+		var close := 0.89 * (1.0 - a[FAN_OPEN])
+		for k in PotehiDolls.FAN_RIBS:
+			s.set_bone_pose_rotation(PotehiDolls.BONES + k, Quaternion(PotehiDolls.FAN_FRAME.z, PotehiDolls.rib_angle(k) * close))
+	elif d.id == "tiger":
+		var flick := sin(clock * 3.0 + d.ph * 0.6) * 0.48 + 0.14 * sin(clock * 7.0)
+		s.set_bone_pose_rotation(PotehiDolls.BONES, Quaternion(Vector3.UP, flick))
 
 ## For whoever beats time: how far the arm is raised for the next stroke, how fresh the last one is, which hand.
 func lead(inst: int) -> Vector3:
