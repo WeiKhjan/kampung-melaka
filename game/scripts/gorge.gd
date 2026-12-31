@@ -22,7 +22,6 @@ static var _b := PackedVector2Array()
 static var _w := PackedVector2Array()    # half width at either end
 static var _d := PackedVector2Array()    # depth at either end
 static var _near: Array = []
-static var _far := PackedByteArray()
 static var _at := Vector2(-999.0, -999.0)   # the point last asked about, and what was found there
 static var _dist := 99.0
 static var _drop := 0.0
@@ -109,6 +108,26 @@ static func drop(x: float, z: float) -> float:
 	if x != _at.x or z != _at.y:
 		_look(x, z)
 	return _drop
+
+## Points along the middle of all the gorges, so far apart, at the height of the rims.
+static func along(step: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var go := 0.0
+	for k in _a.size():
+		go += _a[k].distance_to(_b[k])
+		if go >= step and _b[k].x > 1.0 and _b[k].y > 1.0 and _b[k].x < Terrain.N - 1.0:
+			go = 0.0
+			out.append(Vector3(_b[k].x, 0.0, _b[k].y))
+	return out
+
+## How far a point is from the line along the bottom of the nearest gorge.
+static func middle(x: float, z: float) -> float:
+	@warning_ignore("integer_division")
+	var cells := Terrain.N / CELL
+	var best := 99.0
+	for k: int in _near[clampi(int(z / CELL), 0, cells - 1) * cells + clampi(int(x / CELL), 0, cells - 1)]:
+		best = minf(best, Vector2(x, z).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(x, z), _a[k], _b[k])))
+	return best
 
 # ---------- the bridges ----------
 

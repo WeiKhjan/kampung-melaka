@@ -245,9 +245,9 @@ const SITES := [
 		],
 		"streams": [[[25.6, 23.4, 0.7], [29.0, 22.6, 0.55], [32.0, 21.4, 0.55], [35.4, 21.0, 0.6]]],
 		"pools": [[24.6, 23.8, 1.9]],
-		"peaks": [[0.6, 0.6, 7.2, 7.0], [0.2, 10.0, 4.4, 4.2], [-0.6, 18.6, 3.8, 3.2], [16.0, -0.4, 5.0, 4.8], [27.0, -1.0, 4.4, 3.6], [38.6, -0.8, 5.0, 4.6], [48.4, 0.6, 4.6, 4.0]],
+		"peaks": [[1.6, 1.4, 5.4, 8.0], [0.2, 9.8, 3.4, 5.0], [-0.2, 18.4, 2.8, 4.0], [16.4, 0.2, 3.9, 6.2], [26.6, -0.4, 3.2, 4.4], [36.6, 0.0, 3.8, 5.6], [47.4, 0.8, 3.4, 5.0]],
 		"copses": [[17.4, 21.6, 1.7, 1.5], [31.0, 33.6, 2.0, 1.5], [10.0, 35.0, 1.8, 1.6], [42.6, 34.6, 1.8, 1.5]], "glades": [],
-		"knolls": [[33.4, 11.6, 1.7, 0.7], [22.0, 38.0, 1.3, 0.6]],
+		"knolls": [[33.4, 11.7, 2.3, 0.75], [22.0, 38.0, 1.3, 0.6]],
 		"bridges": [[16, 30, 43], [14, 4, 16], [4, 4, 16]],
 		"spans": [[24, 4, 14], [4, 22, 34], [43, 22, 34], [42, 3, 12]],
 		"grass": ["55864e", "6f9e5a", "95ab62"], "floor": ["375c30", "50743a"], "sand": ["d8cba4", "c0b184"], "bank": "857250", "bed": ["b8b290", "6d8674"],
@@ -620,7 +620,7 @@ static func shore(x: float, z: float) -> float:
 static func sea_w(x: float, z: float, wd: float) -> float:
 	var sea: float
 	if _shores.is_empty():
-		sea = SEA_Z + 0.25 * sin(x * 0.55) - z
+		sea = SEA_Z + 0.25 * sin(x * 0.55) - z - (Bengoh.bay(x) if Gorge.on else 0.0)
 	else:
 		sea = shore(x, z) + 0.25 * sin(x * 0.55) + 0.3 * sin(z * 0.7) * smoothstep(SEA_Z - 1.0, SEA_Z - 4.0, z)
 	return smoothstep(0.75, 0.2, sea - wd)   # (the sea is never nearer than the nearest water)
@@ -649,7 +649,7 @@ static func water_dist(x: float, z: float) -> float:
 		var wob := 0.14 * sin(x * 1.7 + z * 0.6) + 0.1 * sin(z * 2.3 - x) if k > 0 or site_id > 2 else 0.0   # no pond is quite round
 		d = minf(d, Vector2(x - p[0], z - p[1]).length() - p[2] + wob)
 	if _shores.is_empty():
-		d = minf(d, SEA_Z + 0.25 * sin(x * 0.55) - z)
+		d = minf(d, SEA_Z + 0.25 * sin(x * 0.55) - z - (Bengoh.bay(x) if Gorge.on else 0.0))
 	else:
 		d = minf(d, shore(x, z) + 0.25 * sin(x * 0.55) + 0.3 * sin(z * 0.7) * smoothstep(SEA_Z - 1.0, SEA_Z - 4.0, z))
 	if Gorge.on:   # a stream ends where it falls over the edge
@@ -1159,8 +1159,13 @@ func _ground_zone(x: float, z: float, wd: float) -> Array:
 			var fr := raw / TEA_STEP - floorf(raw / TEA_STEP)
 			rockc = Props._g("47703a").lerp(Props._g("5b8244"), n2).lerp(Props._g("96704a"), smoothstep(0.7, 0.8, fr) * 0.7)
 			rockc = rockc.lerp(Props._g("3c6034").lerp(Props._g("55703c"), n2), smoothstep(TEA_TOP - 0.2, TEA_TOP + 0.3, raw))
+		if site_id == 11:   # green mountains: moss and leaves nearly up to the top
+			rockc = rockc.lightened(0.12).lerp(Props._g("4f7a3c").lerp(Props._g("6d9148"), n2), smoothstep(0.62, 0.3, n) * 0.8)
 		c = c.lerp(rockc, k)
 		grass -= k * 0.8
+	if Gorge.on and Gorge.dist(x, z) < -0.3:
+		c = Bengoh.wall(c, x, z, n, n2)
+		grass *= smoothstep(-0.8, -0.3, Gorge.dist(x, z))
 	grass = clampf(minf(grass, 1.0 - bank), 0.0, 1.0) * (1.0 - beach)
 	return [c, grass, beach, jungle * (1.0 - beach)]
 
@@ -1336,7 +1341,7 @@ func _build_water() -> void:
 					var x := float(g % cnt) / res
 					@warning_ignore("integer_division")
 					var z := float(g / cnt) / res
-					v.append(Vector3(x, WATER_Y, z))
+					v.append(Vector3(x, WATER_Y if not Gorge.on else WATER_Y - minf(1.6, Gorge.drop(x, z)), z))   # (it bends over the edge of a gorge)
 					nn.append(Vector3.UP)
 					var flow := smoothstep(SEA_Z + 0.6, SEA_Z - 2.2, z if _shores.is_empty() else SEA_Z + 1.0)
 					cc.append(Color(clampf(-wd[g] / 0.8 + 0.12, 0.0, 1.0), flow, _churn(x, z), 0.75 if _on_pond(x, z) else 1.0))
@@ -1362,6 +1367,8 @@ func _build_water() -> void:
 			var h1 := _look_h(p1.x, p1.z)
 			if h0 > WATER_Y and h1 > WATER_Y:
 				continue
+			if Gorge.on and minf(Gorge.dist(p0.x, p0.z), Gorge.dist(p1.x, p1.z)) < 0.3:
+				continue   # (a dry valley cut open, not water)
 			var lift := out * 0.006
 			var i0 := v.size()
 			v.append(Vector3(p0.x, WATER_Y, p0.z) + lift); v.append(Vector3(p1.x, WATER_Y, p1.z) + lift)
@@ -1829,6 +1836,8 @@ static func _open_view(x: float, z: float) -> int:
 					return 2
 				if z < m[4] + 4.2 * K and off < 1.2 * K and m[1] > 3.0 * K:
 					return 1
+		11:
+			return Bengoh.view(x, z)
 	return 0
 
 ## Small details disappear sooner than tree crowns, especially at Saver resolution.
@@ -2021,6 +2030,9 @@ func _build_plants() -> void:
 						front = false
 						if _open_view(x, z) == 2:
 							continue
+						if site_id == 11 and not _on_knoll(x, z):
+							Bengoh.clothe(put, rng, i, j, hl)
+							continue
 					if _on_knoll(x, z):   # an outcrop in the meadow: a bent tree, ferns, stones
 						if rng.randf() < 0.3:
 							put.call(_s["crag"][0], x, z, rng.randf_range(0.5, 0.65))
@@ -2031,6 +2043,8 @@ func _build_plants() -> void:
 						put.call(_s["crag"][rng.randi() % (_s["crag"] as Array).size()] if hl < 3.4 else ("rain" if site_id == 0 else "rain2"), x, z, rng.randf_range(0.7, 0.95) * (1.0 if site_id == 0 else 0.62))
 					if not front or rng.randf() < 0.4:
 						put.call(["fern", "bush"][rng.randi() % 2], i + rng.randf(), j + rng.randf(), rng.randf_range(0.8, 1.2))
+				GORGE:
+					Bengoh.overgrow(put, rng, i, j)
 				SAND:
 					var inland := _shores.size() > 2 and shore(x, z) > 3.2 * K   # the open sand of an island: palms and wrack thin out
 					if inland and rng.randf() < 0.62:

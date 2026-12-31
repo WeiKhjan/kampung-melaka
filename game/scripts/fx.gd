@@ -647,7 +647,11 @@ func _make_mist() -> void:
 			var x := Terrain.river_x(z)
 			at.append(Vector3(x + _rng.randf_range(-0.8, 0.8), 0.35, z))
 			sz.append(_rng.randf_range(0.8, 1.4))
-	if Terrain.site().has("mist"):   # banks of it over the whole valley and on the hills
+	if Gorge.on:   # cloud lying in the deep valleys, below the villages
+		for e: Vector3 in Gorge.along(1.5):
+			at.append(e + Vector3(_rng.randf_range(-0.8, 0.8), -_rng.randf_range(1.3, 3.0), _rng.randf_range(-0.8, 0.8)))
+			sz.append(_rng.randf_range(1.5, 2.3))
+	elif Terrain.site().has("mist"):   # banks of it over the whole valley and on the hills
 		for z in range(2, int(Terrain.SEA_Z), 3):
 			for x in range(2, Terrain.N - 1, 3):
 				if _rng.randf() < 0.3:
