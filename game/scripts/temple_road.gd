@@ -24,6 +24,7 @@ const PLACES := {"D1": Vector2(-0.5, 0.2), "D2": Vector2(-0.56, -0.2), "P1": Vec
 	"K1": Vector2(-3.25, 0.0), "K2": Vector2(-3.92, 0.0), "M1": Vector2(-4.48, 0.0), "M2": Vector2(-4.88, 0.0), "M3": Vector2(-5.28, 0.0), "G": Vector2(-5.62, 0.14), "C": Vector2(-5.6, -0.16),
 	"W1": Vector2(-6.0, 0.13), "W2": Vector2(-6.05, -0.17)}
 const CHARIOT := -2.2                          # the middle of the chariot
+const CLEAR := 0.56                             # nobody walks nearer before or behind its middle than this
 const WALK := 14.0                             # how far the head goes, at most
 
 const HOME := 11.0
@@ -164,7 +165,7 @@ class Road extends ActMarch.Way:
 		var best := PackedVector2Array()
 		var least := 1e9
 		for w: Array in [[bank, to], [hall, to], [ist, to], [bank, ist, to], [hall, ist, to], [bank, hall, to], [hall, bank, to]]:
-			var pts := f.route(w)
+			var pts := _straight(f.route(w))
 			var l := ActMarch.long(pts)
 			var s := maxf(0.0, need - l) * 4.0
 			var last := _cut(pts, maxf(0.0, l - need), l)
@@ -175,6 +176,40 @@ class Road extends ActMarch.Way:
 				least = s
 				best = pts
 		return ActMarch.soften(best, 1)
+	## Without the pieces that go in at a gate and come out again the same way (there the chariot would meet its own tail,
+	## and roll through those who already wait at a later stop), and without hairpins (there it would cut the corner over
+	## those on the ropes): from one leg straight over to the other, where the ground is open.
+	func _straight(pts: PackedVector2Array) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		var k := 0
+		while k < pts.size():
+			out.append(pts[k])
+			var on := k + 1
+			var l := 0.0
+			for b in range(k + 1, pts.size()):
+				l += pts[b].distance_to(pts[b - 1])
+				var d := pts[k].distance_to(pts[b])
+				if l > 1.5 and d < 2.2 and d < l * 0.62 and _open(pts[k], pts[b]):
+					on = b
+			if on > k + 1:
+				for i in range(1, ceili(pts[k].distance_to(pts[on]) / 0.4)):
+					out.append(pts[k].move_toward(pts[on], 0.4 * i))
+			k = on
+		return out
+	func _open(a: Vector2, b: Vector2) -> bool:
+		var n := ceili(a.distance_to(b) / 0.2)
+		for k in range(1, n):
+			var q := a.lerp(b, float(k) / n)
+			for o: Vector2 in [Vector2(0.24, 0.24), Vector2(-0.24, 0.24), Vector2(0.24, -0.24), Vector2(-0.24, -0.24)]:
+				if not f.free_at(q + o):
+					return false
+		return true
+	## Does the way pass here a second time, well before or after s?
+	func _again(q: Vector2, s: float) -> bool:
+		for k in line.size():
+			if absf(_cum[k] - s) > 2.5 and line[k].distance_to(q) < 0.55:
+				return true
+		return false
 	## Does it come back along itself? (Then the head would meet the tail.)
 	func _doubles(pts: PackedVector2Array) -> float:
 		var n := 0.0
@@ -260,7 +295,7 @@ class Road extends ActMarch.Way:
 			var cost := on + (1.4 if Vector2(h.y, -h.x).dot(TO_US) * sd > 0.05 else 0.0)
 			for e: Array in NEEDS[name]:
 				var q := _by(at + float(e[0]), float(e[1]) * sd)
-				if not f.free_at(q):
+				if not f.free_at(q) or _again(q, at + float(e[0])):
 					cost += 5.0
 				elif not f.g.terrain.bars(q, 0.16).is_empty():
 					cost += 1.5
@@ -306,6 +341,17 @@ class Road extends ActMarch.Way:
 	## that is used there.
 	func _near(r: String, name: String, before_: float, out: float) -> Vector2:
 		return _by(float(stop(name)[3]) + (beside[r] as Vector2).x + before_, out * float(side[name]))
+	## In a tight bend the ropes would lead them back against the chariot: they swing wide of it, before it or behind it.
+	func _place_of(r: String, c: float) -> Vector2:
+		var q := super._place_of(r, c)
+		if not beside.has(r):
+			return q
+		var s := head(c) + CHARIOT
+		var a := spot(s - 0.2)
+		var b := spot(s + 0.2)
+		var z := (b - a).normalized() * (1.0 if (beside[r] as Vector2).x > CHARIOT else -1.0)
+		var l := (q - (a + b) * 0.5).dot(z)
+		return q + z * maxf(0.0, CLEAR - l) if absf((q - (a + b) * 0.5).cross(z)) < 0.5 else q
 	func _at(r: String, name: String) -> Vector2:
 		return _place_of(r, when(name, 0.1))
 
