@@ -35,8 +35,8 @@ ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wo
 	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter sitback moving armour sitnight onewell dayrhythm album dress rivers court hands raya taboh begin templeroad"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things nature"
-# visitors at each of the eleven places
-TOURS="tours-0 tours-1 tours-2 tours-3 tours-4 tours-5 tours-6 tours-7 tours-8 tours-9 tours-10"
+# visitors at each of the twelve places
+TOURS="tours-0 tours-1 tours-2 tours-3 tours-4 tours-5 tours-6 tours-7 tours-8 tours-9 tours-10 tours-11"
 # the auto-player: 40 minutes of a new kampung, and the five short runs
 CABARAN="run-pelabuhan run-gunung run-pulau run-rimba run-sungai"
 ALL="$ROLEPLAY $TESTS $TOURS play $CABARAN"
@@ -63,7 +63,7 @@ LENGTHS="carry:290 eventcam:283 market:240 pen:227 homewater:200 onewell:200 rep
 	notes:38 paddy:36 hallflag:35 hazard:33 sail:32 waves:32 finds:31 shops:31 year:31 feast:135 outline:27 goodslist:26
 	flags:25 front:25 yards:24 land:19 sitback:130 sitnight:120 armour:73 dayrhythm:250 album:300 dress:240 rivers:200 court:220 hands:40 raya:100 taboh:95 begin:66 templeroad:108
 	saves:93 surfaces:35 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 nature:12 font:11 sound:100 places:11 weather:9
-	tours-0:25 tours-1:25 tours-2:25 tours-3:25 tours-4:26 tours-5:25 tours-6:26 tours-7:23 tours-8:21 tours-9:19 tours-10:20
+	tours-0:25 tours-1:25 tours-2:25 tours-3:25 tours-4:26 tours-5:25 tours-6:26 tours-7:23 tours-8:21 tours-9:19 tours-10:20 tours-11:25
 	play:111 run-rimba:54 run-pelabuhan:53 run-gunung:47 run-sungai:42 run-pulau:41"
 
 # Share K of N of the names it reads, one to a line; the longest first. The longest of those left goes to the machine that

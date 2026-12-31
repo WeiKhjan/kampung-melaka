@@ -120,6 +120,13 @@ static func along(step: float) -> PackedVector3Array:
 			out.append(Vector3(_b[k].x, 0.0, _b[k].y))
 	return out
 
+## Where the stream of this place leaves its mountain and falls into the gorge; far off the map where there is none.
+static func fall_at() -> Vector2:
+	if not on or (Terrain.site()["streams"] as Array).is_empty():
+		return Vector2(-999.0, -999.0)
+	var e: Array = Terrain.site()["streams"][0][-1]
+	return Vector2(e[0], e[1])
+
 ## How far a point is from the line along the bottom of the nearest gorge.
 static func middle(x: float, z: float) -> float:
 	@warning_ignore("integer_division")

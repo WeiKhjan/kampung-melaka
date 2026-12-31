@@ -26,10 +26,11 @@ const AT := {
 	"melaka": Vector2(102.25, 2.19), "kinabalu": Vector2(116.56, 6.08), "langkawi": Vector2(99.80, 6.35), "negara": Vector2(102.40, 4.45),
 	"rajang": Vector2(112.20, 2.20), "niah": Vector2(113.78, 3.81), "kinabatangan": Vector2(118.20, 5.50),
 	"cameron": Vector2(101.38, 4.47), "redang": Vector2(103.01, 5.78), "chini": Vector2(102.92, 3.43), "bujang": Vector2(100.42, 5.74),
+	"bengoh": Vector2(110.20, 1.22),
 }
 ## The side of its pin a name is written on when there is room (r, l, t, b), chosen so that neighbours keep apart.
 const SIDE := {"melaka": "r", "kinabalu": "l", "langkawi": "r", "negara": "r", "rajang": "b", "niah": "l", "kinabatangan": "b",
-	"cameron": "b", "redang": "r", "chini": "r", "bujang": "b"}
+	"cameron": "b", "redang": "r", "chini": "r", "bujang": "b", "bengoh": "r"}
 ## The names on the chart: key, kind (0 a part of Malaysia, 1 a sea, 2 a neighbour), turn in degrees, then the places
 ## to write it, of which the first that is clear of the pins is used. Neighbours are left out on a small chart.
 const NAMES := [

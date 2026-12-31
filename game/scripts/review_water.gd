@@ -304,7 +304,7 @@ static func check(m: Node) -> void:
 	if mid != null:
 		_ok("a place with a landing in the middle of it would not be taken", w._front(mid.kind, mid.at, [[mid.at + mid.into * 0.3, 2.5]]) == null and w._front(mid.kind, mid.at, off) != null)
 
-	if m.arg("pick") == "places":   # (only where people play on this land: quick, for all eleven one after another)
+	if m.arg("pick") == "places":   # (only where people play on this land: quick, for all twelve one after another)
 		print("WATERPLAY places: %s" % ("all well" if _bad.is_empty() else "; ".join(_bad)))
 		return
 

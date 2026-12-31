@@ -234,7 +234,7 @@ const SITES := [
 		# between them sunk deep below the building land (see Gorge), and bamboo bridges from one to the next. The
 		# palace's mountain is joined by a saddle to a broad one in the south with a lake on it; that is the water there.
 		# peaks: the higher tops that nobody builds on [x, z, radius, height]
-		"id": "bengoh", "slab": -9.6, "ore": [[17, 13], [31, 22], [15, 36], [42, 12], [5, 14]], "istana": [26, 15], "was": [26, 15], "rumah": [21, 17], "view": [2.6, 0.4, 16.0], "mods": {}, "tiger": 0.3,
+		"id": "bengoh", "slab": -9.6, "ore": [[17, 13], [31, 22], [15, 36], [42, 12], [5, 14]], "istana": [26, 15], "was": [26, 15], "rumah": [21, 17], "view": [2.6, 0.4, 16.0], "mods": {"kebun": 0.2, "balak": 0.15, "sawah": -0.1, "trade": -0.15}, "tiger": 0.3,
 		"mark": [0.0, 0.0, 1.0],
 		"gorges": [
 			[[10.4, -3.0, 2.1, 6.6], [10.0, 4.0, 2.1, 6.6], [11.0, 9.0, 2.3, 6.8], [10.4, 15.0, 2.0, 6.6], [11.2, 21.0, 2.1, 6.6], [9.6, 25.6, 2.2, 6.6], [4.6, 28.0, 2.0, 6.8], [-3.0, 28.4, 2.1, 7.0]],
@@ -3054,6 +3054,8 @@ func _build_slab_dressing() -> void:
 		var y := rng.randf_range(-3.1, -0.9)
 		var s := rng.randf_range(0.08, 0.26)
 		var col := Props._g("8d8272").lerp(Props._g("6b665f"), rng.randf()).lerp(Props._g("a06a48"), rng.randf() * 0.4)
+		if on_x and Gorge.dist(N, u) < 0.5:
+			continue   # (a gorge opens here)
 		b.at(N if on_x else u, y, u if on_x else N)
 		Props._boulder(b, 0, 0, 0, Vector3(s * 0.35 if on_x else s * 1.3, s * 1.3, s * 1.3 if on_x else s * 0.35), col, rng, 0.0, 6)
 	b.reset()
@@ -3064,6 +3066,8 @@ func _build_slab_dressing() -> void:
 		var ln := rng.randf_range(0.6, 1.7) if k < big else rng.randf_range(0.25, 0.6)
 		if site_id > 0 and water_dist(N - 0.1, z) < 0.5:
 			continue   # sea on this side
+		if Gorge.dist(N, z) < 0.6:
+			continue   # nor where a gorge opens
 		var pts := PackedVector3Array()
 		var drift := rng.randf_range(-0.35, 0.35)
 		for q in 5:
@@ -3077,6 +3081,9 @@ func _build_slab_dressing() -> void:
 	b.torus(0.197, 0.012, N - 0.01, -1.3, N * 0.46 + 0.12, Props._g("eef2ee"), MB.GLAZE, 12, 4, Vector3(0.5, 0, -0.3))
 	for k in 4:
 		b.cyl(0.045, 0.045, 0.014, N + 0.012, -1.62 - 0.03 * (k % 2), N * 0.46 + 0.35 + k * 0.1, Props._g("e0b040"), MB.GOLD, 7, Vector3(0.3, 0, -1.3))
+	if Gorge.on:   # these mountains stand in cloud, not on a table
+		add_child(b.instance())
+		return
 	# stand
 	var rose := Props._g("4a3024")
 	var c := N * 0.5

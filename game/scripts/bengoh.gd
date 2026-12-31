@@ -24,7 +24,7 @@ static func woods(x: float, z: float) -> float:
 
 ## The shore of the lake is no straight beach: how far it comes in at a place (negative: how far a point of land goes out).
 static func bay(x: float) -> float:
-	return 1.5 * sin(x * 0.19 + 0.6) * sin(x * 0.083 + 1.1) + 0.45 * sin(x * 0.47)
+	return 1.5 * sin(x * 0.19 + 0.6) * sin(x * 0.083 + 1.1) + 0.45 * sin(x * 0.47) - 1.0
 
 ## The rims stay open, so that one sees into the valleys: a tree on this side of one would hide it.
 static func rim(x: float, z: float) -> float:
@@ -114,6 +114,19 @@ static func build(t: Terrain) -> void:
 	# cloud lying in the valleys, and caught on the peaks
 	t._mist([[4.0, 5.4, 4.4, 9.0, 2.4], [17.0, 4.4, 2.4, 8.0, 2.0], [38.0, 4.4, 2.4, 9.0, 2.2],
 		[7.0, 4.8, 12.0, 8.0, 1.9], [29.0, 3.9, 2.0, 8.0, 1.8]])
+	# and the sea of cloud round their feet, where the land is cut: banks of it along the two faces one sees
+	var q := QuadMesh.new()
+	var m := t._shader("res://shaders/fall.gdshader")
+	m.set_shader_parameter("mode", 3)
+	m.render_priority = 4
+	q.material = m
+	var sea: Array = []
+	for k in 9:
+		var u := 48.0 * (k + 0.3) / 8.0
+		var size := Vector3(15.0 + 2.0 * sin(k * 1.7), 7.6, 1.0)
+		sea.append(Transform3D(Basis.from_scale(size), Vector3(u, -6.8 + 0.5 * sin(k * 2.1), 48.5 + 0.12 * (k % 3))))
+		sea.append(Transform3D(Basis(Vector3.UP, PI * 0.5).scaled_local(size), Vector3(48.5 + 0.12 * (k % 3), -6.8 + 0.5 * cos(k * 1.9), u)))
+	t._multi(q, sea, false, [], t._mark)
 
 ## Boulders and ribs of rock standing out of the walls of the gorges.
 static func _crags(t: Terrain, b: MB, rng: RandomNumberGenerator) -> void:

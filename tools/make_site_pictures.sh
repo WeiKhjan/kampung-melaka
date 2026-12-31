@@ -11,7 +11,7 @@ i=0
 for e in "melaka 18,17 47 0.088" "kinabalu 20,12 48 0.105" "langkawi 20,18 44 0.19" \
 	"negara 22,13 48 0.135" "rajang 24,17 43 0.09" "niah 28,16 44 0.155" \
 	"kinabatangan 32,29 48 0.11" "cameron 21,15 48 0.075" "redang 32,31 53 0.225" \
-	"chini 36,27 45 0.13" "bujang 24,20 45 0.095"; do
+	"chini 36,27 45 0.13" "bujang 24,20 45 0.095" "bengoh 38,25 46 0.2"; do
 	set -- $e
 	xvfb-run -a -s "-screen 0 1200x860x24" godot --path . --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 30 --resolution 1200x860 -- \
 		--fresh --seed=835 --site=$i --demo=start --wild=1 --noui --t=$4 --at=$2 --zoom=$3 --wait=2 --shot="$T/$1.png" >/dev/null 2>&1
