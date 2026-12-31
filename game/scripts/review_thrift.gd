@@ -11,6 +11,7 @@ const ON_FOOT := ["to_work", "home", "haul", "pickup", "fetch", "to_tree", "to_l
 const PACE := 2.0          # so that four pictures are less than what is saved up at most
 
 static var _bad := 0
+static var _dead := {}      # who died meanwhile, as the game itself says (a day is a year of their lives)
 
 static func _ok(good: bool, what: String) -> void:
 	print("  %s  %s" % ["ok  " if good else "FAIL", what])
@@ -32,6 +33,8 @@ class Seen:
 
 static func check(m: Node) -> void:
 	_bad = 0
+	_dead.clear()
+	m.game.dying.connect(func(u: Agents.Unit) -> void: _dead[u.pid] = "%s, %.0f years" % [u.state, u.age])
 	Prefs.sound = false
 	var g: Game = m.game
 	_judges()
@@ -90,12 +93,17 @@ static func _all_there(g: Game, ids: Dictionary, when: String) -> void:
 	var now := _ids(g)
 	var lost := 0
 	for k: int in ids:
-		lost += int(not now.has(k))
+		if now.has(k):
+			continue
+		if _dead.has(k):
+			print("  (%d died: %s)" % [k, _dead[k]])
+		else:
+			lost += 1
 	var gone := 0
 	for u in g.agents.folk:
 		if not is_instance_valid(u.node) or not is_finite(u.pos.x) or not is_finite(u.pos.y) or u.pos.x < 0.0 or u.pos.y < 0.0 or u.pos.x > Terrain.N or u.pos.y > Terrain.N:
 			gone += 1
-	_ok(lost == 0 and gone == 0, "nobody is lost %s: %d of %d not there, %d off the land" % [when, lost, ids.size(), gone])
+	_ok(lost == 0 and gone == 0, "nobody is lost %s: %d of %d not there and not dead, %d off the land" % [when, lost, ids.size(), gone])
 
 ## The town works for `secs`, the view near and far in turn.
 static func _watch(m: Node, secs: float) -> Seen:
