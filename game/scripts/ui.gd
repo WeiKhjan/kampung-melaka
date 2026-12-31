@@ -3895,6 +3895,11 @@ func open_settings() -> void:
 			Prefs.album = not Prefs.album
 			Prefs.save_all()
 			open_settings()))
+	if not Prefs.low:   # photographs (PhotoLens); in Saver mode they are sharp all over
+		grid.add_child(_tile("camera", L.t("soft_back"), L.t("on") if Prefs.soft else L.t("off"), 2 if Prefs.soft else 1, func() -> void:
+			Prefs.soft = not Prefs.soft
+			Prefs.save_all()
+			open_settings()))
 	if own:
 		grid.add_child(_tile("rain", L.t("hazards"), L.t("on") if Prefs.hazards else L.t("off"), 2 if Prefs.hazards else 1, func() -> void:
 			Prefs.hazards = not Prefs.hazards

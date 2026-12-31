@@ -697,6 +697,24 @@ func photo() -> void:
 	if _busy:
 		return
 	_busy = true
+	var img := await view()
+	_busy = false
+	if img == null or img.is_empty():
+		note(L.t("photo_fail"))
+		return
+	var file := "kampung_%s.png" % Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_")
+	var where := save_image(img, file)
+	if where == "":
+		note(L.t("photo_fail"))
+		return
+	ui.main.sfx.play("camera")
+	_flash()
+	st.photos += 1
+	var parts := where.split("/")   # only the end of a long path: the folder and the file
+	note(L.t("photo_saved", ["…/" + "/".join(parts.slice(maxi(0, parts.size() - 3))) if parts.size() > 3 else where]))
+
+## What the photograph shows. Whoever or whatever it is of is sharp and the background soft (PhotoLens), if the player likes.
+func view() -> Image:
 	var walk: Walk = ui.main.walk
 	ui.watch_box.visible = false
 	ui.tour_cap.visible = false   # (sitting back: the photograph has its own caption)
@@ -715,25 +733,19 @@ func photo() -> void:
 	var tree := ui.get_tree()
 	await tree.process_frame
 	await RenderingServer.frame_post_draw
-	var img := ui.get_viewport().get_texture().get_image()
+	var img: Image
+	if PhotoLens.on(ui.main):   # the background goes soft (never on the screen itself)
+		await tree.process_frame
+		img = PhotoLens.take(ui.main, PhotoLens.of_view(ui.main))
+		if img == null:
+			await RenderingServer.frame_post_draw
+	if img == null:
+		img = ui.get_viewport().get_texture().get_image()
 	cap.queue_free()
 	walk.shy = false
 	ui.watch_box.visible = ui.hidden and ui.title == null
 	ui.tour_cap.visible = ui.main.moments != null and ui.main.moments.touring
-	_busy = false
-	if img == null or img.is_empty():
-		note(L.t("photo_fail"))
-		return
-	var file := "kampung_%s.png" % Time.get_datetime_string_from_system().replace(":", "").replace("-", "").replace("T", "_")
-	var where := save_image(img, file)
-	if where == "":
-		note(L.t("photo_fail"))
-		return
-	ui.main.sfx.play("camera")
-	_flash()
-	st.photos += 1
-	var parts := where.split("/")   # only the end of a long path: the folder and the file
-	note(L.t("photo_saved", ["…/" + "/".join(parts.slice(maxi(0, parts.size() - 3))) if parts.size() > 3 else where]))
+	return img
 
 ## Returns where the picture went ("" = nowhere).
 static func save_image(img: Image, file: String) -> String:
