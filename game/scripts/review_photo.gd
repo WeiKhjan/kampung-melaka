@@ -125,9 +125,9 @@ func _both() -> Array:
 		await RenderingServer.frame_post_draw
 	var was := Prefs.soft
 	Prefs.soft = false
-	var sharp := await ui.book.view()
+	var sharp: Image = await ui.book.view()
 	Prefs.soft = true
-	var soft := await ui.book.view()
+	var soft: Image = await ui.book.view()
 	Prefs.soft = was
 	_freeze(false)
 	return [sharp, soft]
@@ -348,11 +348,11 @@ func _one(what: String) -> void:
 	_ok(held[15] == "res://shaders/post.gdshader", "the usual view has another finish than its own")
 	PhotoLens.last = {}
 	Prefs.soft = false
-	var sharp := await ui.book.view()
-	var again := await ui.book.view()
+	var sharp: Image = await ui.book.view()
+	var again: Image = await ui.book.view()
 	_ok(PhotoLens.last.is_empty(), "switched off, it is made all the same")
 	Prefs.soft = true
-	var soft := await ui.book.view()
+	var soft: Image = await ui.book.view()
 	var cost := PhotoLens.last.duplicate()
 	_ok(_view() == held, "after a photograph the view or the interface is not what it was: %s, then %s" % [held, _view()])
 	var after := await _screen()
