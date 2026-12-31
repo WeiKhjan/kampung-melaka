@@ -10,6 +10,7 @@ var ui: UI
 var cloud: Cloud
 var updater: Updater
 var _cloud_t := 0.0
+var care: ScreenCare         # the picture after the phone was turned or folded, or comes back from another app
 static var _cloud_tested := false
 var thumbs: Thumbs
 var sfx: Sfx
@@ -137,6 +138,10 @@ func _ready() -> void:
 	year = Year.new()   # the land turns with the kampung's year: wet green, dry gold, flowers before a feast
 	add_child(year)
 	year.setup(game, sky, terrain, arg("year"))   # review: --year=wet,dry,bloom (0..1 each) holds it there
+	if arg("edges") != "":   # review: --edges=0 as on Android, without the smoothing of edges
+		ScreenCare.bare_edges = arg("edges") == "0"
+	care = ScreenCare.new(self)
+	add_child(care)
 	cloud = Cloud.new()
 	add_child(cloud)
 	if arg("cloud") != "":   # tests: point cloud saves at a local server
@@ -668,6 +673,10 @@ func _ready() -> void:
 			ReviewCustoms.stage(self, arg("stage"))
 		if arg("check") == "hands":
 			await ReviewHands.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "turn":   # the phone is turned or folded (ReviewTurn)
+			await ReviewTurn.check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "begin":
@@ -1225,7 +1234,7 @@ func apply_quality() -> void:
 	sky.sun.shadow_enabled = not low
 	sky.post_layer.visible = not low
 	fx.set_low(low)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else ScreenCare.edges(Viewport.MSAA_2X)
 	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
 
 func _process(dt: float) -> void:
@@ -1364,8 +1373,8 @@ func _notification(what: int) -> void:
 			Diag.note("paused, window %s" % [get_window().size])
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		Diag.note("resumed, window %s" % [get_window().size])
-		_wake()
-		_probe()
+		if care != null:
+			care.back()
 
 ## The player looks away: the kampung is saved, once. A browser says it up to three times when its page is left (focus
 ## gone, hidden, left) with no frame in between, so nothing can have changed since the first.
@@ -1400,45 +1409,6 @@ func _exit_tree() -> void:
 		JavaScriptBridge.get_interface("document").removeEventListener("visibilitychange", _page_told)
 		JavaScriptBridge.get_interface("window").removeEventListener("pagehide", _page_told)
 		_page_told = null
-
-## Back from another app. On the owner's phone the screen came back as noise (and turned to portrait). The cause is not
-## known: this is a precaution, not a proven cure. The drawing surfaces of the main view are made afresh (changing the
-## multisampling does that) and the screen pass is left out for a few frames, so that nothing reads a surface that the
-## phone has just thrown away.
-## What the game itself has drawn, half a second after coming back, written to the log (Diag): if this reads as a
-## proper picture while the phone shows noise, the fault lies between the game's picture and the screen; if it reads
-## as nothing, the phone has thrown the game's graphics away.
-func _probe() -> void:
-	for k in 30:
-		await get_tree().process_frame
-	var img := get_viewport().get_texture().get_image()
-	if img == null or img.is_empty():
-		Diag.note("probe: no picture")
-		return
-	var w := img.get_width()
-	var h := img.get_height()
-	var seen := {}
-	var sum := 0.0
-	for q: Vector2 in [Vector2(0.5, 0.5), Vector2(0.2, 0.3), Vector2(0.8, 0.3), Vector2(0.3, 0.7), Vector2(0.7, 0.8), Vector2(0.1, 0.9), Vector2(0.9, 0.1), Vector2(0.5, 0.2)]:
-		var c := img.get_pixel(int(q.x * (w - 1)), int(q.y * (h - 1)))
-		seen[c.to_html(false)] = true
-		sum += c.r + c.g + c.b
-	Diag.note("probe: picture %dx%d, window %s, %d different of 8 samples, brightness %.2f, fps %d" % [w, h, get_window().size, seen.size(), sum / 24.0, int(Engine.get_frames_per_second())])
-
-var _waking := false
-func _wake() -> void:
-	if _waking or sky == null or not is_inside_tree():
-		return
-	_waking = true
-	var vp := get_viewport()
-	var aa := vp.msaa_3d
-	vp.msaa_3d = Viewport.MSAA_DISABLED if aa != Viewport.MSAA_DISABLED else Viewport.MSAA_2X
-	sky.post_layer.visible = false
-	for k in 3:
-		await get_tree().process_frame
-	vp.msaa_3d = aa
-	sky.post_layer.visible = not Prefs.low
-	_waking = false
 
 ## A kampung fetched from the cloud takes the place of the one on this device; the game then starts again from it.
 ## The one on this device is kept among the player's others, unless it is the same kampung and no further on, or
