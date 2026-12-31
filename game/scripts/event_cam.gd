@@ -90,14 +90,14 @@ const LEFT := 240.0          # seconds for which an event that has been left is 
 const BESIDE := 6.0          # so near the place of it, what comes next belongs to it
 var _left: Array = []        # [where it was, which event ("": a mere place), when]
 
-## Which event a scene belongs to: the day's feast, wedding or funeral with all its scenes, or a story that is told ("": a scene for itself).
+## Which event a scene belongs to: the day's feast, wedding or funeral with all its scenes, a story that is told, or itself alone.
 func _event(act: Festival.Act) -> String:
 	if act == null:
 		return ""
 	var f: Festival = g.fest
 	if act.own:
-		return "%d/%s/%s" % [g.day, f.today.get("id", ""), "" if f.events.now.is_empty() else str(f.events.now["kind"]) + str(f.events.now["home"])]
-	return "%d/%s" % [g.day, act.topic] if act.topic != "" else ""
+		return "%d/%s/%s" % [g.day, f.today.get("id", ""), "" if f.events.now.is_empty() else "%s %s %s" % [f.events.now["kind"], f.events.now["comm"], f.events.now["home"]]]
+	return "%d/%s" % [g.day, act.topic] if act.topic != "" else "scene %d" % act.get_instance_id()
 
 ## The player has taken the view away.
 func by_hand() -> void:
