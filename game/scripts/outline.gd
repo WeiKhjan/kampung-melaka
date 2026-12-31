@@ -54,6 +54,7 @@ func chosen() -> Object:
 	return null
 
 func _process(dt: float) -> void:
+	g.terrain.show_pegs(ui.title == null and not ui.hidden and not walk.shy and not walk.mode in ["walk", "follow"] and not is_instance_valid(ui.rig.front_row))
 	var c := chosen()
 	if c == null:
 		if _for != null:

@@ -59,8 +59,10 @@ func zoom() -> float:
 ## The player has pinched or turned the wheel while walking: within bounds, and remembered for the next walk.
 func pinched() -> void:
 	rig.zoom = clampf(rig.zoom, CamRig.ZOOM_MIN, FAR)
+	if rig._wheel > 0.0:   # (a wheel is still on its way there)
+		rig._wheel = clampf(rig._wheel, CamRig.ZOOM_MIN, FAR)
 	if not w.boat.on:   # (out on the water the view is the boat's)
-		chosen = rig.zoom
+		chosen = rig._wheel if rig._wheel > 0.0 else rig.zoom
 
 ## How much nearer than the watching view, at this zoom and on this screen.
 func _fit() -> float:

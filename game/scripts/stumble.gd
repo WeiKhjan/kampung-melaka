@@ -25,7 +25,7 @@ const DIR := "res://shaders/"
 const KNOWN := "res://shaders/known/"
 ## The pieces of the first drawing that can be drawn otherwise, and the shaders that paint them ("diorama": all of its cuts).
 const PAINT := {
-	"ground": ["ground", "patch", "turf"],
+	"ground": ["ground", "patch", "turf", "outland"],
 	"water": ["water", "fall"],
 	"trees": ["diorama"],
 	"houses": ["diorama", "contact", "flag_cloth", "pool", "smoke", "blaze"],

@@ -91,22 +91,10 @@ func hidden() -> String:
 				return "%s: %s, whom the line names ('%s'), is not among those the camera shows" % [s.key, a.name_of(u), show.line]
 			if s.kind != "group":
 				break
-	var sight: Sight = m.walk.sight
-	var d := rig.dir()
-	var flat := Vector2(d.x, d.z)
-	var rise := d.y / flat.length()
-	var dir := flat.normalized()
+	# nothing that is there hides them: every roof, wall and tree before them has stepped aside
 	for u: Agents.Unit in mo.eye.who:
-		if not Shots.seen(u):
-			continue
-		for b in g.blds:
-			if b.id in ["jalan", "sawah", "pelita"] or b.mesh == null or b.mesh.mesh == null:
-				continue
-			if Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(u.pos) > 8.0:
-				continue
-			var top: float = b.mesh.mesh.get_aabb().end.y
-			if Walk._hides(Rect2(b.i, b.j, b.w(), b.d()), top, u.pos, u.sl, dir, rise, 0.0) and not (sight.on and sight.r > 0.3 and m.walk._down.get(b, false)):
-				return "%s: %s stands behind %s, which is not seen through (window %s, %.1f)" % [s.key, a.name_of(u), b.id, str(sight.on), sight.r]
+		if Shots.seen(u) and m.walk.through.covered(u.node.global_position):
+			return "%s: %s stands behind something that has not stepped aside (sight %s, %.1f)" % [s.key, a.name_of(u), str(m.walk.sight.on), m.walk.sight.r]
 	return ""
 
 # ---------- the programme, for so long ----------

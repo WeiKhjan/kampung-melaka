@@ -1,0 +1,387 @@
+class_name SeeThrough
+extends RefCounted
+## Whatever stands between the camera and the people one watches steps aside for as long as it does: a whole roof with what
+## hangs under it, a whole wall, a whole tree, softly out and softly back. Never the floor they stand on, nor furniture, nor
+## anything beside or behind them. Whom one watches is Sight's business, what a building is made of SeeParts'; here rays are
+## followed from each of them toward the eye, and what they meet is let go.
+##   Buildings: worked out here, part by part. Only a building with a part that goes wears the materials for it.
+##   Trees: worked out by the graphics chip, a whole tree at a time (diorama_inc.gdshaderinc, see_crown); here only the kinds
+##   that have a tree in the way are given the materials for it.
+## Whoever wants to know whether somebody can be seen where they stand asks covered().
+
+const OUT := 0.32            # seconds in which a part goes...
+const BACK := 0.5            # ...and comes back
+const HOLD := 0.45           # so long after it was last in the way
+const NOT := ["jalan", "sawah", "pelita"]   # (low things)
+
+class Wear:
+	var map: SeeParts.Map
+	var mats: Array[ShaderMaterial] = []   # solid, leaf, fire, cold, flames
+	var gone := PackedFloat32Array()
+	var held := PackedFloat32Array()
+	var kids := {}                          # MeshInstance3D -> [part it hangs on, its own five materials or [], its layers]
+	var most := 0.0
+
+var g: Game
+var rig: CamRig
+var sight: Sight
+var worn := {}               # Game.Bld -> Wear
+var _t := 0.0
+var _pool: Array = []        # sets of materials to be used again
+var _woods_on := false
+var _woods_t := 0.0
+var _tall := {}              # mesh -> its box
+var _ask := {}               # Bld -> its map, for covered()
+
+func _init(game: Game, cam: CamRig, s: Sight) -> void:
+	g = game
+	rig = cam
+	sight = s
+	SeeParts.kept = _kept
+
+func _kept(mesh: ArrayMesh) -> Array:
+	var out: Array = []
+	for b: Game.Bld in g.blds:
+		if b.mesh != null and is_instance_valid(b.mesh) and b.mesh.mesh == mesh:
+			for k in mesh.get_surface_count():
+				if b.mesh.get_surface_override_material(k) != null:
+					out.append([b.mesh, k, b.mesh.get_surface_override_material(k)])
+	return out
+
+## Every frame, from Walk, in the player's own seconds.
+func frame(dt: float) -> void:
+	SeeParts.work(clampf(dt * 200.0, 4.0, 12.0) if sight.on else 1.5)   # (a fifth of the frame: nobody is to stay hidden for long)
+	_t -= dt
+	if _t <= 0.0:
+		_t = 0.1 if not sight.event else 0.2
+		_look()
+	for b: Game.Bld in worn.keys():
+		_ease(b, dt)
+	_trees(dt)
+
+# ---------- buildings ----------
+
+static func solid_thing(b: Game.Bld) -> bool:
+	return not b.id in NOT and b.mesh != null and is_instance_valid(b.mesh) and b.mesh.mesh is ArrayMesh and b.node != null and is_instance_valid(b.node)
+
+func map_of(b: Game.Bld) -> SeeParts.Map:
+	return SeeParts.of(b.mesh.mesh, _posts.bind(b))
+
+## Where people stand and sit in a building: [x, z, how high].
+func _posts(b: Game.Bld) -> Array:
+	var out: Array = []
+	for q: Array in g.agents._spots(b):
+		if float(q[2]) > 0.02:
+			out.append([q[0], q[1], q[2]])
+	var own := "%s@%d/" % [b.id, b.lvl]
+	for key: String in LifeSpots.AT:
+		if key.begins_with(own):
+			var v: Vector3 = LifeSpots.AT[key]
+			if v.y > 0.02:
+				out.append([v.x, v.z, v.y])
+	for slot in maxi(b.slots, 1):
+		for beat: Life.Beat in Life.work(b.id, b.lvl, slot):
+			if not beat.here and beat.y > 0.02:
+				out.append([beat.x, beat.z, beat.y])
+	return out
+
+## Rays from a person at `p` (on the ground, y their feet) toward the eye: what they meet of this building (SeeParts.hit).
+func _rays(b: Game.Bld, m: SeeParts.Map, p: Vector3, d: Vector3, side: Vector3, few: bool) -> int:
+	var inv := b.mesh.global_transform.affine_inverse()
+	var dl := inv.basis * d
+	var out := 0
+	for q: Vector2 in ([Vector2(0, 0.3), Vector2(0, 0.52)] if few else [Vector2(0, 0.12), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]):
+		out |= SeeParts.hit(m, inv * (p + side * q.x + Vector3(0, q.y, 0)), dl)
+	return out
+
+func _way() -> Vector3:
+	var d := rig.dir()
+	return d / Vector2(d.x, d.z).length()
+
+## May this building stand before somebody at p at all?
+static func near(b: Game.Bld, p: Vector2, y: float, d: Vector3) -> bool:
+	var bx := b.mesh.mesh.get_aabb()   # eaves and palm fronds reach out over the neighbours
+	var out := maxf(maxf(-bx.position.x, bx.end.x - b.w()), maxf(-bx.position.z, bx.end.z - b.d())) if absf(sin(b.rot)) < 0.1 else 0.3
+	return Walk._hides(Rect2(b.i, b.j, b.w(), b.d()).grow(clampf(out, 0.0, 1.5)), bx.end.y + 0.3, p, y, Vector2(d.x, d.z), d.y, 0.2)
+
+func _look() -> void:
+	if not sight.on:
+		if rig.zoom < 10.0 and SeeParts.idle():   # the houses in the picture are read before anybody asks for them
+			for b in g.blds:
+				if Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(Vector2(rig.target.x, rig.target.z)) < 6.0 and solid_thing(b) and not SeeParts.known(b.mesh.mesh):
+					map_of(b)
+					break
+		return
+	var d := _way()
+	var side := Vector3(-d.z, 0, d.x)
+	var mid := Vector2(sight.at.x, sight.at.z)
+	for b in g.blds:
+		if b == sight.keep or Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(mid) > 9.0 + sight.wide or not solid_thing(b):
+			continue
+		var m: SeeParts.Map = null
+		var all := 0
+		for e: Array in sight.eyes:
+			var p: Vector2 = e[0]
+			if not near(b, p, e[1], d):
+				continue
+			if m == null:
+				m = map_of(b)
+				if not m.ready:
+					SeeParts.first(m)
+					break
+			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, sight.eyes.size() > 3)
+		if all > 1 and m.ready:
+			var x: Wear = worn.get(b)
+			if x == null or x.map != m:
+				if x != null:
+					_undress(b)
+				x = _dress(b, m)
+			for k in range(1, m.n):
+				if all & (1 << k):
+					x.held[k] = HOLD
+
+func _four() -> Array:
+	if not _pool.is_empty():
+		return _pool.pop_back()
+	var mats: Array[ShaderMaterial] = []
+	for k in 4:
+		var m := ShaderMaterial.new()
+		m.shader = MB.mat_leaf_see.shader if k == 1 else MB.mat_solid_see.shader
+		if k == 3:
+			m.set_shader_parameter("fire_on", 0.0)
+		mats.append(m)
+	mats.append(Flames.see())
+	return mats
+
+func _fresh() -> Array[ShaderMaterial]:
+	var mats: Array[ShaderMaterial] = []
+	mats.assign(_four())
+	for m in mats:
+		g.terrain.look.bind(m)
+	return mats
+
+func _dress(b: Game.Bld, m: SeeParts.Map) -> Wear:
+	var x := Wear.new()
+	x.map = m
+	x.gone.resize(64)
+	x.held.resize(64)
+	x.mats = _fresh()
+	worn[b] = x
+	_clothe(b, x)
+	return x
+
+## Which of the five a surface takes (-1: it is not one of ours).
+static func _which(m: Material, cold: bool) -> int:
+	return 0 if m == MB.mat_solid else (1 if m == MB.mat_leaf else ((3 if cold else 2) if m == MB.mat_fire else (4 if m == Flames.lit() else -1)))
+
+## What lies over the fire of a cold hearth (Fx._fire).
+static func _put_out(m: Material) -> Material:
+	return MB.mat_cold if m == MB.mat_fire else (Flames.cold() if m == Flames.lit() else null)
+
+static func _lay(mi: MeshInstance3D, mats: Array[ShaderMaterial], cold: bool) -> void:
+	mats[4].set_shader_parameter("heat", 0.0 if cold else 1.0)
+	for k in mi.mesh.get_surface_count():
+		var w := _which(mi.mesh.surface_get_material(k), cold)
+		if w >= 0 and mi.get_surface_override_material(k) != mats[w]:
+			mi.set_surface_override_material(k, mats[w])
+
+## Puts the materials on, and finds what else hangs on the building (goods, a door, a flag). Looked at again and again: things come and go.
+func _clothe(b: Game.Bld, x: Wear) -> void:
+	var cold := b.idle_reason in Fx.COLD
+	_lay(b.mesh, x.mats, cold)
+	var inv := b.mesh.global_transform.affine_inverse()
+	for mi: MeshInstance3D in b.node.find_children("*", "MeshInstance3D", true, false):
+		if mi == b.mesh or mi.mesh == null:
+			continue
+		if not x.kids.has(mi):
+			var part := 0
+			if b.node.has_meta("smoke") and mi == b.node.get_meta("smoke"):   # (it seeps out of a roof: it goes with that)
+				for e: Array in b.mesh.mesh.get_meta(&"smoke", []):
+					part = maxi(part, SeeParts.part_at(x.map, e[0], 0.12))
+			elif mi.name == &"Smoke" or mi.mesh.get_aabb().size.y > 0.02:   # (not a shadow on the ground)
+				part = SeeParts.part_at(x.map, inv * (mi.global_transform * mi.mesh.get_aabb().get_center()), 0.04)
+			x.kids[mi] = [part, [], mi.layers]
+			x.gone[0] = 0.0   # (and is told too)
+		var kid: Array = x.kids[mi]
+		if kid[0] > 0:
+			var ours := false
+			for k in mi.mesh.get_surface_count():
+				ours = ours or _which(mi.mesh.surface_get_material(k), cold) >= 0
+			if ours and mi.material_override == null:
+				if (kid[1] as Array).is_empty():
+					kid[1] = _fresh()
+				_lay(mi, kid[1], cold)
+
+func _ease(b: Game.Bld, dt: float) -> void:
+	var x: Wear = worn[b]
+	if not g.blds.has(b) or not solid_thing(b) or b.mesh.mesh != x.map.mesh or b == sight.keep:
+		_undress(b)
+		return
+	var changed := false
+	x.most = 0.0
+	for k in range(1, x.map.n):
+		x.held[k] -= dt
+		var to := 1.0 if x.held[k] > 0.0 else 0.0
+		if x.gone[k] != to:
+			x.gone[k] = move_toward(x.gone[k], to, dt / (OUT if to > 0.0 else BACK))
+			changed = true
+		x.most = maxf(x.most, maxf(x.gone[k], to))
+	if x.most <= 0.0:
+		_undress(b)
+		return
+	if _t == 0.1 or _t == 0.2:   # (just looked)
+		_clothe(b, x)
+	if not changed and x.gone[0] == 1.0:
+		return
+	var out := PackedFloat32Array()
+	out.resize(64)
+	for k in range(1, x.map.n):
+		out[k] = smoothstep(0.0, 1.0, x.gone[k])
+	x.gone[0] = 1.0   # (told once)
+	for m in x.mats:
+		m.set_shader_parameter("see_fade", out)
+	for mi: Variant in x.kids.keys():
+		if not is_instance_valid(mi):
+			x.kids.erase(mi)
+			continue
+		var kid: Array = x.kids[mi]
+		if kid[0] == 0:
+			continue
+		if (kid[1] as Array).is_empty():
+			(mi as MeshInstance3D).layers = 0 if out[kid[0]] > 0.5 else kid[2]
+		else:
+			var one := PackedFloat32Array()
+			one.resize(64)
+			one[0] = out[kid[0]]
+			for m: ShaderMaterial in kid[1]:
+				m.set_shader_parameter("see_fade", one)
+
+func _undress(b: Game.Bld) -> void:
+	var x: Wear = worn[b]
+	worn.erase(b)
+	var cold := b.idle_reason in Fx.COLD
+	var all := x.kids.duplicate()
+	if b.mesh != null and is_instance_valid(b.mesh):
+		all[b.mesh] = [0, x.mats, 0]
+	for mi: Variant in all:
+		if not is_instance_valid(mi) or (mi as MeshInstance3D).mesh == null:
+			continue
+		var kid: Array = all[mi]
+		if kid[2] != 0:
+			(mi as MeshInstance3D).layers = kid[2]
+		for k in (mi as MeshInstance3D).mesh.get_surface_count():
+			if (mi as MeshInstance3D).get_surface_override_material(k) in kid[1]:
+				(mi as MeshInstance3D).set_surface_override_material(k, _put_out((mi as MeshInstance3D).mesh.surface_get_material(k)) if cold else null)
+	for mi: Variant in all:
+		if not (all[mi][1] as Array).is_empty() and _pool.size() < 12:
+			_pool.append(all[mi][1])
+
+## How far this part of a building has gone (0..1).
+func gone(b: Game.Bld, part: int) -> float:
+	var x: Wear = worn.get(b)
+	return x.gone[part] if x != null and part > 0 else 0.0
+
+# ---------- trees ----------
+
+func _box(m: Mesh) -> AABB:
+	if not _tall.has(m):
+		_tall[m] = m.get_aabb()
+	return _tall[m]
+
+## Do the plants of this tile stand as they were made (nothing built there, nothing felled)?
+func _grown(i: int, j: int) -> bool:
+	return not g.occ.has(Vector2i(i, j)) and not g.terrain.is_cleared(i, j)
+
+func _trees(dt: float) -> void:
+	_woods_t -= dt
+	if _woods_t > 0.0:
+		return
+	_woods_t = 0.2
+	var on := sight.on or sight.woods
+	if not on and (not _woods_on or sight.r > 0.0 or sight.woods_r > 0.0):   # (they are back before the woods change)
+		return
+	_woods_on = on
+	var want := {}
+	if on:
+		var d := _way()
+		var dir := Vector2(d.x, d.z)
+		var side := Vector2(-dir.y, dir.x)
+		var p := sight.at if sight.on else sight.woods_at
+		var wide := (sight.wide + 1.4) if sight.on else sight.woods_r + 1.0
+		var mid := Vector2(p.x, p.z)
+		var c := Vector2i(mid.floor())
+		var more := ceili(wide - 1.4)
+		for j in range(maxi(c.y - 3 - more, 0), mini(c.y + 9 + more, Terrain.N)):
+			for i in range(maxi(c.x - 3 - more, 0), mini(c.x + 9 + more, Terrain.N)):
+				var key := j * Terrain.N + i
+				if not g.terrain.tufts.has(key) or not _grown(i, j):
+					continue
+				for e: Array in g.terrain.tufts[key]:
+					var mm: MultiMesh = e[0]
+					if want.has(mm) or mm.mesh == null:
+						continue
+					var xf: Transform3D = e[2]
+					var bx := _box(mm.mesh)
+					var sc := xf.basis.get_scale()
+					var h := bx.end.y * sc.y + xf.origin.y
+					var r := maxf(bx.size.x, bx.size.z) * 0.6 * sc.x
+					var v := Vector2(xf.origin.x, xf.origin.z) - mid
+					var s := v.dot(dir)
+					if h > 0.4 and s > -r - 0.4 and absf(v.dot(side)) < r + wide and (s - r - wide) * d.y < h - p.y + 1.0 + 0.35 * wide:
+						want[mm] = true
+	g.terrain.open_woods(want)
+
+# ---------- can they be seen? ----------
+
+## Does something that is there now stand before a person at p (their feet)? Their face counts, not their feet.
+func covered(p: Vector3) -> bool:
+	var d := _way()
+	var side := Vector3(-d.z, 0, d.x)
+	var q := Vector2(p.x, p.z)
+	for b in g.blds:
+		if Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(q) > 8.0 or not solid_thing(b) or not near(b, q, p.y, d):
+			continue
+		var m := map_of(b)
+		if not m.ready:
+			continue
+		var x: Wear = worn.get(b)
+		var behind := 0
+		for h: Vector3 in [Vector3(0, 0.36, 0), Vector3(0, 0.52, 0), side * 0.1 + Vector3(0, 0.45, 0), side * -0.1 + Vector3(0, 0.45, 0)]:
+			var inv := b.mesh.global_transform.affine_inverse()
+			var bits := SeeParts.hit(m, inv * (p + h), inv.basis * d)
+			for k in range(1, m.n):
+				if bits & (1 << k) and (x == null or x.held[k] <= 0.0):
+					behind += 1
+					break
+		if behind >= 3:
+			return true
+	return _in_leaves(q, p.y + 0.45, d)
+
+## Is the way from there to the eye barred by the crown of a wild tree?
+func _in_leaves(q: Vector2, y: float, d: Vector3) -> bool:
+	var dir := Vector2(d.x, d.z)
+	var side := Vector2(-dir.y, dir.x)
+	if sight.on and Vector2(sight.at.x, sight.at.z).distance_to(q) < sight.r * 0.8:
+		return false   # (they have stepped aside)
+	var c := Vector2i(q.floor())
+	for j in range(maxi(c.y - 1, 0), mini(c.y + 7, Terrain.N)):
+		for i in range(maxi(c.x - 1, 0), mini(c.x + 7, Terrain.N)):
+			var off := Vector2(i + 0.5, j + 0.5) - q
+			if absf(off.dot(side)) > 2.2 or not g.terrain.tufts.has(j * Terrain.N + i) or not _grown(i, j):
+				continue
+			for e: Array in g.terrain.tufts[j * Terrain.N + i]:
+				if (e[0] as MultiMesh).mesh == null:
+					continue
+				var xf: Transform3D = e[2]
+				var bx := _box((e[0] as MultiMesh).mesh)
+				var sc := xf.basis.get_scale()
+				var top := bx.end.y * sc.y + xf.origin.y
+				if top < 0.9:
+					continue
+				var r := maxf(bx.size.x, bx.size.z) * 0.36 * sc.x
+				var v := Vector2(xf.origin.x, xf.origin.z) - q
+				var s := v.dot(dir)
+				var at := y + s * d.y
+				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45:
+					return true
+	return false

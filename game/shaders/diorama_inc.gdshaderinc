@@ -24,9 +24,14 @@ varying flat float v_night; // how far the lamps burn: night_glow, and 0 in a ho
 varying float v_lamp;      // lamplight reaching this spot from the houses around it
 varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
 #ifdef SEE_HOLE
-// Only on what stands between the camera and a followed villager (scripts/walk.gd): a round window opens in it.
-global uniform vec4 see_at;    // xyz: the villager's chest, w: radius of the window in tiles (0 = shut)
-global uniform vec3 see_dir;   // from the villager towards the camera
+// Only on what may stand between the camera and somebody one watches (scripts/see_through.gd): it goes as a whole, a roof, a
+// wall, a tree, softly, and nothing is ever cut in two.
+global uniform vec4 see_at;    // xyz: the chest of whoever is watched, w: how wide it is kept clear about them in tiles (0 = not at all)
+global uniform vec3 see_dir;   // from them towards the camera
+uniform float see_fade[64];    // a building: how far each of its parts has gone (their numbers are in CUSTOM0: SeeParts)
+uniform vec4 see_crown = vec4(0.0);   // a wild plant: how wide its crown is, how high it begins, how high it ends; w: 1
+uniform vec2 see_haze = vec2(0.0);     // a tree beyond the edge of the land (Outland): from how far out to how far it is lost in the haze
+varying flat float v_gone;
 #endif
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -99,6 +104,32 @@ void vertex() {
 		v_rim = vec3(q, ab * ab * 8.0);
 	}
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SEE_HOLE
+	v_gone = 0.0;
+	if (see_haze.y > 0.0) {
+		vec2 beyond = max(max(-MODEL_MATRIX[3].xz, MODEL_MATRIX[3].xz - map_size), vec2(0.0));
+		v_gone = smoothstep(see_haze.x, see_haze.y, length(beyond));
+	}
+	// (only in the player's own flat view: its shadow stays, and it stands in the photographs of the album, taken from elsewhere)
+	if (PROJECTION_MATRIX[3][3] > 0.5 && dot(INV_VIEW_MATRIX[2].xyz, see_dir) > 0.9995) {
+		if (see_crown.w < 0.5) {
+			v_gone = see_fade[int(CUSTOM0.r * 255.0 + 0.5)];
+		} else if (see_at.w > 0.02) {
+			// the whole plant is judged by where it stands: does its crown reach into the way from there to the eye?
+			float size = length(MODEL_MATRIX[1].xyz);
+			float wide = see_crown.x * size, low = see_crown.y * size, top = see_crown.z * size;
+			vec3 to = MODEL_MATRIX[3].xyz - see_at.xyz;
+			float flat_ = length(see_dir.xz), rise = see_dir.y / flat_;
+			vec2 way = see_dir.xz / flat_;
+			float s = dot(to.xz, way), side = abs(to.x * way.y - to.z * way.x);
+			float clear = see_at.w * mix(0.25, 0.8, smoothstep(0.5, 1.2, top));   // (a bush only right before them)
+			float high = 0.35 + 0.35 * clear;
+			float in_way = min(min(clear + wide - side, s + wide - 0.25), min(to.y + top + high - max(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low));
+			float trunk = min(min(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise);   // its trunk right before them
+			v_gone = max(v_gone, smoothstep(0.0, 0.3, max(in_way, trunk)) * smoothstep(0.02, 0.5, see_at.w));
+		}
+	}
+#endif
 	v_id = hash21(floor(NODE_POSITION_WORLD.xz * 4.0 + 0.5) * 0.37 + 1.7);
 	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * textureLod(dusk_map, v_wp.xz / map_size, 0.0).r * night_glow : 0.0;
 	v_night = night_glow > 0.01 && UV2.x > 5.5 && UV2.x < 6.5 ? night_glow * textureLod(lit_map, v_wp.xz / map_size, 0.0).r : night_glow;
@@ -117,20 +148,9 @@ void vertex() {
 
 void fragment() {
 #ifdef SEE_HOLE
-	float brim = 1.0;      // the cut edge stands in a soft shade, so that it reads as a cut and not as a hole
-	if (see_at.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {   // (for the player's own flat view: not in the photographs of the album, which are taken from elsewhere)
-		vec3 sv = v_wp - see_at.xyz;
-		float along = dot(sv, see_dir);
-		float off = length(sv - see_dir * along);
-		// what stands nearer than they do, but never the floor they stand on
-		float in_front = smoothstep(0.28, 0.34, along) * smoothstep(-0.215, -0.2, sv.y);
-		float open = (1.0 - smoothstep(see_at.w * 0.92, see_at.w, off)) * in_front;
-		// a fine even grain (interleaved gradient noise) instead of a visible grid
-		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-		if (open > grain * 0.98 + 0.01) {
-			discard;
-		}
-		brim = mix(1.0, mix(0.5, 1.0, smoothstep(see_at.w * 0.9, see_at.w * 0.9 + 0.32, off)), in_front);
+	// a fine still grain (interleaved gradient noise) while it comes and goes, instead of a visible grid
+	if (v_gone > 0.0 && v_gone > fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) * 0.98 + 0.01) {
+		discard;
 	}
 #endif
 	vec3 c = COLOR.rgb;
@@ -1065,10 +1085,6 @@ void fragment() {
 		em += (c + 0.18) * vec3(1.0, 0.73, 0.36) * rim_light;
 	}
 
-#ifdef SEE_HOLE
-	c *= brim;
-	em *= brim;
-#endif
 	NORMAL = n;
 	ALBEDO = c;
 	ROUGHNESS = rough;

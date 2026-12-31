@@ -81,7 +81,7 @@ static var mat_solid: ShaderMaterial
 static var mat_leaf: ShaderMaterial
 static var mat_fire: ShaderMaterial        # the fire surface of a building (the same shader as mat_solid)...
 static var mat_cold: ShaderMaterial        # ...and what Fx puts over it when the fire is out
-static var mat_solid_see: ShaderMaterial   # the same two with a window in them, for what hides a followed villager
+static var mat_solid_see: ShaderMaterial   # the same two for what may step aside (SeeThrough)
 static var mat_leaf_see: ShaderMaterial
 
 static func init_materials() -> void:
