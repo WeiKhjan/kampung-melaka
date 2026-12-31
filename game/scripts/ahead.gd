@@ -5,8 +5,9 @@ extends RefCounted
 ## made. So in a browser those who will come next are made beforehand, one now and then, while nobody waits for them.
 ## Nothing of the game is touched here and no dice are thrown: only shapes are made that would have been made anyway.
 
-const EVERY := 1.6      # seconds between two of them
-const MOST := 48         # of them in one go of the game: each stays in the memory
+const EVERY := 1.6      # seconds between two of them...
+const EVERY_SLOW := 5.0 # ...and where the scripts are too slow already (Turns)
+const MOST := 40         # of them in one go of the game: each stays in the memory
 const LOOK := 12.0      # seconds until it is asked again who may come
 
 static var force := -1       # checks: 0 never, 1 always
@@ -29,7 +30,7 @@ static func tick(g: Game, real: float) -> void:
 	_ask -= real
 	if _wait > 0.0 or made >= MOST:
 		return
-	_wait = EVERY
+	_wait = EVERY if Turns.now() < 3 else EVERY_SLOW
 	if _ask <= 0.0:
 		_ask = LOOK
 		_todo = coming(g)

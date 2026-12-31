@@ -792,6 +792,10 @@ func _ready() -> void:
 			await by("review_album").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "thrift":   # people taking turns where the scripts are too slow (ReviewThrift)
+			await by("review_thrift").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "photo":   # the soft background of photographs (ReviewPhoto)
 			await by("review_photo").check(self)
 			get_tree().quit()

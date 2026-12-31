@@ -19,6 +19,7 @@ const LIGHT := 0.06          # ...and under this they need no turns, however slo
 const HOLDS := 0.965         # at this share the rate holds...
 const HOLDS_FOR := 6.0       # ...for so many seconds: one step down, as a trial
 const PATIENCE := 160.0      # each trial that fails makes the next wait twice as long, up to this
+const LONG := 1000.0         # no trial lately
 
 static var allowed := false
 static var force := 0        # checks: so many pictures between turns, whatever is measured (0: measured)
@@ -28,7 +29,7 @@ static var _cost := 0.0      # seconds the people take of one picture, smoothed
 static var _short := 0.0
 static var _well := 0.0
 static var _hold := HOLDS_FOR
-static var _since := 0.0     # seconds since the last step down
+static var _since := LONG    # seconds since the last step down
 
 static func now() -> int:
 	return force if force > 0 else every
@@ -40,7 +41,7 @@ static func reset() -> void:
 	_short = 0.0
 	_well = 0.0
 	_hold = HOLDS_FOR
-	_since = 0.0
+	_since = LONG
 
 ## One picture took `real` seconds, `people` of them in Agents.tick; `want` is the rate that is wanted. `saver`: the player
 ## (or the speed check) has chosen the smooth setting: there it goes all the way at once.
@@ -58,6 +59,7 @@ static func judge(real: float, people: float, want: float, saver := false) -> vo
 		_short = 0.0
 		if _since < 12.0:   # (the trial did not hold)
 			_hold = minf(_hold * 2.0, PATIENCE)
+			_since = LONG   # (counted once, however many steps up follow)
 		every = MOST if saver else every + 1
 	else:
 		_short = maxf(0.0, _short - real)

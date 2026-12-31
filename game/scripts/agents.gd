@@ -1286,13 +1286,17 @@ func _tick(dt: float) -> void:
 		StoreDoor.before(self, dt)   # carry
 	if not resting.is_empty() or not Wounded._cloths.is_empty():
 		Wounded.before(self)
-	Solid.work(1.2)   # stand: the floors and posts of the houses, a little at a time
+	Solid.work(1.2 if Turns.now() < 3 else 0.7)   # stand: the floors and posts of the houses, a little at a time
 	_survey(dt)
 	_rice(dt)
 	var share := Turns.now() if g.run == null else 1
 	var sharing := share > 1
 	if sharing:
 		_eye()
+	elif _share > 1:   # everybody has every picture again: what was saved up is let go
+		for l: Array[Unit] in [folk, kin]:
+			for u in l:
+				u.owe = 0.0
 	var all_now := _share <= 1   # (the first time round everybody has a turn: what they count for at their posts is noted)
 	_share = share
 	var ill := 0
@@ -1419,7 +1423,9 @@ func _turns_of(u: Unit) -> int:
 	if absf(d.dot(_eye_x)) > _eye_w or absf(d.dot(_eye_y)) > _eye_h:
 		return _share
 	_inside = true
-	return 1 if _eye_px > 36.0 else mini(_share, 2 if _eye_px > 20.0 else 3)
+	if _eye_px > 36.0:   # (of middling size only when all else was not enough: they glide on and move their limbs in between all the same)
+		return 1 if _share < 3 or _eye_px > Anim.TALL else 2
+	return mini(_share, 2 if _eye_px > 20.0 else 3)
 
 ## Not their turn yet: the time is saved up for them, and they count where they counted. Those in the picture are drawn
 ## on along the way they went last time.
