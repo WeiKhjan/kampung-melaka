@@ -47,7 +47,6 @@ GitHub 存进去后不会再显示，所以请自己在密码管理器里留一�
 | `APPLE_TEAM_ID`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID` | iPhone, iPad, Mac | [apple](apple/README.md) |
 | `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD` | Mac | [mac](mac/README.md) |
 | `STEAM_USERNAME`, `STEAM_CONFIG_VDF`, and the *variable* `STEAM_APP_ID` | Steam | [steam](steam/README.md) |
-| the *variables* `MSSTORE_NAME`, `MSSTORE_PUBLISHER`, `MSSTORE_PUBLISHER_NAME` (not secret) | Microsoft Store | [windows](windows/README.md) |
 | `WINDOWS_CERT_P12_BASE64`, `WINDOWS_CERT_PASSWORD` | Windows, optional 可选 | [windows](windows/README.md) |
 
 Every build also works with none of them set; then nothing is signed and nothing is sent.

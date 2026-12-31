@@ -7,9 +7,9 @@ name: Steam and Microsoft Store
 #   variable STEAM_APP_ID            the number Steam gives the game
 #   secret   STEAM_USERNAME          an account made for uploading only
 #   secret   STEAM_CONFIG_VDF        its config.vdf after one login by hand, as base64 text
-# Microsoft Store (store/windows/README.md): the three texts under Partner Center > Product identity.
-#   variables MSSTORE_NAME, MSSTORE_PUBLISHER, MSSTORE_PUBLISHER_NAME
-# Without them the builds are made all the same, with stand-in names, and nothing is sent anywhere.
+# Without them the builds are made all the same, with a stand-in number, and nothing is sent to Steam.
+# Microsoft Store (store/windows/README.md): the three texts under Partner Center > Product identity are written below;
+#   they stand in every package that players get, so they are no secret. The file is uploaded there by hand.
 #
 # GitHub shows a new workflow's button only once it is on main. To try it before that, push to a branch named try/stores...:
 #   git push origin HEAD:try/stores
@@ -122,9 +122,9 @@ jobs:
       - name: Make the package
         shell: pwsh
         env:
-          NAME: ${{ vars.MSSTORE_NAME }}
-          PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
-          PUBLISHER_NAME: ${{ vars.MSSTORE_PUBLISHER_NAME }}
+          NAME: Aitomateit.KampungMalaysia
+          PUBLISHER: CN=57052DE0-B525-4EFB-BA99-2AFD4846D613
+          PUBLISHER_NAME: Aitomate it
           VERSION: ${{ inputs.version || '1.0.0' }}
         run: |
           $ErrorActionPreference = "Stop"; $PSNativeCommandUseErrorActionPreference = $true
@@ -133,9 +133,27 @@ jobs:
           Copy-Item "content/windows/Kampung Malaysia.exe" "msix/KampungMalaysia.exe"
           python tools/windows/make_msix.py msix $env:VERSION "$env:NAME" "$env:PUBLISHER" "$env:PUBLISHER_NAME"
           $kit = Get-ChildItem "C:/Program Files (x86)/Windows Kits/10/bin/*/x64/makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
-          $out = if ($env:NAME -and $env:PUBLISHER) { "KampungMalaysia-MicrosoftStore.msix" } else { "TEST-ONLY-do-not-upload.msix" }
-          & $kit.FullName pack /o /d msix /p $out
-          Get-Item $out
+          & $kit.FullName pack /o /d msix /p KampungMalaysia-MicrosoftStore.msix
+          Get-Item KampungMalaysia-MicrosoftStore.msix
+      # Windows itself takes the very files of the package as an app and starts it from the Start menu, as it will for players.
+      - name: Install it and start it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1 | Out-Null
+          Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
+          Add-AppxPackage -Register (Resolve-Path msix/AppxManifest.xml).Path
+          $app = Get-AppxPackage -Name Aitomateit.KampungMalaysia
+          "$($app.Name) $($app.Version), $($app.Publisher), $($app.PackageFamilyName)"
+          Start-Process "shell:AppsFolder\$($app.PackageFamilyName)!Game"
+          $ran = $false
+          foreach ($k in 1..12) {
+            Start-Sleep 5
+            $now = Get-Process KampungMalaysia -ErrorAction SilentlyContinue
+            if ($now) { $ran = $true; "after $($k * 5) s: running, $([int]($now[0].WorkingSet64 / 1MB)) MB, '$($now[0].MainWindowTitle)'" } else { "after $($k * 5) s: not running" }
+          }
+          Get-ChildItem "$env:LOCALAPPDATA/Packages/$($app.PackageFamilyName)", "$env:APPDATA" -Recurse -Filter "godot*.log" -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.FullName)"; Get-Content $_ -Tail 40 }
+          if (-not $ran) { throw "it never ran" }
       - uses: actions/upload-artifact@v4
         with:
           name: microsoft-store-package
