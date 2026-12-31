@@ -175,6 +175,8 @@ class Unit:
 	var sip := 0.0            # seconds until the next cup is poured, or tried for
 	var cups := 0             # poured for them at this visit
 	var worn_t := 0
+	var sep := Vector2.ZERO       # how far they are drawn from where they stand, so that no head is in another (ElbowRoom)
+	var sep_on := false
 	var rose := Vector2.INF       # the bench on a deck they have just got up from
 	var ride: Object = null       # boats: waiting for the landing boat or in it, on the way across with their errand (BoatTrips)
 
@@ -367,7 +369,7 @@ func _place(u: Unit) -> void:
 		u.gy = ground_y(u.pos)
 		u.gy_pos = u.pos
 		u.gy_till = clock + LOOK_AGAIN
-	var p := Vector3(u.pos.x + u.off.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y) + u.dv
+	var p := Vector3(u.pos.x + u.off.x + u.sep.x, u.gy + u.sl - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y + u.sep.y) + u.dv
 	if u.aboard:
 		p.y = u.deck_y
 	if u.fighter:
@@ -1342,6 +1344,8 @@ func _tick(dt: float) -> void:
 	_ship(dt)
 	if kancil:
 		_kancil(dt)
+	if not HEADLESS:
+		ElbowRoom.tick(self, dt)
 	if Prefs.low and not HEADLESS and rig != null and rig.cam != null and rig.zoom < CamRig.FAR:
 		_ground_people()
 	elif _foot_shade != null:

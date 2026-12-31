@@ -271,6 +271,9 @@ class Rig extends RefCounted:
 	var body: MeshInstance3D   # the one welded mesh of the figure (Chars.redress changes it)
 	var head_top := 0.58   # where a load on the head stands
 	var head_s := 1.0      # children have bigger heads
+	var head_w := 0.165    # half the width of the head with whatever is on it (ElbowRoom)
+	var head_up := Vector3.UP   # and which way it is up
+	var head_at := Vector3(0, 0.432, 0)   # the middle of the head as it is held now, in the figure's own space
 	# the current animation
 	var anim := ""
 	var prev := ""
@@ -843,6 +846,8 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 	sk.set_bone_pose_rotation(B.HEAD, qn)
 	var qg := qh * qc
 	var cg := hp + qh * (P_WAIST - P_HIP)
+	r.head_at = cg + qg * (P_NECK - P_WAIST + qn * Vector3(0, 0.12 * r.head_s, 0))
+	r.head_up = qg * (qn * Vector3.UP)
 	var holds := not r.active.is_empty()
 	# arms
 	for side in 2:
@@ -873,7 +878,7 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 			v = v / vl if vl > 0.0001 else Vector3(0, -1, 0)   # a hand right on the shoulder still needs a direction
 			var d := maxf(vl, 0.02)
 			if d > _ARM_MAX:
-				ext = minf(d / _ARM_MAX, 1.45)
+				ext = minf((d - 0.022) / (_ARM_MAX - 0.022), 2.3)   # (the hand itself stays as large as it is; wide heads keep people apart, and the arms are longer for it: ElbowRoom)
 				d = _ARM_MAX
 			var fl := 0.4072 - acos(clampf((d * d - _S2 - 2.0 * _A) / 0.0090087, -1.0, 1.0))
 			var c := cos(fl)

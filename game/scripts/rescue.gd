@@ -181,9 +181,9 @@ static func fire_marks(v: Festival.Venue, n: int) -> Array:
 	var all: Array = [
 		FestActs.m(cx - 0.3, z, FestActs.BACK, "pail_throw", {"own": true, "walk": "run"}),
 		FestActs.m(cx + 0.28, z + 0.05, FestActs.LEFT, "pail_pass", {"own": true, "off": 1.1, "walk": "run"}),
-		FestActs.m(cx + 0.28, z + 0.4, FestActs.LEFT, "pail_pass", {"own": true, "off": 0.55, "walk": "run"}),
+		FestActs.m(cx + 0.28, z + 0.53, FestActs.LEFT, "pail_pass", {"own": true, "off": 0.55, "walk": "run"}),
 		FestActs.m(cx - 0.85, z - 0.02, FestActs.BACK, "beat_fire", {"own": true, "off": 0.4, "walk": "run"}),
-		FestActs.m(cx + 0.28, z + 0.75, FestActs.LEFT, "pail_pass", {"own": true, "walk": "run"}),
+		FestActs.m(cx + 0.28, z + 1.01, FestActs.LEFT, "pail_pass", {"own": true, "walk": "run"}),
 		FestActs.m(cx + 0.75, z + 0.15, FestActs.BACK, "pail_throw", {"own": true, "off": 1.4, "walk": "pail_run", "runner": true}),
 	]
 	return all.slice(0, clampi(n, 2, all.size()))
@@ -250,7 +250,7 @@ static func turnout_marks(g: Game, v: Festival.Venue, near: Vector2, far: Vector
 	var ln := d.length()
 	if ln > 1.2:
 		var dir := d / ln
-		var side := Vector2(-dir.y, dir.x) * 0.38
+		var side := Vector2(-dir.y, dir.x) * 0.48
 		var face := atan2(side.x, side.y) + PI - v.rot   # every one of them turned the same way, across the line
 		var k := 0
 		var s := 0.5

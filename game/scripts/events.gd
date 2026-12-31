@@ -521,11 +521,11 @@ func last_walk() -> Festival.Act:
 	if c == "melayu":
 		rows.append(r.call(0.52, 0.0, "procession", "idle", {"fem": 0, "it": {"r": "payung_putih"}}))
 	rows.append_array([r.call(0.95, -0.288, "bier_lead", "", {"fem": 0, "it": {"prop": LITTER[c]}}), r.call(0.95, 0.288, "bier_carry_l", "", {"fem": 0}), r.call(2.07, -0.288, "bier_carry", "", {"fem": 0}), r.call(2.07, 0.288, "bier_carry_l", "", {"fem": 0}),
-		r.call(2.6, 0.0, "mourn_w", "mourn", {"fem": 1}), r.call(2.8, 0.28, "mourn_w", "mourn"), r.call(2.85, -0.28, "mourn_w", "mourn")])
+		r.call(2.6, 0.0, "mourn_w", "mourn", {"fem": 1}), r.call(3.0, 0.27, "mourn_w", "mourn"), r.call(3.02, -0.27, "mourn_w", "mourn")])   # (a hat's width and more between any two)
 	if lead == "gong_w":
 		rows.append(r.call(0.42, 0.25, "gong_mourn_w", "gong_mourn"))
 	for k in 6:
-		rows.append(r.call(3.2 + (k / 2) * 0.42, -0.2 + (k % 2) * 0.4, "stroll", "idle", {"who": ["own", "guest"][k % 2]}))
+		rows.append(r.call(3.52 + (k / 2) * 0.52, -0.26 + (k % 2) * 0.52, "stroll", "idle", {"who": ["own", "guest"][k % 2]}))
 	# to the gate of the burial ground and in through it, up its path (where the gate is free to come in by)
 	var gv: Festival.Venue = to[0]
 	if gv != null and not f._walk_grid().is_point_solid(Vector2i(floori(gv.at(1.5, 1.5).x), floori(gv.at(1.5, 1.5).y))):
@@ -638,7 +638,7 @@ func rite() -> Festival.Act:
 				gx = 1.5 + q.x
 				gz = 1.5 + wet - q.y
 				break
-		l = [m.call(wx.call(1.2, 1.55), 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(gx, gz, atan2(1.5 - gx, 1.5 + wet - gz), "strew", {"own": true}), m.call(wx.call(2.1, 1.35), 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(wx.call(0.85, 1.3), 1.3, 0.0, "doa", {"own": true})]
+		l = [m.call(wx.call(1.2, 1.55), 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(gx, gz, atan2(1.5 - gx, 1.5 + wet - gz), "strew", {"own": true}), m.call(wx.call(2.1, 1.35), 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(wx.call(0.5, 1.3), 1.3, 0.0, "doa", {"own": true})]
 		roles = [[gx, gz, "give"]]
 		var lamps: Array = []
 		for k in 5:
@@ -669,13 +669,13 @@ func rite() -> Festival.Act:
 				l = [put.call("cl", "chant", {"who": CLERGY[c]}), put.call("A", "doa", {"fem": 0}), put.call("B", "doa", {"fem": 0}), put.call("kin", "doa", {"own": true}),
 					put.call("f1", "gong_mourn", {"fem": 0}), put.call("f2", "mourn", {"own": true, "fem": 1})]
 	for k in 7:
-		var x := 0.55 + (k % 4) * 0.6 + (0.3 if k > 3 else 0.0)
-		var z := 0.75 - (k / 4) * 0.42
+		var x := 0.55 + (k % 4) * (0.8 if water else 0.6) + (0.3 if k > 3 else 0.0)   # (a hat's width between any two: at the water wx draws them together)
+		var z := 0.78 - (k / 4) * 0.48
 		var turn_k := 0.0
 		if water:
 			x = wx.call(x, z)
 		else:   # two rows behind the family
-			var q := _burial_spot(Vector2(-0.66 + (k % 4) * 0.44 + (0.22 if k > 3 else 0.0), 1.62 + (k / 4) * 0.4), side, way)
+			var q := _burial_spot(Vector2(-0.75 + (k % 4) * 0.5 + (0.25 if k > 3 else 0.0), 1.68 + (k / 4) * 0.46), side, way)
 			x = 1.5 + q.x
 			z = 1.5 + q.y
 			turn_k = atan2(-q.x, -q.y)

@@ -1307,6 +1307,7 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	for p in h.solid.v:
 		if p.x * p.x + p.z * p.z < 0.0036:
 			crown = maxf(crown, p.y)
+	var wide := _head_wide(h)
 	w.add(h, ON_HEAD, Anim.P_NECK)
 	for side in 2:
 		var s := 1.0 - 2.0 * side
@@ -1335,9 +1336,20 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	_bm = MB.COTTON
 	_cm = MB.COTTON
 	var d := {"mesh": w.build(), "scale": cs.get("scale", 1.0), "crown": Anim.P_NECK.y + crown - 0.012, "skirt": cs["cut"] in ["robe", "sarong", "veshti"], "female": girl, "rest": cs.get("rest", ""),
-		"set": garb != "", "me": me, "look": variant, "skin": skin, "grade": Outfits.grade(garb)}
+		"set": garb != "", "me": me, "look": variant, "skin": skin, "grade": Outfits.grade(garb), "wide": wide}
 	_cache[key] = d
 	return d
+
+## Half the width of a head with its hair and its hat: how far it reaches to the sides all round (ElbowRoom). A pigtail, a feather or
+## the corner of a cloth that stands out on one side does not count.
+static func _head_wide(h: MB) -> float:
+	var far := PackedFloat32Array()
+	far.resize(24)
+	for p in h.solid.v:
+		var k := int((atan2(p.z, p.x) + PI) / TAU * 24.0) % 24
+		far[k] = maxf(far[k], sqrt(p.x * p.x + p.z * p.z))
+	far.sort()
+	return maxf(far[15], 0.15)
 
 ## What the clothes of somebody are made of: plain cotton for nearly everybody, some of it woven in stripes or checks
 ## in tones of its own colour, always the same for the same look; silk for the robes of the well-to-do. (Batik and
@@ -2303,6 +2315,7 @@ static func _wear(rg: Anim.Rig, m: Dictionary, kind: String, variant: int, age: 
 	rg.skirt = m["skirt"]
 	rg.female = m["female"]
 	rg.head_top = m["crown"]
+	rg.head_w = float(m.get("wide", 0.165)) * (1.14 if age == 0 else 1.0)
 	rg.folk = cs.get("folk", "")
 	rg.rest = "idle"
 	rg.own = ""

@@ -180,6 +180,16 @@ static func _lean_for(q: Vector3, side: float, most := 0.75) -> float:
 		a += 0.05
 	return a
 
+## Hands held out to somebody are held out by people who stand upright, the head a little back: wide heads would meet sooner than
+## the hands do. The stoop of the old, which comes on top of every movement (Anim.pose), is taken out again so far (k).
+static func _upright(p: PackedVector3Array, r: Anim.Rig, k: float) -> void:
+	if r.stoops:
+		p[J.CHEST].x -= 0.2 * k
+		p[J.HEAD].x += 0.13 * k
+	p[J.HIPS] += Vector3(0, 0, 0.028 * k).rotated(UP, p[J.HIPR].y)   # (the hips forward and the chest back: the shoulders come nearer, the head does not)
+	p[J.CHEST].x -= 0.08 * k
+	p[J.HEAD].x -= 0.02 * k
+
 static func _feet(p: PackedVector3Array) -> void:
 	p[J.LEG_L] = Vector3(0, 0.15, 0.05)
 	p[J.LEG_R] = Vector3(0, 0.15, 0.05)
@@ -231,15 +241,19 @@ static func _restu(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	# the hand is laid on the near side of the head (her own left): it need not reach across, and it is seen
 	var on := r.cue2 + Vector3(0.045, -0.012, 0).rotated(UP, tw)
 	var grown := m.y > 0.24   # a grown son or daughter: their head is out of reach; both hands close over theirs instead
-	var lean := _lean_for(on.rotated(UP, -tw), 1.0) * pat if r.cue2 != Vector3.ZERO and not grown else 0.0
+	var lean := _lean_for(on.rotated(UP, -tw), 1.0, 0.1) * pat if r.cue2 != Vector3.ZERO and not grown else 0.0
 	p[J.HIPS] = Vector3(0, 0, -0.014 * give - 0.03 * lean).rotated(UP, tw)
 	p[J.HIPR] = Vector3(0.07 * give + 0.4 * lean, tw, 0)
-	p[J.CHEST] = Vector3(0.12 * give + 0.6 * lean, 0, 0)
+	p[J.CHEST] = Vector3(0.03 * give + 0.6 * lean, 0, 0)
 	p[J.HEAD] = Vector3(low * give + 0.05 * pat, 0, 0.07 * pat)
+	_upright(p, r, give)
+	if grown:   # (who bows down to it is tall: a little more of the same)
+		p[J.HIPS] += Vector3(0, 0, 0.04 * give).rotated(UP, tw)
+		p[J.CHEST].x -= 0.15 * give
 	Anim.reach(p, R, m, give, ROOT, 0.2)
 	p[J.HND_R] = Vector3(0.35 * give, 0, 0)
 	if grown:
-		Anim.reach(p, L, m + Vector3(0.012, 0.014, -0.006).rotated(UP, tw), pat, ROOT, 0.25)
+		Anim.reach(p, L, m + Vector3(0.008, 0.01, -0.01).rotated(UP, tw), pat, ROOT, 0.25)
 	elif r.cue2 != Vector3.ZERO:
 		# (the hand is lifted by the shoulder first and goes over to the head from there, and back the same way: a
 		# straight way from the hip would lead through the head of a small child)
@@ -248,6 +262,10 @@ static func _restu(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 		var own := Vector3(0.105, 0.3, 0.075).rotated(UP, tw)
 		Anim.reach(p, L, own.lerp(on + Vector3(0, 0.008, stroke), pat), up, ROOT, 0.3)
 		p[J.HND_L] = Vector3(0.7 * pat, 0, 0)
+	# two wide heads keep them apart (ElbowRoom): the shoulder goes after the hand, the head stays where it is
+	var far := clampf((Vector2(m.x, m.z).length() - 0.17) * 9.0, 0.0, 0.05 if grown else 0.5) * give
+	p[J.CHEST].y += far
+	p[J.HEAD].y -= far
 	p[J.FACE].x = 0.1 + 0.45 * pat
 	p[J.EXPR].x = 1.0
 	if c > 3.7 and c < 5.2:
@@ -266,8 +284,8 @@ static func _salam(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	var heart := Anim.hill(c, 2.75, 3.25, 3.8, 4.3)
 	p[J.HIPS] = Vector3(0, 0, -0.01 * out).rotated(UP, tw)
 	p[J.HIPR] = Vector3(0.05 * out, tw, 0)
-	p[J.CHEST] = Vector3(0.15 * out + 0.08 * heart, 0, 0)
-	p[J.HEAD] = Vector3(-0.03 * out, 0, 0)
+	p[J.CHEST] = Vector3(0.03 * out + 0.08 * heart, 0, 0)
+	_upright(p, r, out)
 	Anim.reach(p, R, m + Vector3(-0.005, -0.002, -0.003).rotated(UP, tw), out, ROOT, 0.2)
 	Anim.reach(p, L, m + Vector3(0.016, 0.004, -0.012).rotated(UP, tw), out, ROOT, 0.2)
 	p[J.EXPR].x = 1.0
@@ -341,11 +359,12 @@ static func _give(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, kind:
 	var has := stay or c < T_PASS
 	var hold := Vector3(0, 0.2 if kind == 3 else 0.215, 0.118).rotated(UP, tw)
 	var ctr := hold.lerp(m, out)
-	var low := 0.1 if kind >= 2 else 0.13   # respect: the head goes down as the hands go out
+	var low := 0.03 if kind >= 2 else 0.05   # respect: the head goes down as the hands go out
 	p[J.HIPS] = Vector3(0, 0, -0.012 * out).rotated(UP, tw)
 	p[J.HIPR] = Vector3(0.08 * out, tw, 0)
 	p[J.CHEST] = Vector3(low * out, 0, 0)
-	p[J.HEAD] = Vector3((0.06 if stay else 0.12) * out, 0, 0)
+	p[J.HEAD] = Vector3((0.1 if stay else 0.16) * out, 0, 0)
+	_upright(p, r, out)
 	p[J.FACE].x = 0.5 * out
 	p[J.EXPR].x = 1.0
 	r.show("both", item if has and (not stay or c < 5.7) else "")
@@ -377,8 +396,9 @@ static func _take(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, kind:
 	if kind == 2:
 		var pick := Anim.hill(c, 1.6, 2.3, 2.7, 3.2)
 		var eat := Anim.hill(c, 3.0, 3.5, 4.0, 4.5)
-		p[J.CHEST].x = 0.16 * pick
-		p[J.HEAD].x = 0.12 * pick - 0.06 * eat
+		p[J.CHEST].x = 0.03 * pick
+		p[J.HEAD].x = 0.16 * pick - 0.06 * eat
+		_upright(p, r, pick)
 		Anim.reach(p, R, m + Vector3(0, 0.02, -0.024).rotated(UP, tw), pick, ROOT, 0.3)
 		if eat > pick:
 			Anim.reach(p, R, Vector3(-0.004, 0.352, 0.15), eat, CHEST, 0.5)
@@ -399,8 +419,9 @@ static func _take(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float, kind:
 	var ctr := m.lerp(hold, home)
 	var under := 0.008 * (1.0 - Anim.seg(c, T_PASS - 0.3, T_PASS))
 	p[J.HIPS] = Vector3(0, 0, -0.01 * rch * (1.0 - home)).rotated(UP, tw)
-	p[J.CHEST].x = 0.1 * rch * (1.0 - home)
-	p[J.HEAD].x = 0.08 * rch * (1.0 - home)
+	p[J.CHEST].x = 0.03 * rch * (1.0 - home)
+	p[J.HEAD].x = 0.12 * rch * (1.0 - home)
+	_upright(p, r, rch * (1.0 - home))
 	r.show("both", item if has else "")
 	p[J.LOAD_P] = Vector3(0, -0.004, 0)
 	if kind == 1:
@@ -470,6 +491,9 @@ static func _asirvad(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) ->
 	p[J.HIPR] = Vector3(0.05 * bless + 0.4 * lean, tw, 0)
 	p[J.CHEST].x = 0.05 * bless + 0.6 * lean
 	p[J.HEAD] = Vector3(0.22 * bless + 0.1 * v, 0, 0.05 * bless)
+	p[J.HIPS] += Vector3(0, 0, -0.058 * bless).rotated(UP, tw)   # back a little: the one who bends down needs the room
+	p[J.CHEST].x -= 0.1 * bless
+	_upright(p, r, bless)
 	# the one before them stands close: the hand is raised by the shoulder, the palm to them; from there it goes
 	# over the bowed head and back (never the straight way from the hip, which leads through a child's head)
 	var up := Anim.hill(c, 0.7, 1.2, 6.0, 6.6)
