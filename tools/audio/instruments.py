@@ -55,10 +55,12 @@ def _ks(f, dur, t60, bright, pos, s, seed):
 
 @cached
 def pluck(f, dur, kind="gambus", vel=0.8, seed=0):
-    """gambus (short, warm, double course), sape (wiry, long), pipa (bright, nail), cak (small ukulele-like)."""
+    """gambus (short, warm, double course), sape (wiry, long), pipa (bright, nail), cak (small ukulele-like),
+    belikan (the Iban lute: three strings on a narrow hollowed body, drier and quicker gone than the sape)."""
     p = {"gambus": dict(t60=1.5, bright=0.22, pos=0.16, s=0.5, body=[(190, 2.5, 1.2), (410, 3.0, 0.8)], pair=4.0, click=0.5),
          "sape": dict(t60=3.2, bright=0.6, pos=0.11, s=0.3, body=[(300, 2.0, 0.6), (1900, 2.0, 0.5)], pair=0.0, click=0.3),
          "pipa": dict(t60=1.1, bright=0.85, pos=0.08, s=0.38, body=[(520, 2.5, 0.8), (2600, 2.0, 0.7)], pair=0.0, click=0.8),
+         "belikan": dict(t60=1.0, bright=0.5, pos=0.14, s=0.38, body=[(360, 2.2, 1.0), (980, 2.5, 0.7)], pair=0.0, click=0.7),
          "cak": dict(t60=0.7, bright=0.5, pos=0.2, s=0.5, body=[(480, 2.5, 1.0), (1100, 3.0, 0.5)], pair=0.0, click=0.4)}[kind]
     t60 = p["t60"] * (220.0 / f) ** 0.45
     y = _ks(f, dur, t60, p["bright"] * (0.6 + 0.5 * vel), p["pos"], p["s"], seed)

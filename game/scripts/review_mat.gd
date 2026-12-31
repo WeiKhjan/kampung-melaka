@@ -2,12 +2,13 @@ class_name ReviewMat
 extends RefCounted
 ## Pictures of the night of the long mat, moment by moment (LongMat; tools, never in play).
 ##   --mat=eve:40:8:0.5:2.4   scene : first second : pictures : seconds between them [: zoom [: hour [: dx [: dz]]]], ...
+##   the day itself (GawaiDay): guests (at the ladder), dance (one at a time round the ranyai), band (the four players of the evening)
 ##   scenes: eve, after (the morning it is rolled up), before (what the eve was before), ground (no longhouse), fire
 ##   Each becomes one image, <shot>-<number>.png; --cols --cw --ch: how it is laid out; --rain=1, --level=2, --low=1 (Saver),
 ##   --natural=1 (nothing is jumped: they come walking and climb the ladder; the seconds count from the call).
 
 const STEP := 1.0 / 20.0
-const HOURS := {"eve": 0.5, "ground": 0.5, "after": 0.03, "before": 0.5, "fire": 0.54}
+const HOURS := {"eve": 0.5, "ground": 0.5, "after": 0.03, "before": 0.5, "fire": 0.54, "guests": 0.12, "dance": 0.24, "band": 0.5}
 
 static func make(m: Node, id: String) -> Festival.Act:
 	var f: Festival = m.game.fest
@@ -15,6 +16,9 @@ static func make(m: Node, id: String) -> Festival.Act:
 		"eve", "ground": return LongMat.night(f)
 		"fire": return HarvestFire.evening(f, "iban")
 		"after": return LongMat.morning(f)
+		"guests": return GawaiDay.guests(f)
+		"dance": return GawaiDay.dance(f)
+		"band": return GawaiDay.evening(f)
 		"before": return FestActs.worship(f, "iban", 10)
 	return null
 
@@ -28,7 +32,7 @@ static func stage(m: Node, id: String, hour := -9.0) -> Festival.Act:
 	var g: Game = m.game
 	var f: Festival = g.fest
 	f.stop_all(true)
-	f.forced = "gawai:eve"
+	f.forced = "gawai" if id in ["guests", "dance", "band"] else "gawai:eve"
 	f._day = g.day
 	f._new_day()
 	f._plan.clear()

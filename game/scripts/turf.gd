@@ -126,3 +126,16 @@ func lie(tiles: Array[Vector2i], flat: bool) -> void:
 			if flat:   # pressed low, not taken away: bare ground would show as a dark patch in the lawn
 				up.basis = up.basis.scaled(Vector3(1.0, 0.2, 1.0))
 			batches.move(mi.multimesh, q, _none(_xf[q]) if (_tint[q] as Color).a < 0.5 else up)
+
+## A mat is spread here (its middle, half its size, how it is turned): the blades lie down under it, and stand up again
+## when it is taken away.
+func under(at: Vector2, half: Vector2, rot: float, down: bool) -> void:
+	if mi == null:
+		return
+	var r := half.length() + 0.4
+	for j in range(floori(at.y - r), floori(at.y + r) + 1):
+		for i in range(floori(at.x - r), floori(at.x + r) + 1):
+			for q: int in _at.get(j * Terrain.N + i, []) if i >= 0 and i < Terrain.N else []:
+				var o := (Vector2((_xf[q] as Transform3D).origin.x, (_xf[q] as Transform3D).origin.z) - at).rotated(rot)
+				if (_tint[q] as Color).a > 0.5 and absf(o.x) < half.x + 0.3 and absf(o.y) < half.y + 0.3:
+					batches.move(mi.multimesh, q, _none(_xf[q]) if down else _xf[q])

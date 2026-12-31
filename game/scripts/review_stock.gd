@@ -420,6 +420,11 @@ static func _day(m: Node) -> void:
 		dir0[r] = float(g.piles.direct.get(r, 0.0))
 		past0[r] = float(g.piles.past.get(r, 0.0))
 		spilt0[r] = float(g.piles.spilt.get(r, 0.0))
+	var way0 := {}   # what a buffalo sledge has taken up before the count begins and brings home in it
+	for sl: Sledge in g.moving.sledges:
+		var c := sl.cargo()
+		if not c.is_empty():
+			way0[c[1]] = float(way0.get(c[1], 0.0)) + float(c[2])
 	var from := g.piles.log.size()
 	var stuck := {}
 	var most := 0
@@ -456,7 +461,7 @@ static func _day(m: Node) -> void:
 		var straight := float(g.piles.direct.get(r, 0.0)) - float(dir0[r])
 		var past := float(g.piles.past.get(r, 0.0)) - float(past0[r])
 		var spilt := float(g.piles.spilt.get(r, 0.0)) - float(spilt0[r])
-		var hand := 0.0
+		var hand := -float(way0.get(r, 0.0))
 		for u: Agents.Unit in g.agents.folk + g.agents.heroes:   # (not those on their way home to their own pile: that is not laid down yet)
 			if u.loot > 0.0 and u.cargo == r and u.src != null and u.dst != u.src and SiteStock.has_pile(u.src.id) and g.piles.good(u.src) == r:
 				hand += u.loot

@@ -26,7 +26,7 @@ const TURN := 0.95           # how far somebody seated turns (radians)
 ## What people do who can stop and turn to one another...
 const CALM: Array[String] = ["watch", "talk", "listen", "idle", "laugh", "clap", "greet", "wave", "point", "cheer", "sit", "eat", "fireworks_watch", "ph_watch", "mat_warm", "mat_dust", "hd_queue", "hd_gift"]
 ## ...those who go on with their work and only turn the head...
-const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum", "row_pass", "mat_unroll", "mat_pat", "mat_fill", "mat_knees", "mat_gong", "gawai_gong", "one_gong", "line_walk", "line_light", "line_bear", "bb_flag", "bb_drop"]
+const BUSY: Array[String] = ["ketupat_weave", "paper_burn", "knead", "kolam_draw", "lamp_light", "erhu", "gong_beat", "rebana_sit", "kompang", "drum_stand", "carry", "tuak_toast", "grave_tend", "strew", "sweep", "ang_pow", "salam_receive", "throw_fruit", "lantern_walk", "sparkler", "cannon", "cradle", "joss_feed", "joss_stir", "joss_fold", "joss_guard", "joss_child", "joss_regard", "tm_wait", "tm_warm", "tm_proud", "tm_eat", "tm_bite", "tm_kolam", "tm_drum", "row_pass", "mat_unroll", "mat_pat", "mat_fill", "mat_knees", "mat_gong", "gawai_gong", "one_gong", "line_walk", "line_light", "line_bear", "ry_paddle", "ry_paddle_low", "ry_heavy", "ry_weave", "ry_fill", "ry_knot", "ry_crooked", "ry_mend", "ry_roll", "ry_seek", "ry_count", "ry_sip", "ry_table", "ry_fold", "ry_even", "ry_leaf_meal", "ry_strip", "ry_weave_own", "ry_heavy_low", "ry_cool", "ry_time", "sit_floor", "look_up", "torch_look", "taboh_row", "taboh_great", "taboh_middle", "taboh_drum", "belikan", "bb_flag", "bb_drop"]
 ## ...and those who talk on the way.
 const WALKS: Array[String] = ["stroll", "walk", "lantern_walk", "banner_w", "kompang_walk", "gong_w", "drum_walk", "procession", "carry", "mat_drag", "mat_fold", "mat_pole"]
 
@@ -39,6 +39,7 @@ var lines := 0
 var broken := 0
 var _rest := 2.0
 var _look := 0.0
+var _spare := {}             # who could speak just now -> how long they stay (see spare)
 
 func _init(bubbles: Bubbles) -> void:
 	b = bubbles
@@ -228,6 +229,10 @@ func topics() -> Array:
 		var e := f.eve_of()
 		if not e.is_empty():
 			out.append([e["id"], e["comm"], "eve", null])
+		elif not f.tomorrow.is_empty():   # before noon only beside those who are at work for it
+			for a: Festival.Act in f.acts:
+				if not a.over and a is Staged.Tale:
+					out.append([f.tomorrow["id"], f.tomorrow["comm"], "eve", a])
 	if f.events != null:
 		var c := str(f.events.now.get("comm", ""))
 		for a: Festival.Act in f.acts:
@@ -280,11 +285,11 @@ static var _known := 0
 
 ## The thing itself, or one it carries.
 static func _is(n: Node3D, id: String) -> bool:
-	var many := ModelsStage._cache.size() + ModelsFest._cache.size() + ModelsTamil._cache.size() + ModelsHands._cache.size()
+	var many := ModelsStage._cache.size() + ModelsFest._cache.size() + ModelsTamil._cache.size() + ModelsHands._cache.size() + ModelsRaya._cache.size()
 	if many != _known:
 		_known = many
 		_names.clear()
-		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache, ModelsTamil._cache, ModelsHands._cache]:
+		for cache: Dictionary in [ModelsStage._cache, ModelsFest._cache, ModelsTamil._cache, ModelsHands._cache, ModelsRaya._cache]:
 			for k: Variant in cache:
 				_names[cache[k]] = str(k).get_slice(":", 0)
 	if n is MeshInstance3D and _names.get((n as MeshInstance3D).mesh, "") == id:
@@ -323,6 +328,9 @@ func find() -> Dictionary:
 		if m != "":
 			here.append(u)
 			low[u] = m == "low"
+	_spare.clear()
+	for u: Agents.Unit in here:
+		_spare[u] = spare(u)
 	var pairs: Array = []
 	for i in here.size():
 		for j in range(i + 1, here.size()):
@@ -358,6 +366,25 @@ func find() -> Dictionary:
 				best = {"key": key, "talk": t, "two": two}
 	return best
 
+## Seconds before somebody in a told story (Staged.Tale) has something else to do than stay and talk.
+func spare(u: Agents.Unit) -> float:
+	if u.director == null:
+		return 1e9
+	for a: Festival.Act in g.fest.acts:
+		var t := a as Staged.Tale
+		if t == null or t.over:
+			continue
+		for r: String in t.score:
+			var p := t.part(r)
+			if p == null or p.u != u:
+				continue
+			var c := maxf(t.clock, 0.0)
+			for e: Array in t.score[r]:
+				if float(e[0]) > c and ((e.size() > 2 and (e[2] as Dictionary).has("to")) or not (CALM.has(e[1]) or BUSY.has(e[1]))):
+					return float(e[0]) - c
+			return 1e9
+	return 1e9
+
 static func _elsewhere(u: Agents.Unit, v: Agents.Unit) -> bool:   # chatting with somebody else
 	return u.state == "chat" and u.director == null and u.mate != v
 
@@ -369,7 +396,12 @@ func _cast(t: Dictionary, q: Array, pairs: Array, low: Dictionary) -> Array:
 		return []
 	var out: Array = []
 	var top := -1e9
+	var need := 0.5
+	for l: Array in t["say"]:
+		need += reading(l[L.lang], L.lang) + 0.25
 	for e: Array in pairs:
+		if minf(_spare[e[0]], _spare[e[1]]) < need:   # (a question is not asked when there is no time for the answer)
+			continue
 		var mid: Vector2 = (e[0].pos + e[1].pos) * 0.5
 		if (low[e[0]] or low[e[1]]) and not t.get("soft", false):
 			continue

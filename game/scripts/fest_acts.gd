@@ -656,10 +656,6 @@ static func dance(f: Festival, v: Festival.Venue, kind: String, comms: Array, n 
 			for q in n:
 				l.append(m(1.25 + (q / 2) * 0.52, 2.62 if q % 2 == 0 else 3.3, 0.0 if q % 2 == 0 else BACK, "sumazau", {"y": y, "fem": q % 2, "who": who}))
 			l.append_array(band(v, ["gong_beat", "drum_stand"], who, comms))
-		"ngajat":
-			for q in n:
-				l.append(m(1.3 + (q % 3) * 0.7, 2.6 + (q / 3) * 0.62, 0.0, "ngajat", {"y": y, "fem": 0 if q < 2 or q % 2 == 0 else 1, "who": who}))
-			l.append_array(band(v, ["gong_beat", "gong_beat", "drum_stand"], who, comms))   # (gongs and a drum lead the ngajat; the sape is of the Orang Ulu)
 		"joget":
 			for q in n:
 				l.append(m(1.3 + (q / 2) * 0.66, 2.85, RIGHT if q % 2 == 0 else LEFT, "joget", {"y": y, "fem": q % 2, "who": who, "grp": "j%d" % (q / 2)}))
@@ -820,7 +816,7 @@ static func worship(f: Festival, comm: String, n := 14) -> Festival.Act:
 		"melayu":   # the prayer itself is indoors and is not shown
 			for q in n / 2:
 				l.append(m(1.2, 1.95, BACK, "idle", {"in": true}))
-			l.append_array(crowd(f, b, n - l.size(), ["doa", "idle", "doa"]))
+			l.append_array(crowd(f, b, n - l.size(), ["doa", "idle", "doa"] if f.g.run != null else ["idle", "listen", "doa", "talk"]))
 		"cina":
 			if b.lvl < 2:
 				l = [m(1.5, 2.4, BACK, "incense"), m(1.2, 2.3, BACK, "doa", {"own": true}), m(1.8, 2.3, BACK, "incense", {"off": 4.0})]
@@ -967,6 +963,8 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 	var c: Array = Festival.entry(id)["comm"]
 	match id:
 		"raya":
+			if f.g.run == null:   # (a Cabaran run keeps the short scenes it always had)
+				return RayaNights.plan(f) if eve else RayaDay.plan(f)
 			if eve:
 				return [[0.47, 0.62, func() -> Festival.Act: return raya_eve(f), "main"]]
 			return [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"],
@@ -1050,14 +1048,17 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 			if eve:
 				return [[0.1, 0.19, func() -> Festival.Act: return remember(f, "iban"), "main"],
 					[0.44, 0.65, func() -> Festival.Act: return LongMat.night(f), "main"]]
-			return [[0.09, 0.28, func() -> Festival.Act: return gallery(f), "home"],
-				[0.1, 0.45, func() -> Festival.Act: return dance(f, f.hall(), "ngajat", c, 6, 8), "main"],
+			var house := LongMat.house(f) != null   # (its people greet their guests before they come down to dance)
+			return [[0.08 if house else 0.09, GawaiDay.MET if house else 0.28, func() -> Festival.Act: return GawaiDay.guests(f), "main" if house else "home"],
+				[GawaiDay.MET if house else 0.1, GawaiDay.DANCED, func() -> Festival.Act: return GawaiDay.dance(f), "main"],
 				[0.22, 0.44, func() -> Festival.Act: return roosters(f, c), "play"],
 				[0.46, 0.64, func() -> Festival.Act: return table(f, f.hall(), ["feast_gawai", "feast_gawai"], c, 16), "main"],
 				[0.505, 0.64, func() -> Festival.Act: return spill(f, c), "spill"],
-				[0.47, 0.64, func() -> Festival.Act: return scene(f, f.hall(), c, band(f.hall(), ["gong_beat", "drum_stand", "gong_beat"])), "band"],
+				[0.47, 0.64, func() -> Festival.Act: return GawaiDay.evening(f), "band"],
 				[0.48, 0.645, func() -> Festival.Act: return HarvestFire.evening(f, "iban"), "bonfire"]]
 		"haji":
+			if f.g.run == null:
+				return [] if eve else RayaDay.haji_plan(f)
 			return [] if eve else [[-0.03, 0.045, func() -> Festival.Act: return worship(f, "melayu"), "main"], [0.05, 0.2, func() -> Festival.Act: return sharing(f), "main"]]
 		"maulid":
 			return [] if eve else [[0.46, 0.63, func() -> Festival.Act: return maulid(f), "main"]]
@@ -1074,7 +1075,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 				[0.16, 0.22, func() -> Festival.Act: return dance(f, f.hall(), "silat", Festival.ALL, 4, 12), "main"],
 				[0.22, 0.28, func() -> Festival.Act: return dance(f, f.hall(), "sumazau" if _has(f, "kadazan") else "joget", ["kadazan"] if _has(f, "kadazan") else Festival.ALL, 6, 12), "main"],
 				[0.28, 0.34, func() -> Festival.Act: return dance(f, f.hall(), "kolattam", ["india"] if _has(f, "india") else Festival.ALL, 6, 12), "main"],
-				[0.34, 0.4, func() -> Festival.Act: return dance(f, f.hall(), "ngajat" if _has(f, "iban") else "joget", ["iban"] if _has(f, "iban") else Festival.ALL, 6, 12), "main"],
+				[0.34, 0.4, func() -> Festival.Act: return GawaiDay.short(f) if _has(f, "iban") else dance(f, f.hall(), "joget", Festival.ALL, 6, 12), "main"],
 				[0.4, 0.46, func() -> Festival.Act: return lions_at_hall(f, 2) if _has(f, "cina") else dance(f, f.hall(), "joget", Festival.ALL, 6, 12), "main"],
 				[0.2, 0.45, func() -> Festival.Act: return play(f, Festival.ALL), "play"],
 				[0.46, 0.65, func() -> Festival.Act: return table(f, f.hall(), ["long_feast", "long_feast"], Festival.ALL, 28), "main"],
@@ -1399,20 +1400,6 @@ static func harvest_march(f: Festival) -> Festival.Act:
 	a.then = func() -> Festival.Act: return RiceFeast.gongs(f)
 	a.then_key = "main"
 	return a
-
-static func gallery(f: Festival) -> Festival.Act:
-	var b := f.g.find("rumah_panjang")
-	var c := ["iban"]
-	if b == null:
-		return open_houses(f, c, "feast_gawai", 2, 7)
-	var v := f.of(b)
-	var y: float = [0.55, 0.55, 0.61, 0.65][b.lvl]
-	var l: Array = []
-	for q in 6:   # one cup is poured for a guest at a time; the others talk, eat and look on
-		l.append(m(0.55 + q * 0.44, 1.12, 0.0, ["talk", "listen", "tuak_toast", "laugh", "listen", "talk"][q], {"y": y, "seat": "floor", "off": q * 0.8, "who": ["own", "own", "guest"][q % 3]}))
-	l.append(m(1.3, 1.45, 2.8, "greet", {"y": y, "fem": 1, "next": [["greet", 3.0], ["talk", 5.0], ["listen", 5.0]]}))
-	l.append_array(crowd(f, b, 4, ["wave", "talk", "greet", "laugh"], "guest"))
-	return scene(f, v, c, l)
 
 ## Fine cocks shown off at arm's length: a display, not a fight.
 static func roosters(f: Festival, c: Array) -> Festival.Act:
