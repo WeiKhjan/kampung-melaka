@@ -2062,7 +2062,7 @@ func idle_reason(b: Bld) -> String:
 	if def.get("fell", false) and b.no_tree:
 		return "no_tree"
 	var r := out_res(b)
-	if r != "" and def.has("cycle") and stock_of(b) >= stock_cap(b) - 0.01:
+	if r != "" and def.has("cycle") and stock_of(b, r) > 0.0 and stock_of(b, r) >= stock_cap(b) - 0.01:   # (nothing there: no need to work out how much there may be)
 		if r == "air" and homewater.on() and def.has("enough") and float(res[r]) >= float(def["enough"]):
 			return "enough"   # plenty in the stores and the Well's own jars full: it waits for the homes to come and take it
 		return "store_full" if (r != "emas" and float(res[r]) >= cap - 0.5) else "stock_full"
