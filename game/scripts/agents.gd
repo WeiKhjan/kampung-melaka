@@ -176,6 +176,7 @@ class Unit:
 	var cups := 0             # poured for them at this visit
 	var worn_t := 0
 	var sep := Vector2.ZERO       # how far they are drawn from where they stand, so that no head is in another (ElbowRoom)
+	var sep_to := Vector3.ZERO    # where they are on their way to
 	var sep_y := 0.0              # and by how much the ground there is higher
 	var sep_on := false
 	var sep_from := Vector2.ZERO  # where they stood at the last step, and how fast they come along (tiles a second)

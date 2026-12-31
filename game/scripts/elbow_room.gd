@@ -14,11 +14,14 @@ const TALL := 0.15          # half the height of a head
 const PLAIN := 0.165        # half the width of a head with nothing but its hair
 const HAT := 0.2            # wider than this is no hair, no cloth and no turban, but a hat with a brim,
 const BRIM := 0.05          # which sits this far above the middle of the head
+const STEP := 0.066         # seconds from one reckoning to the next
 const AGAIN := 0.12         # seconds until it is looked up anew who stands near whom
 
 static var _pairs: Array = []        # [Unit, Unit]
 static var _who: Array = []
+static var _moving: Array = []       # those of them who are to be shifted, or are on their way back
 static var _till := 0.0
+static var _since := 0.0             # since it was last worked out
 
 ## How far the middles of those two heads must be from one another over the ground, as they are held just now: head against head,
 ## and the brim of a hat, tilted as it is, against the other's head or hat. Nothing for a child under a grown man's chin.
@@ -55,6 +58,7 @@ static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig) -> float:
 			far = maxf(far, ea.x + eb.x)
 	return far + SPARE if far > 0.0 else 0.0
 
+## How far the tip of a tall cap or a turban comes over towards the other, when its head is bowed that way.
 static func _crown(n: Node3D, r: Anim.Rig, from: Vector3, to: Vector3, tall: float, wide: float) -> float:
 	var tip := (n.basis * r.head_up).normalized() * ((r.head_top - 0.432) * r.head_s * n.scale.y)
 	var h := (from.y + tip.y - to.y) / (TALL * tall)
@@ -114,36 +118,43 @@ static func _gives(u: Agents.Unit) -> float:
 
 static func tick(ag: Agents, dt: float) -> void:
 	_till -= dt
+	_since += dt
+	var new := false
 	if _till <= 0.0 or not _alive():
 		_till = AGAIN
 		_who_is_near(ag)
 		_look()
+		new = _who.any(func(u: Agents.Unit) -> bool: return not u.sep_on)
 	if _who.is_empty():
 		return
-	for u: Agents.Unit in _who:
-		var v := (u.pos - u.sep_from) / maxf(dt, 0.001)
-		u.sep_vel = u.sep_vel.lerp(v, minf(1.0, dt * 12.0)) if u.sep_on and v.length_squared() < 16.0 else Vector2.ZERO
-		u.sep_from = u.pos
-	var want := solve(_pairs)
+	# where everybody is to go is worked out some fifteen times a second; in between they only go there
+	if new or _since >= (STEP * 2.0 if Prefs.low else STEP):
+		for u: Agents.Unit in _who:
+			var v := (u.pos - u.sep_from) / maxf(_since, 0.001)
+			u.sep_vel = u.sep_vel.lerp(v, minf(1.0, _since * 12.0)) if u.sep_on and v.length_squared() < 16.0 else Vector2.ZERO
+			u.sep_from = u.pos
+		_since = 0.0
+		var want := solve(_pairs)
+		_moving = []
+		for u: Agents.Unit in _who:
+			if want.has(u):
+				u.sep_to = _on_floor(ag, u, want[u])
+			else:
+				u.sep_to = Vector3.ZERO
+			if u.sep_to != Vector3.ZERO or u.sep != Vector2.ZERO:
+				_moving.append(u)
+			else:
+				u.sep_on = true
 	var on := 1.0 - exp(-10.0 * dt)
-	for u: Agents.Unit in _who:
-		var to: Vector2 = want.get(u, Vector2.ZERO)
-		if to == Vector2.ZERO and u.sep == Vector2.ZERO:
-			u.sep_on = true
-			continue
-		var up := 0.0
-		if to != Vector2.ZERO:
-			var q := _on_floor(ag, u, to)
-			to = Vector2(q.x, q.z)
-			up = q.y
+	for u: Agents.Unit in _moving:
 		var was := Vector3(u.sep.x, u.sep_y, u.sep.y)
-		u.sep = u.sep.lerp(to, on) if u.sep_on else to   # (just come into the picture: there at once)
-		u.sep_y = lerpf(u.sep_y, up, on) if u.sep_on else up
-		if to == Vector2.ZERO and u.sep.length_squared() < 1e-6:
-			u.sep = Vector2.ZERO
-			u.sep_y = 0.0
+		var now := was.lerp(u.sep_to, on) if u.sep_on else u.sep_to   # (just come into the picture: there at once)
+		if u.sep_to == Vector3.ZERO and now.length_squared() < 1e-6:
+			now = Vector3.ZERO
+		u.sep = Vector2(now.x, now.z)
+		u.sep_y = now.y
 		u.sep_on = true
-		u.node.position += Vector3(u.sep.x, u.sep_y, u.sep.y) - was
+		u.node.position += now - was
 
 static func _alive() -> bool:
 	for u: Agents.Unit in _who:
@@ -181,6 +192,7 @@ static func _who_is_near(ag: Agents) -> void:
 			u.sep_y = 0.0
 			u.sep_on = false
 	_who = now
+	_moving = _moving.filter(func(u: Agents.Unit) -> bool: return now.has(u))
 
 ## The pairs near enough to matter, by a coarse grid.
 static func _look() -> void:
@@ -209,10 +221,12 @@ static func solve(pairs: Array) -> Dictionary:
 				var p := head(u.node, u.node.get_meta(&"rig"))
 				at[u] = [Vector2(p.x, p.z) - u.sep, p.y, _gives(u), Vector2.ZERO]
 			hs.append(at[u])
+		var v: Vector2 = e[0].sep_vel - e[1].sep_vel
+		if v.length_squared() <= 0.03 and hs[0][0].distance_squared_to(hs[1][0]) > 0.4:
+			continue   # (they stand, or go side by side, and not near enough even for two hats)
 		var far := need(e[0].node, e[0].node.get_meta(&"rig"), e[1].node, e[1].node.get_meta(&"rig"))
 		if far > 0.0 and float(hs[0][2]) + float(hs[1][2]) > 0.0:
 			# somebody comes past somebody: both make way to the side, and begin before they are there
-			var v: Vector2 = e[0].sep_vel - e[1].sep_vel
 			var side := Vector2.ZERO
 			if v.length_squared() > 0.03:
 				side = v.normalized().orthogonal()

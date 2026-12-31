@@ -364,6 +364,12 @@ static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 			worst = d + [t, d[1].anim, d[2].anim]
 		for u: Agents.Unit in us:
 			moved = maxf(moved, u.sep.length())
+	if m.arg("dbg") != "":
+		var ag: Agents = m.game.agents
+		var t0 := Time.get_ticks_usec()
+		for k in 200:
+			ElbowRoom.tick(ag, 0.0167)
+		print("  0 TIME %.3f ms a frame for %d people near, %d pairs" % [(Time.get_ticks_usec() - t0) / 200000.0, ElbowRoom._who.size(), ElbowRoom._pairs.size()])
 	var who := "" if worst[1] == null else " (%s %s with %s %s after %.1f s)" % [worst[1].kind, worst[4], worst[2].kind, worst[5], worst[3]]
 	_ok(looks > 5 and most > 1 and over * 10 <= looks, "%s, %d people, %d looks: %d of them with heads more than %.2f in one another, the deepest %.3f%s; nobody drawn further than %.2f from where they stand" % [id, most, looks, over, TOUCH, worst[0], who, moved])
 	if m.walk.mode != "":
