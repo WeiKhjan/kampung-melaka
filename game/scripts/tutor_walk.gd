@@ -421,13 +421,15 @@ func _trail(to: Vector2, sp: Vector2, words: String) -> Dictionary:
 		_seek = 0.4
 		var n := _next_step(to)
 		_way = n[0] if not n.is_empty() else to
-	var at := _feet(w.who) + Vector2(0, 14)
-	var y: float = w.who.node.global_position.y + FACE
-	var p := ui.rig.screen_of(Vector3(_way.x, y, _way.y)) + Vector2(0, 14)
-	var d := p - at
+	var fig := _figure(w.who)
+	var ground: Vector3 = w.who.node.global_position
+	var at := ui.rig.screen_of(ground)
+	var d := ui.rig.screen_of(Vector3(_way.x, ground.y, _way.y)) - at
 	if d.length() < 8.0:
 		d = sp - at
-	var h := {"key": words, "kind": "way", "at": at, "to": at + d.normalized() * clampf(d.length(), 50.0, 130.0), "asks": ""}
+	var out := fig.size.x * 0.5 + 10.0 + (fig.size.y * 0.75 if d.y < 0.0 else 8.0) * absf(d.normalized().y)   # (not on the figure itself)
+	at += d.normalized() * out
+	var h := {"key": words, "kind": "way", "at": at, "to": at + d.normalized() * clampf(d.length() - out, 60.0, 130.0), "asks": ""}
 	if t._land().has_point(sp):
 		h["goal"] = sp
 	return h
@@ -487,19 +489,27 @@ func busy() -> Array[Rect2]:
 			out.append(Rect2(w.stick_home(), Vector2.ZERO).grow(Walk.R))
 		for u: Agents.Unit in [w.who, w.meet.m]:
 			if u != null and is_instance_valid(u.node):
-				out.append(Rect2(_feet(u), Vector2.ZERO).grow_individual(26, 44, 26, 44))
+				out.append(_figure(u))
 	return out
 
-## Heights the words may stand at besides the usual ones: under the card, over the panel or the buttons.
+## Where somebody stands on the screen, head to foot.
+func _figure(u: Agents.Unit) -> Rect2:
+	var p := u.node.global_position
+	var foot := ui.rig.screen_of(p)
+	var head := ui.rig.screen_of(p + Vector3.UP * (0.72 if u.age > 0 else 0.5))
+	var wide := (foot.y - head.y) * 0.6
+	return Rect2(head.x - wide * 0.5, head.y, wide, foot.y - head.y)
+
+## Heights the words may stand at besides the usual ones: over the panel or the buttons, by the card.
 func heights(high: float) -> Array[float]:
 	var out: Array[float] = []
 	var w = walk()
 	if w != null and w.mode != "":
-		out.append(w.card.position.y + w.card.size.y + 10.0)
-		if w.card.position.y - high - 10.0 > ui._top_bottom:
-			out.append(w.card.position.y - high - 10.0)
 		if w.meet.on():
 			out.append(w.meet.box.position.y - high - 10.0)
 		if w.acts.visible and w.acts.get_child_count() > 0:
 			out.append(w.acts.position.y - high - 10.0)
+		if w.card.position.y - high - 10.0 > ui._top_bottom:
+			out.append(w.card.position.y - high - 10.0)
+		out.append(w.card.position.y + w.card.size.y + 10.0)
 	return out

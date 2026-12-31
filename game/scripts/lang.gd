@@ -1796,6 +1796,6 @@ const T := {
 	"res_deed": ["选一样来做", "Pick something to do", "Pilih sesuatu untuk dibuat"],
 	"res_back": ["点「%s」，回去看甘榜", "Tap %s to see the kampung", "Ketik %s untuk lihat kampung"],
 	"res_close": ["把这张卡收起来", "Now put this card away", "Kini tutup kad ini"],
-	"res_mine": ["%s是你的了，随时点这里", "%s is yours: tap here any time", "%s watak anda: ketik di sini"],
+	"res_mine": ["%s是你的了，随时点这里", "%s is yours now: tap here", "%s watak anda: ketik di sini"],
 	"res_end": ["就这样，慢慢逛吧！", "That's all. Take your time!", "Itu sahaja. Jalan-jalanlah!"],
 }

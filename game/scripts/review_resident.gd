@@ -36,7 +36,12 @@ static func _till(m: Node, what: Callable, most := 60.0) -> bool:
 	return what.call()
 
 static func _picture(m: Node, name_: String) -> void:
+	if _strip == "":
+		return
+	RenderingServer.render_loop_enabled = true   # (drawn only while a picture is taken: drawing without a graphics card is slow. It needs --fixed-fps.)
+	await _wait(m, 4)
 	await ReviewGuide._picture(m, name_)
+	RenderingServer.render_loop_enabled = false
 
 # ---------- the player ----------
 
@@ -109,7 +114,7 @@ static func _look(m: Node) -> void:
 				on["words on the button '%s' %s" % [(c as Button).text if c is Button else "", str(c.get_path()).right(40)]] = true
 			if meant == null and h["kind"] == "tap" and c.get_global_rect().has_point(t.hand.at):
 				on["finger on '%s'" % ((c as Button).text if c is Button else "")] = true
-	if h["kind"] == "way" and box.has_point(h["at"]):
+	if h["kind"] == "way" and m.walk.who != null and box.grow(-4.0).intersects(t.me._figure(m.walk.who)):
 		on["words on whoever walks"] = true
 	for k: String in _over.keys():
 		if not on.has(k):
@@ -332,7 +337,7 @@ static func check(m: Node) -> void:
 	await _wait(m, 10)
 	if _strip != "":
 		DirAccess.make_dir_recursive_absolute(_strip)
-		RenderingServer.render_loop_enabled = true
+		RenderingServer.render_loop_enabled = false
 		await _fresh(m, size0, int(m.arg("lang", "1")), size0.x < 1000)
 		if m.arg("t") != "":
 			g.sky.t = float(m.arg("t"))

@@ -796,7 +796,7 @@ func _lay(dt: float) -> void:
 	elif hand.kind == "keys":
 		keep = Rect2(hand.at - Vector2(76, 56), Vector2(152, 112))
 	elif hand.kind == "way":   # neither on whoever walks nor on the way before them
-		keep = Rect2(hand.at - Vector2(34, 60), Vector2(68, 84)).merge(Rect2(hand.to, Vector2.ZERO).grow(26))
+		keep = Rect2(hand.at, Vector2.ZERO).expand(hand.to).grow(18)
 		if hand.goal != Vector2.INF:
 			keep = keep.merge(Rect2(hand.goal, Vector2.ZERO).grow(40))
 	var x := clampf(_at.get_center().x - sz.x * 0.5, 8.0, ui._vp.x - sz.x - 8.0)
