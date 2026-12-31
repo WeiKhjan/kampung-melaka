@@ -111,6 +111,12 @@ jobs:
           python3 ../tools/android/check_pages.py "$OUT"   # phones with memory pages of 16 KB
           java -jar bt.jar dump config --bundle="$OUT" | grep -o 'PAGE_ALIGNMENT_[0-9A-Z]*' || echo "::warning::The bundle does not say how its libraries are laid out; see what Google Play says about 16 KB pages."
           if grep -q 'android:debuggable="true"' manifest.xml; then exit 1; fi
+          # What Google Play asks about in "Advertising ID" and "Data safety": nothing here may read that id or report on the player
+          echo "::notice title=Permissions in the merged manifest::$(grep -oE '<uses-permission[^>]*android:name="[^"]*"' manifest.xml | grep -oE '[A-Za-z_.]+"$' | tr -d '"' | sort -u | tr '\n' ' ')"
+          if grep -q 'permission.AD_ID' manifest.xml; then echo "The bundle asks for the advertising ID"; exit 1; fi
+          unzip -qo "$OUT" 'base/dex/*' -d dex
+          if grep -rlaE 'AdvertisingIdClient|com/google/android/gms|com/google/firebase|crashlytics' dex; then echo "The bundle holds a library for ads or statistics"; exit 1; fi
+          echo "::notice title=Libraries for ads or statistics::none in $(ls dex/base/dex | wc -l) dex files"
           if grep -q 'REQUEST_INSTALL_PACKAGES' manifest.xml; then echo "The game's own updater must not be in the store build"; exit 1; fi
           ls -la "$OUT"
       - uses: actions/upload-artifact@v4

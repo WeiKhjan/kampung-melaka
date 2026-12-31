@@ -41,12 +41,13 @@ A file called `TEST-ONLY-do-not-upload.aab` means that the secrets of step 2 are
 One account costs US$25 once at [play.google.com/console](https://play.google.com/console/signup); Google checks your identity.
 
 - **Main store listing**: the texts are in `ms` (use it as the default language), `zh-CN` and `en-US`; the pictures are
-  `icon-512.png`, `feature-graphic-1024x500.png`, `../pictures/phone/<language>` for phones and `../pictures/tablet` for tablets.
+  `icon-512.png`, `feature-graphic-1024x500.png`, and what `tools/make_store_pictures.sh play` takes into `build/play`:
+  `phone-<language>` for phones and `tablet` for tablets of 7 and 10 inches. (Google Play takes 9:16 only; those in `../pictures` are for Apple.)
 - **App category**: Game, Simulation.
 - **Privacy policy**: https://kampung-malaysia.aitomate.it.com/privacy/
 - **Ads**: no. **Purchases**: none. **App access**: everything is open without logging in.
-- **Content rating**: answer for what is in the game: mild cartoon fighting (tigers, pirates, soldiers with muskets), hunting, and a tavern
-  that serves traditional rice wine (alcohol). No gambling and no chat. **Players do share something**: whoever posts a
+- **Content rating**: answer for what is in the game: mild cartoon fighting (tigers, pirates, soldiers with muskets) in which ordinary villagers can die too, of any age, without blood; hunting; and a tavern
+  where villagers are seen drinking traditional rice wine and being tipsy (alcohol). No gambling and no chat. **Players do share something**: whoever posts a
   township puts its name, score and one small picture of the game on a scoreboard all players see. Say yes to that; each entry can be reported and hidden.
 - **Target age**: 13 and over is the simplest. Choosing younger ages brings in Google's Families rules.
 - **Updates**: Google Play does them. The preset `Google Play` carries the feature tag `store`, which leaves the game's own updater (`updater.gd`) out, and it does not ask for the right to install packages. Keep both that way.
