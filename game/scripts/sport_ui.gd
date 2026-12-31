@@ -99,7 +99,7 @@ func tick(dt: float) -> void:
 	var vp := root.get_viewport_rect().size
 	if score != null:
 		score.reset_size()
-		var q := ui.fui.box if ui.fui != null and is_instance_valid(ui.fui.box) and ui.fui.box.visible else ui.quest_box
+		var q = ui.fui.box if ui.fui != null and is_instance_valid(ui.fui.box) and ui.fui.box.visible else ui.quest_box
 		score.position = Vector2(q.position.x, q.position.y + q.size.y + 6.0)
 	for p: PanelContainer in [ask, play]:
 		if p != null:

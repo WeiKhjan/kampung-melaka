@@ -97,7 +97,7 @@ static func pose(m: Node, how: String) -> void:
 		if smith != null and step != "tin":
 			feed(g, smith)
 		for b: Game.Bld in _piles:
-			var want := g.piles.unit(b) * int(_piles[b])
+			var want = g.piles.unit(b) * int(_piles[b])
 			if absf(g.stock_of(b) - want) > 0.01:
 				b.stock[g.piles.good(b)] = want
 				g.piles.show(b, true)
@@ -149,7 +149,7 @@ static func _empty(g: Game, b: Game.Bld) -> void:
 static func check(m: Node) -> void:
 	_bad = 0
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var was_lang := L.lang
 	_calm(g)
 	for id: String in Demo.FIRST_WOOD + Demo.FIRST_CLOTH + Demo.FIRST_METAL + Demo.FIRST_ARMOUR:   # first a kampung without any of the chains' workshops, as every kampung was
@@ -195,9 +195,9 @@ static func check(m: Node) -> void:
 		"nor any other workshop good: cloth is met with at a Weaving House (the Harbour here only makes it more), ore at a Smelting House")
 
 	print("METAL 2. a kampung without the new buildings works as it did, and an old save")
-	_ok(is_same(g.recipe(mine), mine_def) and g.out_res(mine) == "timah" and not g.ways.open_at("lombong") and not MetalScene.other(g, mine), "the mine alone: its own recipe, tin")
+	_ok(g.recipe(mine) == mine_def and g.out_res(mine) == "timah" and not g.ways.open_at("lombong") and not MetalScene.other(g, mine), "the mine alone: its own recipe, tin")
 	_ok(is_equal_approx(g.batch(mine), 7.0 * D.level_mult(mine.lvl) * g.bonus(mine)) or g.batch(mine) >= 7.0, "a batch is its 7 tin (times its level and neighbours: %.1f here)" % g.batch(mine))
-	_ok(is_same(g.recipe(smith), smith_def) and not g.wants(smith).has("arang") and not g.ways.open_at("tukang") and g.ways.lacking(smith).is_empty() and Chain.lack(g, smith).get("marks", []) != ["arang"],
+	_ok(g.recipe(smith) == smith_def and not g.wants(smith).has("arang") and not g.ways.open_at("tukang") and g.ways.lacking(smith).is_empty() and Chain.lack(g, smith).get("marks", []) != ["arang"],
 		"the smithy: its own recipe, and charcoal that nobody has met is neither asked for nor spoken of")
 	_ok(Chain.steps("lombong", g) == Chain.steps("lombong") and not (Chain.steps("tukang", g)[0] as Array).has("/arang") and (Chain.steps("lombong", g)[0] as Array) == ["timah"], "their cards read as they did: %s" % Chain.text("lombong", g))
 	_staff(g, mine)
@@ -225,7 +225,7 @@ static func check(m: Node) -> void:
 	mine = g.find("lombong")
 	smith = g.find("tukang")
 	_ok(wrote and loaded and g.blds.size() == n_blds and mine != null and smith != null, "a save from before the metal chain loads: %d buildings" % g.blds.size())
-	_ok(float(g.res.get("bijih", -1.0)) == 0.0 and not g.good_known("bijih") and not g.firsts.seen.has("relau") and is_same(g.recipe(mine), mine_def) and is_same(g.recipe(smith), smith_def),
+	_ok(float(g.res.get("bijih", -1.0)) == 0.0 and not g.good_known("bijih") and not g.firsts.seen.has("relau") and g.recipe(mine) == mine_def and g.recipe(smith) == smith_def,
 		"with no ore, nothing known, and mine and smithy on their own recipes")
 	await ReviewWood._run(m, 2.0)
 
@@ -244,7 +244,7 @@ static func check(m: Node) -> void:
 		g.works._drop(g.works.job_of(house))
 		g._stand(house, false)
 	_empty(g, house)
-	_ok(g.good_known("bijih") and not g.ways.manned("relau") and is_same(g.recipe(mine), mine_def), "it stands, ore is a known good; with nobody in it the mine still casts tin")
+	_ok(g.good_known("bijih") and not g.ways.manned("relau") and g.recipe(mine) == mine_def, "it stands, ore is a known good; with nobody in it the mine still casts tin")
 	var mine_lvl := mine.lvl
 	mine.lvl = house.lvl   # (a mine and a house of one level: what one sends the other can smelt)
 	g.recompute(false)
@@ -290,7 +290,7 @@ static func check(m: Node) -> void:
 	print("  the house worked %.0f s, waited %.0f s for ore, had nobody there %.0f s" % [float(t["busy"]), float(t["short"]), float(t["away"])])
 	_ok(ore >= 22.0 and int(t["wraps"]) >= 2 and cast >= 12.0, "ore was mined, carried to the house and smelted")
 	var alone_tin := ore / 11.0 * 7.0
-	var coming := g.ways.about("bijih") + (6.0 if house.prog > 0.0 else 0.0)   # what is still to be cast: lying about, in the furnace, on the carriers' poles
+	var coming = g.ways.about("bijih") + (6.0 if house.prog > 0.0 else 0.0)   # what is still to be cast: lying about, in the furnace, on the carriers' poles
 	for u in a.folk:
 		if u.cargo == "bijih":
 			coming += u.loot
@@ -329,7 +329,7 @@ static func check(m: Node) -> void:
 	var none := looks.is_empty()
 	g.firsts.clear()
 	g.firsts.made(mine, "timah", 7.0)
-	var still_none := looks.is_empty() and g.firsts.seen.is_empty()
+	var still_none = looks.is_empty() and g.firsts.seen.is_empty()
 	g.firsts.made(mine, "bijih", 11.0)
 	still_none = still_none and looks.is_empty()
 	g.firsts.made(house, "timah", 6.0)
@@ -362,7 +362,7 @@ static func check(m: Node) -> void:
 	L.lang = was_lang
 	_ok(g.out_res(mine) == "bijih", "the mine still sends ore for a while (%d lying about)" % int(g.ways.about("bijih")))
 	g.res["bijih"] = D.ORE_AHEAD - 12.0
-	_ok(is_same(g.recipe(mine), mine_def) and g.out_res(mine) == "timah" and not MetalScene.other(g, mine), "with %d ore lying unsmelted it casts its own tin again: nobody is left without tin" % int(g.ways.about("bijih")))
+	_ok(g.recipe(mine) == mine_def and g.out_res(mine) == "timah" and not MetalScene.other(g, mine), "with %d ore lying unsmelted it casts its own tin again: nobody is left without tin" % int(g.ways.about("bijih")))
 	made0 = g.piles.made.duplicate()
 	mine.stock.clear()
 	_call(g, mine)
@@ -383,7 +383,7 @@ static func check(m: Node) -> void:
 	var pile := SiteStock.of(mine)
 	_ok(g.out_res(mine) == "bijih" and pile != null and str(pile.get_meta("lk")) == "bijih", "while it sends ore, baskets of ore lie on the mine's pile")
 	_empty(g, house)
-	_ok(house.workers == 0 and is_same(g.recipe(mine), mine_def) and g.out_res(mine) == "timah", "nobody at the house: the mine casts tin")
+	_ok(house.workers == 0 and g.recipe(mine) == mine_def and g.out_res(mine) == "timah", "nobody at the house: the mine casts tin")
 	var ore0 := float(g.res["bijih"])
 	await ReviewWood._run(m, 1.0, Callable(), 1.0)
 	for k in 60:   # (one of the miners may have it on the pole already: until they have brought it in)
@@ -401,7 +401,7 @@ static func check(m: Node) -> void:
 	var lying := float(g.res["bijih"])
 	var spot := Vector2i(house.i, house.j)
 	g.demolish(house)
-	_ok(g.find("relau") == null and is_same(g.recipe(mine), mine_def) and float(g.res["bijih"]) >= lying and g.good_known("bijih"), "the house taken down: tin; the %d ore in the stores stay there" % int(lying))
+	_ok(g.find("relau") == null and g.recipe(mine) == mine_def and float(g.res["bijih"]) >= lying and g.good_known("bijih"), "the house taken down: tin; the %d ore in the stores stay there" % int(lying))
 	house = ReviewWood.built(g, "relau", spot)
 	if house == null:
 		house = ReviewWood.built(g, "relau", Demo.spot(g, "relau"))
@@ -416,7 +416,7 @@ static func check(m: Node) -> void:
 	smith.stock.erase("arang")
 	g.res["arang"] = 0.0
 	g.res["arang"] = 1.0   # (charcoal is known, there is next to none)
-	_ok(is_same(g.recipe(smith), smith_def) and not g.ways.better(smith) and g.ways.lacking(smith) == (["arang"] as Array[String]) and not MetalScene.other(g, smith), "known but not at hand: it works as it always did (5 tin, 3 logs, 1 water, 30 s)")
+	_ok(g.recipe(smith) == smith_def and not g.ways.better(smith) and g.ways.lacking(smith) == (["arang"] as Array[String]) and not MetalScene.other(g, smith), "known but not at hand: it works as it always did (5 tin, 3 logs, 1 water, 30 s)")
 	_ok(g.wants(smith).has("arang") and g.wants(smith).has("kayu"), "the carriers are asked for charcoal as well as for logs")
 	for r: String in smith_def["in"]:
 		g.stock_put(smith, r, 99.0)
@@ -434,10 +434,10 @@ static func check(m: Node) -> void:
 	_ok(is_equal_approx(float(way["cycle"]), 20.0) and is_equal_approx(float(smith_def["cycle"]) / float(way["cycle"]), 1.5) and Chain.lack(g, smith).is_empty() and MetalScene.other(g, smith), "a keris in 20 s for 30: half as many again in the same time, a third less time each; the card says nothing more")
 	smith.prog = 0.3
 	smith.better = false
-	_ok(is_same(g.recipe(smith), smith_def), "a batch begun with logs is finished with logs")
+	_ok(g.recipe(smith) == smith_def, "a batch begun with logs is finished with logs")
 	smith.better = true
 	smith.stock.erase("arang")
-	_ok(not is_same(g.recipe(smith), smith_def), "one begun with charcoal is finished that way")
+	_ok(g.recipe(smith) != smith_def, "one begun with charcoal is finished that way")
 	smith.prog = 0.0
 	smith.better = false
 
@@ -589,7 +589,7 @@ static func check(m: Node) -> void:
 	var was_run := g.run
 	g.run = Cabaran.new()
 	_ok(not g.offered("relau") and g.can_build("relau") != "" and g.offered("lombong"), "the house is not offered and cannot be built")
-	_ok(not g.ways.on() and is_same(g.recipe(mine), mine_def) and g.out_res(mine) == "timah" and is_same(g.recipe(smith), smith_def) and not g.wants(smith).has("arang") and not MetalScene.other(g, smith) and not MetalScene.other(g, mine),
+	_ok(not g.ways.on() and g.recipe(mine) == mine_def and g.out_res(mine) == "timah" and g.recipe(smith) == smith_def and not g.wants(smith).has("arang") and not MetalScene.other(g, smith) and not MetalScene.other(g, mine),
 		"mine and smithy work by their own recipes whatever stands and lies there")
 	_ok(Chain.steps("lombong", g) == Chain.steps("lombong") and not (Chain.steps("tukang", g)[0] as Array).has("/arang"), "and their cards read as they always did")
 	g.run = was_run

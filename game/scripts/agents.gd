@@ -50,7 +50,7 @@ class Unit:
 	var hurt := 0       # ...the sign of the wound worn meanwhile (AnimsHurt: a sling, a band round the head; 0 = none)
 	var gear := 0       # a warrior: 0 in cloth, 1 in hide armour, 2 in a coat from across the sea (Armour)
 	var turned := false # ...whose coat has turned the blow it turns in each fight
-	var rest: Wounded.Seen   # ...and where the picture of them waits, walks and gets up (Wounded); null = nothing of it
+	var rest   # ...and where the picture of them waits, walks and gets up (Wounded); null = nothing of it
 	var tip_t := 0.0    # tavern: seconds left of a stop on the way home (a song, a stumble, a moment at the roadside)
 	var tip_act := ""
 	var tip_next := 6.0
@@ -191,8 +191,8 @@ var heroes: Array[Unit] = []
 var beasts: Array[Unit] = []     # deer, junglefowl
 var foes: Array[Unit] = []       # tiger, pirates
 var kancil: Unit
-var kith: Kin
-var crowd: Crowd
+var kith
+var crowd
 var starred: Unit                # whom the camera is following: others glance at them now and then
 var lead := Callable()          # called every step for the villager the player is walking about
 var seen := Callable()          # asked which way that villager turns, so that what they do can be seen (Front)
@@ -202,7 +202,7 @@ var kin: Array[Unit] = []        # children and old people: they live here, but 
 var shots: Array = []            # projectiles
 var ship_node: Node3D
 var _crew: DockCrew
-var _lighters: Lighters     # she lies at anchor, and two boats row her goods to the jetty
+var _lighters     # she lies at anchor, and two boats row her goods to the jetty
 var _pier: Transform3D
 var ship_state := ""
 var ship_t := 0.0
@@ -237,7 +237,7 @@ var _cargo := {}
 
 func _init() -> void:
 	kith = Kin.new(self)
-	crowd = Crowd.new(self)
+	crowd = Later.of("crowd").new(self)
 
 func _ready() -> void:
 	var b := MB.new()
@@ -245,7 +245,7 @@ func _ready() -> void:
 	b.cyl(0.0, 0.02, 0.08, 0, 0, 0.25, Color(0.82, 0.84, 0.88), MB.COL, 4, Vector3(PI * 0.5, 0, 0))
 	_shot_mesh = b.build()
 	if not HEADLESS:
-		add_child(CrowdShade.new(self))
+		add_child(Later.of("crowd_shade").new(self))
 
 func has_foe() -> bool:
 	return not foes.is_empty() or not raid.is_empty()
@@ -803,7 +803,7 @@ func hands_for_save() -> Dictionary:
 				continue
 			var to: Game.Bld = u.home if u.wt != 0 else u.dst
 			if to != null and g.blds.has(to) and not D.is_store(to.id):
-				var room := g.homewater.room(to) if u.wt != 0 or (r == "air" and g.homewater.is_home(to)) else g.stock_cap(to, r)
+				var room = g.homewater.room(to) if u.wt != 0 or (r == "air" and g.homewater.is_home(to)) else g.stock_cap(to, r)
 				var got := clampf(room - g.stock_of(to, r) - float((out.get(to, {}) as Dictionary).get(r, 0.0)), 0.0, u.loot)
 				_lay(out, to, r, got)
 				_lay(out, u.src if to != u.src else null, r, u.loot - got)
@@ -1322,7 +1322,7 @@ func _tick(dt: float) -> void:
 		if _held(u):
 			continue
 		_guard(u, dt)
-		ArmourScene.hold(self, u)   # what they wear, and where the shield is
+		Later.of("armour_scene").hold(self, u)   # what they wear, and where the shield is
 		if u.rest != null or u.state == "recover":
 			Wounded.after(self, u, dt)   # the wounded, seen: waiting at the arena, on the way to a bed, well again
 		_animate(u, dt)
@@ -1695,7 +1695,7 @@ func _ferry_item() -> String:
 		_cargo["ferry_boat"] = true
 		Anim.register_item("ferry_boat", func() -> ArrayMesh:
 			var out := ArrayMesh.new()
-			var m := Rescue.sampan()
+			var m = Later.of("rescue").sampan()
 			for k in m.get_surface_count():
 				var st := SurfaceTool.new()
 				st.append_from(m, k, Transform3D(Basis(), Vector3(0, -0.035, 0.2)))
@@ -2232,7 +2232,7 @@ func _from_pile(u: Unit, b: Game.Bld) -> bool:
 	var q := g.load_of(b)
 	if q <= 0.0 or _fetching(b):
 		return false
-	var r := g.piles.good(b)
+	var r = g.piles.good(b)
 	if float(g.res[r]) >= g.cap - 0.5:
 		return false
 	var drop := b.drop if b.drop != null and g.blds.has(b.drop) else g.drop_for(u.pos, r)
@@ -2308,7 +2308,7 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 				return
 			if b.id == "tenun" and ClothScene.sets_off(self, u, b):   # a ship is in: down to the jetty for bright thread
 				return
-			if b.id == ClothStall.ID and g.stall.keeps(u, b):   # (a ship is in: to the jetty for fine cloth; or somebody is being served)
+			if b.id == Later.of("cloth_stall").ID and g.stall.keeps(u, b):   # (a ship is in: to the jetty for fine cloth; or somebody is being served)
 				if u.state == "work":
 					_play(u, b, dt)
 				return
@@ -2328,7 +2328,7 @@ func _worker(u: Unit, dt: float, b: Game.Bld) -> void:
 				return
 			_play(u, b, dt)
 		"thread_go", "thread_quay", "thread_off", "thread_home":
-			if b.id == ClothStall.ID:
+			if b.id == Later.of("cloth_stall").ID:
 				g.stall.errand(u, b, dt)
 			else:
 				ClothScene.errand(self, u, b, dt)
@@ -2424,7 +2424,7 @@ func _play(u: Unit, b: Game.Bld, dt: float) -> void:
 			u.lift = u.perch_y
 		return
 	u.lift = u.perch_y
-	u.anim = q.anim if b.id != "kandang" else ("walk" if PenBeast.walking_back(u, b) else PenBeast.shown(u, b, q.anim))   # with the pen's buffalo, or a chore without it
+	u.anim = q.anim if b.id != "kandang" else ("walk" if Later.of("pen_beast").walking_back(u, b) else Later.of("pen_beast").shown(u, b, q.anim))   # with the pen's buffalo, or a chore without it
 	if q.anim == "harvest" and q.at == "ripe":   # with the sickle, or ear by ear with the knife in the palm
 		u.anim = AnimsRice.harvest_of(u.comm)
 	if q.turn or u.face != Vector2.ZERO:
@@ -2572,7 +2572,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 
 ## Off to the next tree or the logs of one that is down (LyingLogs.next); false if there is neither.
 func _next_cut(u: Unit, b: Game.Bld) -> bool:
-	var what := g.logs.next(u, b)
+	var what = g.logs.next(u, b)
 	if what.is_empty():
 		return false
 	var t: Vector2i = what[1]
@@ -2791,7 +2791,7 @@ func _idler(u: Unit, dt: float) -> void:
 			elif step(u, dt):
 				# Turn on the bank before sitting, even when arriving from the side.
 				u.anim = "idle"
-				var way := g.glim.water_from(u.pos)
+				var way = g.glim.water_from(u.pos)
 				if way == Vector2.ZERO:
 					u.state = "idle"
 					u.timer = 0.0
@@ -4108,7 +4108,7 @@ func _spots(b: Game.Bld) -> Array:
 				l.append([1.4, 1.35, 0.0, PI, "", "drink"])
 			l.append([1.55, 1.9, 0.0, PI, "", "drink"])
 		"padang", "sepak_raga", "sasar", "tepian":   # sports: where one plays and where one looks on
-			l = Sports.spots(b.id, lv)
+			l = Later.of("sports").spots(b.id, lv)
 		"wakaf":   # seaside pavilion: the benches under the roof, the rail, and two with a line in the water
 			var top: float = ModelsPlay.DECK
 			for z: float in [2.02, 2.42]:
@@ -4730,7 +4730,7 @@ func _up_late(u: Unit, on: bool) -> bool:
 		return true
 	if u.visit != null and u.visit.id in LATE and (u.state == "ev_at" or u.state == "ev_walk"):
 		return g.on_shift(u.visit) or u.state == "ev_at"   # at the table until they are told it is closing time
-	if u.visit != null and u.visit.id in Sports.IDS:   # sports: no ball, rope or bow in the dark, and nobody in the water
+	if u.visit != null and u.visit.id in Later.of("sports").IDS:   # sports: no ball, rope or bow in the dark, and nobody in the water
 		return false
 	return _owl(u) and _late_place(u) != null
 

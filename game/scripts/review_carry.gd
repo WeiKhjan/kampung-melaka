@@ -204,7 +204,7 @@ static func _shown(u: Agents.Unit) -> String:
 ## A day in the test city: every haul watched from the taking to the counting.
 static func _day(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
 	g.sky.t = D.WAKE_AT + 0.005
@@ -323,7 +323,7 @@ static func _day(m: Node) -> void:
 ## The walker's own errand: goods fetched for somebody are seen in their hands, and gone when the walk ends.
 static func _walk(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
 	var u: Agents.Unit = null
 	for o: Agents.Unit in a.folk:
@@ -378,7 +378,7 @@ static func _walk(m: Node) -> void:
 ## Sends n villagers with goods to a store from a few steps before its door. Returns them.
 static func carriers(m: Node, b: Game.Bld, n: int, r := "padi", each := 6.0) -> Array:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var door := g.door(b)
 	var front := (door - Vector2(b.center().x, b.center().z)).normalized()
 	var side := Vector2(-front.y, front.x)
@@ -414,7 +414,7 @@ static func carriers(m: Node, b: Game.Bld, n: int, r := "padi", each := 6.0) -> 
 ## granary, each with what they bring home (for a picture: they walk toward the camera, so away from the store).
 static func homeward(m: Node, b: Game.Bld) -> Array:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var door := g.door(b)
 	var front := (door - Vector2(b.center().x, b.center().z)).normalized()
 	var side := Vector2(-front.y, front.x)
@@ -493,7 +493,7 @@ static func pose(m: Node, how: String) -> void:
 
 static func _hatch_run(m: Node, b: Game.Bld, lvl: int, n: int, speed: float, cut := "") -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var what := "%s %d, %d carrier%s, %.0fx%s" % ["granary" if b.id == "gudang" else "Palace", lvl, n, "" if n == 1 else "s", speed, (", " + cut) if cut != "" else ""]
 	b.lvl = lvl
 	b.woe = ""

@@ -484,7 +484,7 @@ const ROUTES := {
 enum { WALK_TO, IN, DO, OUT, READY, HOME }
 
 class Guest:
-	var u: Agents.Unit
+	var u
 	var kid := false
 	var mode := READY
 	var act: Dictionary = {}
@@ -519,7 +519,7 @@ class Party:
 	var local := false            # a family of the kampung out at the water: from the palace yard, and back to it
 	var home := Vector2.ZERO
 
-var g: Game
+var g
 var route: Dictionary = {}
 var stops: Array = []             # the usable stops of this place's route
 var dropped: Array[String] = []   # "stop" or "stop/act n": what the land does not allow (for the check)
@@ -549,7 +549,7 @@ var _day := -1
 var _told_stay := -1
 var _done := {}                    # "stop/part" -> how often it was given out: the parts go round
 
-func _init(game: Game) -> void:
+func _init(game) -> void:
 	g = game
 
 ## True where visitors come at all.
@@ -804,7 +804,7 @@ func _guest(at: Vector2, kid: bool, of := "") -> Guest:
 	var comm: String = ["cina", "india", "melayu", "cina", "kadazan", "india", "iban"][_serial % 7] if of == "" else of
 	var fem := _serial % 2 == 0
 	var kind: String = D.COMM_INFO[comm]["f" if fem or comm == "melayu" else "m"]   # (the farmer's broad hat is no hat to swim in)
-	var u := Agents.Unit.new()
+	var u = Later.of("agents").Unit.new()
 	u.kind = kind
 	u.role = "visitor"
 	u.comm = comm
@@ -850,15 +850,15 @@ func _plan() -> Array[int]:
 	return plan
 
 func _arrive() -> Party:
-	var lg := lodge()
-	var led := lg != null and guides_out() < lg.workers
+	var lg = lodge()
+	var led = lg != null and guides_out() < lg.workers
 	if _told != g.day:
 		_told = g.day
 		g.toast.emit(L.t("tour_guide" if led else "tour_land"), 0)
 	var p := Party.new()
 	var size: Array = route["size"]
 	var n := randi_range(size[0], size[1])
-	var gate := g.agents.clear_spot(_v(route["gate"]))   # (beside whatever has been built on the landing)
+	var gate = g.agents.clear_spot(_v(route["gate"]))   # (beside whatever has been built on the landing)
 	for k in n:
 		p.guests.append(_guest(gate + Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35)), k == n - 1 and n > 2 and randf() < 0.75))
 	if led:   # one of the lodge's guides is there to meet them, and more of them come
@@ -879,10 +879,10 @@ func _arrive() -> Party:
 
 ## A family of the kampung goes out to the nearest water: one or two of the stops there, and home again.
 func _outing() -> void:
-	var ist := g.find("istana")
+	var ist = g.find("istana")
 	if ist == null:
 		return
-	var home := g.agents.clear_spot(g.door(ist))
+	var home = g.agents.clear_spot(g.door(ist))
 	if not _open(home):
 		return
 	var busy := {}
@@ -900,7 +900,7 @@ func _outing() -> void:
 	var p := Party.new()
 	p.local = true
 	p.home = home
-	var comms := g.communities()
+	var comms = g.communities()
 	if comms.is_empty():
 		comms = [g.founder()]
 	var comm: String = comms[randi() % comms.size()]
@@ -929,8 +929,8 @@ static func near_sight(i: int, j: int, w: int, d: int) -> bool:
 	return s != Vector2.INF and Vector2(i + w * 0.5, j + d * 0.5).distance_to(s) <= NEAR * Terrain.K
 
 ## The lodge, when somebody works there.
-func lodge() -> Game.Bld:
-	var b := g.find(LODGE)
+func lodge():
+	var b = g.find(LODGE)
 	return b if b != null and b.workers > 0 else null
 
 func guides_out() -> int:
@@ -949,7 +949,7 @@ func staying() -> int:
 
 ## Beds for parties at the lodge as it stands.
 func beds() -> int:
-	var b := g.find(LODGE)
+	var b = g.find(LODGE)
 	return 0 if b == null else int(BEDS[clampi(b.lvl, 0, BEDS.size() - 1)])
 
 func _grown(p: Party) -> int:
@@ -967,7 +967,7 @@ func _pay(p: Party, what: String, at: Vector2) -> void:
 	if n <= 0.0:
 		return
 	g.add("emas", n, Vector3(at.x, 0.9, at.y))
-	var b := g.find(LODGE)
+	var b = g.find(LODGE)
 	if b != null:
 		b.sold += n
 
@@ -983,9 +983,9 @@ func _may_stay(p: Party) -> bool:
 
 ## The evening, the night and the morning of a party that stays at the lodge, as stops of its own.
 func _stay(p: Party) -> void:
-	var lg := g.find(LODGE)
+	var lg = g.find(LODGE)
 	var door := _way_in(lg)
-	var c := lg.center()
+	var c = lg.center()
 	var out := (door - Vector2(c.x, c.z)).normalized()
 	var yard := door + out * 1.3
 	if not _open(yard):
@@ -1020,15 +1020,15 @@ func _open(p: Vector2) -> bool:
 
 ## Where the visitors go into the lodge: its door, or, when the jungle or a neighbour stands before that, the nearest
 ## open ground beside its walls.
-func _way_in(lg: Game.Bld) -> Vector2:
-	var door := g.door(lg)
+func _way_in(lg) -> Vector2:
+	var door = g.door(lg)
 	if _open(door):
 		return door
-	var best := door
+	var best = door
 	var bd := 1e9
 	for j in range(lg.j - 1, lg.j + lg.d() + 1):
 		for i in range(lg.i - 1, lg.i + lg.w() + 1):
-			var edge := i < lg.i or j < lg.j or i >= lg.i + lg.w() or j >= lg.j + lg.d()
+			var edge = i < lg.i or j < lg.j or i >= lg.i + lg.w() or j >= lg.j + lg.d()
 			var q := Vector2(i + 0.5, j + 0.5)
 			if edge and _open(q) and q.distance_to(door) < bd:
 				bd = q.distance_to(door)
@@ -1165,7 +1165,7 @@ func _next(p: Party) -> void:
 		if not _dry(m.spot):
 			m.spot = at
 		if g.grid.is_point_solid(Vector2i(int(m.spot.x), int(m.spot.y))):   # something has been built where they would stand
-			var beside := g.agents.clear_spot(m.spot)
+			var beside = g.agents.clear_spot(m.spot)
 			m.spot = beside if _dry(beside) and not g.grid.is_point_solid(Vector2i(int(beside.x), int(beside.y))) and beside.distance_to(m.spot) < 1.6 else at
 		m.mode = WALK_TO
 		m.stop = s["id"]
@@ -1216,9 +1216,9 @@ func _strip(m: Guest) -> void:
 
 ## A straight line over sand or water. True when there.
 func _glide(m: Guest, to: Vector2, speed: float, dt: float) -> bool:
-	var u := m.u
-	var d := to - u.pos
-	var far := d.length()
+	var u = m.u
+	var d = to - u.pos
+	var far = d.length()
 	if far < 0.04:
 		u.vel = 0.0
 		return true
@@ -1285,7 +1285,7 @@ func _party(p: Party, dt: float, fair: bool) -> void:
 		_next(p)
 
 func _one(m: Guest, dt: float, over: bool, leaving: bool) -> void:
-	var u := m.u
+	var u = m.u
 	u.at += dt
 	m.t += dt
 	var anim := "walk"
@@ -1359,7 +1359,7 @@ func _one(m: Guest, dt: float, over: bool, leaving: bool) -> void:
 	if m.act.has("boat"):
 		Chars.set_item(u.node, "prop", (g.agents._ferry_item() if m.act["boat"] is bool else String(m.act["boat"])) if _launched(m) else "")
 	if u.node.visible:
-		if not Agents.HEADLESS:
+		if not Later.of("agents").HEADLESS:
 			Chars.pose(u.node, anim, u.at)
 		_put(m, dt)
 
@@ -1378,7 +1378,7 @@ func _way(m: Guest) -> String:
 	return "wade" if Terrain.water_dist(m.u.pos.x, m.u.pos.y) > -0.75 else "swim"
 
 func _do(m: Guest, dt: float) -> String:
-	var u := m.u
+	var u = m.u
 	var anim: String = m.act.get("anim", "idle")
 	if m.act.has("anims"):
 		var list: Array = m.act["anims"]
@@ -1428,7 +1428,7 @@ func _do(m: Guest, dt: float) -> String:
 
 ## Off the raft: a run of three steps and up, down into the sea, a moment under, and back to climb out.
 func _leap(m: Guest, dt: float) -> String:
-	var u := m.u
+	var u = m.u
 	m.leap += dt
 	var d := _o(m.act["leap"])
 	if m.leap < 0.7:      # through the air
@@ -1457,7 +1457,7 @@ func _sky(m: Guest) -> Array:
 		var a := _v(lap[i])
 		var ab := _v(lap[i + 1]) - a
 		var f := clampf((m.u.pos - a).dot(ab) / maxf(ab.length_squared(), 0.000001), 0.0, 1.0)
-		var d := m.u.pos.distance_to(a + ab * f)
+		var d = m.u.pos.distance_to(a + ab * f)
 		if d < best:
 			best = d
 			var hang := float(sag[i]) if i < sag.size() else 0.0
@@ -1468,7 +1468,7 @@ func _sky(m: Guest) -> Array:
 
 ## Where the figure is drawn: on the ground like anybody, or carried by the water.
 func _put(m: Guest, dt: float) -> void:
-	var u := m.u
+	var u = m.u
 	if m.wet and m.act.get("sky", false):
 		u.lift = 0.0
 		u.sl = 0.0

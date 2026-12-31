@@ -398,7 +398,7 @@ static func _one(m: Node, brief := false) -> void:
 	out = await _until(m, 120.0, func() -> bool: return bt.state == "out" and bt.s > 1.0)
 	var n_out := _afloat(g)
 	var why_not := "shut '%s', the boat %s with %d" % [tr.shut(), bt.state, bt.mem.size()]
-	var folk0 := g.agents.folk.size() + g.agents.kin.size()
+	var folk0 = g.agents.folk.size() + g.agents.kin.size()
 	m = await _reload(m)
 	g = m.game
 	var wet := 0
@@ -662,7 +662,7 @@ static func _two(m: Node) -> void:
 	if not over.is_empty():
 		var u: Agents.Unit = over[0]
 		_ok(not g.fest.at_leisure(u) and not m.walk.can_walk(u), "meanwhile no feast calls them and the player cannot walk as them")
-		var p := g.fest.take(u)   # (somebody a feast cannot do without all the same: the boat lets go of them)
+		var p = g.fest.take(u)   # (somebody a feast cannot do without all the same: the boat lets go of them)
 		await _frames(m, 3)
 		_ok(p != null and u.director == g.fest and u.ride == null and tr.of(u) == null and not u.aboard and _dry(g, u), "called to a part that is theirs alone, they are out of the boat, on land, and in one pair of hands")
 		if p != null:

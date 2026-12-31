@@ -368,13 +368,13 @@ func tick(dt: float) -> void:
 	if ruler != null and ruler.node.visible and st in ["mount", "go", "land", "stay", "board", "back"] and not hurry:
 		wave._bows(dt)
 	elif not wave.bows.is_empty():
-		for rec: Court.Bow in wave.bows.values():
+		for rec: CourtBook.Bow in wave.bows.values():
 			wave._release(rec, false)
 	_children(dt)
 	_make_way(dt)
 
 func _try() -> void:
-	var f := g.fest
+	var f = g.fest
 	if f == null or f.today.is_empty():
 		return
 	var lvl := g.istana_lvl() if _palace() != null else 0
@@ -382,7 +382,7 @@ func _try() -> void:
 	if may.is_empty():
 		why = "level"
 		return
-	var h := f.hour()
+	var h = f.hour()
 	if h < START:
 		return
 	if h > (LATE if _from_save < 2 else HOME_BY):
@@ -576,7 +576,7 @@ static func length(l: PackedVector2Array) -> float:
 
 ## Where the feast is kept: the house of worship of the community whose feast it is, else the hall.
 func _ground_of() -> Array:
-	var f := g.fest
+	var f = g.fest
 	var out: Array = []
 	var comm: Array = f.today.get("comm", [])
 	if comm.size() == 1:
@@ -597,12 +597,12 @@ func _plan(k: String) -> bool:
 		return false
 	var dist := _flood(gr, _tile(fore))
 	way = PackedVector2Array()
-	var f := g.fest
+	var f = g.fest
 	for e: Array in _ground_of():
 		var gate: Vector2 = e[0]
 		var mid: Vector2 = e[1]
 		var spot := _best(gr, gate, 6, dist, func(p: Vector2) -> float:
-			var c := absf(p.distance_to(gate) - 1.8) + f.hidden(int(p.x), int(p.y)) * 0.7
+			var c = absf(p.distance_to(gate) - 1.8) + f.hidden(int(p.x), int(p.y)) * 0.7
 			for act: Festival.Act in f.acts:   # not in the middle of the dancers
 				if act.where() != Vector3.ZERO:
 					c += maxf(0.0, 2.8 - p.distance_to(Vector2(act.where().x, act.where().z))) * 2.0
@@ -684,7 +684,7 @@ func _find_water(gr: AStarGrid2D, dist: PackedInt32Array) -> void:
 				if tr.tile(i + d.x, j + d.y) != Terrain.WATER or tr.tile(i + d.x * 2, j + d.y * 2) != Terrain.WATER:
 					continue
 				var e := Vector2i(d.y, d.x)
-				var cost := float(n) * 0.7 + g.fest.hidden(i, j) * 2.5 + (2.0 if d.x + d.y < 0 else 0.0)   # (rather where it is seen from the side of the camera)
+				var cost = float(n) * 0.7 + g.fest.hidden(i, j) * 2.5 + (2.0 if d.x + d.y < 0 else 0.0)   # (rather where it is seen from the side of the camera)
 				for q: Vector2i in [e, -e]:
 					if gr.is_point_solid(Vector2i(i, j) + q):
 						cost += 4.0
@@ -817,7 +817,7 @@ func _walker(part_: String) -> Walker:
 
 ## Everybody and everything of it is gone from the map; nothing is owed to anybody.
 func put_away() -> void:
-	for rec: Court.Bow in wave.bows.values():
+	for rec: CourtBook.Bow in wave.bows.values():
 		wave._release(rec, false)
 	_free_kids()
 	for w in walkers:
@@ -1020,7 +1020,7 @@ func _run_home(foe: bool) -> void:
 	hurry = true
 	done = 3
 	_free_kids()
-	for rec: Court.Bow in wave.bows.values():
+	for rec: CourtBook.Bow in wave.bows.values():
 		wave._release(rec, false)
 	if not foe or st in ["come", "mount", "home"]:
 		put_away()

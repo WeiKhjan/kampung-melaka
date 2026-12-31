@@ -111,10 +111,10 @@ var acts: Array[Act] = []
 var pool: Array[Part] = []     # extras between two scenes
 var leaving: Array[Part] = []
 var fw: Fireworks
-var strew: Strew             # what is scattered by hand and lies where it fell (paper money, petals, rice)
-var events: Events
-var threads: Threads          # stories that follow from what has happened, and evenings of the arts
-var nights: Nights            # what goes on out of doors after dinner
+var strew             # what is scattered by hand and lies where it fell (paper money, petals, rice)
+var events
+var threads          # stories that follow from what has happened, and evenings of the arts
+var nights            # what goes on out of doors after dinner
 var pentas: Pentas             # one visiting pair, even when the player has built several stages
 var today := {}                # the entry of CAL that is on, {} = none
 var tomorrow := {}
@@ -593,7 +593,7 @@ func _new_day() -> void:
 	nights.new_day()
 	g.kisah.plan_day()   # ...and the scene of the chapter that is open takes what hours are left
 	Weddings.new_day(self)   # the evening before a wedding, and the bangles: only where the day is still free
-	Beginnings.new_day(self)   # a first bath in the river, and the small days of the hill rice and the yarn
+	Later.of("beginnings").new_day(self)   # a first bath in the river, and the small days of the hill rice and the yarn
 	g.changed.emit()
 
 func hint() -> String:
@@ -726,7 +726,7 @@ func status() -> Array:
 		if p.size() > 6 and p[4] == null and not p[5] and float(p[0]) > h:
 			first = minf(first, float(p[0]))
 	var where := Vector3.INF
-	var hb := events.house(str(events.now.get("home", ""))) if not events.now.is_empty() else null
+	var hb = events.house(str(events.now.get("home", ""))) if not events.now.is_empty() else null
 	if hb != null and g.blds.has(hb):
 		where = hb.center()
 	elif not today.is_empty():
@@ -1030,7 +1030,7 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 				if (keeper == null or keeper.work.id == "tukar") and g.selling.minds(u) and u.director == null and not u.led and u.ill <= 0.0 and not u.gone and not (u.state in ["sleep", "home", "haul", "pickup"]):
 					keeper = u
 				continue
-			var d := u.pos.distance_to(near) + (0.0 if u.node.visible else 3.0)
+			var d = u.pos.distance_to(near) + (0.0 if u.node.visible else 3.0)
 			if d < bd:
 				bd = d
 				best = u

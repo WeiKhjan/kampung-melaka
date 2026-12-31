@@ -106,7 +106,7 @@ static func show(m: Node, how: String) -> void:
 	if how.ends_with(":up"):
 		g.repave.take_up()
 	var t0 := Time.get_ticks_msec()
-	var p := g.repave.plan()
+	var p = g.repave.plan()
 	var took := Time.get_ticks_msec() - t0
 	print(chart(g, p["tiles"]))
 	print("REPAVE village: %s in %d ms; linked %d of %d (%d cut), all %d%s" % [figures(g, p["tiles"]), took, p["linked"], p["doors"], p["cut"], p["all"], ", cut short" if p["short"] else ""])
@@ -180,7 +180,7 @@ static func three(g: Game) -> Array:
 static func pose(m: Node, what: String) -> void:
 	var g: Game = m.game
 	var ui: UI = m.ui
-	var rp := g.repave
+	var rp = g.repave
 	var stage := what.get_slice(":", 0)
 	var ist := g.find("istana")
 	if ist.lvl < Planner.UNLOCK:
@@ -204,13 +204,13 @@ static func pose(m: Node, what: String) -> void:
 	if stage == "upsheet":
 		ui.open_planner()
 	elif stage == "lanes":
-		var p := rp.plan()
+		var p = rp.plan()
 		ui._plan_preview(p["tiles"])
 		print("REPAVE plan: %s" % [figures(g, p["tiles"])])
 	elif stage == "plan":
 		ui.pui.show_plan()
 	elif stage == "after":
-		var p := rp.plan()
+		var p = rp.plan()
 		print("REPAVE plan: %s; laying '%s'" % [figures(g, p["tiles"]), rp.lay_plan(p)])
 		var n := 0
 		while not g.plan_q.is_empty() and n < 2000:
@@ -406,7 +406,7 @@ static func _unjoined(g: Game) -> PackedStringArray:
 static func check(m: Node) -> void:
 	var g: Game = m.game
 	var ui: UI = m.ui
-	var rp := g.repave
+	var rp = g.repave
 	var ist := g.find("istana")
 	_bad = 0
 	g.peace = true
@@ -448,8 +448,8 @@ static func check(m: Node) -> void:
 	Engine.time_scale = 0.0   # the game stands still but for the two days below: what changes in the stores is then this alone
 	await _wait(m, 3)
 	var before := _roads(g)
-	var n0 := rp.count_loose()
-	var all0 := n0[1] + n0[2] + n0[3]
+	var n0 = rp.count_loose()
+	var all0 = n0[1] + n0[2] + n0[3]
 	var res0: Dictionary = g.res.duplicate()
 	var seri0 := g.seri
 	var bridges0 := g.terrain.bridge.size()
@@ -486,7 +486,7 @@ static func check(m: Node) -> void:
 	# the wave: nothing vanishes in the frame it is taken up; then tile after tile, the Palace's side first
 	var home := g.door(ist)
 	var gone_at: Array = []   # [frame, distance from the Palace]
-	var left := rp.lifting.duplicate()
+	var left = rp.lifting.duplicate()
 	_ok(left.size() == all0, "in that frame every lane is still to be seen (%d)" % left.size())
 	var frames := 0
 	var steps := 0
@@ -514,7 +514,7 @@ static func check(m: Node) -> void:
 	for k in lv_now.size():
 		painted += 1 if lv_now[k] > 0 else 0
 	_ok(painted == g.count("jalan"), "the ground shows %d path tiles afterwards" % painted)
-	var pile_at := rp.pile_tile()
+	var pile_at = rp.pile_tile()
 	_ok(rp._pile != null and is_instance_valid(rp._pile) and pile_at.x >= 0 and not g.occ.has(pile_at) and not rp.beds.has(pile_at) and Rect2i(ist.i, ist.j, ist.w(), ist.d()).grow(2).has_point(pile_at) and pile_at != Vector2i(home.floor()),
 		"a pile of paving lies by the Palace at %s, on free ground" % [pile_at])
 	var told := 0
@@ -706,7 +706,7 @@ static func check(m: Node) -> void:
 	_ok(g.count("jalan") <= D.limit("jalan", g.istana_lvl()), "%d paths of %d allowed" % [g.count("jalan"), D.limit("jalan", g.istana_lvl())])
 	await _wait(m, 3)
 	_ok(not ui.pui.chip.visible and rp.beds.is_empty(), "the chip is gone: the roads are relaid")
-	var again := rp.plan()
+	var again = rp.plan()
 	_ok((again["tiles"] as Array).size() <= 2, "asked again, the planner has nothing more to add (%d)" % (again["tiles"] as Array).size())
 
 	# ---- with hewn beams in the stores (Ways): what a path costs is paid in beams while there are more than are kept back ----
@@ -722,8 +722,8 @@ static func check(m: Node) -> void:
 	await _settle(m)
 	_ok(beam_moves == 4 * rp.kept() and _same_res(g, res0) == "", "put back and taken up twice over with beams in the stores: not a beam, not a log more or less %s" % _same_res(g, res0))
 	rp.stock[1] -= 5   # (as if five paths fewer had lain there)
-	var bp := rp.plan()
-	var fresh := (bp["tiles"] as Array).size() - rp.kept()
+	var bp = rp.plan()
+	var fresh = (bp["tiles"] as Array).size() - rp.kept()
 	_ok(fresh >= 5 and int(bp["cost"].get("tarah", 0)) == 3 and int(bp["cost"].get("kayu", 0)) == int(one["kayu"]) * (fresh - 3) and (bp["cost"] as Dictionary).size() == 2, "%d new paths are priced as the builders pay: %s, the 20 beams kept back" % [fresh, bp["cost"]])
 	ui.pui.shown = bp
 	ui.open_planner(true)
@@ -753,7 +753,7 @@ static func check(m: Node) -> void:
 	var hb := g.place("jalan", by_hand.x, by_hand.y)
 	_ok(hb.lvl == 1 and rp.kept() == had - 1 and float(g.res["kayu"]) == 0.0, "laid by hand it comes from the stock, the plain paving first (level %d), for nothing" % hb.lvl)
 	rp.stock[1] += 30   # (as if the town had had more lanes than it needs now)
-	var lean := rp.plan()
+	var lean = rp.plan()
 	var lt: Array = lean["tiles"]
 	var keep: Array = lean["left"]
 	_ok(int(lean["free"]) == lt.size() and int(lean["cost"]["kayu"]) == 0 and keep[1] + keep[2] + keep[3] == rp.kept() - lt.size() and keep[3] == 0, "a plan smaller than the stock is free and leaves %d over, the plain ones" % (keep[1] + keep[2] + keep[3]))
@@ -768,7 +768,7 @@ static func check(m: Node) -> void:
 		g._tick_plan(0.0501)
 		if laid_frames % 10 == 0:   # (step by step it was watched above)
 			await _wait(m, 1)
-	var rest := rp.kept()
+	var rest = rp.kept()
 	_ok(rest == keep[1] + keep[2] + keep[3] and float(g.res["kayu"]) == 0.0, "laid: %d are left in the stock, and it cost nothing" % rest)
 	await _wait(m, 3)
 	_ok(ui.pui.chip.visible and _said(ui.pui.chip).contains(Repave.T.t("rp_chip", [rest])), "the chip stays, with what is left: \"%s\"" % _said(ui.pui.chip).get_slice("\n", 0))
@@ -779,7 +779,7 @@ static func check(m: Node) -> void:
 	_ok(_press(ui.sheet_body, ret) and rp.kept() == rest, "\"%s\" asks once more first" % ret)
 	_ok(_press(ui.sheet_body, L.t("sure")), "...and is pressed again")
 	await _wait(m, 3)
-	var back := int(floor(float(one["kayu"]) * 0.5)) * rest
+	var back = int(floor(float(one["kayu"]) * 0.5)) * rest
 	_ok(not rp.up() and is_equal_approx(float(g.res["kayu"]), float(back)) and back > 0, "the rest goes back for what pulling down a path gives: %d wood for %d tiles" % [int(g.res["kayu"]), rest])
 	_ok(not ui.pui.chip.visible and not g.save_text().contains("\"repave\""), "the chip is gone and the save says nothing of it")
 	_ok(g.res["tarah"] == 40.0, "...and no beam came of it")
@@ -849,12 +849,12 @@ static func check(m: Node) -> void:
 			var vp := ui.root.get_viewport_rect().size
 			var at := "%dx%d in %s" % [size.x, size.y, L.NAMES[lang]]
 			var room_r := Rect2(Vector2.ZERO, vp).grow(-4.0)
-			var cr := ui.pui.chip.get_global_rect()
+			var cr = ui.pui.chip.get_global_rect()
 			if not ui.pui.chip.visible or not room_r.encloses(cr) or cr.size.y < UI.TOUCH or cr.intersects(ui.bar.get_global_rect()) or cr.intersects(ui.top.get_global_rect()) or cr.intersects(ui.quest_box.get_global_rect()):
 				misfit.append("the chip at %s: %s" % [at, cr])
 			ui.pui.start_moving()
 			await _wait(m, 3)
-			var br := ui.pui.band.get_global_rect()
+			var br = ui.pui.band.get_global_rect()
 			if not ui.pui.band.visible or not room_r.encloses(br) or br.intersects(ui.bar.get_global_rect()) or br.intersects(ui.top.get_global_rect()):
 				misfit.append("the line for moving at %s: %s" % [at, br])
 			ui.pui.moving = false

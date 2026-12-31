@@ -165,7 +165,7 @@ static func _ship_in(g: Game) -> void:
 static func check(m: Node) -> void:
 	_bad = 0
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var was_lang := L.lang
 	_still(g)
 	for id: String in ALL:
@@ -366,7 +366,7 @@ static func check(m: Node) -> void:
 	print("CLOTH 7. piles and loads")
 	for id: String in ALL:
 		var b: Game.Bld = bs[id]
-		var r := g.piles.good(b)
+		var r = g.piles.good(b)
 		b.stock[r] = g.piles.unit(b) * 3.0
 		g.piles.show(b, true)
 		var pile := SiteStock.of(b)

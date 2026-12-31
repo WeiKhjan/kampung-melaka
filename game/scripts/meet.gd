@@ -49,7 +49,7 @@ func open_talk(u: Agents.Unit) -> void:
 	card = ""
 	_hear(Parley.hello(g, u), false)
 	if g.bonds.is_me(w.who):
-		var f := g.bonds.take_favour(u)
+		var f = g.bonds.take_favour(u)
 		if not f.is_empty():
 			said += " " + Parley.pick("favour")
 			gains = f
@@ -62,7 +62,7 @@ func open_place(at: Game.Bld, text := "", got := {}, page := "") -> void:
 	b = at
 	_from = w.who.pos
 	said = text
-	view = "dress" if text == "" and at.id == ClothStall.ID and g.stall.may_choose(at, w.who) else ""   # (at the cloth stall: what there is to put on)
+	view = "dress" if text == "" and at.id == Later.of("cloth_stall").ID and g.stall.may_choose(at, w.who) else ""   # (at the cloth stall: what there is to put on)
 	gains = got
 	card = page
 	_draw()
@@ -267,9 +267,9 @@ func _place_rows() -> Array:
 	if view == "dress":
 		return [["back", L.t("say_back"), _to_place, ""]]
 	if g.bonds.is_me(u) and g.bonds.wants_here(b):
-		var e := g.bonds.errand
-		var from := g.agents.by_pid(int(e["from"]))
-		var nm := g.agents.name_of(from) if from != null else "…"
+		var e = g.bonds.errand
+		var from = g.agents.by_pid(int(e["from"]))
+		var nm = g.agents.name_of(from) if from != null else "…"
 		if e["kind"] == "look":
 			out.append(["quest", L.t("err_do_look", [nm]), w.do_errand.bind(b), "", 2])
 		else:
@@ -293,8 +293,8 @@ func _no(why: String) -> void:
 
 func _talk_rows() -> Array:
 	var out: Array = []
-	var bo := g.bonds
-	var mine_ := bo.is_me(w.who)
+	var bo = g.bonds
+	var mine_ = bo.is_me(w.who)
 	if view == "gift":
 		for r: String in bo.presents(m):
 			out.append([r, L.t(r), _give.bind(r), "", 2])
@@ -362,11 +362,11 @@ func _work() -> void:
 	_say(L.t("say_work"), Parley.work(m) if m.work != null else Talk.line(g, m, randi() % 1000))
 
 func _self() -> void:
-	var shy := g.bonds.is_me(w.who) and g.bonds.can_know(m) and g.bonds.level(m) == 0
+	var shy = g.bonds.is_me(w.who) and g.bonds.can_know(m) and g.bonds.level(m) == 0
 	_say(L.t("say_self"), Parley.pick("shy") if shy else Parley.self_(g, m))
 
 func _tale() -> void:
-	var id := g.bonds.tale()
+	var id = g.bonds.tale()
 	_say(L.t("say_tale"), Parley.pick("no_tale") if id == "" else L.t("meet_tale", [Cards.title(id, L.lang)]))
 	card = id
 	_draw()
@@ -390,8 +390,8 @@ func _accept() -> void:
 	w.main.sfx.play("good")
 
 func _finish() -> void:
-	var e := g.bonds.errand.duplicate()
-	var r := g.bonds.finish(m)
+	var e = g.bonds.errand.duplicate()
+	var r = g.bonds.finish(m)
 	if r.is_empty():
 		return
 	_say(L.t("say_done"), Parley.thanks(g, e))
@@ -402,7 +402,7 @@ func _finish() -> void:
 	_draw()
 
 func _give(r: String) -> void:
-	var got := g.bonds.give(m, r)
+	var got = g.bonds.give(m, r)
 	view = ""
 	if got.is_empty():
 		_draw()

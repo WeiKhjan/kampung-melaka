@@ -368,7 +368,7 @@ func _keep_off() -> void:
 		_bar(Vector2(sn.x, sn.y), sn.z + 0.58)
 	for b: Transform3D in g.terrain._berths:   # (moored sampans, and the player's own)
 		_bar(Vector2(b.origin.x, b.origin.z), 1.15)
-	var own := g.moving.rowboat()
+	var own = g.moving.rowboat()
 	if own != Vector2.INF:
 		_bar(own, 1.25)
 	if g.boats != null:
@@ -419,7 +419,7 @@ func _ahead(l: Sail) -> bool:
 		for bt: BoatTrips.Boat in g.boats.boats:
 			if bt.state != "moor" and bt.pos.distance_squared_to(at) < 2.2:
 				return true
-	var own := g.moving.rowboat(true)
+	var own = g.moving.rowboat(true)
 	return own != Vector2.INF and own.distance_squared_to(at) < 1.4
 
 func _go(dt: float) -> void:
@@ -559,7 +559,7 @@ func _draw(l: Sail, dt: float) -> void:
 	BoatTrips.draw_foam(l.wake.mesh as ImmediateMesh, l.trail, [], clock, lasts, Terrain.WATER_Y + 0.018)
 	# the three of them
 	var seen := (not Agents.HEADLESS and eye.is_on_screen()) or Lighters.watched
-	var zoom := g.agents.rig.zoom if g.agents.rig != null else 0.0
+	var zoom = g.agents.rig.zoom if g.agents.rig != null else 0.0
 	var lod := 2 if zoom > 24.0 else (1 if zoom > 13.0 else 0)
 	var tl := Vector2i(floori(l.pos.x), floori(l.pos.y))
 	var under := g.terrain.bridge.has(tl) or g.terrain.bridge.has(Vector2i(floori(l.pos.x + fwd.x * 0.9), floori(l.pos.y + fwd.y * 0.9)))

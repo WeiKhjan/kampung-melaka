@@ -77,7 +77,7 @@ static func _film(m: Node, c: String) -> void:
 	f.stop_all(true)
 	ev.clear()
 	var a: FestActs.Scene = await _begin(m, c)
-	var bur := ev.burial
+	var bur = ev.burial
 	m.moments.on = true
 	m.moments.eye.go(func() -> Vector3: return a.where(), 6.5)
 	await m.get_tree().create_timer(4.0, true, false, true).timeout
@@ -168,7 +168,7 @@ static func _film_in(m: Node, c: String) -> void:
 		f.stop_all(true)
 		# the rite
 		var a: FestActs.Scene = await _begin(m, c)
-		var bur := ev.burial
+		var bur = ev.burial
 		m.moments.eye.go(func() -> Vector3: return a.where(), 6.5)
 		await m.get_tree().create_timer(4.0, true, false, true).timeout
 		_to(a, bur, 6.0 if bur.water else 15.5)
@@ -230,12 +230,12 @@ static func _steps(m: Node, c: String) -> void:
 	var kinds := {"melayu": "petals", "cina": "joss", "india": "bunga"}
 	var n0 := ev.graves.size()
 	var a: FestActs.Scene = await _begin(m, c)
-	var bur := ev.burial
+	var bur = ev.burial
 	_ok("%s: a laying to rest begins with the rite, and there is one grave more (%d, %d before)" % [c, ev.graves.size(), n0], a != null and bur != null and ev.graves.size() == n0 + 1)
 	if a == null or bur == null:
 		return
 	var stone: Node3D = ev._nodes[-1]
-	var water := bur.water
+	var water = bur.water
 	var want: Array = ["ground", "lower", "set", "done"] if water else Burial.STEPS
 	# nobody stands in the open earth, in the heap or in what waits beside the grave (these are the people the camera shows)
 	var inside := 0
@@ -310,7 +310,7 @@ static func _steps(m: Node, c: String) -> void:
 	ev.tick(0.1)
 	_ok("%s: afterwards %d pieces of %s on the grave; the burial is over (%s)" % [c, f.strew.count(kinds[c]) if kinds.has(c) else 0, kinds.get(c, "nothing"), "over" if ev.burial == null else "still on"], ev.burial == null and stone.visible and (not kinds.has(c) or f.strew.count(kinds[c]) >= 4))
 	_manners(m, c, a)
-	var root := bur.root
+	var root = bur.root
 	f._close(a)
 	await _frames(m, 2)
 	if a.v.b != null and a.v.b.id == "kubur_cina":   # (those who are about to go home stand on the slope, not in it)
@@ -788,10 +788,10 @@ static func check(m: Node) -> void:
 			ev.graves.erase(e)
 	ev._stones()
 	var a2: FestActs.Scene = await _begin(m, "melayu")
-	var b2 := ev.burial
+	var b2 = ev.burial
 	_to(a2, b2, 14.0)
 	var open := _vis(b2, "pit") and not ev._nodes[-1].visible
-	var root2 := b2.root
+	var root2 = b2.root
 	f._close(a2)
 	ev.tick(0.01)
 	await _frames(m, 2)
@@ -809,7 +809,7 @@ static func check(m: Node) -> void:
 	_to(a4, ev.burial, 14.0)
 	var n4 := ev.graves.size()
 	var keep: Variant = JSON.parse_string(JSON.stringify(ev.save()))
-	var root4 := ev.burial.root
+	var root4 = ev.burial.root
 	f.stop_all(true)
 	ev.load_from(keep)
 	await _frames(m, 2)

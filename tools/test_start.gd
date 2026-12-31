@@ -4,10 +4,11 @@ extends SceneTree
 ##   godot --headless --path game --script ../tools/test_start.gd
 
 ## The most memory (MB, as the engine counts it) that reading the scripts may take. A phone closes the game a little above what
-## build 274 took (see boot.gd). Over it? Then something only the checks need is named in the game's own scripts, or
-## a script of the drawing names one of the game (later.gd), or it is time to
-## have large tables read from files instead of written out in scripts. Do not simply raise it: no computer here shows the fault.
-const READ_MOST := 850   # build 229, which ran on the phone that closed build 274, took 1015; this one 760
+## build 274 took (see boot.gd). Over it? Then a circle between scripts has been closed again that later.gd keeps open (its four
+## rules), or it is time for one more part. Do not simply raise it: no computer here shows the fault.
+const READ_MOST := 530   # build 229, which ran on the phone that closed build 274, took 1015; 288 took 758, this one 465
+## ...and what may be left of it once they are read. More? Then the engine holds on to parsed text: rule 2 or 3 of later.gd.
+const READ_LEFT := 190   # 288 kept 396, this one 150
 
 var failures := 0
 
@@ -36,6 +37,22 @@ func _start(more: Array) -> Array:
 			print(text.right(1500))
 	return [code, text, (Time.get_ticks_msec() - t) / 1000.0]
 
+## Whatever a script asks Later for is read behind the loading screen: the_rest.gd names it, or something else has brought it.
+func _all_in_parts() -> void:
+	var names := RegEx.create_from_string("Later\\.of\\(\"(\\w+)\"\\)")
+	var asked := {}
+	for f in DirAccess.get_files_at("res://scripts"):
+		if f.ends_with(".gd") and not f.begins_with("review") and not f in ["later.gd", "boot.gd"]:
+			for line in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):
+				if not line.strip_edges().begins_with("#"):
+					for hit in names.search_all(line):
+						asked[hit.get_string(1)] = f
+	for id: String in Later.PARTS:
+		Later.of(id)
+	load("res://main.tscn")
+	var out: Array = asked.keys().filter(func(id: String) -> bool: return not ResourceLoader.has_cached("res://scripts/%s.gd" % id))
+	_check(asked.size() > 40 and out.is_empty(), "all %d scripts asked for through Later are read at the start; not so: %s" % [asked.size(), out.map(func(id: String) -> String: return "%s (%s)" % [id, asked[id]])])
+
 func _go() -> void:
 	# the words of a crash as Android writes them
 	var log_ := "--------- beginning of crash\nF/libc    ( 1234): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x10 in tid 77 (GLThread 60)\nF/DEBUG   ( 99): backtrace:\nF/DEBUG   ( 99):       #00 pc 000000000 /vendor/lib64/egl/libGLESv2_adreno.so (abc+12)\nI/other   ( 1): nothing to see\n"
@@ -59,10 +76,15 @@ func _go() -> void:
 	_put(Stumble.FILE, JSON.stringify({"n": -5, "at": "", "fell": 0}))
 	var r := _start([])
 	_check("fps limit 0" in r[1], "the brake of the loading screen is off again")
-	_check("in one go" in r[1], "a phone reads the scripts without a second thread")
+	_check("parts right here" in r[1], "a phone reads the scripts without a second thread")
+	_check(not "in the middle of the game" in r[1], "nothing is left to be read once the kampung is there")
+	_all_in_parts()
 	var found := RegEx.create_from_string("(\\d+) MB at the most").search(r[1])
 	var mb := int(found.get_string(1)) if found != null else 0
 	_check(mb > 100 and mb <= READ_MOST, "reading them takes %d MB, no more than the %d a phone has room for" % [mb, READ_MOST])
+	found = RegEx.create_from_string("(\\d+) MB now").search(r[1])
+	mb = int(found.get_string(1)) if found != null else 0
+	_check(mb > 50 and mb <= READ_LEFT, "%d MB of it stay, no more than %d" % [mb, READ_LEFT])
 	_check("start whole" in r[1] and not "gently" in r[1] and Stumble._read().get("at") == "", "a good start (%.0f s): %s" % [r[2], Stumble._read()])
 	_check(not FileAccess.file_exists(Stumble.CACHE + "/Old/a.cache"), "the store of an older build is emptied")
 	# down in the middle of a shader: the next start does without it

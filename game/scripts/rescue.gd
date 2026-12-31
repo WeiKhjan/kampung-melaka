@@ -73,7 +73,7 @@ class Urgent extends FestActs.Scene:
 			for u in f.g.agents.folk:
 				if u.director != null or u.ill > 0.0 or u.gone or u.state in ["sleep", "ill_at", "ill_walk"]:
 					continue
-				var d := u.pos.distance_to(at) + (0.0 if u.node.visible else 4.0)
+				var d = u.pos.distance_to(at) + (0.0 if u.node.visible else 4.0)
 				if d < bd:
 					bd = d
 					best = u
@@ -192,7 +192,7 @@ static func fire_scene(hz: Hazard, fire: Hazard.Fire) -> FireAct:
 	var g := hz.g
 	if g.fest == null:
 		return null
-	var v := g.fest.of(fire.b)
+	var v = g.fest.of(fire.b)
 	var a := FireAct.new()
 	a.f = g.fest
 	a.v = v
@@ -202,8 +202,8 @@ static func fire_scene(hz: Hazard, fire: Hazard.Fire) -> FireAct:
 	a.until = 99.0
 	a.marks = fire_marks(v, clampi(g.pop / 5, 2, 6))
 	# the runner goes between the fire and the nearest water: a well, or else a few steps down the road
-	var near := v.at(v.w * 0.5 + 0.75, v.d + 0.6)
-	var far := v.at(v.w * 0.5 + 0.9, v.d + 3.2)
+	var near = v.at(v.w * 0.5 + 0.75, v.d + 0.6)
+	var far = v.at(v.w * 0.5 + 0.9, v.d + 3.2)
 	var bd := 9.0
 	for w in g.blds:
 		if w.id == "perigi":
@@ -565,7 +565,7 @@ class Evac extends Urgent:
 ## Start the fetching: who is stranded, where they are taken, and the boats. null when nobody is.
 static func evacuate(hz: Hazard) -> Evac:
 	var g := hz.g
-	var f := g.fest
+	var f = g.fest
 	if f == null or g.agents == null:
 		return null
 	var site: Game.Bld = null
@@ -617,8 +617,8 @@ static func evacuate(hz: Hazard) -> Evac:
 		var us: Array = hands[b]
 		if us.is_empty():
 			continue
-		var vv := f.of(b)
-		var p := f._claim(us[0])
+		var vv = f.of(b)
+		var p = f._claim(us[0])
 		p.act = a
 		p.anim = "bail"
 		p.own_time = true
@@ -644,7 +644,7 @@ static func evacuate(hz: Hazard) -> Evac:
 					c = u.comm
 					break
 			for q in 2:
-				var p := f.cast("kid" if q == 1 else "kin", [c], h.door)
+				var p = f.cast("kid" if q == 1 else "kin", [c], h.door)
 				if p != null:
 					p.u.pos = h.door + Vector2(randf_range(-0.15, 0.15), randf_range(0.0, 0.15))
 					g.agents._place(p.u)
@@ -681,7 +681,7 @@ static func evacuate(hz: Hazard) -> Evac:
 		var pole: Festival.Part = null
 		if bt.fast:
 			pole = f.cast("@bomba", a.comms, bt.pos, 0)
-			var help := f.cast("@bomba", a.comms, bt.pos, 0)
+			var help = f.cast("@bomba", a.comms, bt.pos, 0)
 			if help != null:
 				help.act = a
 				a.parts.append(help)
@@ -722,7 +722,7 @@ static func evacuate(hz: Hazard) -> Evac:
 					who = u
 			if who == null:
 				break
-			var p := f._claim(who)
+			var p = f._claim(who)
 			p.act = a
 			p.anim = ["wave_help", "call_in", "shout", "watch", "wave_help"][q]
 			p.face = atan2(-inland.x, -inland.y)   # (towards the water)
@@ -743,10 +743,10 @@ static func evacuate(hz: Hazard) -> Evac:
 		var w := hz.watch_for(b)
 		if w == null or n > w.lvl:
 			continue
-		var vv := f.of(b)
+		var vv = f.of(b)
 		var crew: Array = []
 		for q in 2:
-			var p := f.cast("@bomba", a.comms, g.door(w), 0)
+			var p = f.cast("@bomba", a.comms, g.door(w), 0)
 			if p == null:
 				continue
 			p.u.pos = g.door(w) + Vector2(randf_range(-0.2, 0.2), randf_range(0.0, 0.3))

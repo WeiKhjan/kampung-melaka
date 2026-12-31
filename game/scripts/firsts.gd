@@ -51,7 +51,7 @@ func made(b: Game.Bld, r: String, n: float) -> void:
 		return   # (ore is only on its way to being tin: the block is the thing to see)
 	if r == "tarah":
 		g.stats[STAT] = float(g.stats.get(STAT, 0)) + n
-	if r == Armour.SET:
+	if r == Later.of("armour").SET:
 		g.stats[SETS] = float(g.stats.get(SETS, 0)) + n
 	if seen.has(r) or r in QUIET:
 		return

@@ -10,8 +10,8 @@ const PLOT := 30.0         # four woodcutters, six marked trees beside one anoth
 
 static func check(m: Node) -> PackedStringArray:
 	var g: Game = m.game
-	var a := g.agents
-	var fe := g.felling
+	var a = g.agents
+	var fe = g.felling
 	var tr := g.terrain
 	var bad := PackedStringArray()
 	var camp := g.find("balak")
@@ -96,7 +96,7 @@ static func check(m: Node) -> PackedStringArray:
 				s[1] = clock
 		for t: Vector2i in seen:
 			var s: Array = seen[t]
-			var f := fe._fall_of(t)
+			var f = fe._fall_of(t)
 			if f != null and s[2] < 0.0:
 				s[2] = clock
 			if f != null and f.landed and s[3] < 0.0:
@@ -137,15 +137,15 @@ static func check(m: Node) -> PackedStringArray:
 		bad.append("no tree of the forest was felled for its logs")
 		return bad
 	var loads := int(g.logs.lying[tree][0])
-	var each := g.logs.secs(tree)
-	var work := fe._tips(tree) + fe._landing(tree) + loads * g.logs.secs(tree)
+	var each = g.logs.secs(tree)
+	var work = fe._tips(tree) + fe._landing(tree) + loads * g.logs.secs(tree)
 	var text: Dictionary = JSON.parse_string(g.save_text())
 	var kept: Array = text.get("logs", [])
 	var had: Dictionary = g.logs.lying.duplicate(true)
 	g.logs.load_from(kept)
-	var same := g.logs.lying.size() == had.size() and g.logs.lying.has(tree) and int(g.logs.lying[tree][0]) == loads
+	var same = g.logs.lying.size() == had.size() and g.logs.lying.has(tree) and int(g.logs.lying[tree][0]) == loads
 	g.logs.load_from("nonsense")
-	var none := g.logs.lying.is_empty()
+	var none = g.logs.lying.is_empty()
 	g.logs.lying = had
 	var is_clear := tr.is_cleared(tree.x, tree.y)
 	clock = 0.0

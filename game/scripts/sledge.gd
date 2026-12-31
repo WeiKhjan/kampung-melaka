@@ -250,7 +250,7 @@ func choose() -> Array:
 		var res := g.out_res(b)
 		if res == "":
 			continue
-		var unit := g.piles.unit(b)
+		var unit = g.piles.unit(b)
 		if unit <= 0.0:
 			continue
 		var is_far := m.far_raw(b)
@@ -1010,7 +1010,7 @@ func _process(dt: float) -> void:
 			for tr in traces:
 				tr.visible = false
 		return
-	var a := g.agents
+	var a = g.agents
 	var flat := Transform3D(Basis(Vector3.UP, SH), Vector3(S.x, a.ground_y(S) + 0.004, S.y))
 	if state == PARKED or lean > 0.0:
 		var foot := _foot()

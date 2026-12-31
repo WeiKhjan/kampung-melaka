@@ -70,9 +70,9 @@ func _begin(u: Agents.Unit) -> void:
 
 ## Their wife or husband if they are about, else the closest friend, else whoever is nearest.
 func _partner(u: Agents.Unit) -> Agents.Unit:
-	var a := g.agents
+	var a = g.agents
 	if u.wed != 0:
-		var m := a.by_pid(u.wed)
+		var m = a.by_pid(u.wed)
 		if m != null and not m.gone and Walk.has_life(m) and m.ill <= 0.0:
 			return m
 	if g.bonds.is_me(u):

@@ -422,7 +422,7 @@ static func open(m: Node, what: String) -> void:
 						m.rig.focus(Vector3(u.pos.x, 0, u.pos.y), 7.0)
 						break
 			"cross", "vow", "road", "crosscard":   # life: walking as somebody at a crossroads, or with a promise in hand; their page in the book; their card when tapped
-				var hy := g.hayat
+				var hy = g.hayat
 				for u: Agents.Unit in g.agents.folk:
 					if u.work == null or not u.node.visible or u.wed > 0 or not hy.offer(u, "y_heart"):
 						continue
@@ -445,7 +445,7 @@ static func open(m: Node, what: String) -> void:
 							hy.did(u, "greet", g.agents.by_pid(int(hy.now(u)["to"])))
 					break
 			"memorial", "passed":   # life: somebody with a road behind them dies; their life as it is told, or the word of it for a favourite
-				var hy := g.hayat
+				var hy = g.hayat
 				for u: Agents.Unit in g.agents.folk:
 					if u.work == null or u.fem:
 						continue
@@ -509,7 +509,7 @@ static func open(m: Node, what: String) -> void:
 					m.walk._do("place")
 				elif what == "errand":
 					for u in g.agents.folk:
-						var e := g.bonds.offer(u)
+						var e = g.bonds.offer(u)
 						if not e.is_empty() and e["kind"] == "look":
 							g.bonds.accept(e)
 							break
@@ -558,7 +558,7 @@ static func open(m: Node, what: String) -> void:
 							m.walk._drive(su, 0.05)
 							bt.frame(0.05)
 			"fishing", "catch", "ground", "book_finds":   # catching and finding (Finds): a bite on the line (--pick=sea, river or pond), a catch, a thing on the ground, the book
-				var fi := g.finds
+				var fi = g.finds
 				var fu: Agents.Unit = null
 				for u in g.agents.folk:
 					if u.node.visible and m.walk.can_walk(u) and u.age == 1:
@@ -599,7 +599,7 @@ static func open(m: Node, what: String) -> void:
 						var q := Vector2(i + 0.5, j + 0.5)
 						if m.walk.stand(q, 0.0) < -0.5 or g.occ.has(Vector2i(i, j)) or g.terrain.tile(i, j) != Terrain.GRASS and g.terrain.tile(i, j) != Terrain.SAND:
 							continue
-						var wa := fi.water_at(q, Vector2.DOWN)
+						var wa = fi.water_at(q, Vector2.DOWN)
 						if not wa.is_empty() and wa["kind"] == want and (best == Vector2.INF or q.distance_to(Vector2(mid.x, mid.z)) < best.distance_to(Vector2(mid.x, mid.z))):
 							best = q
 				if best == Vector2.INF:
@@ -828,19 +828,19 @@ static func open(m: Node, what: String) -> void:
 						ui.book.open_life(who)
 			"name": ui.book.pick_name()
 			"grow":   # checks: a child born here comes of age as the person it was born as, with its name and its mother
-				var st := g.story
+				var st = g.story
 				var c := g.founder()
 				st.wedding(c, "")
 				var born: Array = [g.day - Events.GROWN, c]
 				born.append_array(st.birth(c, ""))
-				var before := g.agents.folk.size()
+				var before = g.agents.folk.size()
 				g.pop_cap = maxi(g.pop_cap, g.pop + 1)
 				var ok: bool = g.fest.events._join(born)
 				var kid: Agents.Unit = null
 				for u in g.agents.folk:
 					if u.kid == int(born[4]) and u.kid != 0 and u.nm == int(born[3]) and u.fem == bool(born[2]):
 						kid = u
-				var mum := g.agents.by_pid(int(born[4]))
+				var mum = g.agents.by_pid(int(born[4]))
 				print("GROW joined=%s folk %d -> %d child=%s since=%d mother=%s  | %s | %s" % [ok, before, g.agents.folk.size(), g.agents.name_of(kid) if kid != null else "-", kid.since if kid != null else -9,
 					g.agents.name_of(mum) if mum != null else "-", st.text(st.log[-2]), st.text(st.log[-1])])
 				if kid != null:
@@ -947,7 +947,7 @@ static func open(m: Node, what: String) -> void:
 		m.get_tree().create_timer(float(m.arg("settle", "60"))).timeout.connect(func() -> void:
 			var solid_doors := 0
 			for b in g.blds:
-				var t := g.agents._tile(g.door(b))
+				var t = g.agents._tile(g.door(b))
 				if g.grid.is_point_solid(t):
 					solid_doors += 1
 					print("TURN door shut: ", b.id, " ", b.turn)
@@ -1521,7 +1521,7 @@ static func plan(g: Game) -> void:
 ## Review: a building set down, finished and staffed, on the free ground nearest to a tile.
 ## Houses on ground the flood will cover (review and checks). Returns the first of them.
 static func low_houses(g: Game, n: int) -> Game.Bld:
-	var lows := g.haz._lows()
+	var lows = g.haz._lows()
 	var first: Game.Bld = null
 	var got := 0
 	for j in range(2, Terrain.N - 2, 2):
@@ -1801,7 +1801,7 @@ static func bot(m: Node, dt: float) -> void:
 	if ist.lvl >= 4 and spare.call({"emas": 1500, "kayu": 700}):
 		g.upgrade_roads(2)
 	var pop_goal := int((D.ISTANA[mini(ist.lvl + 1, 5)] as Dictionary).get("pop", 0)) + 6
-	var beds := g.pop_cap + g.works.beds()   # site
+	var beds = g.pop_cap + g.works.beds()   # site
 	var hamlet := int(m.arg("hamlet", "999"))   # --hamlet=20: no more houses once there are this many beds (checks on a small village)
 	if g.pop >= beds - 1 and beds < hamlet and (g.pop < pop_goal or (g.free_pop == 0 and g.pop < 70)) and (g.pop < pop_goal or spare.call(D.cost("rumah", 0))):   # (homes for the next palace's people are part of the goal)
 		if not try_build(g, "rumah") and g.pop < pop_goal:   # no room for another house: a bigger one
@@ -1949,7 +1949,7 @@ static func bot(m: Node, dt: float) -> void:
 
 ## A kampung with some history, for the pictures of the book: what a few weeks of play would have written down.
 static func _story(g: Game) -> void:
-	var st := g.story
+	var st = g.story
 	st.quiet = true
 	st._scan()
 	st.quiet = false
@@ -1975,7 +1975,7 @@ static func _story(g: Game) -> void:
 ## The kampung's memory in a line, and its chronicle in full, for the automated run's log.
 static func tale(m: Node) -> String:
 	var g: Game = m.game
-	var st := g.story
+	var st = g.story
 	var married := 0
 	var born := 0
 	for u in g.agents.folk:

@@ -53,7 +53,7 @@ static func babe_pua(b: MB) -> void:
 
 static func _turned_head(b: MB) -> void:
 	b.sph(0.036, 0.074, 0.03, 0.0, FLESH, MB.SKIN, Vector3(1, 0.95, 1), 12, 8)
-	b.sph(0.0372, 0.081, 0.033, 0.001, Chars.HAIR, MB.HAIR, Vector3(0.95, 0.88, 0.98), 10, 6)
+	b.sph(0.0372, 0.081, 0.033, 0.001, Later.of("chars").HAIR, MB.HAIR, Vector3(0.95, 0.88, 0.98), 10, 6)
 	for s: float in [-1.0, 1.0]:
 		b.box(0.002, 0.0022, 0.009, 0.048, 0.044, s * 0.0135, Color(0.3, 0.18, 0.12), MB.HAIR)
 	b.sph(0.0045, 0.041, 0.035, 0, FLESH.darkened(0.05), MB.SKIN, Vector3.ONE, 5, 4)

@@ -598,7 +598,7 @@ func _fancy(p: Vector2, mine: bool, tree := false) -> bool:
 		return true
 	if Prefs.low:
 		return false
-	var rig := g.agents.rig
+	var rig = g.agents.rig
 	if rig == null or mine:
 		return true
 	return rig.zoom < 26.0 and Vector2(rig.target.x, rig.target.z).distance_to(p) < rig.zoom * 1.1 + 2.0

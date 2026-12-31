@@ -196,7 +196,7 @@ static func errand(a: Agents, u: Agents.Unit, b: Game.Bld, dt: float) -> void:
 
 ## Once every step of the game, for every building of the cloth chain (Game._tick).
 static func update(g: Game, b: Game.Bld, dt: float) -> void:
-	if b.id == ClothStall.ID:   # (nothing is made there: what lies on it is what it has)
+	if b.id == Later.of("cloth_stall").ID:   # (nothing is made there: what lies on it is what it has)
 		g.stall.show(b)
 		return
 	if b.id == "pondok_serat" or b.node == null or not is_instance_valid(b.node):

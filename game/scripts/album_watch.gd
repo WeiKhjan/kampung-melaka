@@ -267,7 +267,7 @@ func _craft(where: Callable) -> void:
 func about(p: Vector3, near: float, most: int) -> Array:
 	var out: Array = []
 	var c := Vector2(p.x, p.z)
-	var a := g.agents
+	var a = g.agents
 	for l: Array in [a.folk, a.kin, a.guards, a.heroes, a.clergy]:
 		for u: Agents.Unit in l:
 			if AlbumEye.fits(u) and not u.dead and u.pos.distance_to(c) < near:

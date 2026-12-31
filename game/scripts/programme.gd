@@ -34,7 +34,7 @@ const EVENT_REST := 45.0     # seconds after an event has taken the picture in w
 var m: Node
 var g: Game
 var rig: CamRig
-var ui: UI
+var ui
 var eye: EventCam
 var shots: Shots
 var on := false

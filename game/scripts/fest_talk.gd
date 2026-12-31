@@ -243,7 +243,7 @@ func topics() -> Array:
 				out.append([a.topic, [c], "day", a])
 			elif not a.over and a.topic in ["henna", "bangles"]:   # the evening before a wedding; before a child
 				out.append([{"henna": "wedding_eve", "bangles": "birth_bangles"}[a.topic], a.comms, "day", a])
-			elif not a.over and Beginnings.TOPICS.has(a.topic):   # small everyday scenes (Beginnings)
+			elif not a.over and Later.of("beginnings").TOPICS.has(a.topic):   # small everyday scenes (Beginnings)
 				out.append([a.topic, a.comms, "day", a])
 	return out
 

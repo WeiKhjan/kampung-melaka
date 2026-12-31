@@ -98,7 +98,7 @@ static func _arena(g: Game, lv: int, troops: int) -> Game.Bld:
 
 ## Strikes a warrior down where the others drill; with `there` the real one is at the door already (as after the walk home).
 static func _strike(g: Game, u: Agents.Unit, there := true) -> void:
-	var a := g.agents
+	var a = g.agents
 	a._die(u)
 	if there and u.visit == null and u.work != null:
 		u.pos = u.path[u.path.size() - 1] if not u.path.is_empty() else g.door(u.work)
@@ -111,7 +111,7 @@ static func _strike(g: Game, u: Agents.Unit, there := true) -> void:
 ## So many wounded waiting at the arena at a level (the rest drill), for a picture. More than a level's warriors can be
 ## asked for, to see all the places taken.
 static func _stage(g: Game, lv: int, n: int) -> Game.Bld:
-	var a := g.agents
+	var a = g.agents
 	_all_well(g)
 	var gel := _arena(g, lv, maxi(n + 2, 5) if n < 8 else 8)
 	g.troop_cap = maxi(g.troop_cap, g.troops)   # (or the next warrior trained would send the others home)
@@ -145,7 +145,7 @@ static func _hour(m: Node, t: float) -> void:
 ##   cards  the arena's card with three waiting and the card of one of them, in the three languages
 static func _film(m: Node, what: String) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	RenderingServer.render_loop_enabled = false   # (drawn in software a frame takes seconds)
 	_calm(g)
 	g.sky.t = 0.3
@@ -462,7 +462,7 @@ static func _measure(lv: int, v: int) -> PackedStringArray:
 
 ## Everybody well again, at once and without the pictures of it.
 static func _all_well(g: Game) -> void:
-	var a := g.agents
+	var a = g.agents
 	for l: Array[Agents.Unit] in [a.guards, a.heroes]:
 		for u: Agents.Unit in l:
 			if u.state == "recover":
@@ -478,7 +478,7 @@ static func check(m: Node) -> void:
 		await _film(m, m.arg("pick"))
 		return
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	print("the rules, as they always were")
 	var rules: int = await Review.check_wounded(m)
 	_ok("beds, days of mending, defenders, up again and the freed bed taken: as before (%d wrong)" % rules, rules == 0)
@@ -514,7 +514,7 @@ static func check(m: Node) -> void:
 		var all: Array[Agents.Unit] = a.guards.duplicate()
 		if awang != null:
 			all.append(awang)
-		var fit0 := a._defenders().size()
+		var fit0 = a._defenders().size()
 		for u in all:
 			_strike(g, u)
 		_run(g, 0.2)
@@ -656,7 +656,7 @@ static func check(m: Node) -> void:
 	_run(g, 1.0)
 	var eight: Array[Agents.Unit] = a.guards.duplicate()
 	var h := _infirmary(g, was)
-	var beds := a.places(h)
+	var beds = a.places(h)
 	_ok("%d of %d warriors wait; an Infirmary with %d beds stands and is staffed" % [Wounded.waiting(a), a.guards.size(), beds], Wounded.waiting(a) == 8 and a.guards == eight and beds >= 1 and beds < 8 and h.workers > 0)
 	t = 0.0
 	trouble = ""
@@ -756,7 +756,7 @@ static func check(m: Node) -> void:
 		_strike(g, awang)
 	_run(g, 0.5)
 	a.guards[2].timer = 777.0
-	var n_hurt := a.wounded()
+	var n_hurt = a.wounded()
 	var text := g.save_text()
 	var d: Dictionary = JSON.parse_string(text)
 	var kept: Array = d.get("hurt", [])
@@ -781,7 +781,7 @@ static func check(m: Node) -> void:
 		if a.guards.find(u) == 2:
 			days_ok = is_equal_approx(u.timer, 777.0 - 0.05)
 	_ok("loaded: %d wounded again, %d of them at their places at once with the sign of the wound; the days left are kept (%s)" % [a.wounded(), back, days_ok], a.wounded() == n_hurt and back == n_hurt and days_ok)
-	var defenders := a._defenders().size()
+	var defenders = a._defenders().size()
 	# a save from before, and a kampung the player has been away from for long
 	for trial in 2:
 		a.clear_all()

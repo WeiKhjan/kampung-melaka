@@ -23,11 +23,11 @@ var _last := {}
 
 ## One frame of a running evening.
 func watch(g: Game, wy: Game.Bld, dt: float) -> void:
-	var a := g.agents
+	var a = g.agents
 	for u in a.folk:
 		if u.work != wy:
 			continue
-		var q := a._local(wy, u.pos)
+		var q = a._local(wy, u.pos)
 		if q.x > 0.5 and q.x < 2.5 and q.y > 0.25 and q.y < 0.92:
 			board_lo = minf(board_lo, u.sl)
 		_sat[u] = float(_sat.get(u, 0.0)) + dt if u.state == "work" and not u.walking and u.anim in SEATED else 0.0
@@ -101,7 +101,7 @@ func evening(wy: Game.Bld) -> int:
 ## Everything that cannot be seen in one evening. Returns the number of things wrong.
 func more(m: Node, wy: Game.Bld) -> int:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var bad := 0
 	var fl: float = ModelsPlay.WAYANG_FLOOR
 	# 1. the routines as they are written and as they are played: every beat, at every level, on the boards
@@ -183,7 +183,7 @@ func more(m: Node, wy: Game.Bld) -> int:
 			t += dt
 			var all := not crew.is_empty()
 			for u: Agents.Unit in crew:
-				var q := a._local(wy, u.pos)
+				var q = a._local(wy, u.pos)
 				if q.x > 0.5 and q.x < 2.5 and q.y > 0.25 and q.y < 0.92:
 					over = minf(over, u.sl)
 				sit[u] = float(sit.get(u, 0.0)) + dt if u.state == "work" and not u.walking and u.anim in SEATED else 0.0
@@ -230,7 +230,7 @@ func more(m: Node, wy: Game.Bld) -> int:
 				lo = minf(lo, me.sl)
 				hi = maxf(hi, me.sl)
 				seen[me.anim] = true
-		var q := a._local(wy, me.pos)
+		var q = a._local(wy, me.pos)
 		print("WAYANG in the player's hand: %s at %.2f,%.2f after %.0f s, seated at %.3f..%.3f" % [", ".join(seen.keys()), q.x, q.y, t, lo, hi])
 		if sat < 6.0 or absf(lo - fl) > TOL or absf(hi - fl) > TOL:
 			print("bad: the villager in the player's hand does not sit on the boards")

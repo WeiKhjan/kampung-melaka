@@ -384,7 +384,7 @@ static func rope_mesh(half := 1.12) -> ArrayMesh:
 	for k in 25:
 		var t := k / 24.0 * 2.0 - 1.0
 		var droop := smoothstep(0.78, 1.0, absf(t))   # beyond the last pair of hands the ends hang to the ground
-		pts.append(Vector3(t * half, -droop * (AnimsSport.ROPE_Y - 0.02), 0.0))
+		pts.append(Vector3(t * half, -droop * (Later.of("anims_sport").ROPE_Y - 0.02), 0.0))
 	b.tube(pts, 0.011, Models.W_ROPE, MB.WEAVE, 5)
 	b.box(0.03, 0.09, 0.012, 0, -0.09, 0, Models.RED, MB.CLOTH)
 	b.cyl(0.015, 0.015, 0.03, 0, -0.015, 0, Models.RED, MB.CLOTH, 6, Vector3(0, 0, PI * 0.5))

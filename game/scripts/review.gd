@@ -102,7 +102,7 @@ static func layout(m: Node, what: String) -> void:
 				var z := 0.0
 				while z <= b.d() + 0.01:
 					var l := Label3D.new()
-					var p := g.agents._world(b, x, z)
+					var p = g.agents._world(b, x, z)
 					l.position = Vector3(p.x, 0.03, p.y)
 					l.text = "%s,%s" % [str(x).trim_prefix("0") if x > 0.0 else "0", str(z).trim_prefix("0") if z > 0.0 else "0"] if int(x * 2) % 2 == int(z * 2) % 2 else "+"
 					l.pixel_size = 0.0042
@@ -215,7 +215,7 @@ static func survey(m: Node, what: String) -> void:
 		out.save_png(m.arg("shot").replace(".png", "_%s%d.png" % [id, b.lvl]))
 
 static func _find(g: Game, who: String, anim: String) -> Agents.Unit:
-	var a := g.agents
+	var a = g.agents
 	var id := who.get_slice("/", 0)
 	var nth := int(who.get_slice("/", 1)) if "/" in who else -1
 	var l: Array = a.folk
@@ -257,11 +257,11 @@ static func _by_jungle(m: Node, u: Agents.Unit, skip: Array = [], quiet := false
 				if busy:
 					continue
 			u.pos = g.terrain.trunk(i, j)[0]
-			var spot := g.felling._stand(w, t)
+			var spot = g.felling._stand(w, t)
 			if spot == Vector2.INF:
 				continue
 			var c: Vector2 = g.terrain.trunk(i, j)[0]
-			var p := spot + (spot - c).normalized() * 0.25
+			var p = spot + (spot - c).normalized() * 0.25
 			if w.stand(p, 0.0) < -0.5:
 				p = spot
 			bd = d
@@ -564,7 +564,7 @@ static func audit(m: Node) -> void:
 ## --check=director: hands a few people of every kind to an outside director for a while and gives them back; prints what is wrong.
 static func check_director(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var who: Array = []
 	for l: Array in [a.folk.slice(0, 12), a.kin.slice(0, 4), a.clergy.slice(0, 3), a.guards.slice(0, 3), a.heroes.slice(0, 1)]:
 		who.append_array(l)
@@ -608,7 +608,7 @@ static func check_save(m: Node) -> void:
 	var g: Game = m.game
 	g.SAVE_OFF = false
 	g.settled = true
-	var a := g.agents
+	var a = g.agents
 	var who := func() -> Array:
 		var l: Array = []
 		for u: Agents.Unit in a.folk:
@@ -629,7 +629,7 @@ static func check_save(m: Node) -> void:
 	g.story.find("kancil", "")
 	g.story.done["photo1"] = g.day
 	var tale := func() -> String:
-		var st := g.story
+		var st = g.story
 		var married := 0
 		for u: Agents.Unit in a.folk:
 			if u.wed > 0 and a.by_pid(u.wed) != null and a.by_pid(u.wed).wed == u.pid:
@@ -805,7 +805,7 @@ static func check_hands(m: Node) -> void:
 ## tower shoots only with a guard on it, raiders set out only at night and whoever is still here at dawn leaves.
 static func check_watch(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var tw: Game.Bld = g.find("menara")
 	var bad := 0
 	if tw == null:
@@ -895,7 +895,7 @@ static func check_watch(m: Node) -> void:
 	while a.foes.is_empty() and waited < 200.0:
 		await m.get_tree().process_frame
 		waited += m.get_process_delta_time()
-	var here := a.foes.size()
+	var here = a.foes.size()
 	g.sky.t = 0.968
 	await run.call(12.0)
 	var staying := 0
@@ -918,7 +918,7 @@ static func watch_threads(m: Node, days: int) -> void:
 	var seen_day := g.day
 	var night: Array = [0, 0, 0.0, -1]   # begun, most at once, hour the last was on, people out late
 	var started := {}
-	var at := g.story.log.size()
+	var at = g.story.log.size()
 	var n := {}
 	while g.day < until:
 		await m.get_tree().process_frame
@@ -989,7 +989,7 @@ static func check_threads(m: Node) -> void:
 		if id == "pikat":
 			th.facts.erase("court")
 			th._court()
-		var lines := g.story.log.size()
+		var lines = g.story.log.size()
 		var a: Festival.Act = th._begin(id)
 		var marks := (a as FestActs.Scene).marks.size() if a is FestActs.Scene else 0
 		if a != null:
@@ -998,7 +998,7 @@ static func check_threads(m: Node) -> void:
 			for k in 4:
 				await m.get_tree().process_frame
 		var here := a.parts.size() if a != null else 0
-		var line := g.story.text(g.story.log[-1]) if g.story.log.size() > lines else ""
+		var line = g.story.text(g.story.log[-1]) if g.story.log.size() > lines else ""
 		ok.call("%s: %d of %d parts filled; \"%s\"" % [id, here, marks, line], a != null and marks >= 3 and here * 2 >= marks and line != "" and not line.contains("…") and not line.begins_with("th_") and th.seen.has(id))
 		if a != null:
 			f._close(a)
@@ -1213,7 +1213,7 @@ static func check_threads(m: Node) -> void:
 
 static func check_staff(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var bad: Array = []
 	var ok := func(what: String, yes: bool) -> void:
 		print("  %s %s" % ["ok " if yes else "BAD", what])
@@ -1273,7 +1273,7 @@ static func check_staff(m: Node) -> void:
 
 static func check_tavern(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var seen := {"guest": {}, "keeper": {}, "tipsy": {}, "sway": {}}
 	var bad := 0
 	var late := 0.0
@@ -1353,7 +1353,7 @@ static func check_tavern(m: Node) -> void:
 			if D.COMM_INFO[u.comm]["tuak"] and u.visit == null and u.ill <= 0.0 and (u.work == null or u.work != pub):
 				w.open(u)
 				w.walk()
-				var k := a._free_spot(pub)
+				var k = a._free_spot(pub)
 				var s: Array = a._spots(pub)[maxi(k, 0)]
 				u.pos = a._world(pub, s[0], s[1])
 				pub.active = 1
@@ -1475,7 +1475,7 @@ static func check_site(m: Node) -> void:
 	g.save_game()
 	print("  saved: ", JSON.stringify(g.works.to_save()))
 	var n := g.blds.size()
-	var want := g.works.jobs.size()
+	var want = g.works.jobs.size()
 	var ui_id := up.id if up != null else ""
 	var from := up.lvl if up != null else 0
 	var i := up.i if up != null else 0
@@ -1573,7 +1573,7 @@ static func build(m: Node, what: String) -> void:
 ## the bubble over a workshop short of something, diaries and favourites, and sitting back. `--demo=town --check=moments`.
 static func check_moments(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var mo: Moments = m.moments
 	var ui: UI = m.ui
 	var bad := 0
@@ -1872,7 +1872,7 @@ static func check_spirit(m: Node) -> void:
 			cheering += 1
 		if p.anim == "bow_low":
 			thanks += 1
-	var held := g.fest.acts.has(act)
+	var held = g.fest.acts.has(act)
 	var w2 := 0.0
 	while w2 < Rescue.RELIEF + 3.0 and g.fest.acts.has(act):
 		w2 += await _frame(m)
@@ -2756,7 +2756,7 @@ static func check_wayang(m: Node) -> void:
 	g.peace = true
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
-	var seats := g.agents._spots(wy).size()
+	var seats = g.agents._spots(wy).size()
 	g.sky.t = 0.52
 	g.sky.speed = 1.0
 	Engine.time_scale = 4.0
@@ -3208,7 +3208,7 @@ static func check_nursery(m: Node) -> void:
 ## is one (run with --event=birth).
 static func check_when(m: Node) -> void:
 	var g: Game = m.game
-	var f := g.fest
+	var f = g.fest
 	var bad := 0
 	g.peace = true
 	g.sky.raining = false
@@ -3294,7 +3294,7 @@ static func check_rest(m: Node) -> void:
 ## --check=night: after bedtime the tavern and the warung still have guests, and in the end everyone is in bed.
 static func check_night(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var bad := 0
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
@@ -3368,8 +3368,8 @@ static func check_night(m: Node) -> void:
 ## or --event=funeral for the quiet kind).
 static func check_crowd(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
-	var cr := a.crowd
+	var a = g.agents
+	var cr = a.crowd
 	var bad := 0
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
@@ -3407,10 +3407,10 @@ static func check_crowd(m: Node) -> void:
 		kids = maxi(kids, kid_n)
 		frames += 1
 		for u in lookers:
-			var s := cr.show(u.look)
+			var s = cr.show(u.look)
 			if s == null or s.moving:
 				continue
-			var d := u.pos - s.c
+			var d = u.pos - s.c
 			if (d.x + d.y) * 0.70710678 / maxf(0.01, d.length()) > 0.45:
 				front += 1
 			if d.length() > s.r + 1.6:
@@ -3558,7 +3558,7 @@ static func check_music(m: Node) -> void:
 ## --check=school: the teacher gives the lesson only while children sit before them.
 static func check_school(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var bad := 0
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
@@ -3589,7 +3589,7 @@ static func check_school(m: Node) -> void:
 			t += dt
 			if t < skip:
 				continue
-			var n := g.agents.kith.pupils(sch)
+			var n = g.agents.kith.pupils(sch)
 			most = maxi(most, n)
 			var teacher: Agents.Unit = null
 			for u in a.folk:
@@ -3629,7 +3629,7 @@ static func check_school(m: Node) -> void:
 ## --check=door: going home by the door of the house at nightfall, and out by it in the morning.
 static func check_door(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var bad := 0
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
@@ -3715,9 +3715,9 @@ static func check_door(m: Node) -> void:
 ##   godot --headless --path game --audio-driver Dummy -- --fresh --demo=city --check=life --shot=x.png --speed=3
 static func check_life(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
-	var hy := g.hayat
+	var hy = g.hayat
 	var bad := 0
 	g.sky.t = 0.2
 	g.sky.speed = 0.0
@@ -3827,7 +3827,7 @@ static func check_life(m: Node) -> void:
 		w.walk()
 		await _frame(m)
 		w._choose("court")
-		var before := hy.key(v)
+		var before = hy.key(v)
 		hy.drop(v)
 		var tags: Dictionary = hy.life(v)["tags"]
 		print("LIFE %s let it go (%s): marks %s; %s" % [a.name_of(v), before, hy.marks(v), hy.road(v)[0][3] if not hy.road(v).is_empty() else "-"])
@@ -3913,7 +3913,7 @@ static func check_life(m: Node) -> void:
 	var seen := {}
 	for l: Array in [a.kin, a.folk]:
 		for c: Agents.Unit in l:
-			var st := hy.stage(c)
+			var st = hy.stage(c)
 			if seen.has(st) or not hy.now(c).is_empty():
 				continue
 			hy.life(c)["rest"] = 0
@@ -3973,9 +3973,9 @@ static func check_life(m: Node) -> void:
 ## close to them grieve, the funeral is theirs, a favourite's turns are told, and the life is kept for the telling.
 static func check_fate(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
-	var hy := g.hayat
+	var hy = g.hayat
 	var ev: Events = g.fest.events
 	var bad := 0
 	g.sky.t = 0.3
@@ -3994,7 +3994,7 @@ static func check_fate(m: Node) -> void:
 	var ages := {0: [99, 0], 1: [99, 0], 2: [99, 0]}
 	for l: Array in [a.folk, a.kin]:
 		for c: Agents.Unit in l:
-			var y := hy.years(c)
+			var y = hy.years(c)
 			ages[c.age][0] = mini(ages[c.age][0], y)
 			ages[c.age][1] = maxi(ages[c.age][1], y)
 			if y >= hy.span(c) or (c.age == 0 and y >= Hayat.GROWN_AT) or (c.age == 1 and (y < Hayat.GROWN_AT or y >= Hayat.OLD_AT)):
@@ -4015,10 +4015,10 @@ static func check_fate(m: Node) -> void:
 		hy.life(kid)["tags"]["handy"] = g.day
 		hy.life(kid)["born"] = g.day - Hayat.GROWN_AT * Hayat.YEAR_DAYS
 		var pid := kid.pid
-		var name := a.name_of(kid)
+		var name = a.name_of(kid)
 		var before := g.pop
 		hy._ages()
-		var grown := a.by_pid(pid)
+		var grown = a.by_pid(pid)
 		print("FATE %s at sixteen: %s, pop %d -> %d, heard %s" % [name, "one of the villagers" if grown != null and grown.role == "villager" else "not", before, g.pop, heard])
 		if grown == null or grown.role != "villager" or a.name_of(grown) != name or not grown.pin or not (hy.life(grown)["tags"] as Dictionary).has("handy") or g.pop < before + 1 or a.kin.has(kid):
 			print("bad: a child of age does not join the villagers as who they were")
@@ -4059,8 +4059,8 @@ static func check_fate(m: Node) -> void:
 		print("bad: nobody married in this town")
 		bad += 1
 	else:
-		var mate := a.by_pid(x.wed)
-		var name := a.name_of(x)
+		var mate = a.by_pid(x.wed)
+		var name = a.name_of(x)
 		var tok := Story.who(x)
 		var pid := x.pid
 		var comm := x.comm
@@ -4126,7 +4126,7 @@ static func check_fate(m: Node) -> void:
 		print("bad: nobody out of doors away from the warriors")
 		bad += 1
 	else:
-		var name := a.name_of(prey)
+		var name = a.name_of(prey)
 		var pid := prey.pid
 		a.spawn_tiger()
 		var tiger: Agents.Unit = a.foes[-1]
@@ -4143,7 +4143,7 @@ static func check_fate(m: Node) -> void:
 			bad += 1
 		hy.last_death = -99
 		t0 = 0.0
-		var before := hy.gone.size()
+		var before = hy.gone.size()
 		while t0 < 20.0 and a.by_pid(pid) != null and hy.gone.size() == before:   # (it may as well take whoever stands beside them)
 			tiger.pos = prey.pos + Vector2(0.3, 0.2)
 			tiger.cd = 0.0
@@ -4224,7 +4224,7 @@ static func check_fate(m: Node) -> void:
 	for lang in 3:
 		L.lang = lang
 		for rec: Dictionary in hy.gone:
-			var all := hy.died_text(rec) + str(hy.told_life(rec)) + str(hy.marks_of(rec, 99)) + str(hy.turns_of(rec)) + str(hy.road_of(rec["path"], str(rec["tok"])))
+			var all = hy.died_text(rec) + str(hy.told_life(rec)) + str(hy.marks_of(rec, 99)) + str(hy.turns_of(rec)) + str(hy.road_of(rec["path"], str(rec["tok"])))
 			if all.contains("hm_") or all.contains("hy_") or all.contains("{") or all.contains("%") or all.contains(":0:") or all.contains(":1:"):
 				print("bad: words missing in language %d: %s" % [lang, all.left(400)])
 				bad += 1
@@ -4238,7 +4238,7 @@ static func check_fate(m: Node) -> void:
 		print("FATE   ", e[1])
 	L.lang = was
 	var s1 := JSON.stringify(hy.save())
-	var n_gone := hy.gone.size()
+	var n_gone = hy.gone.size()
 	hy.load_from(JSON.parse_string(s1))
 	var s2 := JSON.stringify(hy.save())
 	if s1 != s2 or hy.gone.size() != n_gone or n_gone < 5:
@@ -4247,7 +4247,7 @@ static func check_fate(m: Node) -> void:
 	var older: Dictionary = JSON.parse_string(s1)
 	older["year"] = Hayat.YEAR_DAYS * 3   # (a save from when a year was three times as long)
 	var somebody: Agents.Unit = a.folk[0]
-	var age_was := hy.years(somebody)
+	var age_was = hy.years(somebody)
 	older["lives"][str(somebody.pid)]["born"] = g.day - age_was * Hayat.YEAR_DAYS * 3
 	hy.load_from(older)
 	if hy.years(somebody) != age_was:
@@ -4301,9 +4301,9 @@ static func check_fate(m: Node) -> void:
 ## reach of it, under the bridges too; fishing from it, stepping ashore, and nobody left behind on a far bank.
 static func check_sail(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
-	var bt := w.boat
+	var bt = w.boat
 	var bad := PackedStringArray()
 	Anim.ready()
 	for n in 4:
@@ -4348,7 +4348,7 @@ static func check_sail(m: Node) -> void:
 			if bt._hop > 0.0 or not bt.on:
 				continue
 			for e: float in [0.0, Boating.TIP, -Boating.TIP]:
-				var p := bt.pos + Boating._dir(bt.yaw) * e
+				var p = bt.pos + Boating._dir(bt.yaw) * e
 				if Terrain.water_dist(p.x, p.y) > (-0.2 if e == 0.0 else 0.02) or not bt._open(p):
 					if bad.size() < 12:
 						bad.append("the boat is aground at %s (%.2f)" % [str(p), Terrain.water_dist(p.x, p.y)])
@@ -4361,7 +4361,7 @@ static func check_sail(m: Node) -> void:
 		var c := Vector2(q.x + 0.5, q.y + 0.5)
 		return bt.floats(c) and g.terrain.snags.all(func(s: Vector3) -> bool: return c.distance_to(Vector2(s.x, s.y)) > s.z + 0.6)
 	var from := {}
-	var start := a._tile(bt.pos)
+	var start = a._tile(bt.pos)
 	from[start] = start
 	var line: Array[Vector2i] = [start]
 	var i := 0
@@ -4454,7 +4454,7 @@ static func check_sail(m: Node) -> void:
 			go.call(Vector2.ZERO, 1.0)
 			landed = not bt.on and not u.aboard and w.stand(u.pos, u.lift) >= 0.0
 			break
-		var c := bt.pos
+		var c = bt.pos
 		go.call(Vector2.from_angle(rng.randf() * TAU) if k % 6 == 5 else -bt._off(c), 0.5)
 	if not landed:
 		bad.append("no way ashore from %s" % str(bt.pos))
@@ -4522,7 +4522,7 @@ static func check_sail(m: Node) -> void:
 			g._reach_old = true
 		for k in n * n:
 			if bt.water_size(Vector2i(k % n, k / n)) >= Boating.BIG:
-				var s := bt.bank(Vector2(k % n + 0.5, k / n + 0.5))
+				var s = bt.bank(Vector2(k % n + 0.5, k / n + 0.5))
 				if s != Vector2.INF and not bt.home_side(s):
 					far = s
 					break
@@ -4531,7 +4531,7 @@ static func check_sail(m: Node) -> void:
 	if far != Vector2.INF:
 		bt.lay()
 		out.call(far)
-		var f := g.fest
+		var f = g.fest
 		f.run(FestActs.scene(f, f.hall(), [], [FestActs.m(1.0, 1.0, 0.0, "idle", {"u": u})]), "sail")
 		for k in 4:
 			await _frame(m)
@@ -4575,9 +4575,9 @@ static func check_sail(m: Node) -> void:
 ## Best with --demo=city, and worth a run with --site=2 (no river) and --site=4 (no pond).
 static func check_finds(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
-	var fi := g.finds
+	var fi = g.finds
 	var bad := PackedStringArray()
 	Anim.ready()
 	# ---- the table ----
@@ -4643,7 +4643,7 @@ static func check_finds(m: Node) -> void:
 		for water: String in ["sea", "river", "pond"]:
 			var seen := {}
 			for n in 3000:
-				var k := fi._roll(water, rng, true)
+				var k = fi._roll(water, rng, true)
 				if not k.is_empty():
 					seen[k["id"]] = int(seen.get(k["id"], 0)) + 1
 			if seen.is_empty():
@@ -4685,7 +4685,7 @@ static func check_finds(m: Node) -> void:
 	fi.scatter()
 	var lay := {}
 	for s: Dictionary in fi.spots:
-		var gr := fi.ground(s["p"])
+		var gr = fi.ground(s["p"])
 		lay[gr] = int(lay.get(gr, 0)) + 1
 		if gr == "" or not (Finds.kind(str(s["id"]))["at"] as Array).has(gr):
 			bad.append("%s lies on '%s'" % [s["id"], gr])
@@ -4783,7 +4783,7 @@ static func check_finds(m: Node) -> void:
 			await _frame(m)
 		if not fi.there(shy):
 			bad.append("a %s is not about at its own hour" % sp["id"])
-		var fled := fi.startle(u, 1.0)
+		var fled = fi.startle(u, 1.0)
 		if fled < 1 or fi.there(shy):
 			bad.append("a %s keeps still for somebody who comes running" % sp["id"])
 		sp["off"] = false
@@ -4813,7 +4813,7 @@ static func check_finds(m: Node) -> void:
 			var p := Vector2(i + 0.5, j + 0.5)
 			if w.stand(p, 0.0) < -0.5 or g.occ.has(Vector2i(i, j)) or g.terrain.tile(i, j) == Terrain.WATER:
 				continue
-			var wa := fi.water_at(p, Vector2.DOWN)
+			var wa = fi.water_at(p, Vector2.DOWN)
 			if wa.is_empty() or waters.has(wa["kind"]) or Terrain.water_dist(p.x, p.y) > Finds.REACH - 0.25:
 				continue
 			var sure := true   # (not where a river meets the sea, and a step aside is another water)
@@ -4940,9 +4940,9 @@ static func check_finds(m: Node) -> void:
 	fi.picked[0] = true   # (if a day has gone by meanwhile, what was picked up has been forgotten, as it should be)
 	var saved := JSON.stringify(fi.save())
 	var was_got: Dictionary = fi.got.duplicate(true)
-	var was_picked := fi.picked.size()
+	var was_picked = fi.picked.size()
 	fi.load_from(JSON.parse_string(saved))
-	var same := fi.got.size() == was_got.size()
+	var same = fi.got.size() == was_got.size()
 	for id: String in was_got:
 		same = same and fi.got.has(id) and str(fi.got[id]) == str(was_got[id])
 	if not same or fi.picked.size() != was_picked or was_picked < 1:
@@ -4965,7 +4965,7 @@ static func check_finds(m: Node) -> void:
 ## there, and follows them when they change. Best with --demo=city.
 static func check_yards(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var bad := PackedStringArray()
 	# ---- the pieces the player places ----
 	var placed := ["datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]
@@ -5283,7 +5283,7 @@ static func check_feel(m: Node) -> void:
 ## --check=help: walk mode — the villager in the player's hand lends a hand at a workplace.
 static func check_help(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
 	var bad := 0
 	g.sky.t = 0.2
@@ -5515,7 +5515,7 @@ static func check_flags(m: Node) -> void:
 ## --check=glimmer: the lights on the water after dark (Glimmer) and the people who come to look at them.
 static func check_glimmer(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var bad := 0
 	var was_told := Prefs.told_glim
 	Prefs.told_glim = true
@@ -5531,7 +5531,7 @@ static func check_glimmer(m: Node) -> void:
 	var t0 := 0.0
 	while t0 < 5.0:
 		t0 += await _frame(m)
-	var lights := g.glim.lights
+	var lights = g.glim.lights
 	print("GLIMMER ", lights, " lights painted, ", g.glim.spots.size(), " places on the bank, the brightest at ", g.glim.best(), ", night ", snappedf(g.sky.night, 0.01))
 	if g.glim.tex == null or lights <= 0 or g.glim.spots.is_empty():
 		print("bad: nothing lies on the water")
@@ -5560,7 +5560,7 @@ static func check_glimmer(m: Node) -> void:
 				seen[u.serial] = true
 				sat[u.serial] = float(sat.get(u.serial, 0.0)) + dt
 				var t := Vector2i(int(u.pos.x), int(u.pos.y))
-				var way := g.glim.water_from(u.pos)
+				var way = g.glim.water_from(u.pos)
 				if g.terrain.tile(t.x, t.y) == Terrain.WATER or way == Vector2.ZERO:
 					wet += 1
 				elif sat[u.serial] > 3.0 and absf(angle_difference(u.node.rotation.y, atan2(way.x, way.y))) > 0.3:
@@ -5632,12 +5632,12 @@ static func _frame(m: Node) -> float:
 ## another takes the part; the child grows up; the save text is written and read back in the middle. Best with --demo=city.
 static func check_kisah(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
-	var ks := g.kisah
-	var f := g.fest
+	var a = g.agents
+	var ks = g.kisah
+	var f = g.fest
 	var ui: UI = m.ui
 	var mo: Moments = m.moments
-	var hy := g.hayat
+	var hy = g.hayat
 	var bad := PackedStringArray()
 	var was_cam := Prefs.auto_cam
 	var was_lang := L.lang
@@ -5723,9 +5723,9 @@ static func check_kisah(m: Node) -> void:
 		mo.on = true
 		mo.went = 0
 		var went0 := 0
-		var answers0 := ks.played
+		var answers0 = ks.played
 		var day0 := g.day
-		var lines0 := g.story.log.size()
+		var lines0 = g.story.log.size()
 		var killed := ""
 		for c in Kisah.N:
 			# the chapter opens by itself on some morning soon (not on the day of a funeral or a great feast)
@@ -5757,18 +5757,18 @@ static func check_kisah(m: Node) -> void:
 				var txt := g.save_text()
 				var d: Variant = JSON.parse_string(txt)
 				var before := JSON.stringify(ks.save())
-				var page := ks.page(c)
+				var page = ks.page(c)
 				ks.clear()
 				if typeof(d) != TYPE_DICTIONARY or typeof((d as Dictionary).get("kisah")) != TYPE_DICTIONARY:
 					bad.append("the story is not in the save")
 				else:
 					ks.load_from(d["kisah"])
 					ks.plan()
-					var same := JSON.stringify(ks.save()) == before and ks.page(c) == page
+					var same = JSON.stringify(ks.save()) == before and ks.page(c) == page
 					if not same or (see.call() as Array).is_empty() or ks.ch != c or ks.ph != "open":
 						bad.append("a chapter that waits does not come back from the save as it was: %s" % ("it is not staged again" if same else JSON.stringify(ks.save())))
 			if c == 4 and way == 1:   # the boatbuilder dies while the scene is on: somebody takes up the adze, and it is set again
-				var u := ks.unit("t")
+				var u = ks.unit("t")
 				if u != null:
 					killed = a.name_of(u)
 					hy.life(u)
@@ -5776,7 +5776,7 @@ static func check_kisah(m: Node) -> void:
 					ks._t = 0.0
 					ks.tick(1.0)
 					f._direct()
-					var nu := ks.unit("t")
+					var nu = ks.unit("t")
 					if nu == null or nu == u or ks.passes.is_empty() or not ks.page(c).contains(killed) or not on_stage.call().has("t"):
 						bad.append("the boatbuilder dies and nobody takes the part, or the scene is not set again (%s)" % [on_stage.call()])
 					print("KISAH %s dies in chapter %d: %s" % [killed, c + 1, ks.pass_lines(c)])
@@ -5786,12 +5786,12 @@ static func check_kisah(m: Node) -> void:
 				bad.append("way %d: chapter %d waits and there is no chip" % [way, c + 1])
 			ui._press(ui.kui.chip)
 			await frames.call(2)
-			var page_text := ks.page(c)
+			var page_text = ks.page(c)
 			if ui.kui.ways.size() != 2 or page_text.contains("{") or page_text.length() < 60:
 				bad.append("way %d: chapter %d has no page with two answers" % [way, c + 1])
 				break
-			var label := ui.kui.ways[way].text
-			var played0 := ks.played
+			var label = ui.kui.ways[way].text
+			var played0 = ks.played
 			ui._press(ui.kui.ways[way])
 			await frames.call(2)
 			if is_instance_valid(ui._card_dim):
@@ -5799,10 +5799,10 @@ static func check_kisah(m: Node) -> void:
 			if ks.picks.size() != c + 1 or int(ks.picks[c]) != way or (ks.ph == "open" and ks.ch == c):
 				bad.append("way %d: the answer to chapter %d is not taken" % [way, c + 1])
 				break
-			var told_at := g.story.log.size() - 1
+			var told_at = g.story.log.size() - 1
 			if str(g.story.log[told_at][1]).begins_with("kisah_end"):   # (answered at dusk: the last evening has begun in the same moment, and has its own line after this one)
 				told_at -= 1
-			var line := g.story.text(g.story.log[told_at])
+			var line = g.story.text(g.story.log[told_at])
 			if str(g.story.log[told_at][1]) != "kisah" or not line.contains(label) or line.contains("…"):
 				bad.append("way %d: chapter %d is not in the chronicle: %s" % [way, c + 1, line])
 			# what was chosen is seen happening: now, or in the next free hours; always before the next chapter comes
@@ -5817,7 +5817,7 @@ static func check_kisah(m: Node) -> void:
 				bad.append("way %d: what was chosen in chapter %d is not seen before the next (owed %d, on stage %s, answers played %d, now chapter %d %s)" % [way, c + 1, ks.owe, after, ks.played - played0, ks.ch + 1, ks.ph])
 			print("KISAH way %d, chapter %d on day %d: %s | on stage first %s, then %s | answers played %d | boat %s" % [way, c + 1, g.day, line, seen, after, ks.played, ks.boat_key()])
 			if c == 1 and way == 0:   # the elder dies between two chapters: the next one is told with whoever follows
-				var u := ks.unit("e")
+				var u = ks.unit("e")
 				if u != null:
 					killed = a.name_of(u)
 					hy.life(u)
@@ -5828,9 +5828,9 @@ static func check_kisah(m: Node) -> void:
 						bad.append("the elder dies and nobody takes the part: %s" % [ks.cast.get("e")])
 					print("KISAH %s dies after chapter %d: %s" % [killed, c + 1, g.story.text(g.story.log[-1])])
 			if c == 1 and way == 1:   # the child comes of age: the same person stays in the story
-				var u := ks.unit("k")
+				var u = ks.unit("k")
 				if u != null and u.age == 0 and g.pop < g.pop_cap and g.homeless <= 0:
-					var pid := u.pid
+					var pid = u.pid
 					for c2: Agents.Unit in a.kin:   # (others of age are waiting for a bed too: the one free bed is for this child)
 						if c2 != u and c2.age == 0 and c2.pid > 0:
 							hy.life(c2)["born"] = maxi(hy.born(c2), g.day - 8 * Hayat.YEAR_DAYS)
@@ -5838,14 +5838,14 @@ static func check_kisah(m: Node) -> void:
 					hy._ages()
 					ks._t = 0.0
 					ks.tick(1.0)
-					var v := ks.unit("k")
+					var v = ks.unit("k")
 					print("KISAH the child at sixteen: %s, grown %s" % [a.name_of(v) if v != null else "gone", ks.grown])
 					if v == null or v.pid != pid or v.age == 0 or not ks.grown or not ks.passes.is_empty():
 						bad.append("the child grows up and is no longer in the story")
 			if c == 2 and way == 0:   # the save is written and read back between two chapters
 				var d: Variant = JSON.parse_string(g.save_text())
 				var before := JSON.stringify(ks.save())
-				var p0 := ks.page(0)
+				var p0 = ks.page(0)
 				ks.clear()
 				if typeof(d) != TYPE_DICTIONARY or typeof((d as Dictionary).get("kisah")) != TYPE_DICTIONARY:
 					bad.append("the story is not in the save")
@@ -5857,8 +5857,8 @@ static func check_kisah(m: Node) -> void:
 						bad.append("the story does not come back from the save as it was: %s" % JSON.stringify(ks.save()))
 		# the end: the evening has been, the boat is in the water, the last page tells the choices, the book keeps it
 		ui.kui.layout()
-		var last := ks.last_page()
-		var endline := g.story.text(g.story.log[-1]) if not g.story.log.is_empty() else ""
+		var last = ks.last_page()
+		var endline = g.story.text(g.story.log[-1]) if not g.story.log.is_empty() else ""
 		print("KISAH way %d ends on day %d (%d days, %d lines in the chronicle, camera %d): %s" % [way, ks.end_day, g.day - day0, g.story.log.size() - lines0, went0, endline])
 		print("KISAH last page: %s" % last.replace("\n", " "))
 		if ks.ph != "end" or ks.picks.size() != Kisah.N or ks.end_day != g.day or not ks.boat_key().begins_with("afloat" if ks._afloat() else "named") or str(g.story.log[-1][1]) != ("kisah_end" if ks._afloat() else "kisah_end_dry"):
@@ -5919,7 +5919,7 @@ static func check_kisah(m: Node) -> void:
 		return false
 	Prefs.auto_cam = false
 	ks.jump(0)
-	var bt := ks.unit("t")
+	var bt = ks.unit("t")
 	if bt == null:
 		bad.append("no boatbuilder to walk as")
 	else:
@@ -5931,7 +5931,7 @@ static func check_kisah(m: Node) -> void:
 			at_hour.call(0.3)
 			if ours.call(0.31):
 				tried = true
-				var p0 := ks.played
+				var p0 = ks.played
 				at_hour.call(0.31)
 				if ks.played != p0 or bt.director != null or not bt.led:
 					bad.append("the story takes the boatbuilder out of the player's hand")
@@ -5995,7 +5995,7 @@ static func check_kisah(m: Node) -> void:
 		bad.append("no evening in 8 days")
 	# a child of a house of two communities is the same child after a load, and keeps the part
 	ks.jump(1)
-	var ku := ks.unit("k")
+	var ku = ks.unit("k")
 	var pm: Agents.Unit = null
 	if ku != null and ku.role == "kin":
 		for u: Agents.Unit in a.folk:
@@ -6004,9 +6004,9 @@ static func check_kisah(m: Node) -> void:
 	if pm == null:
 		bad.append("no child of a house in the story to load again")
 	else:
-		var kpid := ku.pid
+		var kpid = ku.pid
 		var ktok := Story.who(ku)
-		var passes0 := ks.passes.size()
+		var passes0 = ks.passes.size()
 		var was_comm := pm.comm
 		a.kith.saved = a.kith.to_save()
 		ku.gone = true
@@ -6019,7 +6019,7 @@ static func check_kisah(m: Node) -> void:
 		a.kith.saved = []
 		pm.comm = was_comm
 		ks._people()
-		var nu := ks.unit("k")
+		var nu = ks.unit("k")
 		if nu == null or nu.pid != kpid or Story.who(nu) != ktok or ks.passes.size() != passes0:
 			bad.append("after a load the story's child is not the same child (%s, was %s; %d parts handed on)" % [Story.who(nu) if nu != null else "nobody", ktok, ks.passes.size() - passes0])
 		else:
@@ -6045,9 +6045,9 @@ static func check_kisah(m: Node) -> void:
 ## presents, errands and the saving of all that. Best with --demo=city.
 static func check_deeds(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
-	var bo := g.bonds
+	var bo = g.bonds
 	var bad := PackedStringArray()
 	Anim.ready()
 	# ---- the tables ----
@@ -6247,13 +6247,13 @@ static func check_deeds(m: Node) -> void:
 				w.meet.shut()
 				w.meet.open_talk(o)
 			o = w.meet.m
-			var p0 := bo.points(o)
+			var p0 = bo.points(o)
 			for t: String in Parley.TONES:
 				w.meet._tone(t)
 			await _frame(m)
 			if bo.points(o) <= p0:
 				bad.append("a talk brings nobody closer (%s, %s, %.1f points)" % [o.role, "can be known" if bo.can_know(o) else "cannot be known", p0])
-			var p1 := bo.points(o)
+			var p1 = bo.points(o)
 			w.meet._tone("kind")
 			if bo.points(o) != p1:
 				bad.append("a second talk on the same day counts again")
@@ -6283,7 +6283,7 @@ static func check_deeds(m: Node) -> void:
 				bo.felt(u, far, -2)
 				if bo.points(far) > 4.0 * Bonds.WARMTH:
 					bad.append("a broken promise brings two closer")
-			var lf := g.hayat.life(u)
+			var lf = g.hayat.life(u)
 			lf["now"] = {}
 			if g.hayat.offer(u, "y_neighbour" if u.wed <= 0 else "w_home"):
 				w._cross = true
@@ -6310,7 +6310,7 @@ static func check_deeds(m: Node) -> void:
 				g.day += 1
 				while not g.fest.on_day(g.day).is_empty():   # a feast calls everybody away, whatever they are about
 					g.day += 1
-				var e := bo.offer(o)
+				var e = bo.offer(o)
 				if e.is_empty():
 					bad.append("no errand on day %d" % g.day)
 					break
@@ -6327,7 +6327,7 @@ static func check_deeds(m: Node) -> void:
 				if JSON.stringify(bo.to_save()) != saved:
 					bad.append("not the same after saving: %s / %s" % [saved, JSON.stringify(bo.to_save())])
 				if e["kind"] != "carry":
-					var gb := bo.goal_building()
+					var gb = bo.goal_building()
 					for go in 2:   # (the kampung's meal may empty the stores, or a storm strike the place, in these very seconds: that is luck, and it is tried once more)
 						if e["kind"] == "fetch":
 							g.res[e["r"]] = maxf(float(g.res[e["r"]]), 6.0)
@@ -6344,9 +6344,9 @@ static func check_deeds(m: Node) -> void:
 						bad.append("errand not done at " + gb.id)
 						bo.drop()
 						continue
-				var to := bo.goal_person()
-				var before := bo.points(to)
-				var runs := bo.runs
+				var to = bo.goal_person()
+				var before = bo.points(to)
+				var runs = bo.runs
 				w.meet.open_talk(to)
 				w.meet._finish()
 				w.meet.shut()
@@ -6370,7 +6370,7 @@ static func check_deeds(m: Node) -> void:
 
 static func check_hazard(m: Node) -> void:
 	var g: Game = m.game
-	var hz := g.haz
+	var hz = g.haz
 	var bad := 0
 	g.peace = true
 	g.raid_cd = 99999.0
@@ -6378,7 +6378,7 @@ static func check_hazard(m: Node) -> void:
 		for k in int(ceil(secs / 0.2)):
 			hz.tick(0.2)
 	# 1. the land: the water reaches some of it, and far from all
-	var lows := hz._lows()
+	var lows = hz._lows()
 	var under := 0
 	var land := 0
 	for k in lows.size():
@@ -6461,7 +6461,7 @@ static func check_hazard(m: Node) -> void:
 			cannot += 1
 	g.res["kayu"] = 0.0
 	notes.clear()
-	var hit := hz.strike(roof)
+	var hit = hz.strike(roof)
 	var lit := roof.woe
 	var hands := 0
 	if not hz.fires.is_empty() and hz.fires[0].act != null:
@@ -6491,7 +6491,7 @@ static func check_hazard(m: Node) -> void:
 			if hz.can_burn(b) and Vector2(b.center().x - watch.center().x, b.center().z - watch.center().z).length() > Hazard.reach_of(1) + 1.0:
 				far = b
 	var wood := float(g.res["kayu"])
-	var answers := hz.watch_for(roof)
+	var answers = hz.watch_for(roof)
 	hz.strike(roof)
 	var team_n := (hz.fires[0].act as Rescue.FireAct).team.size() if not hz.fires.is_empty() and hz.fires[0].act != null else 0
 	var out_in := 0.0
@@ -6550,7 +6550,7 @@ static func check_hazard(m: Node) -> void:
 			break
 	other.woe = "scorch"
 	hz.next_in = 3
-	var d := hz.to_save()
+	var d = hz.to_save()
 	other.woe = ""
 	hz.next_in = -1
 	hz.load_from(JSON.parse_string(JSON.stringify(d)))
@@ -6660,10 +6660,10 @@ static func check_hazard(m: Node) -> void:
 		shop.workers = maxi(shop.workers, 1)
 	hz.begin(0, 1.0)
 	live.call(Hazard.RISE_AFTER + Hazard.RISE * Hazard.EVAC_AT + 3.0)
-	var ev := hz.evac
-	var n_boats := ev.boats.size() if ev != null else 0
-	var n_houses := ev.houses.size() if ev != null else 0
-	var site_id := ev.site.id if ev != null else "-"
+	var ev = hz.evac
+	var n_boats = ev.boats.size() if ev != null else 0
+	var n_houses = ev.houses.size() if ev != null else 0
+	var site_id = ev.site.id if ev != null else "-"
 	var on_land := 0
 	var secs := 0.0
 	var banked_at := -1.0
@@ -6682,8 +6682,8 @@ static func check_hazard(m: Node) -> void:
 				left += 1
 		if left == 0 and ev.banks.is_empty():
 			break
-	var level_then := hz.level
-	var fetched := hz.fetched
+	var level_then = hz.level
+	var fetched = hz.fetched
 	var at_site := 0
 	if ev != null:
 		for p in ev.parts:
@@ -6740,7 +6740,7 @@ static func check_rites(m: Node) -> void:
 	f.strew.sweep()
 	var gy := g.terrain.walk_y(30.5, 30.5)
 	f.strew.toss(Vector3(30.5, gy + 0.35, 30.5), Vector3(0.3, 0.4, 0.2), "joss", 6)
-	var flying := f.strew._air.size()
+	var flying = f.strew._air.size()
 	for k in 120:
 		f.strew.step(0.05)
 	ok.call("six sheets thrown, all down and lying there", flying == 6 and f.strew._air.is_empty() and f.strew.count("joss") == 6)
@@ -6768,7 +6768,7 @@ static func check_rites(m: Node) -> void:
 			f.run(a, "rite_" + c)
 			for k in 12:
 				await m.get_tree().process_frame
-			var laid := ev.burial
+			var laid = ev.burial
 			for k in 400:   # the laying to rest comes first (Burial): nothing is scattered before the grave is closed
 				if ev.burial == null or ev.burial.over():
 					break
@@ -6881,9 +6881,9 @@ static func check_rites(m: Node) -> void:
 ## fells with the same detail; the tree never comes down towards whoever fells it or onto a building. Best with --demo=city.
 static func check_fell(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
-	var fe := g.felling
+	var fe = g.felling
 	var tr := g.terrain
 	var bad := PackedStringArray()
 	Anim.ready()
@@ -7018,7 +7018,7 @@ static func check_fell(m: Node) -> void:
 		var job: Felling.Job = fe.jobs.get(u.serial)
 		if job != null and job.hits == 2 and mid_save == "":
 			mid_save = g.save_text()
-		var f := fe._fall_of(t)
+		var f = fe._fall_of(t)
 		if f != null and f.dir != Vector2.ZERO:   # the stump is not seen before the trunk has left it
 			var on_stump: bool = Felling.lean_at(f.t) <= Felling.OFF
 			var hid: bool = tr._falling.has(t.y * Terrain.N + t.x)
@@ -7052,7 +7052,7 @@ static func check_fell(m: Node) -> void:
 	print("FELL the stump: hidden for %d frames of the tip, shown for %d once the trunk leans past %.2f; it stands %.2f from where the trunk stood" % [stump_hid, stump_out, Felling.OFF, st.distance_to(tr.trunk(t.x, t.y)[0])])
 	if stump_hid < 3 or stump_out < 3 or not tr._falling.is_empty() or st.distance_to(tr.trunk(t.x, t.y)[0]) > 0.01:
 		bad.append("the tree does not come off its own stump")
-	var got := fe.brought
+	var got = fe.brought
 	var want := D.TREE_CHOPS * Felling.load_by_hand()
 	print("FELL by hand: one press, %.1f s, parts %s, %d trees down, tile %s, +%.0f wood (a woodcutter's tile: %.0f), notch %.3f -> %.3f, shiver %.4f, tipped at %.1f s" % [took, str(parts), fe.done, "cleared" if tr.is_cleared(t.x, t.y) else "not cleared", got, want, notch_first, notch, shiver, fell_at])
 	if fe.done != 1 or cleared_n.call() < n0 + 1 or not tr.is_cleared(t.x, t.y) or not g.cleared.has(t) or g.tree_hp.has(t):
@@ -7120,19 +7120,19 @@ static func check_fell(m: Node) -> void:
 	t2 = _by_jungle(m, u, [t], true)
 	for n in 3:
 		await _frame(m)
-	var open_now := fe.offer(w)
+	var open_now = fe.offer(w)
 	g.run = Cabaran.from_save({"id": "rimba"})
 	fe._off_t = -9.0
-	var in_run := fe.offer(w) if g.run != null else "?"
+	var in_run = fe.offer(w) if g.run != null else "?"
 	g.run = null
 	fe._off_t = -9.0
 	var key := t2.y * Terrain.N + t2.x
 	tr._fellable.erase(key)   # as a landmark's tile is
-	var guarded := fe.offer(w)
+	var guarded = fe.offer(w)
 	tr._fellable[key] = true
 	fe._off_t = -9.0
 	g.occ[t2] = palace
-	var built := fe.offer(w)
+	var built = fe.offer(w)
 	g.occ.erase(t2)
 	fe._off_t = -9.0
 	print("FELL refused: free '%s', in a Cabaran run '%s', a protected tile '%s', a built tile '%s'" % [open_now, in_run, guarded, built])
@@ -7205,7 +7205,7 @@ static func check_fell(m: Node) -> void:
 		print("FELL a woodcutter with %d workmates at the same trunk" % mates)
 		# far from the picture, or with Saver on, the tree goes as it always did; before the camera it comes down in full
 		m.rig.target = Vector3(cutter.pos.x + 60.0, 0, cutter.pos.y)
-		var capped := not fe._fancy(cutter.pos, false, true)
+		var capped = not fe._fancy(cutter.pos, false, true)
 		m.rig.target = Vector3(cutter.pos.x, 0, cutter.pos.y)
 		m.rig.zoom = 8.0
 		Prefs.low = true
@@ -7227,7 +7227,7 @@ static func check_fell(m: Node) -> void:
 				parts.append(pt)
 			var job: Felling.Job = fe.jobs.get(cutter.serial)
 			hits = maxi(hits, job.hits if job != null else 0)
-			var f := fe._fall_of(ct)
+			var f = fe._fall_of(ct)
 			if f != null and not pre and tr.is_tree(ct.x, ct.y):
 				pre = true
 				fall_ok.call(f, cutter.pos, "a woodcutter")
@@ -7237,9 +7237,9 @@ static func check_fell(m: Node) -> void:
 				Engine.time_scale = 0.0
 				await m.get_tree().process_frame   # (the frame under way is still at the old speed)
 				await m.get_tree().process_frame
-				var tip_t := f.t
+				var tip_t = f.t
 				var timer := cutter.timer
-				var clock := fe.clock
+				var clock = fe.clock
 				var until := Luck.ms() + 1700
 				while Luck.ms() < until:
 					await m.get_tree().process_frame
@@ -7251,14 +7251,14 @@ static func check_fell(m: Node) -> void:
 				print("FELL paused 1.7 s in the middle of a woodcutter's tip (%.2f s over): it %s, then %s (%.2f s)" % [tip_t, "stands still" if still else "does not stand still", "goes on from there" if on else "does not go on from there", f.t])
 				if not still or not on:
 					bad.append("pausing in the middle of a tip: the tree stands up again or jumps")
-		var f2 := fe._fall_of(ct)
+		var f2 = fe._fall_of(ct)
 		real = f2 != null and f2.real
 		print("FELL a woodcutter: %.1f s, parts %s, %d blows, tips before the load is counted: %s, then '%s' with %.0f %s (a load: %.0f), tile %s" % [t0, str(parts), hits, pre, cutter.state, cutter.loot, cutter.cargo, load, "cleared" if tr.is_cleared(ct.x, ct.y) else "not cleared"])
 		for need: int in [3, 6, 7, 8]:
 			if not parts.has(need):
 				bad.append("a woodcutter's felling leaves out part %d (%s)" % [need, str(parts)])
 		# the one who works alone at a trunk, from the first blow of the last load: the brow, the last blow, the creak, the call
-		var alone := fe._job(cutter, ct, 6.6, true, false)
+		var alone = fe._job(cutter, ct, 6.6, true, false)
 		alone.fall_at = 6.6 - Felling.LEAD
 		fe._plan(alone)
 		fe.jobs.erase(cutter.serial)
@@ -7295,7 +7295,7 @@ static func check_fell(m: Node) -> void:
 			by_house += 1 if near_house else 0
 			for k in 8:
 				var from := c + Vector2(sin(k * TAU / 8.0), cos(k * TAU / 8.0)) * 0.42
-				var d := fe.fall_dir(c, from, 2.2, null)
+				var d = fe.fall_dir(c, from, 2.2, null)
 				tried += 1
 				if d == Vector2.ZERO:
 					sunk += 1
@@ -7304,7 +7304,7 @@ static func check_fell(m: Node) -> void:
 					bad.append("a tree at %s felled from %s comes down towards them" % [str(c), str(from)])
 				var s := 0.25
 				while s < 2.5:
-					var p := c + d * s
+					var p = c + d * s
 					var b: Game.Bld = g.occ.get(Vector2i(floori(p.x), floori(p.y)))
 					if b != null and b.id != "jalan" and b.id != "sawah":
 						bad.append("a tree at %s comes down onto a %s" % [str(c), b.id])
@@ -7434,9 +7434,9 @@ static func _tap(m: Node, at: Vector2) -> void:
 ## the deed's cheer; and children still fly kites and sow seeds by themselves. Best with --demo=city.
 static func check_games(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
-	var bo := g.bonds
+	var bo = g.bonds
 	var bad := PackedStringArray()
 	Anim.ready()
 	# ---- the tables ----
@@ -7609,7 +7609,7 @@ static func check_games(m: Node) -> void:
 	if pc == null:
 		bad.append("the congkak board does not come up: act '%s'" % w.act)
 	else:
-		var warm := bo.points(pc.opp) if pc.opp != null else 0.0
+		var warm = bo.points(pc.opp) if pc.opp != null else 0.0
 		var taps := 0
 		var again := 0
 		var lost := false
@@ -7880,7 +7880,7 @@ static func check_panels(m: Node) -> void:
 	for u in g.agents.folk:
 		if u != who:
 			g.bonds.add(u, 40.0)
-	var hy := g.hayat
+	var hy = g.hayat
 	var rec := {}
 	for u in g.agents.folk:
 		if u != who and u.work != null and u.wed <= 0 and hy.offer(u, "y_neighbour"):
@@ -7933,11 +7933,11 @@ static func check_panels(m: Node) -> void:
 	var seen := 0
 	var slid := {}
 	var pages_slid := {}
-	var ks := g.kisah   # the story told to its end, with two parts handed over in its third chapter
+	var ks = g.kisah   # the story told to its end, with two parts handed over in its third chapter
 	ks.jump(Kisah.N - 1, 0)
 	ks.pick(0)
 	ks._finish(func() -> Vector3: return Vector3.INF)
-	var cast_now := ks.toks()
+	var cast_now = ks.toks()
 	for r: String in ["a", "e"]:
 		ks.passes.append([2, r, cast_now.get(r, "n:melayu:0:1"), cast_now.get("t", "n:melayu:1:2")])
 	for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1998, 892), Vector2i(1280, 720), Vector2i(640, 360), Vector2i(768, 1024)]:
@@ -8216,10 +8216,10 @@ static func _shoot(m: Node, name_: String) -> void:
 ## at night (--old=1: the same places in the watching view, to compare).
 static func check_view(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
 	var rig: CamRig = m.rig
-	var v := w.view
+	var v = w.view
 	var bad := PackedStringArray()
 	var draw: bool = DisplayServer.get_name() != "headless" and m.arg("shot") != ""
 	Anim.ready()
@@ -8333,7 +8333,7 @@ static func check_view(m: Node) -> void:
 	var here := Vector2(field.x + 0.5, field.y + 0.5)
 	if draw:   # pictures only: checking is for the build, without a screen
 		v.off = m.arg("old") != ""
-		var bt := w.boat
+		var bt = w.boat
 		var spots: Array = [["town", Vector2(town.x + 0.5, town.y + 0.5), 0.22], ["field", here, 0.22], ["woods", Vector2(woods.x + 0.5, woods.y + 0.5), 0.3],
 			["night", Vector2(town.x + 0.5, town.y + 0.5), 0.78], ["water", bt.bank(bt.pos) if bt.pos != Vector2.INF else here, 0.22]]
 		w.open(u)
@@ -8472,7 +8472,7 @@ static func check_view(m: Node) -> void:
 		w.meet.open_talk(other)
 		var talk: Array = await wait.call(2.4, true)
 		var top := w.card.position.y + w.card.size.y if s.x <= s.y * 1.2 else 0.0
-		var low := w.meet.box.position.y if s.x <= s.y * 1.2 else s.y
+		var low = w.meet.box.position.y if s.x <= s.y * 1.2 else s.y
 		print("VIEW a talk: the picture %.2f of the walk's, faces at %s and %s between %.0f and %.0f" % [rig.cam.size / alone, str(rig.screen_of(u.node.position + Vector3(0, 0.5, 0))), str(rig.screen_of(other.node.position + Vector3(0, 0.5, 0))), top, low])
 		if not v.off:
 			if rig.cam.size > alone * 0.9:
@@ -8570,7 +8570,7 @@ static func check_view(m: Node) -> void:
 ## With a real screen and --shot: pictures of a few deeds instead.
 static func check_front(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var w: Walk = m.walk
 	var rig: CamRig = m.rig
 	var bad := PackedStringArray()
@@ -8738,8 +8738,8 @@ static func check_front(m: Node) -> void:
 	# ---- a line in the water, and something picked up ----
 	put.call(Vector2(1, 1), Vector2(1, 1))
 	var fished := 0
-	var bt := w.boat
-	var from := bt.bank(bt.pos) if bt.pos != Vector2.INF else Vector2.INF
+	var bt = w.boat
+	var from = bt.bank(bt.pos) if bt.pos != Vector2.INF else Vector2.INF
 	if from != Vector2.INF:
 		for k in 8:
 			var way := Vector2.RIGHT.rotated(k * TAU / 8.0)

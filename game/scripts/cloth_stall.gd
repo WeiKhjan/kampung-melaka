@@ -206,7 +206,7 @@ func may_choose(b: Game.Bld, u: Agents.Unit) -> bool:
 func begin(b: Game.Bld, u: Agents.Unit, s: String) -> bool:
 	if not may_choose(b, u) or spare(b, Outfits.grade(s)) <= 0:
 		return false
-	var v := Market.Visit.new()
+	var v = Market.Visit.new()
 	v.u = u
 	v.b = b
 	v.garb = s
@@ -242,7 +242,7 @@ func rise() -> bool:
 func let_go() -> void:
 	if mine == null:
 		return
-	var v := mine
+	var v = mine
 	mine = null
 	v.u.beat = null
 	left(v)
@@ -382,7 +382,7 @@ func _own(b: Game.Bld) -> void:
 # ---------- at the counter ----------
 
 func _k(v: Market.Visit) -> Agents.Unit:
-	var k := g.selling.keeper(v.b, v.at)
+	var k = g.selling.keeper(v.b, v.at)
 	return k if k != null and not _away.has(v.b) else null
 
 ## Something the keeper does at the counter, put in between two beats of their own.
@@ -412,8 +412,8 @@ func _walk(v: Market.Visit, dt: float) -> bool:
 
 ## Every step of somebody at the stall, from the first look to the last turn (Market.step).
 func serve(v: Market.Visit, dt: float) -> void:
-	var u := v.u
-	var m := g.selling
+	var u = v.u
+	var m = g.selling
 	var k := _k(v)
 	v.t -= dt
 	if v.stage in ["look", "wait", "unroll", "measure", "offer"]:
@@ -526,7 +526,7 @@ func serve(v: Market.Visit, dt: float) -> void:
 ## They have it on when they come out from behind the cloths, whatever the hour asks of their trade: a fisherwoman who
 ## buys at noon goes back into working dress later, where nobody sees it (Agents._wardrobe).
 func _put_on(u: Agents.Unit) -> void:
-	var own := g.agents._own_kind(u)
+	var own = g.agents._own_kind(u)
 	if Outfits.figure(u.garb, own) != "":
 		g.agents._reskin(u, own, u.garb)
 
@@ -546,7 +546,7 @@ func _occupied(b: Game.Bld) -> bool:
 	return w != null
 
 func _taken(v: Market.Visit, p: Vector2) -> bool:
-	var at := g.agents._world(v.b, p.x, p.y)
+	var at = g.agents._world(v.b, p.x, p.y)
 	var l: Array[Market.Visit] = g.selling.visits.duplicate()
 	if mine != null:
 		l.append(mine)
@@ -623,7 +623,7 @@ func _bear(u: Agents.Unit, pack: String) -> void:
 
 ## The walk to the jetty and home. The stock changes when they are back: whoever is called away on the road has lost nothing.
 func errand(u: Agents.Unit, b: Game.Bld, dt: float) -> void:
-	var a := g.agents
+	var a = g.agents
 	b.active += 1
 	var pel := g.find("pelabuhan")
 	if pel == null and u.state != "thread_home":
@@ -698,7 +698,7 @@ func show(b: Game.Bld) -> void:
 
 ## Somebody in new clothes meets a neighbour who has a moment: the two stop, and the neighbour says something nice. Once.
 func _passing() -> void:
-	var a := g.agents
+	var a = g.agents
 	for u: Agents.Unit in _fresh.keys():
 		if u.gone or float(_fresh[u]) < _clock:
 			_fresh.erase(u)

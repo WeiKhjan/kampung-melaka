@@ -688,7 +688,7 @@ static func check(m: Node) -> void:
 		for d: Dictionary in Deeds.of("kandang"):
 			if d["id"] == "feed":
 				deed = d
-		var place := g.agents._world(pen, deed["at"][0], deed["at"][1])
+		var place = g.agents._world(pen, deed["at"][0], deed["at"][1])
 		walk.do_deed(pen, deed)
 		t = 0.0
 		var came := -1.0

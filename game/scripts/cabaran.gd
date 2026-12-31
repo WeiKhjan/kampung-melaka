@@ -132,7 +132,7 @@ func left() -> float:
 	var m := medal_now()
 	return maxf(0.0, float(times(id)[3 - m]) - t) if m > 0 else 0.0
 
-func tick(g: Game, dt: float) -> void:
+func tick(g, dt: float) -> void:
 	if over != "" or not briefed:
 		return
 	t += dt
@@ -150,11 +150,11 @@ func tick(g: Game, dt: float) -> void:
 		g.alert.emit(true)
 
 ## Dawn of a new day (after Hazard has made its own plans).
-func new_day(g: Game) -> void:
+func new_day(g) -> void:
 	if over == "" and g.day == int(rule("storm", 0.0)):
 		g.haz.storm_at = STORM_AT
 
-func _end(g: Game, how: String) -> void:
+func _end(g, how: String) -> void:
 	over = how
 	medal = medal_at(t) if how == "won" else 0
 	fresh = Piala.record(id, medal, t)

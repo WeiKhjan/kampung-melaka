@@ -548,10 +548,10 @@ static func joins(id: String) -> bool:
 	return id == "pagar" or id == "gate" or id == "laluan"
 
 static func flat(id: String) -> bool:
-	return is_decor(id) and ModelsDecor.CATALOGUE[id].get("flat", false)
+	return is_decor(id) and Later.of("models_decor").CATALOGUE[id].get("flat", false)
 
 static func passable(id: String) -> bool:
-	return is_decor(id) and ModelsDecor.CATALOGUE[id].get("pass", false)
+	return is_decor(id) and Later.of("models_decor").CATALOGUE[id].get("pass", false)
 
 static func spans(id: String) -> bool:
 	return id == "gate" or id == "pintu_gerbang"

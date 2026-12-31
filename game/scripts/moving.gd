@@ -69,7 +69,7 @@ var pairs: Array[Pair] = []
 var slings := 0             # pairs that have set out (checks)
 var _lane := {}             # building uid -> does its way to the stores cross a ferry lane?
 var _sampans := {}
-var sledges: Array[Sledge] = []
+var sledges: Array = []
 var served := {}            # building uid -> the sledge that looks after this far site
 var _raw := false           # asking how far a site would be without any of this
 var _sync_t := 0.0
@@ -136,7 +136,7 @@ func _tick(dt: float) -> void:
 			s.pen.active += 1
 			s.pen.eff += g.agents._pace(s.driver) * float(Agents.ROAMING.get(s.pen.id, 1.0))
 	for k in range(rafts.size() - 1, -1, -1):
-		var f := rafts[k]
+		var f = rafts[k]
 		if not f.done:
 			f.tick(dt)
 		if f.done:
@@ -158,7 +158,7 @@ func _sync() -> void:
 				want.append(b)
 	var changed := false
 	for k in range(sledges.size() - 1, -1, -1):
-		var s := sledges[k]
+		var s = sledges[k]
 		if not want.has(s.pen):
 			s.cancel()
 			s.queue_free()
@@ -183,7 +183,7 @@ func _sync() -> void:
 		_share()
 
 var _up := -1
-var rafts: Array[LogRaft] = []
+var rafts: Array = []
 var rafts_sent := 0         # checks
 var landed := {"rafts": 0, "floated": 0.0, "upstream": 0.0, "brought": 0.0, "lost": 0.0}   # checks: what the rafts that are done with have done
 var _plans := {}            # landing uid -> where a raft from there goes (plan)
@@ -234,7 +234,7 @@ func serves(b: Game.Bld) -> bool:
 	return is_instance_valid(s) and s.alive()
 
 ## Another sledge is on its way to that site, or loading there.
-func claimed(b: Game.Bld, but: Sledge) -> bool:
+func claimed(b: Game.Bld, but) -> bool:
 	for s in sledges:
 		if s != but and s.src == b and s.state != Sledge.PARKED and s.state <= Sledge.LOAD:
 			return true
@@ -254,8 +254,8 @@ func holds(b: Game.Bld) -> bool:
 			out = true
 	if not out and not served.has(b.uid):
 		return false
-	var q := g.piles.unit(b)
-	var r := g.piles.good(b)
+	var q = g.piles.unit(b)
+	var r = g.piles.good(b)
 	if q <= 0.0:
 		return false
 	var have := g.stock_of(b, r)
@@ -283,7 +283,7 @@ func first(what: String, who: Node3D, where: Callable) -> void:
 ## where people are counted to be does not change). Sledge._process, after everybody has been placed.
 ## Each keeps the side they took until animal, traces and sledge are past, and goes back to their place only when
 ## the way back is clear, so that nobody is seen stepping through the traces.
-func give_room(s: Sledge) -> void:
+func give_room(s) -> void:
 	if Agents.HEADLESS and not Sledge.ROOM_ALWAYS:
 		return
 	var hv := Sledge._vec(s.H)
@@ -311,7 +311,7 @@ func give_room(s: Sledge) -> void:
 				var ref := old
 				if old.length_squared() <= 0.0004:
 					var left := Vector2(hv.y, -hv.x)
-					var lat := (p - s.P).dot(left)
+					var lat = (p - s.P).dot(left)
 					ref = left * (signf(lat) if absf(lat) > 0.03 else 1.0)
 				var more := _clear(p + old, caps, ref)   # (from where they are seen to stand)
 				if more != Vector2.ZERO:
@@ -417,7 +417,7 @@ func stock_for_save(b: Game.Bld) -> Dictionary:
 	var out := b.stock
 	var mine := false
 	for s in sledges:
-		var c := s.cargo()
+		var c = s.cargo()
 		if not c.is_empty() and c[0] == b:
 			if not mine:
 				out = b.stock.duplicate()
@@ -465,14 +465,14 @@ class Pair extends RefCounted:
 func sling(u: Agents.Unit, b: Game.Bld, r: String) -> bool:
 	if not on() or not rides(r, "sling") or u.state != "haul" or by_lane(b):
 		return false
-	var q := g.piles.unit(b)
+	var q = g.piles.unit(b)
 	if q <= 0.0 or u.loot < SiteStock.LOAD * q - 0.01:
 		return false   # one carries a smaller load as ever
 	var mate := _mate(u, b)
 	if mate == null:
 		return false
 	var room := 99999.0 if r == "emas" else maxf(g.cap - float(g.res[r]) - u.loot, 0.0)
-	var more := minf(floorf(minf(g.stock_of(b, r), room) / q + 0.01), SLING_BATCHES - SiteStock.LOAD) * q
+	var more = minf(floorf(minf(g.stock_of(b, r), room) / q + 0.01), SLING_BATCHES - SiteStock.LOAD) * q
 	if more > 0.0:
 		if not g.piles.log.is_empty():   # (for the same reason as the first two: SiteStock.took)
 			g.piles._why[b.uid] = [g.piles.log[g.piles.log.size() - 1][2], g.piles.clock]
@@ -519,7 +519,7 @@ func _mate(u: Agents.Unit, b: Game.Bld) -> Agents.Unit:
 	for m in g.agents.folk:
 		if m == u or m.work != b or m.state != "work" or m.director != null or m.led or m.ill > 0.0 or m.age != 1 or not m.node.visible:
 			continue
-		var d := m.pos.distance_to(u.pos)
+		var d = m.pos.distance_to(u.pos)
 		if d < bd:
 			bd = d
 			best = m
@@ -555,7 +555,7 @@ func rear_step(u: Agents.Unit, dt: float) -> void:
 		u.state = "idle"
 		u.timer = 0.3
 		return
-	var a := g.agents
+	var a = g.agents
 	match p.stage:
 		0:   # over to the other end of the pole
 			var d := p.spot - u.pos
@@ -597,9 +597,9 @@ func _behind(p: Pair) -> Vector2:
 	return at
 
 func _pair_tick(p: Pair, dt: float) -> bool:
-	var a := g.agents
-	var lead_ok := p.lead != null and a.folk.has(p.lead) and is_instance_valid(p.lead.node) and p.lead.director == null and not p.lead.led
-	var rear_ok := p.rear != null and a.folk.has(p.rear) and is_instance_valid(p.rear.node) and p.rear.director == null and not p.rear.led and p.rear.state == "pair"
+	var a = g.agents
+	var lead_ok = p.lead != null and a.folk.has(p.lead) and is_instance_valid(p.lead.node) and p.lead.director == null and not p.lead.led
+	var rear_ok = p.rear != null and a.folk.has(p.rear) and is_instance_valid(p.rear.node) and p.rear.director == null and not p.rear.led and p.rear.state == "pair"
 	p.t += dt
 	if p.stage < 3 and (not lead_ok or not rear_ok or p.lead.state != "haul"):
 		if lead_ok and p.lead.state == "haul":   # (the second was called away: the first goes on alone)
@@ -721,11 +721,11 @@ func _camp(b: Game.Bld) -> Array:
 ## Where the player's own sampan is (Boating: at its berth, or out on the water with them), or INF. `out`: only
 ## while somebody is out in it.
 func rowboat(out := false) -> Vector2:
-	var tree := g.agents.get_tree() if g.agents.is_inside_tree() else null
+	var tree = g.agents.get_tree() if g.agents.is_inside_tree() else null
 	var main: Node = tree.current_scene if tree != null else null
 	if main == null or not ("walk" in main):
 		return Vector2.INF
-	var wk: Walk = main.get("walk")
+	var wk = main.get("walk")
 	return wk.boat.pos if wk != null and wk.boat != null and (wk.boat.on or not out) else Vector2.INF
 
 ## Logs lying at the Log Landings just now (for the checks).
@@ -941,7 +941,7 @@ func _raftsman(l: Game.Bld) -> Agents.Unit:
 			continue
 		if not (u.state in ["idle", "to_work", "work", "to_tree"]) or g.agents.on_holiday(u):
 			continue
-		var d := u.pos.distance_to(at)
+		var d = u.pos.distance_to(at)
 		if d < bd:
 			bd = d
 			best = u

@@ -14,7 +14,7 @@ const KINDS := ["lari", "tali", "raga", "panah", "renang"]
 var g: Game
 var main: Node
 var fields := {}                 # building -> {role: SportGames.Bout}
-var ui: SportUI
+var ui
 var _list: Array = []
 var _slow := 0.0
 

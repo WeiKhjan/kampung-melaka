@@ -326,7 +326,7 @@ func _floats(q: Vector2) -> bool:
 		if q.distance_to(Vector2(sn.x, sn.y)) < sn.z + 0.6:
 			return false
 	var own := m.rowboat()   # (the player's own sampan lies by the bank nearest the palace as well)
-	if own != Vector2.INF and q.distance_to(own) < Boating.TIP + 0.8:
+	if own != Vector2.INF and q.distance_to(own) < Later.of("boating").TIP + 0.8:
 		return false
 	for b: Transform3D in g.terrain._berths:   # (a moored sampan is longer than its snag)
 		var c := Vector2(b.origin.x, b.origin.z)
@@ -437,8 +437,8 @@ func cargo() -> float:
 func _process(dt: float) -> void:
 	if raft_mi == null or done:
 		return
-	var a := g.agents
-	var clock := a.clock
+	var a = g.agents
+	var clock = a.clock
 	# the raft: the logs come in one by one while it is tied; all of them while it floats; fewer as it is broken up
 	var k := 0
 	if state == LASH:

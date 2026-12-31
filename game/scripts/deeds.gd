@@ -673,7 +673,7 @@ static func holds(g: Game, b: Game.Bld, u: Agents.Unit, w: String) -> bool:
 		"own": return u.home == b
 		"jar": return g.homewater.may_draw(u, b)
 		"water": return g.homewater.may_pour(u, b)
-		"dresses": return g.stall.on() and ClothStall.buys(u)   # (one of those who buy their clothes)
+		"dresses": return g.stall.on() and Later.of("cloth_stall").buys(u)   # (one of those who buy their clothes)
 		"cloth": return not g.stall.offers(b, u).is_empty()
 	push_error("deeds: unknown condition %s" % w)
 	return false
@@ -710,7 +710,7 @@ static func faults(id: String, l: Array) -> PackedStringArray:
 			bad.append(at + "no sound " + str(d["sound"]))
 		if d.has("do") and not (d["do"] in ["serve", "trade", "about", "crew", "draw", "pour", "dress"]):
 			bad.append(at + "cannot do " + str(d["do"]))
-		if d.has("play") and not (d["play"] in Play.KINDS):
+		if d.has("play") and not (d["play"] in Later.of("play").KINDS):
 			bad.append(at + "no such game " + str(d["play"]))
 		for w: String in d.get("when", []):
 			if not WHEN.has(w):

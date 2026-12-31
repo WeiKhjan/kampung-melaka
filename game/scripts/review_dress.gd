@@ -70,7 +70,7 @@ static func keep(g: Game, b: Game.Bld) -> Agents.Unit:
 ## Free people with nothing in hand, stood near the stall's front: as many as asked for. `who` picks them.
 static func near(g: Game, b: Game.Bld, n: int, who := Callable()) -> Array[Agents.Unit]:
 	var out: Array[Agents.Unit] = []
-	var a := g.agents
+	var a = g.agents
 	for l: Array[Agents.Unit] in [a.kin, a.folk]:
 		for u in l:
 			if out.size() >= n or not ClothStall.buys(u) or u.work == b or u.director != null or u.led or u.ill > 0.0 or u.held or g.selling.of(u) != null or (who.is_valid() and not who.call(u)):
@@ -82,7 +82,7 @@ static func near(g: Game, b: Game.Bld, n: int, who := Callable()) -> Array[Agent
 	return out
 
 static func calm(g: Game, u: Agents.Unit, at: Vector2) -> void:
-	var a := g.agents
+	var a = g.agents
 	if u.role == "kin":
 		a.kith._leave_scene(u)
 	a._leave_place(u)
@@ -117,9 +117,9 @@ static func eve(g: Game, comm: String, t := 0.42) -> bool:
 
 ## Dressed as after some days with a stall: a share of the grown people own a set, plain, good and fine as it falls.
 static func wear(g: Game, part: float) -> void:
-	var l := g.stall.grown()
+	var l = g.stall.grown()
 	for k in l.size():
-		var u := l[k]
+		var u = l[k]
 		if fposmod(k * 0.618, 1.0) < part:
 			g.agents.give_garb(u, Outfits.id(u.comm, u.fem, 0 if k % 6 == 0 and Outfits.as_plain(g.agents._own_kind(u), u.variant, u.age) else [1, 2, 1][k % 3]), true)
 			g.stall.days[u.pid] = [u.garb, maxi(1, g.day - k % 7)]
@@ -227,7 +227,7 @@ static func pose(m: Node, how: String) -> void:
 		print("WEEK day %d, sets plain/good/fine %s of %d grown, well dressed %.1f" % [g.day, str(g.stall.grades()), g.stall.grown().size(), g.stall.joy()])
 		var there: Array[Agents.Unit] = []
 		for p: int in pids:
-			var u := g.agents.by_pid(p)
+			var u = g.agents.by_pid(p)
 			if u != null:
 				there.append(u)
 		print("WEEK %d of %d still here, %d of them in a bought set" % [there.size(), pids.size(), there.filter(func(u: Agents.Unit) -> bool: return g.stall.days.has(u.pid)).size()])
@@ -334,7 +334,7 @@ static func _sale(g: Game, b: Game.Bld, u: Agents.Unit) -> Array:
 	var gold := float(g.res["emas"])
 	var was: Array = D.STALL_GOODS.map(func(r: String) -> float: return g.stock_of(b, r))
 	g.stall._count()
-	var s := g.stall.wish(u, b)
+	var s = g.stall.wish(u, b)
 	if s != "":
 		g.stall.sell(b, u, s)
 	var out: Array = [s, roundi(float(g.res["emas"]) - gold)]
@@ -357,8 +357,8 @@ static func _still(g: Game, t: float) -> void:
 static func check(m: Node) -> void:
 	_bad = 0
 	var g: Game = m.game
-	var st := g.stall
-	var a := g.agents
+	var st = g.stall
+	var a = g.agents
 	var was_lang := L.lang
 	_still(g, 0.3)
 	g.ship = {}
@@ -439,11 +439,11 @@ static func check(m: Node) -> void:
 	_ok(kept_ >= 40, "plain cloth goes only to those who dress as plainly today; %d in something handsomer leave it" % kept_)
 	_bare(g)
 	fill(b, [0, 0, 0])
-	var some := st.grown()[0]
+	var some = st.grown()[0]
 	_ok(st.wish(some, b) == "" and st.want(b) == 0, "no cloth, no customer")
 	fill(b, [6, 6, 4])
 	var mix := {}
-	var one := some.comm
+	var one = some.comm
 	var sets := 0
 	for u in st.grown():
 		if u.comm == one and u.fem == some.fem and sets < 9:
@@ -488,11 +488,11 @@ static func check(m: Node) -> void:
 			a.give_garb(u, Outfits.id(u.comm, u.fem, grade), true)
 		part.append(snappedf(st.joy(), 0.01))
 	_ok(part == [2.0, 3.5, 5.0], "all in plain, good or fine sets: %s of happiness" % str(part))
-	var half := st.grown()
+	var half = st.grown()
 	for q in half.size():
 		if q % 2 == 0:
 			a.give_garb(half[q], "", true)
-	var j := st.joy()
+	var j = st.joy()
 	_ok(j > 2.0 and j < 3.0, "half of them in fine sets: %.2f" % j)
 	_bare(g)
 	_ok(st.joy() == 0.0, "nobody: nothing, and never less")
@@ -542,7 +542,7 @@ static func check(m: Node) -> void:
 	print("DRESS 12. in a short run there is none of it")
 	var was_run := g.run
 	g.run = Cabaran.new()
-	var off := not g.offered(ClothStall.ID) and g.can_build(ClothStall.ID) != "" and st.joy() == 0.0 and st.want(b) == 0 and st.wish(a.folk[0], b) == "" and st.offers(b, a.folk[0]).is_empty() and st.first_set(a.folk[0]).is_empty() and st.words(a.folk[0]) == ""
+	var off = not g.offered(ClothStall.ID) and g.can_build(ClothStall.ID) != "" and st.joy() == 0.0 and st.want(b) == 0 and st.wish(a.folk[0], b) == "" and st.offers(b, a.folk[0]).is_empty() and st.first_set(a.folk[0]).is_empty() and st.words(a.folk[0]) == ""
 	g.run = was_run
 	_ok(off, "not offered, not built, no customers, no happiness of it")
 	_ok(g.offered(ClothStall.ID), "in one's own kampung it is there")
@@ -573,7 +573,7 @@ static func check(m: Node) -> void:
 
 static func _visits(m: Node, b: Game.Bld, k: Agents.Unit) -> void:
 	var g: Game = m.game
-	var st := g.stall
+	var st = g.stall
 	_still(g, 0.51)
 	fill(b, [2, 2, 2])
 	g.selling.clear()
@@ -656,7 +656,7 @@ static func _ship(m: Node, b: Game.Bld) -> void:
 	keep(g, b)
 	ReviewCloth._ship_in(g)
 	await _wait(m, 12.0, func() -> bool: return false)
-	var went := g.agents.folk.any(func(u: Agents.Unit) -> bool: return u.work == b and u.state.begins_with("thread_"))
+	var went = g.agents.folk.any(func(u: Agents.Unit) -> bool: return u.work == b and u.state.begins_with("thread_"))
 	_ok(not went, "with one bolt of dyed cloth nobody sets out")
 	fill(b, [0, 4, 0])
 	for u in g.agents.folk:   # (nothing to buy with: the customers wait for another part)
@@ -696,7 +696,7 @@ static func _ship(m: Node, b: Game.Bld) -> void:
 
 static func _street(m: Node, b: Game.Bld) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var fisher: Agents.Unit = null
 	for u in a.folk:
 		if u.work != null and u.work.id in ["jeti", "lombong", "pemburu"] and not u.led:
@@ -739,7 +739,7 @@ static func _street(m: Node, b: Game.Bld) -> void:
 
 static func _eve(m: Node, b: Game.Bld) -> void:
 	var g: Game = m.game
-	var st := g.stall
+	var st = g.stall
 	_bare(g)
 	var most := "melayu"
 	for c: String in D.COMM:
@@ -762,7 +762,7 @@ static func _eve(m: Node, b: Game.Bld) -> void:
 			g.agents.give_garb(x, Outfits.id(x.comm, x.fem, 1), true)
 			st.days[x.pid] = [x.garb, g.day - 10]
 	st._count()
-	var s := st.wish(u, b)
+	var s = st.wish(u, b)
 	_ok(s != "" and Outfits.grade(s) >= 1 and SETS_OF(s) == most, "whoever has a set buys a new one for the feast of their people, as good or better (%s after %s)" % [s, u.garb])
 	_ok(other == null or st.wish(other, b) == "", "the other communities keep theirs")
 	st.days[u.pid] = [u.garb, g.day - 1]
@@ -779,7 +779,7 @@ static func _eve(m: Node, b: Game.Bld) -> void:
 		for v in g.selling.visits:
 			if v.b == b and v.u.state == "mk_at":
 				n += 1
-				var q := g.agents._local(b, v.u.pos)
+				var q = g.agents._local(b, v.u.pos)
 				out[0] = maxf(out[0], maxf(q.x, q.y))
 		top[0] = maxi(top[0], n))
 	_ok(top[0] >= 4, "%d at the stall at once" % top[0])
@@ -801,8 +801,8 @@ static func _week(m: Node) -> void:
 	_ok(b != null and g.find("celup") != null and g.find("tenun") != null, "loom, Dye Yard and stall stand and are staffed")
 	fill(b, [0, 0, 0])
 	await days(m, 7, true)
-	var n := g.stall.grades()
-	var all := n[0] + n[1] + n[2]
+	var n = g.stall.grades()
+	var all = n[0] + n[1] + n[2]
 	print("    after a week: %d of %d grown people in bought sets: plain %d%%, good %d%%, fine %d%%; happiness +%.1f" % [all, g.stall.grown().size(), roundi(100.0 * n[0] / maxi(1, all)), roundi(100.0 * n[1] / maxi(1, all)), roundi(100.0 * n[2] / maxi(1, all)), g.stall.joy()])
 	_ok(all >= 10, "many have been there (%d)" % all)
 	_ok(n[0] * 2 < all, "plain sets are not the majority while a Dye Yard works (%d of %d)" % [n[0], all])
@@ -812,7 +812,7 @@ static func SETS_OF(s: String) -> String:
 	return str((Outfits.SETS[s] as Dictionary)["comm"]) if Outfits.has(s) else ""
 
 static func _grown(g: Game, b: Game.Bld) -> void:
-	var a := g.agents
+	var a = g.agents
 	for c: String in D.COMM:   # (a town of more people than are ever drawn: a few move away, so that whoever grows up is one of those one sees)
 		g.comm[c] = int(g.comm[c]) - 3
 		g.pop -= 3
@@ -832,7 +832,7 @@ static func _grown(g: Game, b: Game.Bld) -> void:
 		var pid := kid.pid
 		var gold := float(g.res["emas"])
 		var came: bool = g.hayat._grow_up(kid)
-		var u := a.by_pid(pid)
+		var u = a.by_pid(pid)
 		if cloth > 0:
 			_ok(came and u != null and u.garb == Outfits.id(u.comm, u.fem, 0) and g.stall.since(u) == g.day and int(g.stock_of(b, "kain")) == cloth - 1 and float(g.res["emas"]) == gold, "whoever grows up gets a first set (%s), a gift: one length, no gold" % (u.garb if u != null else "gone"))
 		else:
@@ -841,7 +841,7 @@ static func _grown(g: Game, b: Game.Bld) -> void:
 static func _walk(m: Node, b: Game.Bld) -> void:
 	var g: Game = m.game
 	var w: Walk = m.walk
-	var st := g.stall
+	var st = g.stall
 	_bare(g)
 	_still(g, 0.51)
 	fill(b, [3, 3, 2])
@@ -859,7 +859,7 @@ static func _walk(m: Node, b: Game.Bld) -> void:
 	await _wait(m, 0.5, func() -> bool: return false, Callable(), 1.0)
 	_ok(w.mode == "walk" and w.near_place() == b, "at the stall's front")
 	w.meet.open_place(b)
-	var o := st.offers(b, u)
+	var o = st.offers(b, u)
 	_ok(w.meet.view == "dress" and o.size() == 3 and o.all(func(e: Array) -> bool: return SETS_OF(e[0]) == u.comm), "the card shows three sets of their own people: %s" % str(o.map(func(e: Array) -> String: return e[0])))
 	var wide := true
 	for lang in 3:

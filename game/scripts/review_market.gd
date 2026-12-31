@@ -38,7 +38,7 @@ const PACE := 11.9
 ## Lets the game run to hour `to` at `pace` times its speed, looking at everybody twice a second.
 static func _until(m: Node, to: float, s: Seen, pace := PACE) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	Engine.time_scale = pace
 	var next := 0.0
 	var from: float = g.sky.t
@@ -82,7 +82,7 @@ static func _wait(m: Node, secs: float, done: Callable, s := Seen.new()) -> bool
 ## done yet today: whether they go to it is for the game to do.
 static func _ready_for_custom(m: Node, st: Game.Bld) -> bool:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	if not await _wait(m, 90.0, func() -> bool: return g.selling.open(st)):
 		return false
 	g.selling._last.clear()
@@ -106,7 +106,7 @@ static func _ready_for_custom(m: Node, st: Game.Bld) -> bool:
 static func _look(g: Game, a: Agents, s: Seen, dt: float) -> void:
 	for b in g.blds:
 		if Market.SELLS.has(b.id):
-			var n := g.selling.at(b)
+			var n = g.selling.at(b)
 			if g.selling.open(b):
 				s.open[b.id] = float(s.open.get(b.id, 0.0)) + dt
 				if n > 0:
@@ -114,7 +114,7 @@ static func _look(g: Game, a: Agents, s: Seen, dt: float) -> void:
 				s.full[b.id] = float(s.full.get(b.id, 0.0)) + n * dt
 			s.most[b.id] = maxi(int(s.most.get(b.id, 0)), n)
 	for v in g.selling.visits:
-		var u := v.u
+		var u = v.u
 		if not (u.state in ["mk_go", "mk_at", "mk_home"]):
 			continue   # (called away this very moment: Market lets go of them at its next look)
 		var why := ""
@@ -278,7 +278,7 @@ static func _any(g: Game, b: Game.Bld) -> Agents.Unit:
 
 static func _feast(m: Node, st: Game.Bld, id: String) -> void:
 	var g: Game = m.game
-	var f := g.fest
+	var f = g.fest
 	_day(g, 0.96, id)
 	for u in g.agents.folk:   # (the clock has jumped a night: the traders are on the spot, wherever they live and the last feast had them)
 		if u.work == st and u.director == null:
@@ -374,7 +374,7 @@ static func _saved(m: Node) -> void:
 	_day(g, 0.2)
 	await _ready_for_custom(m, g.find("tukar"))
 	await _wait(m, 60.0, func() -> bool: return g.selling.visits.any(func(v: Market.Visit) -> bool: return v.u.state == "mk_go"))
-	var about := g.selling.visits.size()
+	var about = g.selling.visits.size()
 	var off_ := Game.SAVE_OFF
 	Game.SAVE_OFF = false
 	g.settled = true

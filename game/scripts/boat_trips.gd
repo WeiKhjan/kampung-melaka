@@ -1272,7 +1272,7 @@ func _crossers() -> void:
 # ---------- the walker's own ride (Walk) ----------
 
 ## The boat the walker could get into here: one that lies at the landing they stand at, or is nearly in.
-func _boat_for(w: Walk) -> Boat:
+func _boat_for(w) -> Boat:
 	var u: Agents.Unit = w.who
 	if u == null or _me != null or shut() != "" or not (hour_ok() or force):
 		return null
@@ -1286,11 +1286,11 @@ func _boat_for(w: Walk) -> Boat:
 	return null
 
 ## Is there a "Ride" for the walker just now?
-func offer(w: Walk) -> bool:
+func offer(w) -> bool:
 	return _boat_for(w) != null
 
 ## The walker takes the boat: to the pier, in with the others, and round (or across and back).
-func begin(w: Walk) -> void:
+func begin(w) -> void:
 	var bt := _boat_for(w)
 	if bt == null:
 		return
@@ -1312,7 +1312,7 @@ func begin(w: Walk) -> void:
 	w.ui.toast(tx("told_cross" if not bt.lanes.is_empty() else "told"), 0)
 
 ## Every step while the walker has to do with the boat. The boat's own step moves and poses them.
-func led(w: Walk, u: Agents.Unit, _dt: float) -> void:
+func led(w, u: Agents.Unit, _dt: float) -> void:
 	if _me == null or _me.u != u or _me.st == "gone":
 		_me = null
 		w.act = ""
@@ -1326,7 +1326,7 @@ func led(w: Walk, u: Agents.Unit, _dt: float) -> void:
 
 ## "Step ashore": at a pier at once; out on the water the boatman turns for home and one steps out there.
 ## True if the walker is on their own feet again.
-func rise(_w: Walk) -> bool:
+func rise(_w) -> bool:
 	var m := _me
 	if m == null or m.st == "gone":
 		return true

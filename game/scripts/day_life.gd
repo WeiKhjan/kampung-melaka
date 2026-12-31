@@ -517,7 +517,7 @@ func _run(sc: Scene, dt: float) -> void:
 		m.t += dt
 		if not m.here:
 			u.anim = m.walk if u.age != 0 or m.walk != "walk" else ("child_skip" if u.serial % 2 == 0 else "walk")
-			var done := g.agents.step(u, dt)
+			var done = g.agents.step(u, dt)
 			if m.porch != null:
 				u.lift = g.agents._door_lift(m.porch, u.pos) if g.agents.has_door(m.porch) else 0.0
 			if done:
@@ -982,12 +982,12 @@ func _plan_porch() -> void:
 			continue
 		_done["porch%d" % u.pid] = true
 		_done["porchat%d" % u.home.uid] = true
-		var w := g.agents._door_way(u.home)
+		var w = g.agents._door_way(u.home)
 		var sc := Scene.new()
 		sc.kind = "porch"
 		sc.home = u.home
 		sc.mid = w[1]
-		var side := (w[1] - w[0]).orthogonal().normalized() * (0.24 if DayLamps.own(u.home, 7) < 0.5 else -0.24)
+		var side = (w[1] - w[0]).orthogonal().normalized() * (0.24 if DayLamps.own(u.home, 7) < 0.5 else -0.24)
 		var s := _step(w[1].lerp(w[2], 0.35) + side, "%s %.1f seat=floor" % [["doze", "swat_sit", "sit_floor"][posmod(u.serial, 3)], 30.0 + 14.0 * rng.randf()], w[0] + side)
 		s.via = PackedVector2Array([w[0], w[1]])
 		var down := _step(w[0], "yawn_stretch 3")
@@ -1534,7 +1534,7 @@ static func _mesh(id: String) -> Mesh:
 				b.tube(PackedVector3Array([Vector3(cos(a) * 0.15, 0.02, sin(a) * 0.15), Vector3(cos(a) * 0.01, 0.1, sin(a) * 0.01)]), 0.018, Color(0.26, 0.17, 0.11), MB.BARK, 6)
 			b.sph(0.075, 0, 0.014, 0, Color(1.0, 0.36, 0.08), MB.GLOW, Vector3(1.2, 0.28, 1.2), 9, 4)
 		"flames":
-			_meshes[id] = JossFire.flames(7, 0.12, 0.3)
+			_meshes[id] = Later.of("joss_fire").flames(7, 0.12, 0.3)
 			return _meshes[id]
 		"spark":
 			var q := QuadMesh.new()

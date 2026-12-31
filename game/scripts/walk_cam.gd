@@ -70,7 +70,7 @@ func _fit() -> float:
 
 ## Every frame, whether anybody walks or not.
 func frame(dt: float) -> void:
-	var on := w.mode == "walk" and w.who != null and is_instance_valid(w.who.node) and not off and not (w.play != null and w.play.own_view)
+	var on = w.mode == "walk" and w.who != null and is_instance_valid(w.who.node) and not off and not (w.play != null and w.play.own_view)
 	if not on:
 		_to = Vector3.INF
 		if _t <= 0.0:

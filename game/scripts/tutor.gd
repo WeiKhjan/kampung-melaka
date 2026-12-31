@@ -508,7 +508,7 @@ func _tree() -> Vector2i:
 			if not land.has_point(sp):
 				continue
 			tries += 1
-			var got := ui.lay.pick(sp)   # (a tree in front of it may be the one a tap there picks: then that one, if it will do)
+			var got = ui.lay.pick(sp)   # (a tree in front of it may be the one a tap there picks: then that one, if it will do)
 			if got == t or cand.has(got):
 				_tree_p = p
 				return got

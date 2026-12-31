@@ -149,11 +149,11 @@ static func pick(tag: String, args: Array = [], salt := -1) -> String:
 	return s if args.is_empty() else s % args
 
 static func hello(g: Game, u: Agents.Unit) -> String:
-	var b := g.bonds
-	var m := b.my_unit()
+	var b = g.bonds
+	var m = b.my_unit()
 	if m == null or not b.can_know(u):
 		return Talk.line(g, u, randi() % 1000)
-	var l := b.level(u)
+	var l = b.level(u)
 	return Talk.hail(u) + " " + pick("hello%d" % l, [] if l == 0 else [g.agents.name_of(m)])
 
 static func answer(g: Game, u: Agents.Unit, tone: String, liked: bool) -> String:
@@ -180,7 +180,7 @@ static func self_(g: Game, u: Agents.Unit) -> String:
 		out.append(pick("self_since", [u.since]))
 	else:
 		out.append(pick("self_old"))
-	var mate := g.agents.by_pid(u.wed)
+	var mate = g.agents.by_pid(u.wed)
 	if mate != null:
 		out.append(pick("self_wed", [g.agents.name_of(mate)]))
 	if g.bonds.level(u) >= 2:
@@ -201,15 +201,15 @@ static func request(g: Game, e: Dictionary) -> String:
 
 ## What to do next about the errand in hand, in a few words.
 static func todo(g: Game) -> String:
-	var e := g.bonds.errand
+	var e = g.bonds.errand
 	if e.is_empty():
 		return ""
-	var u := g.bonds.goal_person()
+	var u = g.bonds.goal_person()
 	if e["kind"] == "carry":
 		return L.t("err_carry", [thing(int(e["gift"])), g.agents.name_of(u) if u != null else "…"])
 	if int(e["step"]) == 1:
 		return L.t("err_back" if e["kind"] == "look" else "err_bring", ([] if e["kind"] == "look" else [L.t(str(e["r"]))]) + [g.agents.name_of(u) if u != null else "…"])
-	var who := g.agents.by_pid(int(e["from"]))
+	var who = g.agents.by_pid(int(e["from"]))
 	if e["kind"] == "look":
 		return L.t("err_look", [L.t("b_" + str(e["b"])), g.agents.name_of(who) if who != null else "…"])
 	return L.t("err_fetch", [int(e["n"]), L.t(str(e["r"])), L.t("b_" + str(e["b"]))])
@@ -217,7 +217,7 @@ static func todo(g: Game) -> String:
 static func thanks(g: Game, e: Dictionary) -> String:
 	match e["kind"]:
 		"carry":
-			var from := g.agents.by_pid(int(e["from"]))
+			var from = g.agents.by_pid(int(e["from"]))
 			if from != null:
 				return pick("thanks_carry", [g.agents.name_of(from)])
 		"look":

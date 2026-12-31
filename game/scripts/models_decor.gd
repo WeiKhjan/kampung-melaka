@@ -97,7 +97,7 @@ static func build(b: MB, id: String, _lvl := 1, variant := 0) -> void:
 		"laluan": laluan(b, v % 4, mask)
 		"rumah_api", "tugu_helang", "astaka_juara": Callable(ModelsTrophyA, id).call(b, v % 3)
 		"taman_rafflesia", "tugu_harimau", "tempayan_naga": Callable(ModelsTrophyB, id).call(b, v % 3)
-		"datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong": ModelsShrine.build(b, id)
+		"datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong": Later.of("models_shrine").build(b, id)
 		_: Callable(ModelsDecor, id).call(b, v % int(CATALOGUE[id]["variants"]))
 	b.reset()
 

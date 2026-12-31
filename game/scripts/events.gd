@@ -27,7 +27,7 @@ var mourn := {}               # home "i,j" -> last day of mourning
 var now := {}                 # today's event: {"kind", "comm", "home", "day"}
 var passed: Array = []        # those who have died and are not yet laid to rest: [day, community, home "i,j", name] (Hayat)
 var forced := ""              # --event=<kind>[:<community>]
-var burial: Burial            # the laying to rest that is being watched now (never saved: the grave itself is in `graves`)
+var burial            # the laying to rest that is being watched now (never saved: the grave itself is in `graves`)
 var _happy_day := -9
 var _nodes: Array[Node3D] = []
 var _hinted := false
@@ -204,7 +204,7 @@ func _choose() -> void:
 	if not dead.is_empty() and house(str(dead[2])) != null:   # from their own door
 		at = house(str(dead[2]))
 	if kind == "wedding":   # the bride leaves from her own door
-		var vow := g.hayat.promised(c)
+		var vow = g.hayat.promised(c)
 		var two: Array = vow if not vow.is_empty() else pair
 		if two.size() >= 2 and hs.has((two[1] as Agents.Unit).home):
 			at = (two[1] as Agents.Unit).home

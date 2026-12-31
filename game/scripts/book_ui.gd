@@ -36,7 +36,7 @@ func title() -> String:
 
 ## Called with the interface's own refresh: the button says when there is something new to read.
 func refresh() -> void:
-	var n := st.fresh + g.album.fresh
+	var n = st.fresh + g.album.fresh
 	if btn == null or not is_instance_valid(btn) or n == _fresh:
 		return
 	_fresh = n
@@ -109,7 +109,7 @@ func _panel(tone := "") -> PanelContainer:
 ## What has been caught and found (Finds): a page for each kind, the ones still missing as shadows with a word on
 ## where and when to look.
 func _finds(list: VBoxContainer, w: float) -> void:
-	var fi := g.finds
+	var fi = g.finds
 	list.add_child(ui.chip(UI.row("ikan", "%d / %d" % [fi.found(), Finds.total()], "good" if fi.found() >= Finds.total() else ""), UI.F_M))
 	list.add_child(ui.lbl(L.t("book_finds_d"), 15, UI.TEAK, true))
 	for pg: String in Finds.PAGES:
@@ -122,7 +122,7 @@ func _finds(list: VBoxContainer, w: float) -> void:
 		list.add_child(ui.lbl("%s  %d / %d" % [L.t("fd_pg_" + pg), have, kinds.size()], 17, UI.MAROON))
 		for k: Dictionary in kinds:
 			var id := str(k["id"])
-			var ok := fi.has(id)
+			var ok = fi.has(id)
 			var p := _panel("good" if ok else "")
 			list.add_child(p)
 			var h := ui.hbox(10)
@@ -315,7 +315,7 @@ func _line(to: Container, glyph: String, text: String) -> void:
 func open_life(u: Agents.Unit) -> void:
 	if u == null or u.gone:
 		return
-	var a := g.agents
+	var a = g.agents
 	ui._open("life", a.name_of(u), "c_" + u.comm if u.comm != "" else "people")
 	life_pid = u.pid
 	var body := ui.sheet_body
@@ -416,8 +416,8 @@ const GAPS := 8
 
 ## Who one is here: the errand in hand, the friends made, the places seen.
 func open_me() -> void:
-	var bo := g.bonds
-	var u := bo.my_unit()
+	var bo = g.bonds
+	var u = bo.my_unit()
 	if u == null:
 		return
 	ui._open("me", g.agents.name_of(u), "hero")
@@ -428,7 +428,7 @@ func open_me() -> void:
 	var hv := ui.vbox(4)
 	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hd.add_child(hv)
-	var been := bo.seen_places()
+	var been = bo.seen_places()
 	var rows := ui.flow(6, 6)
 	hv.add_child(rows)
 	for r: Dictionary in [UI.row("heart", L.t("me_friends", [bo.circle().filter(func(o: Agents.Unit) -> bool: return bo.level(o) >= 2).size()])), UI.row("quest", L.t("me_errands", [bo.runs])), UI.row("home", L.t("me_places", been))]:
@@ -470,7 +470,7 @@ func open_me() -> void:
 	var list := ui.vbox(6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(list)
-	var circle := bo.circle()
+	var circle = bo.circle()
 	if circle.is_empty():
 		list.add_child(ui.lbl(L.t("me_nofriends"), 16, UI.TEAK, true))
 	for o: Agents.Unit in circle:
@@ -491,9 +491,9 @@ func open_me() -> void:
 ## Their road through life (Hayat): what they have in hand, what life has made of them, whom they are close to, and
 ## the crossroads behind them with what came of each.
 func _road(body: Container, u: Agents.Unit) -> void:
-	var hy := g.hayat
+	var hy = g.hayat
 	var thread: Array = hy.thread(u)
-	var marks := hy.marks(u)
+	var marks = hy.marks(u)
 	var near: Array = hy.close_to(u)
 	var road: Array = hy.road(u)
 	if thread.is_empty() and marks.is_empty() and near.is_empty() and road.is_empty():
@@ -531,7 +531,7 @@ func _chips(body: Container, marks: PackedStringArray) -> void:
 ## A life that is over (Hayat.gone): who they were, how it ended, what life had made of them, the turns it took and
 ## the crossroads on the way; and whoever is left to walk on as.
 func open_memorial(rec: Dictionary) -> void:
-	var hy := g.hayat
+	var hy = g.hayat
 	var name := st.word(str(rec["tok"]))
 	ui._open("memorial", name, "c_" + str(rec["comm"]))
 	life_pid = 0
@@ -558,7 +558,7 @@ func open_memorial(rec: Dictionary) -> void:
 		_line(body, "star", "%s · %s" % [L.t("hy_day", [e[0]]), e[1]])
 	for e: Array in road:
 		_line(body, "check" if e[0] else "warn", "%s · %s — %s" % [L.t("hy_day", [e[1]]), e[2], e[3]])
-	var h := hy.heir_of(rec)
+	var h = hy.heir_of(rec)
 	if h != null and ui.main.walk.can_walk(h):
 		var wb := ui.ibtn("walk", func() -> void:
 			ui.close_sheet()

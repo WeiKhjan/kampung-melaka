@@ -121,7 +121,7 @@ func _flowering(when: float) -> float:
 		_feast_t = 2.0
 		_feasts.clear()
 		for k in range(-2, int(ceil(LEAD)) + 1):
-			var e := g.fest.on_day(d0 + k)
+			var e = g.fest.on_day(d0 + k)
 			if not e.is_empty():
 				_feasts.append([d0 + k, bool(e.get("major", false))])
 	var best := 0.0

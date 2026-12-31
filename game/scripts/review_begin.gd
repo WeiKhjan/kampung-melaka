@@ -494,7 +494,7 @@ static func _days(m: Node) -> void:
 	var f: Festival = g.fest
 	f.stop_all(true)
 	var day := g.day
-	var forced := f.events.forced
+	var forced = f.events.forced
 	var count := {"bath": 0, "bird": 0, "sowing": 0, "yarn": 0, "pun": 0}
 	var hours := {"bath": Beginnings.BATH_HOURS, "bird": HillDays.BIRD_HOURS, "sowing": HillDays.SOW_HOURS, "yarn": HillDays.YARN_HOURS, "pun": Beginnings.PUN_HOURS}
 	var feast := 0
