@@ -72,6 +72,7 @@ var base := Transform3D.IDENTITY
 var _flames: Array = []  # where it burns, see flame()
 var _shines: Array = []  # ...and where that is a lamp whose light hangs in the night air: like _lamps
 var _smokes: Array = []  # where it smokes: [place, kind, size, strength, ahead], see smoke()
+var _stands: Array = []  # what stands on something in a building: [middle of its foot, half its width and depth, turn, height], see stands()
 var _walls: Array = []   # large upright boxes of this mesh, see _join
 var grain := 1.0   # how fine the kinds from COTTON on are drawn on a lathe, tube, torus or cyl (figures: 1.6, as Chars.Loft)
 var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitives
@@ -233,6 +234,8 @@ func box(w: float, h: float, d: float, x: float, y: float, z: float, col: Color,
 	var t := _xf(Vector3(x, y, z), rot)
 	var hw := w * 0.5
 	var hd := d * 0.5
+	if split_fire:
+		_stand(t, hw, hd, h)
 	var k := 1.0 - shade
 	var dark := Color(col.r * k, col.g * k, col.b * k, 1.0 - sway)
 	var lite := Color(col.r, col.g, col.b, 1.0 - sway)
@@ -318,6 +321,8 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var rm := maxf(rt, rb)
+	if split_fire:
+		_stand(t, rb, rb, h)
 	if mat < LEAF and not (mat == TILE and seg < 9) and not (seg == 6 and rm >= 0.16) and not (seg == 8 and rm >= 0.3):
 		seg = many(rm, seg)
 	var k := 1.0 - shade
@@ -420,6 +425,8 @@ func sph(r: float, x: float, y: float, z: float, col: Color, mat := COL, sc := V
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), Vector3.ZERO)
 	var m2 := Vector2(mat, 0)
+	if split_fire and y < r * sc.y + 0.01 and y > r * sc.y * -0.7:   # a stone, half in the ground
+		_stand(t.translated_local(Vector3(0, -y, 0)), r * sc.x * 0.92, r * sc.z * 0.92, y + r * sc.y)
 	if rough == 0.0 and mat < LEAF:
 		var fine := many(r * maxf(sc.x, sc.z), seg)
 		rings = maxi(rings, mini(fine * 5 / 8, rings + 4))
@@ -627,6 +634,9 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 	var rmax := 0.0
 	for p in profile:
 		rmax = maxf(rmax, p.x)
+	if split_fire and not profile.is_empty():
+		var foot := profile[0] if profile[0].y <= profile[-1].y else profile[-1]
+		_stand(t.translated_local(Vector3(0, foot.y, 0)), maxf(foot.x, rmax * 0.7), maxf(foot.x, rmax * 0.7), absf(profile[-1].y - profile[0].y))
 	if refine and mat < LEAF and not (mat == TILE and seg < 9):
 		seg = many(rmax, seg)
 		if rmax > 0.03:
@@ -682,6 +692,10 @@ func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, 
 	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var m2 := Vector2(mat, 0)
+	if split_fire and pts.size() > 1:
+		for e: Array in [[pts[0], pts[1]], [pts[-1], pts[-2]]]:
+			if e[1].y - e[0].y > 0.05:   # (a post, whichever end it was begun at)
+				_stand(_xf(e[0], Vector3.ZERO), r0, r0, e[1].y - e[0].y)
 	if mat < LEAF:
 		seg = many(maxf(r0, r1), seg)
 		if seg > 3 and maxf(r0, r1) > 0.006:
@@ -933,6 +947,51 @@ func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color
 				_face(solid, c0, c0 + 1 + q, c0 + 2 + q)
 	return self
 
+## Something of a building stands here, upright or nearly so.
+func _stand(t: Transform3D, hw: float, hd: float, h: float) -> void:
+	var s := t.basis.y.length()
+	if h * s > 0.004 and t.basis.y.y > 0.85 * s and t.origin.y < 0.7:
+		_stands.append([t.origin, Vector2(hw, hd) * s, atan2(t.basis.x.z, t.basis.x.x), h * s])
+
+const STANDS := 72   # so many soft shades under the things of one building
+
+## The feet of what stands on the ground or on a floor of the building, six numbers each: the middle, half the width and the
+## depth, the turn. Game lays a small soft shade round each of them.
+func stands() -> PackedFloat32Array:
+	var floors: Array = []
+	for e: Array in _stands:   # (boards and slabs too)
+		if e[1].x * e[1].y > 0.004:
+			floors.append(e)
+	var out := PackedFloat32Array()
+	var seen := {}
+	for e: Array in _stands:
+		var at: Vector3 = e[0]
+		var half: Vector2 = e[1]
+		if e[3] < 0.035 or maxf(half.x, half.y) < 0.012 or minf(half.x, half.y) > 0.55:   # a twig; a whole floor (the patch under the building is its shade)
+			continue
+		var y := maxf(at.y, 0.0)
+		if at.y > 0.05:   # (lower than that it can only be the ground, or paving)
+			y = -1.0
+			for f: Array in floors:
+				var top: float = f[0].y + f[3]
+				if absf(top - at.y) < 0.014 and f[1].x * f[1].y > half.x * half.y * 1.2:
+					var d := Vector2(at.x - f[0].x, at.z - f[0].z).rotated(-f[2])
+					if absf(d.x) < f[1].x and absf(d.y) < f[1].y:
+						y = maxf(y, top)
+			if y < 0.0:
+				continue
+		var spot := Vector3i((Vector3(at.x, y, at.z) * 25.0).round())   # (a pot is often two or three forms, one in the other)
+		if seen.has(spot):
+			var o: int = seen[spot]
+			out[o + 3] = maxf(out[o + 3], half.x)
+			out[o + 4] = maxf(out[o + 4], half.y)
+			continue
+		if seen.size() >= STANDS:
+			break
+		seen[spot] = out.size()
+		out.append_array([at.x, y, at.z, half.x, half.y, e[2]])
+	return out
+
 func is_empty() -> bool:
 	return solid.v.is_empty() and leaf.v.is_empty() and fire.v.is_empty() and _flames.is_empty()
 
@@ -941,6 +1000,9 @@ func build() -> ArrayMesh:
 		_join()
 	_walls = []
 	var mesh := ArrayMesh.new()
+	if not _stands.is_empty():
+		mesh.set_meta(&"stands", stands())
+		_stands = []
 	# Keep just the centre, size and colour of each lamp for the night air.
 	# Read these before upload so no mesh data has to come back from the GPU.
 	if not _lamps.is_empty() or not _shines.is_empty():

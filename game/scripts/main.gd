@@ -868,6 +868,10 @@ func _ready() -> void:
 			await by("review_close").picture(self, arg("close"))
 			get_tree().quit()
 			return
+		if arg("ground") != "":   # review: people who stand and walk on that ground (ReviewFeet)
+			await by("review_feet").ground(self, arg("ground"))
+			get_tree().quit()
+			return
 		if arg("feet") != "":   # review: somebody who sets off, turns and stops, as a strip (ReviewFeet)
 			await by("review_feet").strip(self, arg("feet"))
 			get_tree().quit()

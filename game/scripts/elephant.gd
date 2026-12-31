@@ -104,6 +104,8 @@ func _init() -> void:
 	if _bind == null:
 		_bind = skel.create_skin_from_rest_transforms()
 	root.scale = Vector3.ONE * BIG
+	root.set_meta(&"shade_size", Vector2(2.0, 3.1))
+	root.add_to_group(&"afoot")   # (Soles)
 	root.add_child(skel)
 	hide = _part(_mesh_hide())
 	dress = _part(_mesh_dress())

@@ -4,6 +4,7 @@ extends RefCounted
 ## (tools, never in play).
 ##
 ## --feet=<who>[:<seconds between pictures>[:<zoom>[:<hour>]]] --shot=...   a film strip of somebody who sets off, turns and stops
+## --ground=<place>[:<zoom>[:<hour>[:<Saver, 1>[:<rain, 1>]]]],... --shot=...         people who stand and walk on it (PLACES)
 ## --check=feet                                                     all of it, measured (further down)
 ##
 ## Who: grown, child, elder, basket, pole, head, run (see KINDS)
@@ -33,6 +34,8 @@ static func _one(m: Node, kind: String, at: Vector2) -> Agents.Unit:
 		u.path = PackedVector2Array()
 		u.pi = 0
 		u.vel = 0.0
+		u.gy_till = -1.0
+		u.fl_till = -1.0
 		u.seat = ""
 		u.anim = "idle"
 		u.speed = D.WALK * float(KINDS[kind][2])
@@ -51,7 +54,7 @@ static func open(m: Node, about: Vector2, room := 1.6) -> Vector2:
 			var p := (about + Vector2(i, j)).floor() + Vector2(0.5, 0.5)
 			if best != Vector2.INF and p.distance_to(about) >= best.distance_to(about):
 				continue
-			var ok := true
+			var ok: bool = g.fest.hidden(int(p.x), int(p.y)) < 0.05
 			for d in 9:
 				var q := p + (Vector2.ZERO if d == 8 else Vector2.from_angle(d * TAU / 8.0) * room)
 				var t := Vector2i(q.floor())
@@ -154,6 +157,114 @@ static func still(m: Node) -> void:
 	m.game.sky.speed = 0.0
 	Anim.photo = Vector4(50, 0, 50, 500)   # (everybody is posed in full, however often they are looked at within one picture)
 
+const PLACES := ["grass", "road", "market", "deck", "jetty", "bridge", "shallows", "slope"]
+
+## A spot of that kind to stand on, Vector2.INF if this land has none.
+static func spot(m: Node, place: String) -> Vector2:
+	var g: Game = m.game
+	var t: Terrain = g.terrain
+	var about := Vector2(Terrain.N, Terrain.N) * 0.5
+	match place:
+		"grass":
+			return open(m, about, 1.2)
+		"market", "deck", "jetty":
+			var b := g.find({"market": "pasar", "deck": "wakaf", "jetty": "jeti"}[place])
+			if b == null:
+				return Vector2.INF
+			while not Solid.of(b).ready:
+				Solid.work(1000.0)
+			return g.agents._world(b, b.plan().x * 0.5, {"market": 1.5, "deck": 2.0, "jetty": 2.0}[place])
+	var best := Vector2.INF
+	var most := -1e9
+	for j in range(3, Terrain.N - 3):
+		for i in range(3, Terrain.N - 3):
+			var p := Vector2(i + 0.5, j + 0.5)
+			var k := Vector2i(i, j)
+			var v: float = -p.distance_to(about) * 0.02 - g.fest.hidden(i, j) * 20.0
+			match place:
+				"road":
+					v += 0.0 if g.road_at(k) != null and g.road_at(k + Vector2i(1, 0)) != null and g.road_at(k - Vector2i(1, 0)) != null else -1e9
+				"bridge":
+					v += 0.0 if t.bridge.has(k) or absf(t.walk_y(p.x, p.y) - t.height(p.x, p.y)) > 0.05 and t.walk_y(p.x, p.y) > 0.05 else -1e9
+				"shallows":
+					var h := t.height(p.x, p.y)
+					v += 0.0 if h < Terrain.WATER_Y - 0.03 and h > Terrain.WATER_Y - 0.12 and not t.ferry.has(k) and not g.occ.has(k) else -1e9
+				"slope":
+					if t.tile(i, j) != Terrain.GRASS or g.occ.has(k) or not t.clear_at(p, 0.3):
+						continue
+					v = absf(t.walk_y(p.x + 0.3, p.y) - t.walk_y(p.x - 0.3, p.y)) + absf(t.walk_y(p.x, p.y + 0.3) - t.walk_y(p.x, p.y - 0.3))
+					v = v if v < 0.35 else -1e9
+			if v > most and v > -1e8:   # (the nearest that no house hides)
+				most = v
+				best = p
+	return best
+
+## People on that spot: some stand, some are in the middle of a step.
+static func stand(m: Node, place: String) -> Array:
+	var at := spot(m, place)
+	if at == Vector2.INF:
+		return []
+	var ag: Agents = m.game.agents
+	var us: Array = []
+	var kinds := ["grown", "child", "elder", "grown", "pole"]
+	for k in kinds.size():
+		var u := _one(m, kinds[k], at + Vector2([-0.28, 0.05, 0.36, -0.05, 0.3][k], [0.1, 0.22, 0.05, -0.2, -0.28][k]))
+		if u == null:
+			continue
+		if place in ["deck", "jetty", "market"]:
+			u.lift = ModelsPlay.DECK if place != "market" else 0.0
+			u.sl = u.lift
+		us.append(u)
+	for q in 44:
+		ag.clock += STEP
+		for k in us.size():
+			var u: Agents.Unit = us[k]
+			if k >= 3 and q == 20:
+				u.path = PackedVector2Array([u.pos + Vector2(0.9, 0.0)])
+				u.pi = 0
+			if k >= 3 and q > 20:
+				ag.step(u, STEP)
+				u.anim = String(KINDS[kinds[k]][1])
+			u.seen = true
+			ag._animate(u, STEP)
+	return us
+
+## --ground=<look>,<look>...: one picture for each, saved as the shot's name, the number and the place
+static func ground(m: Node, spec: String) -> void:
+	still(m)
+	m.ui.visible = false
+	var sky: DaySky = m.game.sky
+	var no := 0
+	for look: String in spec.split(","):
+		var s := look.split(":")
+		s.resize(5)
+		sky.t = float(s[2]) if s[2] != "" else 0.3
+		sky.raining = s[4] == "1"
+		sky.overcast = 1.0 if sky.raining else 0.0
+		sky.rain_strength = 0.7 if sky.raining else 0.0
+		sky.wet = 1.0 if sky.raining else 0.0
+		if Prefs.low != (s[3] == "1"):
+			Prefs.low = s[3] == "1"
+			m.apply_quality()
+		var us := stand(m, s[0])
+		if us.is_empty():
+			print("FEET no %s here" % s[0])
+			continue
+		var at: Vector2 = us[0].pos
+		m.rig.target = Vector3(at.x + 0.3, us[0].node.position.y, at.y)
+		m.rig._has_goal = false
+		m.rig.zoom = float(s[1]) if s[1] != "" else 1.6
+		m.rig.refresh()
+		for k in 6:
+			await RenderingServer.frame_post_draw
+		m.get_viewport().get_texture().get_image().save_png(m.arg("shot").replace(".png", "_%d_%s.png" % [no, s[0]]))
+		print("FEET %s at %s, sun %.2f, rain %.2f" % [s[0], at, 1.0 - sky.overcast, sky.rain_strength])
+		no += 1
+		for u: Agents.Unit in us:
+			u.director = null
+			u.node.position = Vector3(1, -9, 1)
+			m.game.agents._held(u)
+
 static func check(m: Node) -> void:
 	var was := Agents.HEADLESS
 	Agents.HEADLESS = false
@@ -178,7 +289,7 @@ static func strip(m: Node, spec: String) -> void:
 	if s.size() > 3:
 		m.game.sky.t = float(s[3])
 	m.ui.visible = false
-	var at := open(m, Vector2(m.rig.target.x, m.rig.target.z))
+	var at := spot(m, m.arg("on", "grass"))
 	var u := _one(m, kind, at)
 	m.rig.target = Vector3(at.x + 0.5, 0, at.y + 0.4)
 	m.rig._has_goal = false

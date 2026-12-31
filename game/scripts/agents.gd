@@ -238,7 +238,6 @@ var clock := 0.0         # one time for everybody: pairs and groups move to it
 var _near_r := -1.0      # squared radius around the camera's target in which people are drawn with all the trimmings
 var _near_at := Vector2.ZERO
 var _crowd: Array[Unit] = []
-var _foot_shade: MultiMeshInstance3D
 # Reuse strips one tile wide in crowded views. A person can only meet someone
 # within sqrt(0.7) tiles. Insert into the three possible strips in crowd order
 # so ties, greetings and avoidance resolve exactly as in the small-crowd loop.
@@ -261,6 +260,7 @@ func _ready() -> void:
 	_shot_mesh = b.build()
 	if not HEADLESS:
 		add_child(Later.of("crowd_shade").new(self))
+		add_child(Later.of("soles").new(self))
 
 func has_foe() -> bool:
 	return not foes.is_empty() or not raid.is_empty()
@@ -290,8 +290,6 @@ func clear_all() -> void:
 	_release_pairs()
 	Wounded.clear(self)
 	_crowd.clear()
-	if _foot_shade != null:
-		_foot_shade.hide()
 	_used_strips.clear()
 	_strips.clear()
 	for l: Array in [folk, guards, heroes, beasts, foes, clergy, kin]:
@@ -1386,10 +1384,6 @@ func _tick(dt: float) -> void:
 		_kancil(dt)
 	if not HEADLESS:
 		ElbowRoom.tick(self, dt)
-	if Prefs.low and not HEADLESS and rig != null and rig.cam != null and rig.zoom < CamRig.FAR:
-		_ground_people()
-	elif _foot_shade != null:
-		_foot_shade.hide()
 
 func _think(u: Unit, dt: float, asleep: bool) -> void:
 	if u.garb != "":
@@ -1494,7 +1488,7 @@ func _turn(u: Unit, dt: float, asleep: bool) -> void:
 			u.to = p
 			u.node.position = was.lerp(p, 1.0 / u.turn)
 
-## A single draw for the crowd, or for the dancers' steps in the close-up.
+## A single draw for the dancers' steps in the close-up (the crowd has Soles).
 static func foot_shadows(count: int) -> MultiMeshInstance3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = Game._contact_shader()
@@ -1511,32 +1505,6 @@ static func foot_shadows(count: int) -> MultiMeshInstance3D:
 	shade.multimesh = batch
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return shade
-
-## Saver turns the sun's shadows off. Place these after people have moved
-## and stepped onto their floors.
-func _ground_people() -> void:
-	if _foot_shade == null:
-		_foot_shade = foot_shadows(MAX_FOLK)
-		add_child(_foot_shade)
-	var mm := _foot_shade.multimesh
-	var fade := 1.0 - smoothstep(8.0, CamRig.FAR, rig.zoom)
-	var count := 0
-	# The camera sees beyond the social circle at the top and bottom of a tall screen.
-	for group: Array[Unit] in _everyone:
-		for u in group:
-			if not u.seen or u.gone or u.dead or u.lying or not u.node.visible or u.node.get_parent() != self:
-				continue
-			var p := u.node.position
-			p.y += 0.018
-			var size := u.node.scale.x * fade
-			mm.set_instance_transform(count, Transform3D(Basis.from_scale(Vector3(size, 1.0, size)), p))
-			count += 1
-			if count == mm.instance_count:
-				break
-		if count == mm.instance_count:
-			break
-	mm.visible_instance_count = count
-	_foot_shade.visible = count > 0
 
 func _index_crowd() -> void:
 	for i in _used_strips:
