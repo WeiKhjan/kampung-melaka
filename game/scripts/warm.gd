@@ -11,7 +11,7 @@ extends RefCounted
 ## thrown away, and would have to be made again.
 
 const SHADERS := {   # what is not on the land when the game begins, and whether it is drawn many at once
-	"blaze": false, "splash": true, "fx_smoke": false, "diorama_see": false, "diorama_leaf_see": false, "lens_far": false}
+	"blaze": false, "splash": true, "fx_smoke": false, "diorama_see": false, "diorama_leaf_see": false, "lens_far": false, "outland": false}
 # (Not fireworks, the shadow play, burnt paper and an open grave: each comes once in a season and is five programs, a tenth of a second
 # at the most when it comes. Here all of them would make every start longer.)
 
@@ -128,6 +128,7 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	for m: Material in terrain._pick_materials("mark", 1, 4) + terrain._pick_materials("hover", 2, 6):
 		_note(m, true, false, kinds)
 	_note(SmallArt.glow(), true, false, kinds)
+	_note(Flames.see(), false, false, kinds)   # the flames of a house one looks through
 	const A := BaseMaterial3D.TRANSPARENCY_ALPHA
 	const SOLID := BaseMaterial3D.TRANSPARENCY_DISABLED
 	const NO := BaseMaterial3D.BILLBOARD_DISABLED

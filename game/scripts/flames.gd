@@ -17,6 +17,7 @@ const POOL := 3.0
 const GOLDEN := 2.39996
 
 static var _shader: Shader
+static var _see: Shader
 static var _lit: ShaderMaterial
 static var _cold: ShaderMaterial
 
@@ -40,6 +41,15 @@ static func blaze() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader
 	m.render_priority = 6   # after all the water, or a river behind it would be painted over it; before the smoke (7)
+	return m
+
+## ...and one for the flames of a building of which a part steps aside for the view (SeeThrough): they go with it.
+static func see() -> ShaderMaterial:
+	var m := blaze()
+	if _see == null:
+		_see = Shader.new()
+		_see.code = _shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define SEE_HOLE")
+	m.shader = _see
 	return m
 
 ## Half a size as it travels in a colour: as a root, so that a wick is as exact as a bonfire.

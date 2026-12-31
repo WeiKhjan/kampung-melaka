@@ -5,6 +5,9 @@ extends RefCounted
 ## A few at a time, nobody goes on and on, nobody says the same thing twice running, and two people in the picture
 ## never say the same thing at once. Walk owns the layer the bubbles are drawn on and calls frame() every frame.
 ##
+## Whoever stands behind a house or a tree has no words over the roof: a bubble waits until they can be seen, and one that is
+## up fades while its speaker goes behind something (SeeThrough.covered).
+##
 ## Nothing here draws a random number or touches the simulation: who speaks is decided from the clock and from
 ## people's own numbers, so a short run plays out the same with or without the bubbles.
 
@@ -22,6 +25,7 @@ var last := {}               # serial -> what they said last
 var due: Array = []          # answers still to come: [who answers, whom, at what clock time]
 var said := 0                # how many bubbles have been shown (for the checks)
 var why            # the small conversations that explain a feast
+var behind := {}             # serial of a speaker -> [stands behind something now, how far the words have faded for it]
 var _t := 0.0
 
 func _init(walk: Walk) -> void:
@@ -64,11 +68,18 @@ func frame(dt: float) -> void:
 		var at := w.rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
 		p.reset_size()
 		p.position = Vector2(clampf(at.x - p.size.x * 0.5, 4.0, s.x - p.size.x - 4.0), at.y - p.size.y)
-		p.modulate.a = clampf(minf(float(e[2]) / 0.35, (float(e[3]) - float(e[2])) / 0.2), 0.0, 1.0)
+		var hid: Array = behind.get(u.serial, [false, 0.0])   # [behind something, how far the words have faded for it]
+		hid[1] = move_toward(float(hid[1]), 1.0 if hid[0] else 0.0, dt / 0.3)
+		p.modulate.a = clampf(minf(float(e[2]) / 0.35, (float(e[3]) - float(e[2])) / 0.2), 0.0, 1.0) * (1.0 - float(hid[1]))
 	_t -= dt
 	if _t > 0.0:
 		return
 	_t = LOOK
+	for id: int in behind.keys():
+		if not says.any(func(e: Array) -> bool: return (e[0] as Agents.Unit).serial == id):
+			behind.erase(id)
+	for e: Array in says:
+		_look_at(e[0])
 	var ui := w.ui
 	w.talk_layer.visible = ui.title == null and w.main.playing and ui.placing.is_empty() and not ui.sheet.visible
 	if not w.talk_layer.visible or w.rig.zoom > ZOOM:
@@ -137,6 +148,20 @@ func _can(u: Agents.Unit, s: Vector2) -> bool:   # there to be seen, and well in
 	if u == null or u.gone or not is_instance_valid(u.node) or not u.node.visible:
 		return false
 	var at := w.rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
+	return _fits(at, s) and not hidden(u)
+
+## Do they stand behind something from where the player looks?
+func hidden(u: Agents.Unit) -> bool:
+	return w.through != null and w.through.covered(u.node.global_position)
+
+func _look_at(u: Agents.Unit) -> void:
+	var hid := hidden(u)
+	if behind.has(u.serial):
+		behind[u.serial][0] = hid
+	else:
+		behind[u.serial] = [hid, 1.0 if hid else 0.0]
+
+func _fits(at: Vector2, s: Vector2) -> bool:
 	return at.x >= 40.0 and at.x <= s.x - 40.0 and at.y >= w.ui._top_bottom + 40.0 and at.y <= s.y - 120.0 \
 			and not w.ui.under_chips(Rect2(clampf(at.x - WIDE * 0.5, 4.0, s.x - WIDE - 4.0), at.y - 30.0, WIDE, 30.0))   # (nor under a chip)
 
@@ -170,6 +195,7 @@ func say(u: Agents.Unit, text: String, secs: float, wide := WIDE) -> void:
 	p.modulate.a = 0.0
 	w.talk_layer.add_child(p)
 	says.append([u, p, secs, secs, text])
+	_look_at(u)
 	last[u.serial] = text
 	said += 1
 
