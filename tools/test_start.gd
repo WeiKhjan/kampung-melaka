@@ -59,7 +59,8 @@ func _go() -> void:
 	var r := _start([])
 	_check("fps limit 0" in r[1], "the brake of the loading screen is off again")
 	_check("in one go" in r[1], "a phone reads the scripts without a second thread")
-	var mb := int(str(r[1]).get_slice(" MB at the most", 0).get_slice(" ms, ", 1)) if " MB at the most" in r[1] else 0
+	var found := RegEx.create_from_string("(\\d+) MB at the most").search(r[1])
+	var mb := int(found.get_string(1)) if found != null else 0
 	_check(mb > 100 and mb <= READ_MOST, "reading them takes %d MB, no more than the %d a phone has room for" % [mb, READ_MOST])
 	_check("start whole" in r[1] and not "gently" in r[1] and Stumble._read().get("at") == "", "a good start (%.0f s): %s" % [r[2], Stumble._read()])
 	_check(not FileAccess.file_exists(Stumble.CACHE + "/Old/a.cache"), "the store of an older build is emptied")
