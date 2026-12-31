@@ -124,13 +124,14 @@ func _ready() -> void:
 		await thumbs.render_icon(arg("icon"))
 		get_tree().quit()
 		return
-	if arg("bake") == "thumbs":   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
+	if arg("bake") in ["thumbs", "cards"]:   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
 		# The land in the window is not drawn meanwhile: every page waits four pictures of it, and without a graphics
 		# card each of those took seconds. And the day stands still: every picture in the same afternoon light, however
 		# long the drawing takes (the windows of a picture drawn after dusk were lit, and the wind was that of its hour).
 		get_viewport().disable_3d = true
 		set_process(false)
-		var good: bool = await thumbs.bake()
+		var good: bool = arg("bake") == "cards" or await thumbs.bake()
+		good = await Later.of("card_pics").bake(thumbs, arg("only")) and good   # and the large ones of the book (CardPics)
 		get_tree().quit(0 if good else 1)
 		return
 	await thumbs.build()
@@ -637,6 +638,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "resident":   # the guide to living here as a villager (ReviewResident)
 			await by("review_resident").check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "picbook":
+			await by("review_picbook").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "buildcard":
@@ -1414,7 +1419,7 @@ func _on_tap(sp: Vector2) -> void:
 	if bt != null and not ui.sheet.visible and (bt.state != "moor" or game.agents.pick_person(sp, rig) == null):
 		sfx.play("tap")
 		var c: Array = game.boats.card(bt)
-		ui.show_card(c[0], c[1], c[2])
+		Later.of("card_view").show_page(ui, {"icon": "perahu", "name": c[0], "line": c[1], "body": "", "extra": c[2]})
 		return
 	var man = game.agents.pick_person(sp, rig)
 	if small != null and not ui.sheet.visible and small.tap(sp, man):   # an animal (and nobody nearer to the finger): its name in a small line
