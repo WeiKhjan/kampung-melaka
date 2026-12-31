@@ -10,7 +10,7 @@ const MAIN := "res://main.tscn"
 
 func _ready() -> void:
 	Stumble.begin()
-	if Stumble.gentle:
+	if Stumble.card:
 		var asked := Stumble.at != "report"   # (asking the phone is not what brought it down)
 		Stumble.step("report")
 		var card := StumbleCard.new(Stumble.report(asked))

@@ -213,6 +213,8 @@ func _ready() -> void:
 	else:
 		ui.show_title()
 		ui.show_trouble()
+	if paced and Stumble.on:   # on a phone the land is drawn for the first time piece by piece, each written down
+		await FirstLight.draw(self)
 	Stumble.step("light")
 	if paced:
 		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
@@ -980,7 +982,7 @@ func _speed_check() -> void:
 		_fps_n = 0
 		_slow = 0
 		return
-	if _scale_step(gap * 0.000001, Anim.wanted_fps()):
+	if not Stumble.off.has("bloom") and _scale_step(gap * 0.000001, Anim.wanted_fps()):   # (off: this phone keeps its own size)
 		get_viewport().scaling_3d_scale = RENDER_SCALES[_auto_scale]
 	_fps_n += 1
 	var secs := (now - _fps_from) / 1000000.0
@@ -1257,7 +1259,7 @@ func _stood() -> void:
 	for k in 20:
 		await get_tree().process_frame
 	Stumble.whole()
-	Diag.note("start whole, fps limit %d%s" % [Engine.max_fps, (", gently, without: %s" % [Stumble.plain] if Stumble.gentle or not Stumble.plain.is_empty() else "")])
+	Diag.note("start whole, fps limit %d%s" % [Engine.max_fps, (", " + Stumble.ladder() if Stumble.ladder() != "" else "")])
 	if "--stumble" in OS.get_cmdline_user_args():
 		get_tree().quit()
 
@@ -1279,11 +1281,13 @@ func apply_quality() -> void:
 	_healthy = 0.0
 	_frame_cost = 0.0
 	_retry = 12.0
-	sky.sun.shadow_enabled = not low
-	sky.post_layer.visible = not low
+	var no := Stumble.off   # (what this phone falls over: empty everywhere else)
+	sky.sun.shadow_enabled = not low and not no.has("shadows")
+	sky.post_layer.visible = not low and not no.has("finish")
+	sky.env.fog_enabled = not no.has("fog")
 	fx.set_low(low)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else ScreenCare.edges(Viewport.MSAA_2X)
-	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low or no.has("bloom") else ScreenCare.edges(Viewport.MSAA_2X)
+	get_viewport().scaling_3d_scale = 0.5 if no.has("size") else (0.75 if low and not no.has("bloom") else 1.0)
 
 func _process(dt: float) -> void:
 	_cloud_tick(dt)
