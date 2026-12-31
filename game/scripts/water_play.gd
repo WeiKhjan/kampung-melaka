@@ -3,7 +3,8 @@ extends Node3D
 ## Play in the water. Of a free afternoon (and on the morning of a feast day) villagers who live within a sensible walk
 ## go down to the pool under the falls or to the beach - where a place has neither, to a shallow of the river bank -
 ## and play there in small parties: children with a parent or a grandparent, friends, a couple, a family. Nothing is
-## built for it and it costs nothing; those who played go home a little happier (joy(), counted in Game._refresh_needs).
+## built for it (the little stage of planks they leap from is there of itself) and it costs nothing; those who played
+## go home a little happier (joy(), counted in Game._refresh_needs).
 ##
 ## The villagers are borrowed the way a festival borrows them (Agents.Unit.director): while they are here nobody else
 ## moves or poses them. Everybody keeps to water they can stand in (DEPTH, by age), and a place is never where boats

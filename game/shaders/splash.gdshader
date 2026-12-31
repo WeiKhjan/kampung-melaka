@@ -143,6 +143,7 @@ void fragment() {
 			float line = fall(0.0, thick, abs(at - run)) * step(0.0, t) * (1.0 - smoothstep(0.5, 1.5, t));
 			a = max(a, line * (q == 2 ? whole * 0.4 : (q == 1 ? 0.45 : 0.62)));
 		}
+		a *= part.y > 4.5 ? 0.62 : 1.0;   // (only somebody moving in the water: quieter)
 		// foam: it spreads, breaks into islands and is gone
 		float wide = (0.1 + 0.36 * (1.0 - exp(-age * 2.4))) * k * mix(0.72, 1.0, whole);
 		float ang = atan(c.y, c.x);
