@@ -15,6 +15,7 @@ extends RefCounted
 ##            the moment the first person reaches that step of the part, --wwarm=<seconds> a while later.
 ##            The camera, the step and the while later may follow the ages instead (<place>:<parts>:<ages>:<wcam>:<wst>:<wwarm>),
 ##            and several such parties, joined by ";", each get a strip of their own in one go (<picture>_1.png, _2, ...).
+##            --wlate=<0..1>: the hour is set to this once the strip begins (nobody goes into the water at night by themselves).
 ##            --wclear=<tiles>: what is built so near the falls is taken down first (the demo town has a stall there).
 
 static var _bad: Array = []
@@ -186,6 +187,9 @@ static func _strip(m: Node, spec: String, path: String) -> void:
 	else:
 		g.water.set_process(false)
 		Engine.time_scale = 0.02
+	if m.arg("wlate") != "":
+		g.sky.t = float(m.arg("wlate"))
+		g.sky.apply(0.0)
 	var vp := m.get_viewport()
 	var size := Vector2i(cell, cell) if cell > 0 else Vector2i(vp.get_texture().get_size())   # (cell 0: each picture whole, as on the phone)
 	var out := Image.create_empty(size.x * cols, size.y * ((n + cols - 1) / cols), false, Image.FORMAT_RGB8)
