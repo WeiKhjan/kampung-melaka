@@ -253,7 +253,7 @@ func heard(ev: InputEvent) -> void:
 	if not (press or moves):
 		return
 	if not touring:
-		if ev is InputEventKey and (ev as InputEventKey).physical_keycode == KEY_ESCAPE and press:   # Esc, whatever else it shuts: the view is the player's
+		if ev is InputEventKey and press and KEY_ESCAPE in [ev.physical_keycode, ev.keycode]:   # Esc, whatever else it shuts: the view is the player's
 			_touch = 0.0
 			eye.by_hand()
 		if finger and Engine.get_process_frames() - _eat <= 1:   # the same press, told a second time: for the map alone, too

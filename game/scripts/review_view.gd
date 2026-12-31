@@ -1,0 +1,442 @@
+class_name ReviewView
+extends RefCounted
+## --check=sight (with --demo=city): nothing stands in the way of the view. (Command line only; pictures of the same: ReviewSight.)
+##   marks     land marked for clearing: gold only while one chooses, behind what stands nearer; afterwards small pegs; nothing
+##             in the scenic view and while somebody is watched or walked
+##   floors    in every building standing here the floor, the deck, the bench under a place where people stand or sit never goes
+##   hidden    who stands behind a building is hidden until they are watched; then what hides them goes as a whole and nothing
+##             else, and it is all back afterwards; a word is not shown over a roof
+##   wheel     the point of the land under the pointer stays there; nine notches or so for the whole range; a fast turn goes
+##             farther; with somebody watched the view stays with them
+##   buttons   walking, the card, the buttons and the thumb's place lie side by side on every screen in three languages
+##   left      an event the player has left by hand does not call the camera back with its next scene; another event does
+##   edge      the land goes on beyond its edge on all sides, without a step, and by itself
+
+static var _bad := 0
+
+static func _ok(what: String, good: bool, more := "") -> void:
+	print("SIGHT %s: %s%s" % [what, "yes" if good else "NO", (", " + more) if more != "" else ""])
+	if not good:
+		_bad += 1
+		print("bad: %s %s" % [what, more])
+
+static func _wait(m: Node, secs: float) -> void:
+	await ReviewSight._wait(m, secs)
+
+static func check(m: Node) -> void:
+	_bad = 0
+	var g: Game = m.game
+	g.peace = true
+	g.raid_cd = 99999.0
+	g.tiger_cd = 99999.0
+	g.kancil_cd = 99999.0
+	g.sky.t = 0.2
+	g.sky.speed = 0.0
+	g.sky.raining = false
+	g.sky.next_rain = 99999.0
+	Prefs.auto_cam = false
+	m.moments.on = false
+	m.ui.close_sheet()
+	await _wait(m, 1.0)
+	await _edge(m)
+	await _marks(m)
+	await _floors(m)
+	await _hidden(m)
+	await _wheel(m)
+	await _buttons(m)
+	await _left(m)
+	print("SIGHT all well" if _bad == 0 else "SIGHT %d things wrong" % _bad)
+
+# ---------- the land beyond ----------
+
+static func _edge(m: Node) -> void:
+	var t: Terrain = m.game.terrain
+	for k in 1200:
+		if t.outland.ready_:
+			break
+		await m.get_tree().process_frame
+	var o := t.outland
+	_ok("the land beyond the edge is there by itself", o.ready_ and o.visible)
+	var box := AABB()
+	for c in o.get_children():
+		if c is MeshInstance3D:
+			var b := (c as MeshInstance3D).mesh.get_aabb()
+			box = b if box.size == Vector3.ZERO else box.merge(b)
+	var n := float(Terrain.N)
+	_ok("it goes on on all four sides", box.position.x < -20.0 and box.position.z < -20.0 and box.end.x > n + 20.0 and box.end.z > n + 20.0, "%.0f..%.0f and %.0f..%.0f" % [box.position.x, box.end.x, box.position.z, box.end.z])
+	# along the edge itself: the heights of both must be the same, or a slit shows
+	var worst := 0.0
+	var seen := {}
+	for c in o.get_children():
+		if not c is MeshInstance3D:
+			continue
+		for v: Vector3 in (c as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if (absf(v.x) < 0.001 or absf(v.x - n) < 0.001 or absf(v.z) < 0.001 or absf(v.z - n) < 0.001) and v.x > -0.001 and v.z > -0.001 and v.x < n + 0.001 and v.z < n + 0.001:
+				seen[Vector2(v.x, v.z)] = true
+				var sea := Terrain.WATER_Y - (minf(1.6, Gorge.drop(v.x, v.z)) if Gorge.on else 0.0)
+				var h := t._look_h(v.x, v.z)
+				worst = maxf(worst, absf(v.y - (maxf(h, sea) if t.water_dist(v.x, v.z) < 0.0 else h)))
+	_ok("no step at the edge", worst < 0.03 and seen.size() >= Terrain.N * Terrain.RES * 4, "%.3f at the most, %d points" % [worst, seen.size()])
+	_ok("trees stand there", o.made > 200, str(o.made))
+	_ok("the wooden stand is gone", t._stand == null)
+
+# ---------- marked land ----------
+
+static func _marks(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var t := g.terrain
+	var land: Array[Vector2i] = []
+	for j in Terrain.N:
+		for i in Terrain.N:
+			if t.can_open(i, j) and land.size() < 60:
+				land.append(Vector2i(i, j))
+	for q in land:
+		g.marked[q] = true
+	g._show_marks()
+	t.bold_marks(true)
+	await _wait(m, 0.6)
+	var a := [t.marks_drawn(), t.pegs()]
+	t.bold_marks(false)
+	await _wait(m, 0.6)
+	var b := [t.marks_drawn(), t.pegs()]
+	ui.set_hidden(true)
+	await _wait(m, 0.6)
+	var c := [t.marks_drawn(), t.pegs()]
+	ui.set_hidden(false)
+	var u := ReviewSight._stand(m, Vector2(land[0]) + Vector2(0.5, 0.5))
+	ReviewSight._follow(m, u)
+	await _wait(m, 0.6)
+	var d := [t.marks_drawn(), t.pegs()]
+	m.walk.walk()
+	await _wait(m, 0.6)
+	var e := [t.marks_drawn(), t.pegs()]
+	m.walk.close()
+	u.director = null
+	print("SIGHT marks on %d tiles [gold, pegs]: choosing %s, afterwards %s, scenic view %s, watching %s, walking %s" % [land.size(), a, b, c, d, e])
+	_ok("gold while one chooses land", a[0] > 0 and a[1] == 0)
+	_ok("only pegs afterwards", b[0] == 0 and b[1] > 0 and b[1] <= land.size())
+	_ok("nothing in the scenic view, nor watching or walking", c == [0, 0] and d == [0, 0] and e == [0, 0])
+	var through := ""
+	for f: String in ["mark_fill", "mark_rim"]:
+		if (load("res://shaders/%s.gdshader" % f) as Shader).code.contains("depth_test_disabled"):
+			through += f + " "
+	_ok("what stands nearer covers the gold", through == "", through)
+	g.marked.clear()
+	g._show_marks()
+
+# ---------- what never goes ----------
+
+static func _floors(m: Node) -> void:
+	var g: Game = m.game
+	var th: SeeThrough = m.walk.through
+	var kinds := {}
+	var places := 0
+	var cut: Array[String] = []
+	var borne := 0
+	var goes := 0
+	for b in g.blds:
+		var key := "%s%d" % [b.id, b.lvl]
+		if kinds.has(key) or not SeeThrough.solid_thing(b):
+			continue
+		kinds[key] = true
+		var x := th.map_of(b)
+		SeeParts.finish(x)
+		goes += int(x.n > 1)
+		var stands := th._posts(b)
+		places += stands.size()
+		if not stands.is_empty():
+			for q: Array in stands:
+				var on := _under(b.mesh.mesh, q)
+				borne += int(on == 0)
+				if on > 0:
+					cut.append("%s at %.1f,%.1f,%.2f" % [key, q[0], q[1], q[2]])
+			await m.get_tree().process_frame
+	_ok("what people stand and sit on never goes", cut.is_empty() and borne > 80, "%d places in %d kinds of buildings, %d with a floor or a seat right under them; %s" % [places, kinds.size(), borne, ", ".join(cut)])
+	_ok("most buildings have a part that can go", goes * 2 > kinds.size(), "%d of %d" % [goes, kinds.size()])
+
+## Of what bears a person at q [x, z, height]: the number of the part it belongs to (0: it stays; -1: nothing there).
+static func _under(mesh: ArrayMesh, q: Array) -> int:
+	var p := Vector2(q[0], q[1])
+	var out := -1
+	var near := 0.09
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		if arr[Mesh.ARRAY_CUSTOM0] == null:
+			continue
+		var part: Variant = arr[Mesh.ARRAY_CUSTOM0]
+		@warning_ignore("integer_division")
+		var step: int = part.size() / v.size()
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+		for k in range(0, idx.size() - 2, 3):
+			var a := v[idx[k]]
+			if absf(a.y - float(q[2])) > 0.4 or absf(a.x - p.x) > 3.0 or absf(a.z - p.y) > 3.0:
+				continue
+			var b := v[idx[k + 1]]
+			var c := v[idx[k + 2]]
+			if absf((b - a).cross(c - a).normalized().y) < 0.8 or not Geometry2D.point_is_inside_triangle(p, Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)):
+				continue
+			var gap := absf((a.y + b.y + c.y) / 3.0 - float(q[2]))
+			if gap < near:
+				near = gap
+				out = int(roundf(part[idx[k] * step]))
+	return out
+
+# ---------- what hides somebody ----------
+
+static func _hidden(m: Node) -> void:
+	var g: Game = m.game
+	var w: Walk = m.walk
+	var th := w.through
+	var tried := 0
+	var freed := 0
+	var face := 0
+	var shy := 0
+	var back := 0
+	var odd: Array[String] = []
+	var done := {}
+	for b in g.blds:
+		if tried >= 12:
+			break
+		if done.has(b.id) or not SeeThrough.solid_thing(b) or b.mesh.mesh.get_aabb().end.y < 1.3:
+			continue
+		var x := th.map_of(b)
+		SeeParts.finish(x)
+		if x.n < 2:
+			continue
+		var c := Vector2(b.center().x, b.center().z)
+		ReviewSight._look(m, b.center(), 3.6)
+		m.rig.refresh()
+		var d := th._way()
+		var at := c - Vector2(d.x, d.z) * (minf(b.w(), b.d()) * 0.5 + 0.6)
+		var hid := th._rays(b, x, Vector3(at.x, 0, at.y), d, Vector3(-d.z, 0, d.x), false)
+		if hid < 2 or hid & 1:   # (nothing of it before them there that may go)
+			continue
+		done[b.id] = true
+		tried += 1
+		var u := ReviewSight._stand(m, at)
+		await _wait(m, 0.1)
+		var inv := b.mesh.global_transform.affine_inverse()
+		if SeeParts.hit(x, inv * Vector3(at.x, 0.36, at.y), inv.basis * d) > 1 and SeeParts.hit(x, inv * Vector3(at.x, 0.52, at.y), inv.basis * d) > 1:   # (their face, not only their feet)
+			face += 1
+			shy += int(th.covered(u.node.global_position) and not w.bubbles._can(u, m.rig.vp_size()))
+		ReviewSight._follow(m, u)
+		for k in 200:   # (every house round about is read first: on a slow machine that takes its time)
+			if SeeParts.idle():
+				break
+			await m.get_tree().process_frame
+		await _wait(m, 1.0)
+		var wear: SeeThrough.Wear = th.worn.get(b)
+		var whole := wear != null
+		var more := ""
+		if wear != null:
+			hid = th._rays(b, x, u.node.global_position, th._way(), Vector3(-d.z, 0, d.x), false)
+			for k in range(1, x.n):
+				if hid & (1 << k) and wear.gone[k] < 0.99:
+					whole = false
+				if not hid & (1 << k) and wear.gone[k] > 0.0:
+					more += " part %d though it is not in the way" % k
+		if whole and more == "" and not th.covered(u.node.global_position):
+			freed += 1
+		else:
+			odd.append("%s (gone as a whole %s%s, still covered %s)" % [b.id, whole, more, th.covered(u.node.global_position)])
+		# the other way round: before the building nothing goes
+		u.pos = c + Vector2(d.x, d.z) * (maxf(b.w(), b.d()) * 0.75 + 0.8)
+		u.node.position = Vector3(u.pos.x, 0, u.pos.y)
+		await _wait(m, 1.4)
+		if th.worn.has(b):
+			odd.append(b.id + " goes though they stand before it")
+		w.close()
+		await _wait(m, 1.3)
+		var left := false
+		for k in b.mesh.mesh.get_surface_count():
+			var o := b.mesh.get_surface_override_material(k)
+			left = left or (o != null and o != MB.mat_cold)
+		back += int(not th.worn.has(b) and not left)
+		u.director = null
+	print("SIGHT behind %s" % ", ".join(done.keys()))
+	_ok("hidden behind a house, no word is shown over it", face >= 4 and shy == face, "%d of %d" % [shy, face])
+	_ok("what hides them goes as a whole, and nothing else", tried >= 5 and freed == tried and odd.is_empty(), "%d of %d %s" % [freed, tried, "; ".join(odd)])
+	_ok("it is all back afterwards", back == tried, "%d of %d" % [back, tried])
+
+# ---------- the wheel ----------
+
+static func _notch(m: Node, nearer: bool, at: Vector2, factor := 1.0) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_WHEEL_UP if nearer else MOUSE_BUTTON_WHEEL_DOWN
+	ev.pressed = true
+	ev.factor = factor
+	ev.position = at
+	m.rig.gesture(ev, true)
+
+static func _still(m: Node) -> void:
+	for k in 300:
+		if m.rig._wheel < 0.0:
+			break
+		await m.get_tree().process_frame
+
+static func _wheel(m: Node) -> void:
+	var rig: CamRig = m.rig
+	var t: Terrain = m.game.terrain
+	var s := rig.vp_size()
+	var worst := 0.0
+	var mid := Terrain.N * 0.5
+	for at: Vector2 in [Vector2(0.25, 0.3), Vector2(0.8, 0.35), Vector2(0.7, 0.75), Vector2(0.5, 0.5)]:
+		ReviewSight._look(m, Vector3(mid, 0, mid), 18.0)
+		rig.refresh()
+		var sp := at * s
+		var p := rig.ground_at(sp)
+		for k in 4:
+			p = rig._at_height(sp, t._look_h(p.x, p.z))
+		for k in 3:
+			_notch(m, true, sp)
+			await m.get_tree().process_frame
+		await _still(m)
+		worst = maxf(worst, rig.screen_of(p).distance_to(sp))
+		_notch(m, false, sp, 2.0)
+		await _still(m)
+		worst = maxf(worst, rig.screen_of(p).distance_to(sp))
+	_ok("the land under the pointer stays there", worst < 4.0, "%.1f points off at the most" % worst)
+	ReviewSight._look(m, Vector3(mid, 0, mid), rig.far_end())
+	var n := 0
+	while rig.zoom > CamRig.ZOOM_MIN + 0.01 and n < 40:
+		_notch(m, true, s * 0.5)
+		await _still(m)
+		n += 1
+	var back := 0
+	while rig.zoom < rig.far_end() - 0.01 and back < 40:
+		_notch(m, false, s * 0.5)
+		await _still(m)
+		back += 1
+	_ok("some nine notches for the whole range", n >= 7 and n <= 10 and back >= 7 and back <= 10, "%d in, %d out, %.1f to %.1f" % [n, back, CamRig.ZOOM_MIN, rig.far_end()])
+	ReviewSight._look(m, Vector3(mid, 0, mid), 20.0)
+	_notch(m, true, s * 0.5, 3.0)
+	await _still(m)
+	var fast := rig.zoom
+	ReviewSight._look(m, Vector3(mid, 0, mid), 20.0)
+	for k in 3:
+		_notch(m, true, s * 0.5)
+	var early := rig.zoom
+	await _still(m)
+	_ok("a fast turn goes as far as its notches, softly", absf(fast - rig.zoom) < 0.05 and early > 15.0, "%.2f and %.2f, just after the turn %.1f" % [fast, rig.zoom, early])
+	var u := ReviewSight._stand(m, Vector2(mid, mid))
+	ReviewSight._follow(m, u, 5.0)
+	await _wait(m, 0.5)
+	var was := rig.zoom
+	_notch(m, true, s * Vector2(0.9, 0.2))
+	await _still(m)
+	await _wait(m, 0.2)
+	var off := Vector2(rig.target.x, rig.target.z).distance_to(u.pos)
+	_ok("watching somebody it stays with them", off < 0.2 and rig.zoom < was * 0.8 and m.walk.mode == "follow", "%.2f tiles off, zoom %.1f to %.1f" % [off, was, rig.zoom])
+	m.walk.close()
+	u.director = null
+
+# ---------- the buttons while walking ----------
+
+static func _buttons(m: Node) -> void:
+	var w: Walk = m.walk
+	var ui: UI = m.ui
+	var g: Game = m.game
+	var keep := [L.lang, m.get_window().size]
+	var mid := g.find("istana").center()
+	var u := ReviewSight._stand(m, Vector2(mid.x, mid.z + 3.0))
+	var seen := 0
+	var over: Array[String] = []
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080), Vector2i(1600, 1200), Vector2i(1024, 600), Vector2i(844, 390), Vector2i(390, 844), Vector2i(1078, 1172)]:
+		m.get_window().size = size
+		for lang in 3:
+			L.lang = lang
+			ui.rebuild()
+			for k in 3:
+				await m.get_tree().process_frame
+			u.director = null
+			w.open(u)
+			w.walk()
+			for k in 4:
+				await m.get_tree().process_frame
+			for many: Array in [["stop"], ["greet", "place"], ["greet", "place", "sit", "join"], ["pick", "greet", "place", "sit", "pet", "work"], ["greet", "place", "sit", "pet", "join", "work", "cast", "boat"]]:
+				for c in w.acts.get_children():
+					w.acts.remove_child(c)
+					c.free()
+				for e: String in many:
+					var b := ui.ibtn("chat", func() -> void: pass, 2, L.t("act_" + e), 34, true)
+					b.custom_minimum_size = Vector2(84, 78)
+					w.acts.add_child(b)
+				w.acts.visible = true
+				w._place()
+				seen += 1
+				var vp := w.root.get_viewport_rect().size
+				var at := w.stick_home()
+				var thumb := Rect2(at - Vector2(Walk.R, Walk.R), Vector2(Walk.R, Walk.R) * 2.0)
+				var a := Rect2(w.acts.position, w.acts.size)
+				var c := Rect2(w.card.position, w.card.size)
+				var wrong := ""
+				if a.intersects(c):
+					wrong += " buttons over the card"
+				if a.intersects(thumb):
+					wrong += " buttons over the thumb's place"
+				if c.intersects(thumb):
+					wrong += " card over the thumb's place"
+				if not Rect2(Vector2.ZERO, vp).encloses(a) or not Rect2(Vector2.ZERO, vp).encloses(c):
+					wrong += " off the screen"
+				if wrong != "":
+					over.append("%dx%d %s, %d buttons:%s (%s, %s)" % [size.x, size.y, L.NAMES[lang], many.size(), wrong, a, c])
+			w._acts_key = "?"
+			w.close()
+	print("SIGHT %d times card and buttons on 8 screens in 3 languages" % seen)
+	_ok("walking, card, buttons and thumb lie side by side", over.is_empty() and seen == 120, "%d over each other: %s" % [over.size(), "; ".join(over.slice(0, 6))])
+	L.lang = keep[0]
+	m.get_window().size = keep[1]
+	ui.rebuild()
+	u.director = null
+	await _wait(m, 0.3)
+
+# ---------- an event that has been left ----------
+
+static func _left(m: Node) -> void:
+	var g: Game = m.game
+	var mo: Moments = m.moments
+	var eye: EventCam = mo.eye
+	var rig: CamRig = m.rig
+	var folk: Array[Agents.Unit] = []
+	for u: Agents.Unit in g.agents.folk:
+		if u.node.visible and u.director == null and folk.size() < 8:
+			folk.append(u)
+	var acts: Array[Festival.Act] = []
+	for e: Array in [[Vector3(20, 0, 20), 0], [Vector3(40, 0, 40), 0], [Vector3(20, 0, 44), 4]]:   # a funeral at the house and its next scene at the graves; a wedding of others
+		var act := Festival.Act.new()
+		act.mid = e[0]
+		act.key = "main"
+		for k in 4:
+			var part := Festival.Part.new()
+			part.u = folk[int(e[1]) + k]
+			act.parts.append(part)
+		acts.append(act)
+	mo.on = true
+	Prefs.auto_cam = true
+	eye._left.clear()
+	var got: Array = []
+	for how: String in ["drag", "Esc"]:
+		eye._left.clear()
+		eye.go(func() -> Vector3: return acts[0].mid, Moments.EVENT_ZOOM)
+		eye._act = acts[0]
+		var at_it := eye.on
+		if how == "drag":
+			rig.dragged.emit()
+		else:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = KEY_ESCAPE
+			ev.pressed = true
+			mo.heard(ev)
+		var gone := not eye.on
+		var row := [how, at_it, gone]
+		for act in acts:
+			row.append(eye.left(act.mid, act))
+		got.append(row)
+	eye.let_go()
+	eye._left.clear()
+	mo.on = false
+	Prefs.auto_cam = false
+	print("SIGHT left by hand [how, was there, let go, back to: the same place, the same people elsewhere, another event]: ", got)
+	_ok("an event left by hand stays left, another one does call", got == [["drag", true, true, true, true, false], ["Esc", true, true, true, true, false]])

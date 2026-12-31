@@ -98,7 +98,9 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 					wd = 0.0
 				if lap > 0.0 and (x < -lap - 0.01 or z < -lap - 0.01 or x > hole.end.x + lap + 0.01 or z > hole.end.y + lap + 0.01):
 					y -= 0.06
-				all[j * w + i] = [Vector3(x, y, z), zone[0], Vector2(wd, zone[3])]
+				var c: Color = zone[0]
+				c.a = smoothstep(Terrain.SEA_Z + 0.6, Terrain.SEA_Z - 2.2, z if t._shores.is_empty() else Terrain.SEA_Z + 1.0)
+				all[j * w + i] = [Vector3(x, y, z), c, Vector2(wd, zone[3]), Vector2(zone[1], zone[2])]
 	for j in range(0, zs.size(), strip):
 		_jobs.append(pts.bind(j, mini(j + strip, zs.size())))
 	var tiles := func(j0: int, j1: int) -> void:
@@ -106,6 +108,7 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 		var nn := PackedVector3Array()
 		var cc := PackedColorArray()
 		var uv := PackedVector2Array()
+		var uv2 := PackedVector2Array()
 		var idx := PackedInt32Array()
 		var at := {}
 		var put := func(k: int) -> int:
@@ -121,6 +124,7 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 				nn.append(Vector3((l.y - r.y) / maxf(r.x - l.x, 0.01), 1.0, (u.y - d.y) / maxf(d.z - u.z, 0.01)).normalized())
 				cc.append(p[1])
 				uv.append(p[2])
+				uv2.append(p[3])
 			return at[k]
 		for j in range(j0, j1):   # (from the far end to the near one, as the camera looks: what is thin lies over what is behind it)
 			for i in w - 1:
@@ -138,6 +142,7 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 		arr[Mesh.ARRAY_NORMAL] = nn
 		arr[Mesh.ARRAY_COLOR] = cc
 		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_TEX_UV2] = uv2
 		arr[Mesh.ARRAY_INDEX] = idx
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -193,7 +198,7 @@ func _trees() -> void:
 				var o := outside(q.x, q.z)
 				if o > reach or o < 0.5 or (tea and o > reach * 0.5) or fposmod(dice + side * 0.37, 1.0) > lerpf(1.0, 0.45, o / reach):
 					continue
-				if _is(q.x, q.z) != _is(p.x, p.z):
+				if _is(q.x, q.z) != _is(p.x, p.z) or minf(minf(t.water_dist(q.x - 1.2, q.z), t.water_dist(q.x + 1.2, q.z)), minf(t.water_dist(q.x, q.z - 1.2), t.water_dist(q.x, q.z + 1.2))) < 0.1:
 					continue
 				var key := [e[1], side]
 				if not lists.has(key):
@@ -215,7 +220,7 @@ func _thin(m: ArrayMesh) -> ArrayMesh:
 		for k in c.get_surface_count():
 			var mat := ShaderMaterial.new()
 			mat.shader = (MB.mat_leaf_see if c.surface_get_material(k) == MB.mat_leaf else MB.mat_solid_see).shader
-			mat.set_shader_parameter("see_crown", Vector4(TREES * (0.2 if not Prefs.low else 0.1), TREES * (1.0 if not Prefs.low else 0.5), 0.0, 2.0))
+			mat.set_shader_parameter("see_crown", Vector4(TREES * (0.3 if not Prefs.low else 0.15), TREES * (1.0 if not Prefs.low else 0.5), 0.0, 2.0))
 			t.look.bind(mat)
 			c.surface_set_material(k, mat)
 		_far[m] = c

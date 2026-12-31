@@ -797,6 +797,10 @@ func _ready() -> void:
 			await by("review_photo").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "sight":   # nothing stands in the way of the view (ReviewView)
+			await by("review_view").check(self)
+			get_tree().quit()
+			return
 		if arg("photo") != "":   # review: --photo=person|place|feast|album-...: a photograph sharp and with its soft background
 			await by("review_photo").pair(self, arg("photo"), arg("shot"))
 			get_tree().quit()

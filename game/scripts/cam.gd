@@ -38,7 +38,7 @@ var walk := 0.0                # 0 the usual view .. 1 down beside the one who i
 var tight := 1.0               # the picture is this much nearer than `zoom` says
 var aim := Vector3.ZERO        # the view looks this far beside `target`
 var front_row: Pentas           # an optional, temporary view from the audience
-const NOTCH := 1.44            # one notch of a wheel: nine of them from the closest look to the whole land
+const NOTCH := 1.46            # one notch of a wheel: nine of them from the closest look to the whole land
 var _wheel := -1.0             # the zoom the wheel is making for (-1: none): each notch adds to it, however fast they come
 var with_one := false          # the view is with somebody (Walk): it zooms toward them, not toward the pointer
 var land := Callable()         # how high the land is at (x, z) (set by Main)
