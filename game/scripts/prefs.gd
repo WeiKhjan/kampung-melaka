@@ -33,6 +33,7 @@ static var full := false         # computers: the whole screen (Desk)
 static var walk_zoom := 0.0     # how near the player likes the view when walking as a villager (0: not chosen yet; WalkCam)
 
 static var tutor := 0           # how far the first-minutes hints have got; -1: seen or skipped
+static var tutor_me := 0        # ...and the guide to living here as a villager (TutorWalk): -1 likewise
 
 static func load_all() -> void:
 	L.lang = 2   # everybody starts in Bahasa Malaysia; the choice made in the game is kept (below)
@@ -51,6 +52,7 @@ static func load_all() -> void:
 	seen_intro = bool(d.get("intro", false))
 	by_hand = bool(d.get("hand", false))
 	tutor = int(d.get("tutor", 0))
+	tutor_me = int(d.get("tutor_me", 0))
 	quick_night = bool(d.get("qn", true))
 	auto_cam = bool(d.get("cam", true))
 	hazards = bool(d.get("hz", true))
@@ -72,6 +74,6 @@ static func load_all() -> void:
 static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor,
+		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor, "tutor_me": tutor_me,
 			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "ts": told_trees, "tl": told_lay, "wz": walk_zoom, "full": full, "sb": sit_back, "tsb": told_sit, "al": album, "sf": soft}))
 		f.close()
