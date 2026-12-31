@@ -99,8 +99,14 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 				if lap > 0.0 and (x < -lap - 0.01 or z < -lap - 0.01 or x > hole.end.x + lap + 0.01 or z > hole.end.y + lap + 0.01):
 					y -= 0.06
 				var c: Color = zone[0]
+				var wild: float = zone[3]
+				var on := t._jungle_w(_back(x), _back(z))   # where the trees of this side stand once more there is a forest floor as well
+				if on > wild and wd > 0.35 and _is(x, z) == 3:
+					on = lerpf(wild, on, 1.0 - float(zone[2]))
+					c = c.lerp((t._pal["floor"][0] as Color).lerp(t._pal["floor"][1], 0.5), (on - wild) * 0.92)
+					wild = on
 				c.a = smoothstep(Terrain.SEA_Z + 0.6, Terrain.SEA_Z - 2.2, z if t._shores.is_empty() else Terrain.SEA_Z + 1.0)
-				all[j * w + i] = [Vector3(x, y, z), c, Vector2(wd, zone[3]), Vector2(zone[1], zone[2])]
+				all[j * w + i] = [Vector3(x, y, z), c, Vector2(wd, wild), Vector2(zone[1], zone[2])]
 	for j in range(0, zs.size(), strip):
 		_jobs.append(pts.bind(j, mini(j + strip, zs.size())))
 	var tiles := func(j0: int, j1: int) -> void:
@@ -155,6 +161,10 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 	for j in range(0, zs.size() - 1, by):
 		_jobs.append(tiles.bind(j, mini(j + by, zs.size() - 1)))
 
+## The same place on this side of the edge, as in a mirror.
+static func _back(x: float) -> float:
+	return Terrain.N - absf(Terrain.N - absf(x))
+
 ## What a place is: trees are set only where the land beyond is like the land they are taken from.
 func _is(x: float, z: float) -> int:
 	if t.water_dist(x, z) < 0.35:
@@ -198,7 +208,7 @@ func _trees() -> void:
 				var o := outside(q.x, q.z)
 				if o > reach or o < 0.5 or (tea and o > reach * 0.5) or fposmod(dice + side * 0.37, 1.0) > lerpf(1.0, 0.45, o / reach):
 					continue
-				if _is(q.x, q.z) != _is(p.x, p.z) or minf(minf(t.water_dist(q.x - 1.2, q.z), t.water_dist(q.x + 1.2, q.z)), minf(t.water_dist(q.x, q.z - 1.2), t.water_dist(q.x, q.z + 1.2))) < 0.1:
+				if (_is(q.x, q.z) != _is(p.x, p.z) and mini(_is(q.x, q.z), _is(p.x, p.z)) < 2) or minf(minf(t.water_dist(q.x - 1.2, q.z), t.water_dist(q.x + 1.2, q.z)), minf(t.water_dist(q.x, q.z - 1.2), t.water_dist(q.x, q.z + 1.2))) < 0.1:
 					continue
 				var key := [e[1], side]
 				if not lists.has(key):

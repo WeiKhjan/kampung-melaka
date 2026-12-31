@@ -71,7 +71,7 @@ void fragment() {
 		if (fine_detail > 0.5) {
 			vec3 eye = INV_VIEW_MATRIX[2].xyz;
 			vec2 to = eye.xz / max(eye.y, 0.24) + lie * 0.42;
-			vec2 dark = max(max(bank(p, to, 0.31) * vec2(0.4, 0.94), bank(p, to, 0.87) * vec2(0.68, 1.0)), bank(p, to, 1.8)) * (1.0 - 0.35 * precipitation) * smoothstep(12.0, 4.0, way);
+			vec2 dark = max(max(bank(p, to, 0.31) * vec2(0.4, 0.94), bank(p, to, 0.87) * vec2(0.68, 1.0)), bank(p, to, 1.8)) * (1.0 - 0.35 * precipitation) * smoothstep(5.0, 1.5, way);
 			w = mix(w, vec3(0.055, 0.19, 0.16) * (1.0 - night_glow * 0.66), dark.x * 0.45);
 			w = mix(w, vec3(0.23, 0.16, 0.12) * (1.0 - night_glow * 0.66), dark.y * 0.5);
 			float open_sky = 1.0 - max(dark.x, dark.y);
