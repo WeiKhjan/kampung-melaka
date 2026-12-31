@@ -32,8 +32,8 @@ static func mesh(id: String) -> Mesh:
 		"duck_stand": _duck(b, true)
 		"munia": _percher(b, 1.25, Color(0.58, 0.29, 0.13), Color(0.64, 0.34, 0.16), Color(0.95, 0.92, 0.86), Color(0.72, 0.8, 0.9), 0.011, 0.03, Color(0.5, 0.25, 0.11), 1.15)   # pipit uban: chestnut, with a white head
 		"munia_fly": m = Flight.mesh(Flight.Species.MUNIA, 0.085, wing())
-		"dragonfly_red": _dragonfly(b, Color(0.86, 0.16, 0.12))
-		"dragonfly_blue": _dragonfly(b, Color(0.18, 0.52, 0.9))
+		"dragonfly_red": m = _dragonfly(b, Color(0.86, 0.16, 0.12))
+		"dragonfly_blue": m = _dragonfly(b, Color(0.18, 0.52, 0.9))
 		"macaque_sit": _macaque(b, true)
 		"macaque_walk": _macaque(b, false)
 		"squirrel": _squirrel(b)
@@ -47,9 +47,9 @@ static func mesh(id: String) -> Mesh:
 		"turtle": _turtle(b)
 		"heron": _wader(b, false, Color(0.63, 0.67, 0.74), Color(0.42, 0.47, 0.56), Color(0.93, 0.74, 0.25), Color(0.55, 0.5, 0.36), 0.95, Color(0.93, 0.93, 0.92))
 		"heron_strike": _wader(b, true, Color(0.63, 0.67, 0.74), Color(0.42, 0.47, 0.56), Color(0.93, 0.74, 0.25), Color(0.55, 0.5, 0.36), 0.95, Color(0.93, 0.93, 0.92))
-		"heron_fly": m = Flight.mesh(Flight.Species.EGRET, 0.24, wing())
+		"heron_fly": m = Flight.mesh(Flight.Species.HERON, 0.24, wing())
 		"bat": m = Flight.mesh(Flight.Species.BAT, 0.14, wing())
-		"swallow": _percher(b, 1.15, Color(0.12, 0.17, 0.42), Color(0.95, 0.93, 0.88), Color(0.1, 0.13, 0.34), Color(0.12, 0.1, 0.1), 0.008, 0.075, Color(0.09, 0.12, 0.3))
+		"swallow": _percher(b, 1.15, Color(0.12, 0.17, 0.42), Color(0.95, 0.93, 0.88), Color(0.1, 0.13, 0.34), Color(0.12, 0.1, 0.1), 0.008, 0.075, Color(0.09, 0.12, 0.3), 1.0, true)
 		"swallow_fly": m = Flight.mesh(Flight.Species.SWALLOW, 0.085, wing())
 		"hornbill_fly": m = Flight.mesh(Flight.Species.HORNBILL, 0.46, wing())
 		"ring": m = _ring_mesh()
@@ -76,7 +76,7 @@ static func _coat(b: MB, kind: float, k: float, r: float, x: float, y: float, z:
 # ---------- birds ----------
 
 ## A small bird sitting: the back, the breast, the head, the bill and the tail; folded wings, two feet.
-static func _percher(b: MB, s: float, back: Color, breast: Color, head: Color, bill: Color, bill_len: float, tail: float, wingc: Color, big_head := 1.0) -> void:
+static func _percher(b: MB, s: float, back: Color, breast: Color, head: Color, bill: Color, bill_len: float, tail: float, wingc: Color, big_head := 1.0, forked := false) -> void:
 	b.grain = 5.0
 	_coat(b, MB.FEATHER, 5.0, 0.03 * s, 0, 0.04 * s, 0, back, Vector3(0.92, 0.86, 1.45), 9, 6)
 	_coat(b, MB.FEATHER, 5.0, 0.025 * s, 0, 0.037 * s, 0.016 * s, breast, Vector3(0.9, 0.9, 1.05), 8, 5)
@@ -89,7 +89,12 @@ static func _percher(b: MB, s: float, back: Color, breast: Color, head: Color, b
 		_coat(b, MB.FEATHER, 5.0, 0.021 * s, sx * 0.021 * s, 0.043 * s, -0.008 * s, wingc, Vector3(0.45, 0.78, 1.65), 7, 5)
 		Models._w_bar(b, Vector3(sx * 0.009 * s, 0.0, 0.004 * s), Vector3(sx * 0.009 * s, 0.02 * s, 0.0), 0.0028 * s, Color(0.72, 0.42, 0.4), 3, -1.0, MB.COL)
 	var from := b.mark()
-	b.tube(PackedVector3Array([Vector3(0, 0.04 * s, -0.03 * s), Vector3(0, 0.034 * s, (-0.03 - tail * 0.5) * s), Vector3(0, 0.03 * s, (-0.03 - tail) * s)]), 0.013 * s, wingc.darkened(0.15), MB.FEATHER, 5, 0.007 * s)
+	if forked:
+		for side: float in [-1.0, 1.0]:
+			var tip := Vector3(side * 0.021, 0.03, -0.03 - tail)
+			b.tube(PackedVector3Array([Vector3(0, 0.04, -0.03) * s, tip * s]), 0.013 * s, wingc, MB.FEATHER, 5, 0.002 * s)
+	else:
+		b.tube(PackedVector3Array([Vector3(0, 0.04 * s, -0.03 * s), Vector3(0, 0.034 * s, (-0.03 - tail * 0.5) * s), Vector3(0, 0.03 * s, (-0.03 - tail) * s)]), 0.013 * s, wingc.darkened(0.15), MB.FEATHER, 5, 0.007 * s)
 	b.pattern(from, 1.0, false, true)
 
 ## Tekukur, the spotted dove of every kampung: brown back, rosy breast, grey head, and the black collar with its white spots.
@@ -198,14 +203,26 @@ static func _duck(b: MB, stand: bool) -> void:
 			Models._w_bar(b, Vector3(sx * 0.018, 0.004, 0.0), Vector3(sx * 0.018, 0.04, -0.004), 0.005, Color(0.95, 0.6, 0.14), 3, -1.0, MB.COL)
 			b.box(0.022, 0.004, 0.03, sx * 0.018, 0.0, 0.012, Color(0.95, 0.6, 0.14))
 
-## A dragonfly: a long thin body in one bright colour, big eyes, four clear wings held flat.
-static func _dragonfly(b: MB, c: Color) -> void:
+## Pepatung. Two pairs of wings work out of phase, even while hovering above the water.
+static func _dragonfly(b: MB, c: Color) -> ArrayMesh:
 	Models._w_bar(b, Vector3(0, 0, 0.02), Vector3(0, 0, -0.085), 0.006, c, 5, 0.003, MB.COL, true)
 	b.sph(0.011, 0, 0.002, 0.022, c.darkened(0.15), MB.COL, Vector3(1, 1, 1.4), 6, 4)
 	for sx: float in [-1.0, 1.0]:
 		b.sph(0.0075, sx * 0.007, 0.004, 0.038, Color(0.2, 0.34, 0.3), MB.COL, Vector3.ONE, 5, 3)
+	# Negative UV2.x selects hover in fx_wing. UV2.y is zero on the body and
+	# the phase of each wing pair elsewhere. Keep the existing swarm and its seed.
+	b.solid.uv2.fill(Vector2(-1, 0))
+	for side: float in [-1.0, 1.0]:
 		for k in 2:
-			b.box(0.075, 0.0012, 0.02, sx * 0.045, 0.006, 0.012 - k * 0.026, Color(0.86, 0.93, 0.97), MB.COL, Vector3(0, sx * (0.12 - 0.3 * k), sx * 0.06))
+			var start := b.solid.v.size()
+			var root := Vector3(0, 0.005, 0.023 - k * 0.009)
+			var tip := Vector3(side * (0.085 - k * 0.006), 0.005, 0.038 - k * 0.06)
+			Flight._fan(b, root, tip, 0.009 + 0.003 * k, Color(0.78, 0.89, 0.91), Color(0.42, 0.6, 0.64))
+			for i in range(start, b.solid.v.size()):
+				b.solid.uv2[i] = Vector2(-1, 1.0 + k * 1.85)
+	var mesh := b.build()
+	mesh.surface_set_material(0, wing())
+	return mesh
 
 # ---------- the forest's edge ----------
 

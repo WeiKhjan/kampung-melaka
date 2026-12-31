@@ -110,6 +110,11 @@ func hold(yes: bool) -> void:
 	if not on or held == yes:
 		return
 	held = yes
+	# A scheduled cut may already be fading out. Bring the current picture
+	# back while it is still up. Special events keep their priority.
+	if held and now != null and _phase == "out" and _next.kind != "event":
+		_phase = "in"
+		_next = null
 	_note_t = 1.8
 	ui.tour_caption(L.t("tv_stay" if yes else "tv_go"))
 

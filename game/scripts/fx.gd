@@ -535,10 +535,10 @@ func _bat_flight(dt: float) -> void:
 			_bats.visible = false
 		return
 	if _bats == null:
-		_bats = _swarm(Flight.mesh(Flight.Species.KITE, 0.17, _wing), BATS)
+		_bats = _swarm(Flight.mesh(Flight.Species.BAT, 0.17, _wing), BATS)
 		for k in BATS:
 			_bats.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO))
-			_bats.multimesh.set_instance_color(k, Color(0.1, 0.09, 0.11))
+			_bats.multimesh.set_instance_color(k, Color(0.52, 0.48, 0.56))
 			_bats.multimesh.set_instance_custom_data(k, Color(_rng.randf(), 1.05 + 0.2 * _rng.randf(), 0.0, 0.1))   # quick beats, hardly a glide
 		_bats.custom_aabb = AABB(Vector3(-20, 0, -5), Vector3(70, 20, 80))
 		_bats.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -568,12 +568,15 @@ func _bat_flight(dt: float) -> void:
 			_bats.multimesh.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), from))
 			continue
 		var h := float(hash(k * 31 + 5) % 1000) / 1000.0
-		var sway := Vector3(sin(q * 23.0 + h * 40.0) * (0.3 + 1.1 * q), cos(q * 31.0 + h * 17.0) * (0.2 + 0.5 * q), sin(q * 17.0 + h * 9.0) * 0.5)
-		var p := from.lerp(over, q).lerp(over.lerp(away, q), q) + sway * smoothstep(0.0, 0.12, q)
-		var q2 := q + 0.01
-		var ahead := from.lerp(over, q2).lerp(over.lerp(away, q2), q2) - from.lerp(over, q).lerp(over.lerp(away, q), q)
+		var p := _bat_path(from, over, away, q, h)
+		var ahead := _bat_path(from, over, away, q + 0.004, h) - p
 		var grow := smoothstep(0.0, 0.04, q) * smoothstep(1.0, 0.93, q)
 		_bats.multimesh.set_instance_transform(k, Transform3D(Basis.looking_at(-ahead.normalized(), Vector3.UP).scaled(Vector3.ONE * grow), p))
+
+## Turn with the individual bat's weaving path, including its changes in height.
+static func _bat_path(from: Vector3, over: Vector3, away: Vector3, q: float, h: float) -> Vector3:
+	var sway := Vector3(sin(q * 23.0 + h * 40.0) * (0.3 + 1.1 * q), cos(q * 31.0 + h * 17.0) * (0.2 + 0.5 * q), sin(q * 17.0 + h * 9.0) * 0.5)
+	return from.lerp(over, q).lerp(over.lerp(away, q), q) + sway * smoothstep(0.0, 0.12, q)
 
 ## Butterflies loop round patches of grass near the forest edge and the river.
 func _make_butterflies(terrain: Terrain) -> void:

@@ -443,9 +443,16 @@ func sph(r: float, x: float, y: float, z: float, col: Color, mat := COL, sc := V
 			b.uv.append(Vector2(float(s) / seg * r * 6.0, float(ri) / rings * r * 3.0)); b.uv2.append(m2)
 	var w := seg + 1
 	for ri in rings:
+		# Smooth poles repeat one position for the UV seam. Keep those vertices for
+		# painting and rigging, but only one triangle per wedge. Rough poles can split.
+		var upper := ri > 0 or rough > 0.0
+		var lower := ri < rings - 1 or rough > 0.0
 		for s in seg:
 			var a0 := i0 + ri * w + s
-			b.idx.append(a0); b.idx.append(a0 + w + 1); b.idx.append(a0 + 1); b.idx.append(a0); b.idx.append(a0 + w); b.idx.append(a0 + w + 1)
+			if upper:
+				b.idx.append(a0); b.idx.append(a0 + w + 1); b.idx.append(a0 + 1)
+			if lower:
+				b.idx.append(a0); b.idx.append(a0 + w); b.idx.append(a0 + w + 1)
 	return self
 
 func _tri(b: Buf, t: Transform3D, p0: Vector3, p1: Vector3, p2: Vector3, c0: Color, c1: Color, c2: Color, u0: Vector2, u1: Vector2, u2: Vector2, m2: Vector2) -> void:
@@ -640,10 +647,15 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 			b.uv.append(Vector2(TAU * rmax * s / seg, run) * gr); b.uv2.append(m2)
 	var w := seg + 1
 	for k in n - 1:
+		# A zero-radius ring closes the profile at a single point.
+		var first := profile[k].x != 0.0
+		var second := profile[k + 1].x != 0.0
 		for s in seg:
 			var a0 := i0 + k * w + s
-			_face(b, a0, a0 + w + 1, a0 + 1)
-			_face(b, a0, a0 + w, a0 + w + 1)
+			if first:
+				_face(b, a0, a0 + w + 1, a0 + 1)
+			if second:
+				_face(b, a0, a0 + w, a0 + w + 1)
 	var rt := profile[n - 1].x
 	if rt > 0.004:
 		_cap(b, t, un, rt, y1, t.basis.y.normalized(), _shaded(col, 1.0), Vector2(mat, edge_code(3, rt, 0.0) if mat < LEAF else 0.0))

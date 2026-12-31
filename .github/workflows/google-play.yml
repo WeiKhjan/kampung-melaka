@@ -6,9 +6,19 @@ name: Google Play bundle
 #   ANDROID_KEYSTORE_USER       the key's alias
 #   ANDROID_KEYSTORE_PASSWORD   its password (the same for the file and the key)
 # Without them a throwaway key is used: the bundle proves that the build works, but it must not be uploaded.
+# It can send the bundle to the closed test as well (part 7 of that page): the variable GOOGLE_PLAY_LOGIN says as whom. There is
+# no key for that: Google lets in this workflow, on main, and nobody else. It never goes to the public by itself.
 on:
   workflow_dispatch:
     inputs:
+      do:
+        description: "What to do"
+        type: choice
+        options: ["only make the file", "make it and send it to the closed test", "only test the login"]
+        default: "only make the file"
+      track:
+        description: "Name of the test track (alpha = Google's name for the first closed test)"
+        default: "alpha"
       version:
         description: "Version shown to players"
         default: "1.0.0"
@@ -20,7 +30,10 @@ env:
   GODOT_VERSION: "4.6.3"
 jobs:
   bundle:
+    if: inputs.do != 'only test the login'
     runs-on: ubuntu-latest
+    outputs:
+      file: ${{ steps.made.outputs.file }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -68,6 +81,9 @@ jobs:
         run: |
           echo "$NAME" | grep -qE '^[0-9]+(\.[0-9]+){1,2}$'
           CODE=$((GITHUB_RUN_NUMBER + 10))   # Google Play wants a higher number every time
+          # The game knows its number (Stumble tells an update from the version before it by that, and the report of a fall names it).
+          # This also writes a version name with the number in it: the name that players see is put back in the next line.
+          python3 tools/stamp_build.py stamp "$CODE" "${GITHUB_SHA::7}"
           sed -i "s/^version\/code=.*/version\/code=$CODE/; s/^version\/name=.*/version\/name=\"$NAME\"/" game/export_presets.cfg
           sed -i "s/^config\/version=.*/config\/version=\"$NAME\"/" game/project.godot
           echo "CODE=$CODE" >> $GITHUB_ENV
@@ -94,12 +110,18 @@ jobs:
           godot --headless --path game --install-android-build-template --export-release "Google Play" "$PWD/build/$OUT" 2>&1 | grep -v savepack | tail -60
           test "$(stat -c %s "build/$OUT")" -gt 20000000
       - name: Check the bundle
+        env:
+          NAME: ${{ inputs.version || '1.0.0' }}
         run: |
           cd build
           jarsigner -verify "$OUT" | grep "jar verified"
           unzip -l "$OUT" > list.txt
           grep -q "lib/arm64-v8a/libgodot_android.so" list.txt
           grep -q "baked/thumbs.json" list.txt
+          # (the engine puts the game's files into a part of the bundle of their own, assetPackInstallTime/assets; base/assets in case that changes)
+          STAMP=$(grep -oE '[^ ]+/assets/baked/build\.json$' list.txt)
+          unzip -p "$OUT" "$STAMP" | tee stamp.json; echo
+          grep -q "\"n\": $CODE," stamp.json   # and it knows its number
           curl -fsSL --retry 3 -o bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
           java -jar bt.jar validate --bundle="$OUT" > /dev/null
           java -jar bt.jar dump manifest --bundle="$OUT" > manifest.xml
@@ -107,6 +129,7 @@ jobs:
           grep -o '<uses-permission[^>]*' manifest.xml || true
           grep -q 'package="my.kampung.malaysia"' manifest.xml
           grep -q "android:versionCode=\"$CODE\"" manifest.xml
+          grep -qF "android:versionName=\"$NAME\"" manifest.xml   # what players see: without the number
           test "$(grep -oE 'targetSdkVersion="[0-9]+' manifest.xml | grep -oE '[0-9]+$')" -ge 36
           python3 ../tools/android/check_pages.py "$OUT"   # phones with memory pages of 16 KB
           java -jar bt.jar dump config --bundle="$OUT" | grep -o 'PAGE_ALIGNMENT_[0-9A-Z]*' || echo "::warning::The bundle does not say how its libraries are laid out; see what Google Play says about 16 KB pages."
@@ -124,3 +147,32 @@ jobs:
           name: google-play-bundle
           path: build/*.aab
           if-no-files-found: error
+      - id: made
+        run: echo "file=$OUT" >> $GITHUB_OUTPUT
+  play:
+    needs: bundle
+    if: ${{ !cancelled() && inputs.do != 'only make the file' && (needs.bundle.result == 'success' || inputs.do == 'only test the login') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # the card that this run shows to Google
+    env:
+      GOOGLE_PLAY_LOGIN: ${{ vars.GOOGLE_PLAY_LOGIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tools/android/test_send_play.py
+      - if: inputs.do == 'only test the login'
+        run: python3 tools/android/send_play.py look
+      - if: inputs.do != 'only test the login'
+        uses: actions/download-artifact@v4
+        with:
+          name: google-play-bundle
+          path: got
+      - if: inputs.do != 'only test the login'
+        env:
+          FILE: ${{ needs.bundle.outputs.file }}
+          NAME: ${{ inputs.version }}
+          TRACK: ${{ inputs.track }}
+        run: |
+          case "$FILE" in KampungMalaysia-*.aab) ;; *) echo "Without the signing key there is nothing to send."; exit 1;; esac
+          python3 tools/android/send_play.py send "got/$FILE" "--track=$TRACK" "--name=$NAME"

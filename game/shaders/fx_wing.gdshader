@@ -13,7 +13,16 @@ vec2 turn(vec2 v, float a) {
 
 void vertex() {
 	vec4 data = INSTANCE_CUSTOM;
-	if (soaring) {
+	if (UV2.x < 0.0) {
+		// Dragonflies hover in place. Only the wings turn, each pair on its own beat.
+		data = vec4(0.0);
+		if (UV2.y > 0.0) {
+			float phase = TIME * 48.0 + float(INSTANCE_ID) * 2.4 + UV2.y;
+			float lift = sign(VERTEX.x) * (0.1 + 0.32 * sin(phase));
+			VERTEX.xy = turn(VERTEX.xy, lift);
+			NORMAL.xy = turn(NORMAL.xy, lift);
+		}
+	} else if (soaring) {
 		data = vec4(fract(MODEL_MATRIX[3].y * 0.37), 0.47, 0.0, 1.0);
 	}
 	float ph = data.x * 6.28318;
@@ -29,6 +38,13 @@ void vertex() {
 		float wrist = smoothstep(0.35, 1.0, UV2.y);
 		float stroke = sin(cycle - 0.56 * wrist);
 		float angle = mix(0.55 * stroke + 0.08, 0.15 + 0.035 * rest, glide);
+		if (UV.x > 0.0) {
+			// A bat flexes its fingers and pulls the outer membrane in on the recovery stroke.
+			float fold = UV.x * max(0.0, cos(cycle - 0.56 * wrist)) * (1.0 - glide);
+			VERTEX.x *= 1.0 - 0.26 * fold;
+			VERTEX.z -= 0.21 * abs(VERTEX.x) * fold;
+			angle += 0.18 * stroke * UV.x;
+		}
 		if (r > 0.0) {
 			angle = 0.43 + beat * (0.88 - 0.5 * glide);
 		}

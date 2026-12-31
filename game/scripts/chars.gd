@@ -2452,7 +2452,8 @@ static func make(kind: String, variant := 0, age := 1, garb := "", who := "") ->
 	mi.skin = _skin
 	mi.custom_aabb = AABB(Vector3(-0.6, -0.2, -0.6), Vector3(1.2, 1.3, 1.2))   # room for every pose
 	sk.add_child(mi)
-	mi.skeleton = NodePath("..")
+	if not Stumble.off.has("bones"):   # (a phone that falls over them: people who glide, but a kampung that opens)
+		mi.skeleton = NodePath("..")
 	rg.body = mi
 	# The figure itself casts no shadow: with a big head and hat on short legs, the shadow that mattered was the hat's,
 	# and it fell a body's width away from the feet with nothing joining the two (the owner: "the shadow can move

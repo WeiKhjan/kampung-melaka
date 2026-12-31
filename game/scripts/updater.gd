@@ -96,10 +96,10 @@ static func stamp() -> Dictionary:
 static func mine() -> int:
 	return int(test_arg("update-mine", str(int(stamp().get("n", 0)))))
 
-## "0.1.0 · 123"
+## "0.1.0 · 123"; from a shop "1.0.1", as the shop says it.
 static func version() -> String:
 	var v := str(ProjectSettings.get_setting("application/config/version"))
-	return "%s · %d" % [v, mine()] if mine() > 0 else v
+	return "%s · %d" % [v, mine()] if mine() > 0 and not OS.has_feature("store") else v
 
 ## Checks may name another server and pretend to be another build or system. Only the editor's program and test builds
 ## for a computer listen to these switches: no build that is published does (the APK is a debug build for now).
