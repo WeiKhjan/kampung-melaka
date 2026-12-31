@@ -20,6 +20,7 @@ extends RefCounted
 ## words said to the river or the rice. None of it in a Cabaran run.
 
 const IBAN := ["iban"]
+const TOPICS := ["bath_iban", "padi_pun", "bird_day", "bird_home", "sowing", "yarn_tread"]     # what is explained there (SaysWhy, FestTalk)
 const U := RiceHome.U
 const D := RiceHome.D
 const BATH_HOURS := [0.0, 0.195]

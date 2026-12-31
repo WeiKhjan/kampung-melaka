@@ -36,7 +36,7 @@ static func words(m: Node, ok: Callable) -> void:
 	var made := _made()
 	var all := {}
 	for key: String in SaysWhy.TALKS:
-		if Festival.entry(key.trim_suffix("_after")).is_empty() and not key.begins_with("wedding") and not key.begins_with("birth"):
+		if Festival.entry(key.trim_suffix("_after")).is_empty() and not key.begins_with("wedding") and not key.begins_with("birth") and not Beginnings.TOPICS.has(key):
 			flaw.append(key + ": no such feast")
 		var ids := {}
 		for t: Dictionary in SaysWhy.of(key):

@@ -1110,7 +1110,7 @@ const TALKS := {
 		]},
 		{"id": "ear_by_ear", "see": ["bb_reap"], "who": "gh", "say": [
 			["一穗一穗割，不慢吗？", "Isn't it slow, ear by ear?", "Tak lambatkah, setangkai demi setangkai?"],
-			["小刀藏在手心里，稻子就不害怕。老人家是这么说的。", "With the knife hidden in the palm, the rice is not frightened. So our old folk say.", "Pisau tersorok di tapak tangan, padi tak terkejut. Begitu kata orang tua."],
+			["小刀藏在手心里，稻子就不害怕。老人家是这么说的。", "Hidden in the palm, the knife won't frighten the rice, our old folk say.", "Pisau tersorok di tapak tangan, padi tak terkejut. Begitu kata orang tua."],
 			["每一穗你都见过面了。", "And you have met every ear of it.", "Setiap tangkai pun sudah awak jumpa."],
 		]},
 	],
@@ -1121,12 +1121,12 @@ const TALKS := {
 		]},
 		{"id": "ask_first", "see": ["#bird_day"], "who": "kh", "say": [
 			["为什么要先听鸟叫？", "Why do we listen to the bird first?", "Kenapa kita dengar burung dulu?"],
-			["开地以前，先问一声。我爸爸这样做，我爷爷也这样做。", "We ask before we open the ground. My father did, and his father too.", "Sebelum buka tanah, kita bertanya dulu. Bapa saya begitu, datuk saya pun begitu."],
+			["开地以前，先问一声。我爸爸这样做，我爷爷也这样做。", "We ask before we open the ground. My father did, and his father too.", "Sebelum buka tanah, kita tanya dulu. Bapa dan datuk saya pun begitu."],
 		]},
 	],
 	"bird_home": [
 		{"id": "stay_home", "see": ["#bird_home"], "who": "kh", "say": [
-			["鸟说了什么？", "What did the bird say?", "Apa kata burung itu?"],
+			["它今天说了什么？", "What did it say today?", "Apa katanya hari ini?"],
 			["说今天是待在家里的日子。", "That today is a day for staying at home.", "Katanya, hari ini hari untuk duduk di rumah."],
 			["那我们明天再来听。", "Then we'll come and listen again tomorrow.", "Kalau begitu, esok kita datang dengar lagi."],
 		]},
@@ -1134,7 +1134,7 @@ const TALKS := {
 	"sowing": [
 		{"id": "two_by_two", "see": ["bb_dibble"], "say": [
 			["为什么一个戳洞，一个放种子？", "Why does one make the holes and another drop the seed?", "Kenapa seorang menugal, seorang lagi menabur benih?"],
-			["前面的开路，后面的跟上。两双手合起来，很快就种完。", "One opens the ground, the next follows. With two pairs of hands it's soon done.", "Seorang buka tanah, seorang ikut di belakang. Dua pasang tangan, cepat siap."],
+			["前面的开路，后面的跟上。两双手合起来，很快就种完。", "One opens the ground, the next follows. With two pairs of hands it's soon done.", "Seorang buka tanah, seorang ikut. Dua pasang tangan, cepat siap."],
 		]},
 		{"id": "a_few", "see": ["bb_drop"], "say": [
 			["一个洞里怎么只放几粒？", "Why only a few grains in each hole?", "Kenapa beberapa biji saja setiap lubang?"],

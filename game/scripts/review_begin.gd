@@ -168,12 +168,15 @@ static func check(m: Node) -> void:
 		if only == "" or only == id:
 			_scene(m, id)
 	if only == "":
+		_walk_up(m)
 		_ears(m)
 		_apart(m)
 		_days(m)
 	Prefs.low = low
 	g.fest.stop_all(true)
 	await m.get_tree().process_frame
+	var dumb := Beginnings.TOPICS.filter(func(k: String) -> bool: return SaysWhy.of(k).is_empty())
+	_ok(dumb.is_empty() and TOPIC.values().all(func(k: String) -> bool: return Beginnings.TOPICS.has(k)), "each of the %d has somebody who asks why, and an answer" % Beginnings.TOPICS.size())
 	print("BEGIN all well" if bad.is_empty() else "BEGIN %d wrong" % bad.size())
 
 static func _rig(p: Festival.Part) -> Anim.Rig:
@@ -443,6 +446,28 @@ static func _ears(m: Node) -> void:
 	else:
 		_ok(u.comm == "iban" and u.anim == "reap_ears" and (u.node.get_meta(&"rig") as Anim.Rig).ids.has("rice_knife"), "one of them in the ripe field cuts ear by ear")
 
+## As in play: nobody is put anywhere, they come from where they are, and the hour runs on.
+static func _walk_up(m: Node) -> void:
+	var g: Game = m.game
+	var f: Festival = g.fest
+	for id: String in ["bath", "sowing", "pun", "yarn"]:
+		stage(m, id)
+		f.stop_all(true)
+		for k in 40:
+			g.agents.tick(TICK)
+		g.sky.t = float(HOURS[id])
+		var a := make(f, id) as Staged.Tale
+		f.run(a, "main")
+		var came := -1.0
+		while g.sky.t < a.ends and not a.over:
+			g.sky.t += TICK / DaySky.DAY_LEN
+			f._process(TICK)
+			g.agents.tick(TICK)
+			if came < 0.0 and a.clock >= 0.0:
+				came = (g.sky.t - float(HOURS[id])) * DaySky.DAY_LEN
+		_ok(a.clock > a.length - 6.0, "%s: they come from where they are, begin after %.0f seconds, and at the end of the hours it is told: %.0f of %.0f" % [id, came, a.clock, a.length])
+	f.stop_all(true)
+
 ## Saver, and the short runs.
 static func _apart(m: Node) -> void:
 	var g: Game = m.game
@@ -510,6 +535,9 @@ static func _days(m: Node) -> void:
 		f.events._choose()
 		Beginnings.new_day(f)
 		var n := f._plan.filter(func(e: Array) -> bool: return is_equal_approx(e[1], Beginnings.BATH_HOURS[1])).size()
+		if n > 0:
+			var made: Festival.Act = f._plan.filter(func(e: Array) -> bool: return is_equal_approx(e[1], Beginnings.BATH_HOURS[1]))[0][2].call()
+			_ok(made is Beginnings.Bath and made.topic == "bath_iban", "...and when its hour comes it begins")
 		_ok(n == int(c == "iban"), "the morning a child is born to the %s: %d first bath at the river" % [c, n])
 	# asked to begin before the hours are free, it steps aside
 	f._plan.clear()
