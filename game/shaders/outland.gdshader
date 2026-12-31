@@ -99,6 +99,21 @@ void fragment() {
 			w *= 1.0 - 0.62 * much;
 			shine += evening * 0.6 * much;
 		}
+		if (night_glow > 0.35 && flow < 0.5) {   // the moon's path goes on out here (Glimmer._moon_path; the glints as in water.gdshader)
+			vec2 on_ = vec2(0.7071), across_ = vec2(-0.7071, 0.7071);
+			vec2 m = p - vec2(map_size * 0.56, map_size - 2.0);
+			float path = dot(m, across_) / 2.4;
+			path = 0.4 * exp(-path * path) * smoothstep(-14.0, -4.0, dot(m, on_)) * smoothstep(14.0, 2.0, way);
+			if (path > 0.002) {
+				float al = dot(p, on_), ac = dot(p, across_);
+				vec2 bent = (b.ba - 0.5) * 0.32;
+				float facet = texture(noise_tex, vec2(ac * 0.17, al * 0.5) + bent + vec2(TIME * 0.007, -TIME * 0.031)).g * 0.55
+					+ texture(noise_tex, vec2(ac * 0.3 + 0.37, al * 0.78) - bent.yx + vec2(-TIME * 0.011, TIME * 0.026)).r * 0.45;
+				float edge_ = mix(0.52, 0.38, clamp(path * 2.4, 0.0, 1.0));
+				shine += vec3(0.5, 0.66, 0.95) * path * mix(0.1 + 1.9 * smoothstep(edge_, edge_ + 0.26, facet), 0.9, high) * 0.8
+					* smoothstep(0.35, 0.85, night_glow) * (1.0 - wetness) * wet;
+			}
+		}
 		c = mix(c, w, wet);
 		c = mix(c, vec3(0.93, 0.96, 0.93) * (1.0 - 0.6 * night_glow), 0.8 * smoothstep(0.09, 0.03, abs(-UV.x - 0.12 + (b.r - 0.5) * 0.2 + (mid.r - 0.5) * 0.08)));   // foam at the waterline
 		slope = mix(slope, vec3(-lie.x * 0.9, 0.0, -lie.y * 0.9), wet);

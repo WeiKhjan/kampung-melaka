@@ -87,6 +87,8 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wave_ph = wave_clock(wp.xz, TIME, fine_detail);
 	float amp = mix(0.028 * surf, 0.004, COLOR.g) * (1.0 + 0.55 * precipitation);
+	vec2 rim = min(wp.xz, vec2(map_size) - wp.xz);
+	amp *= smoothstep(0.0, 3.0, min(rim.x, rim.y));   // at the edge of the map it lies level with the water beyond (Outland)
 	if (COLOR.a > 0.5 || UV.y > 0.5) VERTEX.y += (sin(TIME * 0.9 + wp.x * 0.7) + 0.5 * sin(TIME * 1.3 + wp.z * 1.7 - wp.x * 0.4)) * amp;
 }
 void fragment() {
