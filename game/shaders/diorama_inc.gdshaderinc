@@ -74,7 +74,7 @@ vec3 hairs(vec2 p) {
 float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px); }
 
 #ifdef HANGING
-uniform vec3 hang = vec3(0.0, 0.0, 1.0);   // how far the middle is up and to the side just now, and the length
+uniform vec4 hang = vec4(0.0);   // dip, sway, inverse free span, load bias
 #endif
 void vertex() {
 #ifdef BLOOM
@@ -82,9 +82,10 @@ void vertex() {
 	VERTEX *= smoothstep(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.x + 0.4, season.z);
 #endif
 #ifdef HANGING
-	// a hanging bridge (Gorge): its middle gives under those who cross it, its ends stand still
-	float free = sin(3.14159 * clamp(VERTEX.x / hang.z, 0.0, 1.0));
-	VERTEX.y += hang.x * free;
+	// Match Gorge.foot, with both masts pinned at Gorge.ANCHOR.
+	float u = clamp((VERTEX.x - 0.42) * hang.z, 0.0, 1.0);
+	float free = 4.0 * u * (1.0 - u);
+	VERTEX.y += hang.x * free * (1.0 + hang.w * (2.0 * u - 1.0));
 	VERTEX.z += hang.y * free;
 #endif
 	v_mat = UV2.x;

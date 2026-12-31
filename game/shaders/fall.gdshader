@@ -11,11 +11,13 @@ void vertex() { seed = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz; }
 void fragment() {
 	vec3 dim = mix(vec3(1.0), vec3(0.34, 0.42, 0.56), night_glow);
 	if (mode == 0) {
-		float a = texture(noise_tex, vec2(UV.x * 0.42 + COLOR.g, UV.y * 0.07 - TIME * 0.2)).r;
-		float b = texture(noise_tex, vec2(UV.x * 0.95 - COLOR.g, UV.y * 0.11 - TIME * 0.33)).r;
+		// Blue marks Bengoh's long drop. Broad currents break up into faster, finer whitewater.
+		vec2 flow = UV * (vec2(1.0) + vec2(0.9, 0.8) * COLOR.b);
+		float a = texture(noise_tex, vec2(flow.x * 0.42 + COLOR.g, flow.y * 0.07 - TIME * 0.2)).r;
+		float b = texture(noise_tex, vec2(flow.x * 0.95 - COLOR.g, flow.y * 0.11 - TIME * 0.33) * (1.0 + 1.25 * COLOR.b)).r;
 		float st = a * 0.55 + b * 0.45;
 		float e = min(UV.x, 1.0 - UV.x) * 2.0;
-		float edge = smoothstep(0.0, 0.3, e - (0.62 - st) * 0.55);
+		float edge = smoothstep(0.0, 0.3, e - (0.62 - st) * (0.55 + 0.48 * COLOR.b));
 		vec3 c = mix(vec3(0.3, 0.62, 0.7), vec3(0.62, 0.87, 0.9), smoothstep(0.4, 0.56, st));
 		c = mix(c, vec3(1.0), smoothstep(0.55, 0.66, st + COLOR.r * COLOR.r * 0.24));
 		ALBEDO = c * dim;

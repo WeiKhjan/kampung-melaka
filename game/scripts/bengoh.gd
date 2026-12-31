@@ -168,7 +168,7 @@ static func _water(t: Terrain) -> void:
 		_ribbon(st, pts)
 	var f := fall_line(t)
 	if not f.is_empty():
-		_ribbon(st, f)
+		_ribbon(st, f, true)
 		var low: Vector3 = f[-1][0]
 		t._foam_disc(low.x + 0.3, low.z, Vector2(2.6, 1.9), 1, low.y + 0.15)
 		t._spray((low + Vector3(0.3, 0.45, 0.0)) / Terrain._ms, 18, 0.7, 1.3)
@@ -186,10 +186,19 @@ static func fall_line(t: Terrain) -> Array:
 	var last := Vector2(s[-1][0], s[-1][1])
 	var d := (last - Vector2(s[-2][0], s[-2][1])).normalized()
 	var at := last - d * 3.0
-	while Gorge.dist(at.x, at.y) > -0.1 and at.x < Terrain.N:
+	# A strip of level ground continues past the tile boundary. Carry the water over
+	# that strip before bending it down, or a band of bare rock cuts the stream in two.
+	while Gorge.dist(at.x, at.y) > -Gorge.LIP and at.x < Terrain.N:
 		at += d * 0.05
 	var side := Vector2(-d.y, d.x)
-	var out: Array = [[Vector3(at.x, Terrain.WATER_Y + 0.02, at.y) - Vector3(d.x, 0, d.y) * 0.45, side * 0.62, 0.0], [Vector3(at.x, Terrain.WATER_Y + 0.01, at.y), side * 0.64, 0.3]]
+	var lip := Vector3(at.x, 0.035, at.y)
+	var forward := Vector3(d.x, 0, d.y)
+	var out: Array = [
+		[lip - forward * 1.2 + Vector3.UP * (Terrain.WATER_Y - lip.y + 0.015), side * 0.60, 0.0],
+		[lip - forward * 0.65, side * 0.64, 0.36],
+		[lip, side * 0.66, 0.72],
+		[lip + forward * 0.28 - Vector3.UP * 0.08, side * 0.67, 0.48],
+	]
 	var far := 0.0
 	var y := Terrain.WATER_Y
 	while y > -9.0:
@@ -207,8 +216,8 @@ static func fall_line(t: Terrain) -> Array:
 	return out
 
 ## A ribbon of running water through points of [middle, step to its right edge, foam].
-static func _ribbon(st: Dictionary, pts: Array) -> void:
-	const COLS := 5
+static func _ribbon(st: Dictionary, pts: Array, falling := false) -> void:
+	var cols := 13 if falling else 5
 	if pts.size() < 2:
 		return
 	var i0: int = (st["v"] as PackedVector3Array).size()
@@ -218,17 +227,27 @@ static func _ribbon(st: Dictionary, pts: Array) -> void:
 		var side: Vector2 = pts[k][1]
 		if k > 0:
 			ln += mid.distance_to(pts[k - 1][0])
-		for c in COLS:
-			var u := float(c) / (COLS - 1)
-			st["v"].append((mid + Vector3(side.x, 0, side.y) * (u * 2.0 - 1.0) + Vector3(0, sin(u * PI) * 0.05, 0)) / Terrain._ms)   # (it hangs in the landmark's frame)
+		# Compress the flow coordinate with distance so the same foam fleck accelerates over the lip.
+		var flow := 2.0 * (sqrt(1.0 + ln) - 1.0) if falling else ln
+		var forward := Vector3(side.y, 0, -side.x).normalized() if falling else Vector3.ZERO
+		for c in cols:
+			var u := float(c) / (cols - 1)
+			var p := mid + Vector3(side.x, 0, side.y) * (u * 2.0 - 1.0) + Vector3.UP * sin(u * PI) * 0.05
+			var foam: float = pts[k][2]
+			if falling:
+				# Shallow ridges split the sheet into brighter runs and deeper blue channels.
+				var ridge := sin(u * 19.0 + ln * 0.4) * 0.6 + sin(u * 33.0 - ln * 0.23) * 0.4
+				p += forward * (0.1 * ridge * smoothstep(0.4, 2.0, ln))
+				foam = clampf(0.18 + foam * 0.55 + 0.33 * ridge, 0.0, 1.0)
+			st["v"].append(p / Terrain._ms)
 			st["n"].append(Vector3(0.5, 0.7, 0.5))
-			st["c"].append(Color(pts[k][2], 0.37, 0.0, 0.0 if k == pts.size() - 1 else 1.0))
-			st["uv"].append(Vector2(u, ln))
+			st["c"].append(Color(foam, 0.37, float(falling), 0.0 if k == pts.size() - 1 else 1.0))
+			st["uv"].append(Vector2(u, flow))
 			st["uv2"].append(Vector2.ZERO)
 	for k in pts.size() - 1:
-		for c in COLS - 1:
-			var a := i0 + k * COLS + c
-			for q: int in [a, a + 1, a + COLS + 1, a, a + COLS + 1, a + COLS]:
+		for c in cols - 1:
+			var a := i0 + k * cols + c
+			for q: int in [a, a + 1, a + cols + 1, a, a + cols + 1, a + cols]:
 				st["i"].append(q)
 
 # ---------- the meeting house ----------
@@ -252,25 +271,49 @@ static func baruk(b: MB, rng: RandomNumberGenerator) -> void:
 	# floor of split bamboo on round joists
 	b.cyl(r + 0.02, r - 0.04, 0.09, 0, fl - 0.1, 0, post, MB.WOOD, 16)
 	b.cyl(r + 0.05, r + 0.05, 0.035, 0, fl - 0.012, 0, cane, MB.BAMBOO, 16)
-	b.torus(r + 0.03, 0.026, 0, fl - 0.07, 0, dark, MB.ROPE, 20, 5)
+	b.torus(r + 0.03, 0.026, 0, fl - 0.07, 0, dark, MB.ROPE, 20, 4)
 	# a low wall all round but for the door, open under the eaves
 	for k in 16:
 		var a := TAU * (k + 0.5) / 16.0
 		if absf(angle_difference(a, PI * 0.5)) < 0.25:
 			continue
-		var p := Vector3(cos(a), 0, sin(a)) * r * 0.97
-		b.box(0.39, 0.34, 0.03, p.x, fl + 0.02, p.z, Props._g("b48f55").lerp(Props._g("8d6c40"), rng.randf()), MB.WEAVE, Vector3(0, PI * 0.5 - a, 0))
-	b.torus(r * 0.98, 0.022, 0, fl + 0.38, 0, cane, MB.BAMBOO, 20, 5)
-	b.torus(r * 0.9, 0.028, 0, fl + 0.62, 0, post, MB.WOOD, 20, 5)
-	# the roof: steep, deep over the eaves, with a small flap propped open for light and smoke
+		var normal := Vector3(cos(a), 0, sin(a))
+		var p := normal * r * 0.97
+		b.box(0.39, 0.34, 0.03, p.x, fl + 0.02, p.z, Props._g("c49d60").lerp(Props._g("a57e48"), rng.randf()), MB.WEAVE, Vector3(0, PI * 0.5 - a, 0))
+		# A narrow woven border on each panel. Flat inlays cost two triangles apiece.
+		var house := b.base
+		var panel := Transform3D(Basis(Vector3(sin(a), 0, -cos(a)), normal, Vector3.DOWN), p + Vector3.UP * (fl + 0.19))
+		b.base = house * panel
+		b.quad(0.39, 0.19, 0, 0.018, 0, dark)
+		b.quad(0.39, 0.13, 0, 0.021, 0, Props._g("aa482c"))
+		for side: float in [-0.095, 0.095]:
+			b.base = house * panel * Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(side, 0.024, 0))
+			b.quad(0.127, 0.127, 0, 0, 0, Props._g("f2d192"))
+			b.quad(0.065, 0.065, 0, 0.003, 0, dark)
+		b.base = house
+	# Split bamboo uprights. Stop the top rail at each doorpost.
+	for k in range(1, 16):
+		var a := PI * 0.5 + k * TAU / 16.0
+		var p := Vector3(cos(a), 0, sin(a)) * r * 0.99
+		b.tube(PackedVector3Array([p + Vector3.UP * fl, p + Vector3.UP * (fl + 0.46)]), 0.024, cane, MB.BAMBOO, 4, -1.0, 0.2, false)
+	b.torus(r * 0.99, 0.026, 0, fl + 0.38, 0, cane, MB.BAMBOO, 20, 4, Vector3(0, -PI * 0.625, 0), TAU * 0.875)
+	# Thatch in overlapping courses. Each bamboo hoop sits against the lip of its course.
 	var straw := Props._g("9a8350")
-	b.lathe(PackedVector2Array([Vector2(1.34, 0.0), Vector2(1.3, 0.05), Vector2(0.98, 0.52), Vector2(0.62, 1.12), Vector2(0.3, 1.66), Vector2(0.07, 2.0)]), 0, fl + 0.44, 0, straw, MB.THATCH, 18)
-	b.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.3, -0.02), Vector2(1.34, 0.0)]), 0, fl + 0.44, 0, straw.darkened(0.45), MB.THATCH, 18)
-	for y: float in [0.5, 1.1, 1.62]:   # bamboos tied round the thatch
-		var rr := lerpf(1.0, 0.33, (y - 0.5) / 1.12) + 0.02
-		b.torus(rr, 0.016, 0, fl + 0.44 + y, 0, cane, MB.BAMBOO, 20, 4)
-	b.box(0.42, 0.03, 0.34, 0.0, fl + 1.32, 0.72, straw.lightened(0.05), MB.THATCH, Vector3(0.35, 0, 0))
-	b.cyl(0.012, 0.012, 0.26, 0.14, fl + 1.06, 0.8, cane, MB.BAMBOO, 4)
+	var roof := PackedVector2Array([Vector2(1.34, 0), Vector2(1.30, 0.06)])
+	for lip: Vector2 in [Vector2(1.01, 0.5), Vector2(0.65, 1.1), Vector2(0.34, 1.62)]:
+		roof.append(lip - Vector2(0.05, 0.012))
+		roof.append(lip)
+		roof.append(lip + Vector2(-0.02, 0.06))
+		b.torus(lip.x, 0.016, 0, fl + 0.47 + lip.y, 0, cane, MB.BAMBOO, 22, 4)
+	roof.append(Vector2(0.07, 2.0))
+	b.lathe(roof, 0, fl + 0.44, 0, straw, MB.THATCH, 22, Vector3.ZERO, 0.25, false)
+	b.lathe(PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.3, -0.02), Vector2(1.34, 0.0)]), 0, fl + 0.44, 0, straw.darkened(0.45), MB.THATCH, 22, Vector3.ZERO, 0.25, false)
+	# A propped hatch for light and smoke, with a cane across its leading edge.
+	b.box(0.4, 0.02, 0.31, 0, fl + 1.22, 0.81, dark, MB.WOOD, Vector3(1.02, 0, 0))
+	b.box(0.51, 0.052, 0.48, 0, fl + 1.32, 0.87, straw.lightened(0.08), MB.THATCH, Vector3(0.35, 0, 0))
+	b.tube(PackedVector3Array([Vector3(-0.26, fl + 1.23, 1.09), Vector3(0.26, fl + 1.23, 1.09)]), 0.016, cane, MB.BAMBOO, 5)
+	for s: float in [-1.0, 1.0]:
+		b.tube(PackedVector3Array([Vector3(0.18 * s, fl + 0.91, 0.96), Vector3(0.18 * s, fl + 1.26, 1.05)]), 0.015, cane, MB.BAMBOO, 4)
 	b.sph(0.1, 0, fl + 2.46, 0, dark, MB.ROPE, Vector3(1, 0.7, 1), 8, 5)
 	for s: float in [-1.0, 1.0]:   # crossed bamboos over the peak
 		b.tube(PackedVector3Array([Vector3(-0.1 * s, fl + 2.34, 0), Vector3(0.12 * s, fl + 2.86, 0.02 * s)]), 0.016, cane, MB.BAMBOO, 5, 0.01)
@@ -280,11 +323,15 @@ static func baruk(b: MB, rng: RandomNumberGenerator) -> void:
 	b.tube(PackedVector3Array([foot, top]), 0.085, post.lightened(0.1), MB.BARK, 8, 0.075)
 	for k in 7:
 		var p := foot.lerp(top, (k + 0.6) / 7.4)
-		b.box(0.17, 0.03, 0.1, p.x, p.y + 0.06, p.z, post.lightened(0.25), MB.WOOD)
+		b.box(0.21, 0.036, 0.13, p.x, p.y + 0.04, p.z + 0.04, post.lightened(0.25), MB.WOOD)
 	for s: float in [-1.0, 1.0]:
-		b.tube(PackedVector3Array([foot + Vector3(0.2 * s, 0.4, 0), top + Vector3(0.24 * s, 0.42, 0)]), 0.017, cane, MB.BAMBOO, 5)
-		b.cyl(0.02, 0.024, 0.5, 0.2 * s, -0.08, 1.9, cane, MB.BAMBOO, 5)
-		Gorge._lantern(b, 0.42 * s, fl + 0.42, 1.12, cane, 1.0)
+		var rail := foot + Vector3(0.22 * s, 0.4, 0)
+		var door := Vector3(0.38 * s, fl + 0.38, 0.92)
+		b.tube(PackedVector3Array([rail, door]), 0.024, cane, MB.BAMBOO, 5)
+		b.cyl(0.023, 0.028, 0.53, rail.x, -0.08, rail.z, cane, MB.BAMBOO, 5)
+		Gorge._wrap(b, rail, Vector3.UP, 0.034, dark)
+		Gorge._wrap(b, door, Vector3.UP, 0.04, dark)
+		Gorge._lantern(b, Vector3(0.46 * s, fl + 0.44, 1.12), 0.075, 1.0)
 
 ## Water from a spring in the rock, led down to the house through split bamboos on crossed sticks into a hollowed trunk.
 static func _spring(t: Terrain, b: MB, rng: RandomNumberGenerator) -> void:
@@ -296,6 +343,7 @@ static func _spring(t: Terrain, b: MB, rng: RandomNumberGenerator) -> void:
 	Props._boulder(b, from.x - 0.2, t._look_h(from.x, from.y) - 0.35, from.y - 0.1, Vector3(0.5, 1.15, 0.42), Props._g("8f8c80"), rng, 0.8, 8)
 	Props._boulder(b, from.x - 0.55, t._look_h(from.x, from.y) - 0.35, from.y + 0.35, Vector3(0.36, 0.7, 0.34), Props._g("85837a"), rng, 0.8, 7)
 	var cane := Props._g("b3a457")
+	var outlet := Vector3.ZERO
 	const PIPES := 3
 	for k in PIPES:
 		var p := from.lerp(to, float(k) / PIPES)
@@ -304,6 +352,7 @@ static func _spring(t: Terrain, b: MB, rng: RandomNumberGenerator) -> void:
 		var c := Vector3(q.x, lerpf(y0, y1 + 0.1, float(k + 1) / PIPES) - 0.02, q.y)
 		b.tube(PackedVector3Array([a, c]), 0.04, cane.lerp(Props._g("8f9a4c"), rng.randf() * 0.6), MB.BAMBOO, 8)
 		b.tube(PackedVector3Array([a + Vector3(0, 0.03, 0), c + Vector3(0, 0.03, 0)]), 0.02, Props._g("9fc6c4"), MB.GLAZE, 5)
+		outlet = c + Vector3.UP * 0.03
 		var gy := t._look_h(q.x, q.y)
 		for s: float in [-1.0, 1.0]:
 			b.tube(PackedVector3Array([Vector3(q.x + 0.14 * s, gy - 0.1, q.y + 0.1 * s), Vector3(q.x - 0.05 * s, c.y + 0.1, q.y - 0.03 * s)]), 0.014, cane.darkened(0.15), MB.BAMBOO, 5)
@@ -311,6 +360,11 @@ static func _spring(t: Terrain, b: MB, rng: RandomNumberGenerator) -> void:
 	b.at(to.x + 0.1, gy, to.y + 0.12, 0.6)
 	b.box(0.62, 0.2, 0.26, 0, 0, 0, Props._g("6e5138"), MB.BARK)
 	b.box(0.52, 0.012, 0.17, 0, 0.196, 0, Props._g("8fbfc4"), MB.GLAZE)
+	# The final bamboo ends just above the trunk. Carry the trickle into the water.
+	var spout := b.base.affine_inverse() * outlet
+	var hit := Vector3(-0.025, 0.21, 0)
+	b.tube(PackedVector3Array([spout, spout.lerp(hit, 0.5) + Vector3.UP * 0.08, hit]), 0.019, Props._g("c3e7dd"), MB.GLAZE, 4, 0.011)
+	b.torus(0.051, 0.005, hit.x, hit.y, hit.z, Props._g("c3e7dd"), MB.GLAZE, 10, 3)
 	b.reset()
 
 ## Trees and ferns on the peaks, closer than on other rock, so that they stand green up to their tops.
