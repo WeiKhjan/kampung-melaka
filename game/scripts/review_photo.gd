@@ -12,6 +12,7 @@ var g: Game
 var ui: UI
 var rig: CamRig
 var bad := PackedStringArray()
+var nth := 0                 # which of its kind, the best first
 var w: AlbumWatch            # (its turn is taken here instead of in Main: it would give up what it has not wished for itself)
 
 func _begin(main: Node) -> void:
@@ -23,6 +24,13 @@ func _begin(main: Node) -> void:
 	main.album = null
 	m._measure_speed = false   # (this machine draws slowly: the picture is not to be made coarser meanwhile)
 	Prefs.by_hand = true
+	nth = int(m.arg("nth", "0"))
+	# no trouble meanwhile: it ends the sitting back and takes the camera
+	g.peace = true
+	g.raid_cd = 99999.0
+	g.kancil_cd = 99999.0
+	g.tiger_cd = -1.0
+	g.sky.next_rain = 99999.0
 
 func _wait(secs: float) -> void:
 	var t := 0.0
@@ -89,7 +97,7 @@ func _put(what: String) -> bool:
 	if got.is_empty():
 		return false
 	got.sort_custom(func(x: Shots.Shot, y: Shots.Shot) -> bool: return x.score > y.score)
-	var s: Shots.Shot = got[mini(int(m.arg("nth", "0")), got.size() - 1)]
+	var s: Shots.Shot = got[mini(nth, got.size() - 1)]
 	show.held = false
 	show._phase = ""
 	show._dim = 0.0
@@ -144,7 +152,7 @@ func _eye(what: String, of: String) -> void:
 				s = AlbumEye.Subject.new()
 				s.who = [u]
 				s.at = u.node.global_position
-				if await _taken(s) != null:
+				if w.eye.screen or await _taken(s) != null:
 					break
 	if s == null:
 		print("PHOTO nothing for the album's eye: ", what)
@@ -152,19 +160,29 @@ func _eye(what: String, of: String) -> void:
 	if w.eye.screen:
 		ui.set_hidden(true)
 		rig.target = Vector3(s.at.x, 0, s.at.z)
-		rig.zoom = 5.0
-		rig._has_goal = false
+		rig.zoom = 7.0
+		for k in 60:
+			rig._has_goal = false
+			await _wait(0.2)
+			if w.eye.on_screen(s) != Rect2():
+				break
 	for soft in [false, true]:
 		Prefs.soft = soft
 		var out := [null]
 		w.eye.look(s, func(jpg: PackedByteArray) -> void: out[0] = jpg, true)
 		RenderingServer.render_loop_enabled = true
 		m.get_viewport().disable_3d = not w.eye.screen   # (the player's view need not be drawn for it: much faster)
-		while out[0] == null:
+		for k in 600:
+			if out[0] != null:
+				break
 			await m.get_tree().process_frame
 			w.eye.tick(0.016)
 		m.get_viewport().disable_3d = false
 		RenderingServer.render_loop_enabled = false
+		if out[0] == null:
+			print("PHOTO the album's eye has no view of it: ", what)
+			w.eye.stop()
+			break
 		print("PHOTO album %s, soft %s: %d KB, %s" % [what, soft, (out[0] as PackedByteArray).size() / 1024, w.eye.last])
 		if not (out[0] as PackedByteArray).is_empty():
 			var im := Image.new()
@@ -231,19 +249,42 @@ static func _mean(a: Image) -> Vector3:
 			n += 1
 	return sum / n
 
+## So many tiles on the ground is it from what the picture is of.
+static func _off(f: PhotoLens.Focus, p: Vector3) -> float:
+	return ((Vector2(p.x, p.z) - f.mid).abs() - f.half).max(Vector2.ZERO).length()
+
 ## Where the picture is near what it is of and where it is far from it, by the ground under it: [near, far] squares of it.
-func _squares(f: PhotoLens.Focus, img: Image) -> Array:
+## (Where a building or a tree stands before far ground, that is what the picture shows there: such a square is neither.)
+func _squares(f: PhotoLens.Focus, size: Vector2i) -> Array:
 	const N := 20
 	var out := [[], []]
-	var by := rig.vp_size() / Vector2(img.get_size())
-	for y in range(0, img.get_height() - N, N):
-		for x in range(0, img.get_width() - N, N):
-			var p := rig.ground_at(Vector2(x + N * 0.5, y + N * 0.5) * by)
-			var d := ((Vector2(p.x, p.z) - f.mid).abs() - f.half).max(Vector2.ZERO).length()
-			if d < f.clear * 0.8:
+	var boxes: Array[AABB] = []
+	for b in g.blds:
+		if b.mesh != null and b.mesh.mesh != null and not b.id in ModelsSite.OPEN:
+			var bx: AABB = b.mesh.global_transform * b.mesh.mesh.get_aabb()
+			if bx.size.y > 0.45:   # (not the roads)
+				boxes.append(bx)
+	for key: int in g.terrain.tufts:   # and the trees
+		if m.walk._grown(key % Terrain.N, key / Terrain.N):
+			for e: Array in g.terrain.tufts[key]:
+				if (e[0] as MultiMesh).mesh != null:
+					var bx: AABB = (e[2] as Transform3D) * m.walk._box((e[0] as MultiMesh).mesh)
+					if bx.end.y > 1.0 and _off(f, bx.get_center()) < f.clear + f.far * 1.1 + 2.0:
+						boxes.append(AABB(bx.position + bx.size * Vector3(0.25, 0, 0.25), bx.size * Vector3(0.5, 1, 0.5)))   # (a crown does not fill its box)
+	var by := rig.vp_size() / Vector2(size)
+	for y in range(0, size.y - N, N):
+		for x in range(0, size.x - N, N):
+			var at := Vector2(x + N * 0.5, y + N * 0.5) * by
+			var p := rig.ground_at(at)
+			var soft_from := f.clear + f.far * 1.1
+			if _off(f, p) < f.clear * 0.8:
 				out[0].append(Rect2i(x, y, N, N))
-			elif d > f.clear + f.far * 1.1 and not (x < img.get_width() * 0.45 and y > img.get_height() * 0.78):   # (the name in the corner)
-				out[1].append(Rect2i(x, y, N, N))
+			elif _off(f, p) > soft_from and not (x < size.x * 0.45 and y > size.y * 0.78):   # (the name in the corner)
+				var from := rig.cam.project_ray_origin(at)
+				if not boxes.any(func(bx: AABB) -> bool:
+						var hit: Variant = bx.intersects_segment(from, p)
+						return hit != null and _off(f, hit) <= soft_from):
+					out[1].append(Rect2i(x, y, N, N))
 	return out
 
 func _all() -> void:
@@ -261,7 +302,16 @@ func _all() -> void:
 			continue
 		g.sky.t = e[1]
 		g.sky.speed = 0.0
-		if not await _show(e[0]):
+		var there := false
+		for k in 12:   # one that leaves something far off in the picture (people who walk apart are all sharp, and what is between them)
+			nth = k % 6
+			there = await _show(e[0] if k < 6 or e[0] != "group" else "feast:raya")   # (nobody together just now: a feast brings them)
+			var f := PhotoLens.of_view(m) if there else null
+			there = f != null and _squares(f, DisplayServer.window_get_size())[1].size() > 20
+			if there:
+				break
+		nth = 0
+		if not there:
 			_ok(false, "nothing of the kind to show: %s" % e[0])
 			continue
 		await _one(e[0])
@@ -326,21 +376,25 @@ func _one(what: String) -> void:
 			if what == "person":
 				print("PHOTO the villager from feet to hat, %d pixels high: differs by %.4f, %.4f at the most" % [int(foot.y - head.y), d.x, d.y])
 		_ok(least < 0.012, "who the picture is of is not as sharp as before: %.4f" % least)
-	var sq := _squares(f, sharp)
-	var fine := [[0.0, 0.0], [0.0, 0.0]]
+	var sq := _squares(f, sharp.get_size())
+	var left := [[], []]   # the middle one of the squares: before some of the far ground stands a bubble or somebody who is near, and sharp
 	for k in 2:
-		for r: Rect2i in sq[k]:
-			fine[k][0] += _fine(sharp, r)
-			fine[k][1] += _fine(soft, r)
-	var near: float = fine[0][1] / maxf(fine[0][0], 0.0001)
-	var far: float = fine[1][1] / maxf(fine[1][0], 0.0001)
+		left[k] = sq[k].map(func(r: Rect2i) -> float: return _fine(soft, r) / maxf(_fine(sharp, r), 0.0001))
+		left[k].sort()
+	var near: float = left[0][left[0].size() / 2] if not left[0].is_empty() else 0.0
+	var far: float = left[1][left[1].size() / 2] if not left[1].is_empty() else 1.0
 	var light := _mean(soft) - _mean(sharp)
 	print("PHOTO %s: of what is fine in it %.0f%% is left near by (%d squares), %.0f%% far off (%d squares); light and colour change by %.4f %.4f %.4f" % [what, near * 100.0, sq[0].size(), far * 100.0, sq[1].size(), light.x, light.y, light.z])
 	_ok(sq[0].size() > 0 and near > 0.9, "%s: near by it is not sharp any more (%.2f)" % [what, near])
-	_ok(sq[1].size() > 10 and far < 0.65, "%s: far off it is not soft (%.2f)" % [what, far])
+	_ok(sq[1].size() > 10 and far < 0.55, "%s: far off it is not soft (%.2f)" % [what, far])
 	_ok(maxf(absf(light.x), maxf(absf(light.y), absf(light.z))) < 0.012, "%s: the light or the colours change" % what)
-	var name_ := Rect2i(20, sharp.get_height() - 30, 60, 16)
-	_ok(_differ(sharp, soft, name_).y < 0.06, "the kampung's name is not sharp")   # (its paper lets a tenth of the land through)
+	var name_ := _differ(sharp, soft, Rect2i(10, sharp.get_height() - 32, 58, 22))   # (within its card)
+	print("PHOTO %s: the kampung's name in the corner differs by %.4f, %.4f at the most" % [what, name_.x, name_.y])
+	_ok(name_.y < 0.1, "the kampung's name is not sharp (%.4f)" % name_.y)   # (its paper lets a tenth of the land through, and no more)
+	print("PHOTO %s: '%s', clear for %.1f, soft after %.1f more, strength %.2f, %.1f x %.1f tiles" % [what, m_line(m), f.clear, f.far, f.power, f.half.x * 2.0, f.half.y * 2.0])
+	if m.arg("keep") != "":   # (by hand: the two of them to look at)
+		sharp.save_png(m.arg("keep") + "_" + what + "_sharp.png")
+		soft.save_png(m.arg("keep") + "_" + what + "_soft.png")
 	print("PHOTO TIMING %s, %dx%d, drawn by a processor: the picture %.0f ms, the soft one %.0f ms" % [what, all.size.x, all.size.y, cost.get("first", 0.0), cost.get("second", 0.0)])
 
 ## A phone that cannot do it (a plain shader stands in for one of the two): the picture is the sharp one, and it is not tried again.
