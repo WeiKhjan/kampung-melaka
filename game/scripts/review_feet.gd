@@ -313,6 +313,7 @@ static func check(m: Node) -> void:
 	_shades(m)
 	_same(m, at)
 	_things(m)
+	_cost(m, at)
 	Agents.HEADLESS = was
 	Anim.photo = Vector4.ZERO
 	print("FEET all well" if _bad == 0 else "FEET %d wrong" % _bad)
@@ -335,6 +336,8 @@ static func _shades(m: Node) -> void:
 		for saver: bool in [false, true]:
 			Prefs.low = saver
 			soles._till = 0.0
+			soles.near.clear()
+			soles._line.clear()
 			soles.tick(STEP)
 			var worst := 1.0
 			var off := 0.0
@@ -387,6 +390,51 @@ static func _same(m: Node, at: Vector2) -> void:
 	Agents.HEADLESS = false
 	_say(ways[0] == ways[1], "the way of somebody hangs on whether they are drawn")
 	print("FEET the same way, turns and dice whether drawn or not: %s" % (ways[0] == ways[1]))
+
+## What it costs, for docs/PERFORMANCE.md (nothing passes or fails by it: another program may be running beside it).
+static func _cost(m: Node, at: Vector2) -> void:
+	var u := _one(m, "grown", at)
+	var r: Anim.Rig = u.node.get_meta(&"rig")
+	var took := [1e9, 1e9]
+	for turn in 5:   # (the best of five: what else this machine does falls away)
+		u.anim = "walk"
+		u.vel = u.speed
+		var t0 := Time.get_ticks_usec()
+		for k in 400:
+			m.game.agents.clock += STEP
+			u.pos.x += u.vel * STEP * (1.0 if k < 200 else -1.0)
+			m.game.agents._animate(u, STEP)
+		took[0] = minf(took[0], (Time.get_ticks_usec() - t0) / 400.0)
+		t0 = Time.get_ticks_usec()
+		for k in 400:
+			Tread.tick(r, r.p, STEP)
+		took[1] = minf(took[1], (Time.get_ticks_usec() - t0) / 400.0)
+	u.director = null
+	m.game.agents._held(u)
+	var soles: Node3D = Later.of("soles").new(m.game.agents)
+	m.game.agents.add_child(soles)
+	soles.set_process(false)
+	m.rig.target = Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+	m.rig.zoom = 7.9
+	m.rig.refresh()
+	soles.tick(STEP)
+	var best := 1e9
+	var look := 1e9
+	for turn in 5:
+		var t0 := Time.get_ticks_usec()
+		soles._line = m.get_tree().get_nodes_in_group(&"afoot")
+		soles._who(m.rig, soles.PART)
+		look = minf(look, Time.get_ticks_usec() - t0)
+		soles._line.clear()
+		soles._next.clear()
+		soles._lean.clear()
+		soles._till = 1e9
+		t0 = Time.get_ticks_usec()
+		for k in 50:
+			soles.tick(STEP)
+		best = minf(best, (Time.get_ticks_usec() - t0) / 50.0)
+	print("FEET cost: posing one walker %.0f us, %.0f of them for feet that hold; the shades of %d in the picture %.0f us a frame, and up to %.0f us to look who is there" % [took[0], took[1], soles.near.size(), best, look])
+	soles.queue_free()
 
 ## What stands about in a building has its small shades, few enough, and none of them hangs in the air.
 static func _things(m: Node) -> void:

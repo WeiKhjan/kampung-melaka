@@ -10,6 +10,7 @@ extends MultiMeshInstance3D
 const MOST := 256
 const WIDE := 0.5            # the patch, in the measure of the figure
 const AGAIN := 0.25          # seconds until it is looked at anew who is in the picture, and how the land lies there
+const PART := 24             # so many are looked at in one frame
 const FEET := 46.0           # pixels: whoever is taller than this has feet
 const J := Anim.J
 
@@ -19,6 +20,9 @@ var lean: PackedVector2Array = []        # how the land rises under each of them
 var lies: PackedVector3Array = []        # checks: where each patch was laid...
 var firm: PackedFloat32Array = []        # ...and how dark: under the body and under the firmer foot
 var _till := 0.0
+var _line: Array[Node] = []              # who is still to be looked at in this round, and what has been found
+var _next: Array[Node3D] = []
+var _lean: PackedVector2Array = []
 
 func _init(of: Agents) -> void:
 	g = of.g
@@ -49,12 +53,17 @@ func tick(dt: float) -> void:
 	if rig == null or rig.cam == null or rig.zoom >= CamRig.FAR:
 		visible = false
 		near.clear()
+		_line.clear()
 		_till = 0.0
 		return
 	_till -= dt
-	if _till <= 0.0:
+	if _line.is_empty() and _till <= 0.0:
 		_till = AGAIN
-		_who(rig)
+		_line = get_tree().get_nodes_in_group(&"afoot")
+		_next.clear()
+		_lean.clear()
+	if not _line.is_empty():
+		_who(rig, PART if not near.is_empty() else _line.size())   # (a few in every frame; all at once when nobody has one yet)
 	var fade := 1.0 - smoothstep(8.0, CamRig.FAR, rig.zoom)
 	var px := 0.55 * float(rig.cam.get_window().size.y) / rig.cam.size
 	var saver := Prefs.low
@@ -63,9 +72,12 @@ func tick(dt: float) -> void:
 	lies.resize(near.size())
 	firm.resize(near.size())
 	for k in near.size():
-		var who := near[k]
+		var one: Variant = near[k]
 		firm[k] = 0.0
-		if not is_instance_valid(who) or not who.is_visible_in_tree():
+		if not is_instance_valid(one):   # (gone since)
+			continue
+		var who: Node3D = one
+		if not who.is_visible_in_tree():
 			continue
 		var gt := who.global_transform
 		var z := gt.basis.z
@@ -109,20 +121,22 @@ func tick(dt: float) -> void:
 	visible = n > 0
 
 ## Everybody in the picture, and what they stand on.
-func _who(rig: CamRig) -> void:
-	near.clear()
-	lean.clear()
+func _who(rig: CamRig, most: int) -> void:
 	var sz := rig.vp_size()
 	var xf := rig.cam.global_transform
 	var high := rig.cam.size * 0.5 + 0.8
 	var wide := rig.cam.size * 0.5 * sz.x / maxf(1.0, sz.y) + 0.8
 	var ag: Agents = g.agents
-	for who: Node3D in get_tree().get_nodes_in_group(&"afoot"):
-		if not who.is_visible_in_tree() or who.is_queued_for_deletion():
+	var land := g.terrain
+	var here := get_viewport()
+	for k in mini(most, _line.size()):
+		var one: Variant = _line.pop_back()
+		if not is_instance_valid(one):
 			continue
+		var who: Node3D = one
 		var at := who.global_position
 		var d := at - xf.origin
-		if absf(d.dot(xf.basis.x)) > wide or absf(d.dot(xf.basis.y)) > high or who.get_viewport() != get_viewport():
+		if absf(d.dot(xf.basis.x)) > wide or absf(d.dot(xf.basis.y)) > high or not who.is_visible_in_tree() or who.is_queued_for_deletion() or who.get_viewport() != here:
 			continue
 		var p := Vector2(at.x, at.z)
 		var y := ag.ground_y(p)
@@ -130,12 +144,16 @@ func _who(rig: CamRig) -> void:
 			continue
 		var tilt := Vector2.ZERO
 		if absf(at.y - y) < 0.06:
-			tilt = Vector2(ag.ground_y(p + Vector2(0.1, 0)) - ag.ground_y(p - Vector2(0.1, 0)), ag.ground_y(p + Vector2(0, 0.1)) - ag.ground_y(p - Vector2(0, 0.1))) * 5.0
+			tilt = Vector2(land.walk_y(at.x + 0.1, at.z) - y, land.walk_y(at.x, at.z + 0.1) - y) * 10.0
 			if absf(tilt.x) > 0.7 or absf(tilt.y) > 0.7:   # (the edge of a bank)
 				tilt = Vector2.ZERO
-		elif at.y > y and not g.occ.has(Vector2i(p.floor())) and ag.pier_at(p) == null and (at.y > y + 0.2 or g.terrain.tile(int(p.x), int(p.y)) == Terrain.WATER):
+		elif at.y > y and not g.occ.has(Vector2i(p.floor())) and ag.pier_at(p) == null and (at.y > y + 0.2 or land.tile(int(p.x), int(p.y)) == Terrain.WATER):
 			continue   # (carried, riding, in the air, in a boat: what is under them there is narrower than a shade)
-		near.append(who)
-		lean.append(tilt)
-		if near.size() >= MOST:
-			break
+		if _next.size() < MOST:
+			_next.append(who)
+			_lean.append(tilt)
+	if _line.is_empty():
+		near = _next
+		lean = _lean
+		_next = []
+		_lean = PackedVector2Array()
