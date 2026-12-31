@@ -187,7 +187,8 @@ static func _strip(m: Node, spec: String, path: String) -> void:
 		g.water.set_process(false)
 		Engine.time_scale = 0.02
 	var vp := m.get_viewport()
-	var out := Image.create_empty(cell * cols, cell * ((n + cols - 1) / cols), false, Image.FORMAT_RGB8)
+	var size := Vector2i(cell, cell) if cell > 0 else Vector2i(vp.get_texture().get_size())   # (cell 0: each picture whole, as on the phone)
+	var out := Image.create_empty(size.x * cols, size.y * ((n + cols - 1) / cols), false, Image.FORMAT_RGB8)
 	for k in n:
 		if k > 0 and real:
 			await m.get_tree().create_timer(every, true, false, true).timeout
@@ -202,7 +203,7 @@ static func _strip(m: Node, spec: String, path: String) -> void:
 		for gr: WaterPlay.Group in g.water.groups:
 			for mm: WaterPlay.Mem in gr.mem:
 				print("WATER   %d: %s step %d, %.2f s, %s, %.2f from the bank, hand %s, set %s" % [k + 1, mm.role, mm.st, mm.t, mm.u.anim, WaterPlay._wd(mm.u.pos), (mm.u.node.get_meta(&"rig") as Anim.Rig).ids[0], mm.u.togs])
-		out.blit_rect(im, Rect2i((im.get_width() - cell) / 2, (im.get_height() - cell) / 2, cell, cell), Vector2i((k % cols) * cell, (k / cols) * cell))
+		out.blit_rect(im, Rect2i((im.get_size() - size) / 2, size), Vector2i(k % cols, k / cols) * size)
 	out.save_png(path)
 	Engine.time_scale = 1.0
 	print("WATER strip ", path)
