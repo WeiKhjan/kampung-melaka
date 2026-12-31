@@ -59,6 +59,10 @@ func _ready() -> void:
 	Prefs.load_all()
 	Desk.start()
 	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
+	_turns_ok = _measure_speed and arg("check") == "" and Luck.steady == 0.0
+	Turns.reset()
+	Ahead.reset()
+	Turns.force = int(arg("turns", "0"))   # checks: --turns=N: whoever is out of sight waits N pictures for their turn (Turns)
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
@@ -218,6 +222,8 @@ func _ready() -> void:
 	Stumble.step("light")
 	if paced:
 		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
+		if Warm.wanted():   # in a browser: whatever is drawn later is drawn once now
+			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	_stood()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
@@ -680,6 +686,10 @@ func _ready() -> void:
 			await by("review_raya").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "close":   # heads, hats and faces that stay out of one another, benches, the edges of the icons (ReviewClose)
+			await by("review_close").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "taboh":   # the day of Gawai: the four players, guests at the ladder, one dancer at a time (ReviewTaboh)
 			await by("review_taboh").check(self)
 			get_tree().quit()
@@ -792,6 +802,10 @@ func _ready() -> void:
 			await by("review_album").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "thrift":   # people taking turns where the scripts are too slow (ReviewThrift)
+			await by("review_thrift").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "photo":   # the soft background of photographs (ReviewPhoto)
 			await by("review_photo").check(self)
 			get_tree().quit()
@@ -839,6 +853,10 @@ func _ready() -> void:
 			return
 		if arg("sultan") == "strip":   # review: the wave of bows as he walks by, nine moments in one picture
 			await by("review_sultan").strip(self, arg("shot"))
+			get_tree().quit()
+			return
+		if arg("close") != "":   # review: people from close by: a funeral, the pails at a fire, a landing (ReviewClose)
+			await by("review_close").picture(self, arg("close"))
 			get_tree().quit()
 			return
 		if arg("mat") != "":   # review: the night of the long mat, moment by moment (ReviewMat)
@@ -1002,6 +1020,22 @@ func _speed_check() -> void:
 	ui.notes.news(L.t("auto_low"), 0)
 	Prefs.save_all()
 
+var _turns_ok := false
+var _pic_at := 0         # the picture before this one (usec)...
+var _pic_people := 0     # ...and what Agents.prof stood at
+
+## Whether those nobody sees are thought through less often (Turns): only in a player's own kampung on a screen.
+func _judge_turns() -> void:
+	var now := Time.get_ticks_usec()
+	var gap := now - _pic_at
+	_pic_at = now
+	var people := Agents.prof - _pic_people
+	_pic_people = Agents.prof
+	Turns.allowed = _turns_ok and playing and not _bot and game.run == null
+	Turns.judge(gap * 0.000001, people * 0.000001, Anim.wanted_fps(), Prefs.low)
+	if Ahead.wanted():
+		Ahead.tick(game, minf(gap * 0.000001, 0.2))
+
 ## Art review mode: models in rows under the real light, no world and no interface.
 func _sheet() -> void:
 	rig = CamRig.new()
@@ -1075,6 +1109,8 @@ func found(n: int) -> bool:
 	if paced:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		get_viewport().disable_3d = false
+		if Warm.wanted():
+			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	if left != "":
 		ui.notes.news(L.t("cloud_left", [Cloud.pretty(left)]), 0)
@@ -1301,6 +1337,8 @@ func _process(dt: float) -> void:
 	_cloud_tick(dt)
 	sky.apply(dt)
 	_speed_check()
+	if game != null:
+		_judge_turns()
 	if moments != null:
 		moments.tick(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if album != null:

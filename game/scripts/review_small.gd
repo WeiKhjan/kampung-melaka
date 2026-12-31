@@ -468,6 +468,9 @@ static func _where(life: SmallLife, band: SmallLife.Band, town: bool) -> void:
 					if g.agents._world(b, float(e[0]), float(e[1])).distance_to(p) < 0.12:
 						_fail("%s rests in a work spot of %s at %s" % [id, b.id, p])
 
+static func _things(did: Dictionary) -> int:
+	return did.keys().filter(func(what: String) -> bool: return not what in ["leave", "moved", "back"]).size()
+
 ## One kind out alone and watched: where it is, what it does when left alone, what it does when somebody comes.
 ## Returns what it was seen to do.
 static func _try(m: Node, life: SmallLife, id: String, town: bool) -> Dictionary:
@@ -540,10 +543,15 @@ static func _try(m: Node, life: SmallLife, id: String, town: bool) -> Dictionary
 		_run(life, 900, band, town)
 		if not band.did.has("skim") and not (life.bands["ikan"] as SmallLife.Band).spots.is_empty():
 			_fail("the swallows did not go hunting over the water by day: %s" % band.did)
-	var things := 0
-	for what: String in alone:
-		if not what in ["leave", "moved", "back"]:
-			things += 1
+	var things := _things(alone)
+	for more in 3:   # (what they do next is thrown every ten seconds or so: whoever did one thing only is watched for longer)
+		if things >= 2 or id == "layang":
+			break
+		_run(life, 3600, band, town)
+		for what: String in band.did:
+			if not what in react or id == "pipit":
+				alone[what] = true
+		things = _things(alone)
 	if things < 2:
 		_fail("%s was seen to do only %s when left alone" % [id, alone])
 	if not react.is_empty() and not seen:

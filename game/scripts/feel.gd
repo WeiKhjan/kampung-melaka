@@ -266,8 +266,8 @@ func _draw_pips() -> void:
 		var px := 42.0 * (0.5 + 0.5 * minf(1.0, q * 7.0))
 		var c: Vector2 = main.rig.screen_of(p.at) + p.v * p.t + Vector2(0.0, 560.0 * p.t * p.t)
 		var a := clampf((1.0 - q) * 3.5, 0.0, 1.0)
-		_air.draw_circle(c, px * 0.52, Color(UI.TEAK, 0.85 * a))   # on a small token, or a sheaf of rice is lost before a golden roof
-		_air.draw_circle(c, px * 0.46, Color(UI.PAPER2, a))
+		_air.draw_circle(c, px * 0.52, Color(UI.TEAK, 0.85 * a), true, -1.0, true)   # on a small token, or a sheaf of rice is lost before a golden roof
+		_air.draw_circle(c, px * 0.46, Color(UI.PAPER2, a), true, -1.0, true)
 		px *= 0.8
 		_air.draw_texture_rect(p.tex, Rect2(c - Vector2(px, px) * 0.5, Vector2(px, px)), false, Color(1, 1, 1, a))
 

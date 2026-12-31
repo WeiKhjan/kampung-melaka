@@ -174,11 +174,15 @@ func wanted(r: String) -> bool:
 
 ## What goes from this site in one walk now (0: nothing asks, or there is no whole batch).
 func load_of(b: Game.Bld) -> float:
-	var q := unit(b)
+	if b.unit_at != g.stamp:   # (every worker at every site asks in every step)
+		b.unit_n = unit(b)
+		b.unit_r = good(b)
+		b.unit_at = g.stamp
+	var q := b.unit_n
 	if q <= 0.0:
 		return 0.0
 	# a warung keeps some meals on the counter for its guests ("counter" in data.gd)
-	var r := good(b)
+	var r := b.unit_r
 	var have := g.stock_of(b, r) - float(D.B[b.id].get("counter", 0.0)) * D.level_mult(b.lvl)
 	if not on():
 		_why[b.uid] = ["push", clock]

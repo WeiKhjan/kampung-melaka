@@ -666,14 +666,14 @@ void fragment() {
 		float runoff = vnoise(v_wp.xz * 3.2 + v_wp.y * vec2(0.24, -0.17));
 		d = 0.78 + 0.24 * band + 0.15 * runoff;
 		if (fine_detail > 0.5) {
-			vec3 grain = dnoise((v_wp.xz + v_wp.y * vec2(0.57, -0.83)) * 12.0);
-			float micro = seen(12.0, grit_px);
+			vec3 grain = dnoise((v_wp.xz - v_wp.y * vec2(0.66, 0.75)) * 26.0);   // (laid so that it is not drawn out on the sides one sees)
+			float micro = seen(26.0, grit_px);
 			float grit = (grain.x - 0.5) * micro;
 			float seam = abs(fract(strata.y * 1.85 + band * 0.46 + grit * 0.16) - 0.5);
-			d *= 1.0 + grit * 0.36 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
-			float moss = smoothstep(0.43, 0.76, runoff + grit * 0.37 + band * 0.2) * smoothstep(-0.08, 0.86, up);
+			d *= 1.0 + grit * 0.62 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
+			float moss = smoothstep(0.46, 0.62, (runoff + grit * 0.7 + band * 0.2) * smoothstep(-0.3, 0.7, up));   // in tufts with an edge, not a green haze
 			c *= mix(vec3(1.0), vec3(0.53, 0.74, 0.35), moss * UV2.y);
-			g = -grain.yz * 0.19 * micro;
+			g = -grain.yz * 0.17 * micro;
 		}
 		float tidemark = 1.0 - smoothstep(-0.06, 0.12, v_wp.y + 0.07 * (runoff - 0.5));
 		c *= mix(vec3(1.0), vec3(0.52, 0.58, 0.61), tidemark);
@@ -839,7 +839,7 @@ void fragment() {
 		c = mix(c, c * vec3(1.12, 0.95, 0.75), clamp((c.r - c.b) * 1.5, 0.0, 1.0));   // yellow metal turns to warm gold
 		d = 0.9 + 0.12 * a1.x;
 		rough = 0.3; metal = 0.35; spec = 0.7; shine = 0.8; rim = 0.3;
-		em = c * 0.16 * (0.4 + 0.6 * day);
+		em = c * 0.16 * day;   // (after dark next to nothing of its own: gold is no lamp)
 	} else if (m == 9) { // batik: wax-drawn flowers in a diamond lattice
 		vec2 q = uv * 9.0;
 		vec2 f = fract(q) - 0.5;

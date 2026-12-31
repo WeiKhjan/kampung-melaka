@@ -24,6 +24,7 @@ const HOLD := 180.0           # ms: a device that was held longer by the last on
 
 static var last := {}         # what the last one took, in ms (review)
 static var _quad: QuadMesh
+static var _held := {}        # its two shaders: thrown away after each picture they had to be made again for the next, and it stood still longer
 static var _cannot := false   # this device gave another picture: it is not asked again
 
 ## What is to stay sharp, and how fast the rest softens.
@@ -200,9 +201,14 @@ static func _sheet() -> QuadMesh:
 		_quad = QuadMesh.new()
 	return _quad
 
+static func _shader(id: String) -> Shader:
+	if not _held.has(id):
+		_held[id] = load("res://shaders/%s.gdshader" % id)
+	return _held[id]
+
 static func _far(f: Focus, cam: Camera3D) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/lens_far.gdshader")
+	mat.shader = _shader("lens_far")
 	mat.render_priority = 127   # (the last of all that is drawn)
 	var a := -cam.global_basis.z
 	mat.set_shader_parameter("ahead", Vector2(a.x, a.z).normalized())
@@ -215,7 +221,7 @@ static func _far(f: Focus, cam: Camera3D) -> ShaderMaterial:
 
 static func _soft(tex: Texture2D, part := 1.0) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/lens_soft.gdshader")
+	mat.shader = _shader("lens_soft")
 	mat.set_shader_parameter("pic", tex)
 	mat.set_shader_parameter("wide", minf(tex.get_width(), tex.get_height()) * WIDE * part)
 	return mat

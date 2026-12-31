@@ -80,7 +80,7 @@ func _ripple(c: Vector2, q: float, a := 1.0) -> void:
 	if q <= 0.0 or q >= 1.0:
 		return
 	var o := _out(q)
-	draw_circle(c, 10.0 + 28.0 * o, Color(1, 1, 1, 0.22 * (1.0 - q) * a))
+	draw_circle(c, 10.0 + 28.0 * o, Color(1, 1, 1, 0.22 * (1.0 - q) * a), true, -1.0, true)
 	_ring(c, 12.0 + 32.0 * o, Color(UI.GOLD.lightened(0.25), (1.0 - q) * a), 3.5)
 
 ## The hand, its fingertip at `tip`; `press` 0..1 pushes it down a little; `flip`: it comes from above.
@@ -174,7 +174,7 @@ func _draw() -> void:
 				draw_line(at, p, Color(EDGE, 0.3 * a), 9.0, true)
 				draw_line(at, p, Color(1, 1, 1, 0.55 * a), 5.0, true)
 			if press > 0.5:
-				draw_circle(p, 13.0, Color(1, 1, 1, 0.3 * a))
+				draw_circle(p, 13.0, Color(1, 1, 1, 0.3 * a), true, -1.0, true)
 				_ring(p, 14.0, Color(UI.GOLD.lightened(0.25), a), 2.5)
 			_ripple(at, _part(t, 0.45, 1.0), a)
 			_hand(p + Vector2(16, 22) * lift, a, press)
@@ -188,7 +188,7 @@ func _draw() -> void:
 				var p: Vector2 = at + v * d * sgn
 				if press > 0.5:
 					draw_line(at + v * NEAR * sgn, p, Color(1, 1, 1, 0.5 * a), 5.0, true)
-					draw_circle(p, 13.0, Color(1, 1, 1, 0.3 * a))
+					draw_circle(p, 13.0, Color(1, 1, 1, 0.3 * a), true, -1.0, true)
 					_ring(p, 14.0, Color(UI.GOLD.lightened(0.25), a), 2.5)
 				_ripple(at + v * NEAR * sgn, _part(t, 0.4, 0.95), a)
 				_hand(p, a, press, sgn > 0.0)

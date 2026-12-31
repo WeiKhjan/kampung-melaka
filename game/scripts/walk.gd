@@ -1919,7 +1919,7 @@ func _draw_stick() -> void:
 		return
 	var at := _joy_at if _joy != -1 else stick_home()
 	var k := 1.0 if _joy != -1 else 0.55
-	stick.draw_circle(at, R, Color(0.2, 0.12, 0.06, 0.28 * k))
+	stick.draw_circle(at, R, Color(0.2, 0.12, 0.06, 0.28 * k), true, -1.0, true)
 	stick.draw_arc(at, R, 0.0, TAU, 48, Color(1.0, 0.95, 0.84, 0.7 * k), 3.0, true)
-	stick.draw_circle(at + _joy_v * R, 24.0, Color(1.0, 0.95, 0.84, 0.85 * k))
+	stick.draw_circle(at + _joy_v * R, 24.0, Color(1.0, 0.95, 0.84, 0.85 * k), true, -1.0, true)
 	stick.draw_arc(at + _joy_v * R, 24.0, 0.0, TAU, 32, Color(0.42, 0.26, 0.15, 0.8 * k), 2.5, true)
