@@ -151,11 +151,13 @@ class Loft:
 		return Vector3(-_r.x * sin(a), 0, 0) + _up * (_r.y * cos(a))
 
 	func normal(u: float, a: float) -> Vector3:
-		if u > 0.999 or u < 0.001:   # closed ends face along the spine
+		if u != _u:
 			_ring(u)
-			if _r.x < 0.006:
-				return _d.normalized() * (1.0 if u > 0.5 else -1.0)
-		var v := pa(u, a).cross(pu(u, a))
+		if (u > 0.999 or u < 0.001) and _r.x < 0.006:   # closed ends face along the spine
+			return _d.normalized() * (1.0 if u > 0.5 else -1.0)
+		var ca := cos(a)
+		var sa := sin(a)
+		var v := (Vector3(-_r.x * sa, 0, 0) + _up * (_r.y * ca)).cross(_d + Vector3(_rd.x * ca, 0, 0) + _up * (_rd.y * sa))   # (pa and pu)
 		return v.normalized() if v.length() > 0.0000001 else _d.normalized() * (1.0 if u > 0.5 else -1.0)
 
 	## u at which the surface at angle a reaches height y (upright lofts only).
@@ -172,16 +174,27 @@ class Loft:
 
 	static func _vert(b: MB, p: Vector3, nn: Vector3, col: Color, uv: Vector2, mat: float, shade: float) -> void:
 		var q := b.solid
+		var k := 1.0 - shade * (0.5 - nn.y * 0.5)
 		q.v.append(b.base * p)
 		q.n.append((b.base.basis * nn).normalized())
-		q.c.append(b._shaded(col, 1.0 - shade * (0.5 - nn.y * 0.5)))
+		q.c.append(Color(col.r * k, col.g * k, col.b * k, 1.0 - b.sway))   # (MB._shaded)
 		q.uv.append(uv)
 		q.uv2.append(Vector2(mat, 0))
 
 	static func _tri(b: MB, i: int, j: int, k: int) -> void:
-		var v := b.solid.v
-		if v[i].distance_squared_to(v[j]) > 1e-7 and v[j].distance_squared_to(v[k]) > 1e-7 and v[i].distance_squared_to(v[k]) > 1e-7:
-			b._face(b.solid, i, j, k)
+		var q := b.solid
+		var v := q.v
+		var vi := v[i]
+		var vj := v[j]
+		var vk := v[k]
+		if vi.distance_squared_to(vj) > 1e-7 and vj.distance_squared_to(vk) > 1e-7 and vi.distance_squared_to(vk) > 1e-7:
+			q.idx.append(i)   # (as MB._face does it)
+			if (vk - vi).cross(vj - vi).dot(q.n[i] + q.n[j] + q.n[k]) < 0.0:
+				q.idx.append(k)
+				q.idx.append(j)
+			else:
+				q.idx.append(j)
+				q.idx.append(k)
 
 	## The widest reach of the rings: how many sides the surface needs to look round (see MB.many).
 	func _wide(b: MB, seg: int) -> int:
@@ -1108,22 +1121,31 @@ class Weld:
 	func add(b: MB, part: int, off := Vector3.ZERO, side := 0) -> void:
 		var q := b.solid
 		var i0 := v.size()
-		var who := PackedInt32Array()   # which mark a vertex belongs to
-		who.resize(q.v.size())
-		who.fill(-1)
-		for m in Chars._marks.size():
-			for i in range(int(Chars._marks[m][0]), int(Chars._marks[m][1])):
-				who[i] = m
-		for i in q.v.size():
-			var p := q.v[i]
-			v.append(p + off)
-			_bind(part, p, side, Chars._marks[who[i]] if who[i] >= 0 else [])
+		var many := q.v.size()
+		if Chars._marks.is_empty():
+			for p in q.v:
+				v.append(p + off)
+				_bind(part, p, side, [])
+		else:
+			var who := PackedInt32Array()   # which mark a vertex belongs to
+			who.resize(many)
+			who.fill(-1)
+			for m in Chars._marks.size():
+				for i in range(int(Chars._marks[m][0]), int(Chars._marks[m][1])):
+					who[i] = m
+			for i in many:
+				var p := q.v[i]
+				v.append(p + off)
+				_bind(part, p, side, Chars._marks[who[i]] if who[i] >= 0 else [])
 		n.append_array(q.n)
 		c.append_array(q.c)
 		uv.append_array(q.uv)
 		uv2.append_array(q.uv2)
-		for i in q.idx:
-			idx.append(i0 + i)
+		var k0 := idx.size()
+		idx.append_array(q.idx)
+		if i0 > 0:
+			for k in range(k0, idx.size()):
+				idx[k] += i0
 		Chars._marks = []
 
 	func _put(b0: int, w0: float, b1 := 0, w1 := 0.0, b2 := 0, w2 := 0.0, b3 := 0, w3 := 0.0) -> void:
@@ -1142,7 +1164,8 @@ class Weld:
 		var k := 1.0 - sw
 		match part:
 			ON_HEAD:
-				_put(Anim.B.HEAD, k, sb, sw)
+				bones.append(Anim.B.HEAD); bones.append(sb); bones.append(0); bones.append(0)
+				wts.append(k); wts.append(sw); wts.append(0.0); wts.append(0.0)
 			ON_ARM:
 				var o := Anim.B.UARM_L + side * 3
 				var f := smoothstep(-0.05, -0.086, p.y)
@@ -1179,6 +1202,10 @@ class Weld:
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, MB.mat_solid)
 		im.generate_lods(60.0, 60.0, [])
 		return im.get_mesh()
+
+## Has this figure (without an outfit set) been made already?
+static func known(kind: String, variant: int, age: int) -> bool:
+	return _cache.has("%s:%d:%d" % [kind, posmod(variant, VillageDress.count(kind, age)), age])
 
 ## The welded figure of a kind in one of its looks. garb: an outfit set worn instead of the dress of the kind
 ## (Outfits; "" = none). who: whose face and skin it is, when the kind is the dress of a trade put on by somebody of

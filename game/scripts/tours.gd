@@ -799,9 +799,25 @@ func clear() -> void:
 
 # ---------- people ----------
 
+const COME := ["cina", "india", "melayu", "cina", "kadazan", "india", "iban"]
+
+## Who will be in the next party, as [kind, look, age]: the same sum as in _guest (Ahead). The last of a party may be a child.
+func coming() -> Array:
+	var out: Array = []
+	if route.is_empty() or g.run != null:
+		return out
+	for k in range(1, int(route["size"][1]) + 2):
+		var n := _serial + k
+		var comm: String = COME[n % 7]
+		var kind: String = D.COMM_INFO[comm]["f" if n % 2 == 0 or comm == "melayu" else "m"]
+		out.append([kind, n % (3 if not _leisure.is_empty() else VillageDress.count(kind)), 1])
+		if k > 2:
+			out.append([kind, n % 3, 0])
+	return out
+
 func _guest(at: Vector2, kid: bool, of := "") -> Guest:
 	_serial += 1
-	var comm: String = ["cina", "india", "melayu", "cina", "kadazan", "india", "iban"][_serial % 7] if of == "" else of
+	var comm: String = COME[_serial % 7] if of == "" else of
 	var fem := _serial % 2 == 0
 	var kind: String = D.COMM_INFO[comm]["f" if fem or comm == "melayu" else "m"]   # (the farmer's broad hat is no hat to swim in)
 	var u = Later.of("agents").Unit.new()

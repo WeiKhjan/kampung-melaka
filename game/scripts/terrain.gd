@@ -3544,14 +3544,17 @@ func tile_plants(key: int) -> Array:
 func _pick_materials(name: String, ref: int, order: int) -> Array:
 	if not _pick_mats.has(name):
 		var mats: Array = []
-		for k in RIM_SIDES + 1:
-			var base: Shader = load("res://shaders/mark_fill.gdshader" if k == 0 else "res://shaders/mark_rim.gdshader")
-			var sh := base
+		var both: Array[Shader] = []   # (one for all sides of the line: the graphics driver makes a program for each shader)
+		for path: String in ["res://shaders/mark_fill.gdshader", "res://shaders/mark_rim.gdshader"]:
+			var sh: Shader = load(path)
 			if ref != 1:
+				var base := sh
 				sh = Shader.new()
 				sh.code = base.code.replace("compare_not_equal, 1;", "compare_not_equal, %d;" % ref)
+			both.append(sh)
+		for k in RIM_SIDES + 1:
 			var m := ShaderMaterial.new()
-			m.shader = sh
+			m.shader = both[mini(k, 1)]
 			m.render_priority = order + (0 if k == 0 else 1)   # the line after the wash it is drawn round
 			mats.append(m)
 		_pick_mats[name] = mats

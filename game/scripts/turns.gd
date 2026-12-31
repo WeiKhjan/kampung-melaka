@@ -14,7 +14,8 @@ const MOST := 4              # pictures between two turns, at most
 const OWED := 0.2            # seconds of the game saved up for one person, at most (the longest step the game ever takes)
 const SHORT := 0.9           # under this share of the wanted rate the pictures come too slowly...
 const SHORT_FOR := 0.8       # ...for so many seconds: one step up
-const WEIGHTY := 0.12        # of the time of one picture goes into the people: less is not worth it
+const WEIGHTY := 0.2         # of the time of one picture goes into the people: less is not worth it
+const LIGHT := 0.06          # ...and under this they need no turns, however slow the pictures are (it is something else)
 const HOLDS := 0.965         # at this share the rate holds...
 const HOLDS_FOR := 6.0       # ...for so many seconds: one step down, as a trial
 const PATIENCE := 160.0      # each trial that fails makes the next wait twice as long, up to this
@@ -49,7 +50,7 @@ static func judge(real: float, people: float, want: float, saver := false) -> vo
 	_gap = real if _gap <= 0.0 else lerpf(_gap, real, 0.08)
 	_cost = people if _cost <= 0.0 else lerpf(_cost, people, 0.08)
 	_since += real
-	if _gap * want > 1.0 / SHORT:
+	if _gap * want > 1.0 / SHORT and (every == 1 or _cost * want > LIGHT):
 		_well = 0.0
 		_short += real
 		if _short < SHORT_FOR or every >= MOST or _cost * want < WEIGHTY:
@@ -60,7 +61,7 @@ static func judge(real: float, people: float, want: float, saver := false) -> vo
 		every = MOST if saver else every + 1
 	else:
 		_short = maxf(0.0, _short - real)
-		_well = _well + real if _gap * want < 1.0 / HOLDS else 0.0
+		_well = _well + real if _gap * want < 1.0 / HOLDS or _cost * want <= LIGHT else 0.0
 		if every > 1 and _well > _hold:
 			every -= 1
 			_well = 0.0

@@ -61,6 +61,7 @@ func _ready() -> void:
 	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
 	_turns_ok = _measure_speed and arg("check") == "" and Luck.steady == 0.0
 	Turns.reset()
+	Ahead.reset()
 	Turns.force = int(arg("turns", "0"))   # checks: --turns=N: whoever is out of sight waits N pictures for their turn (Turns)
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
@@ -219,6 +220,8 @@ func _ready() -> void:
 	Stumble.step("light")
 	if paced:
 		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
+		if Warm.wanted():   # in a browser: whatever is drawn later is drawn once now
+			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	_stood()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
@@ -1012,6 +1015,8 @@ func _judge_turns() -> void:
 	_pic_people = Agents.prof
 	Turns.allowed = _turns_ok and playing and not _bot and game.run == null
 	Turns.judge(gap * 0.000001, people * 0.000001, Anim.wanted_fps(), Prefs.low)
+	if Ahead.wanted():
+		Ahead.tick(game, minf(gap * 0.000001, 0.2))
 
 ## Art review mode: models in rows under the real light, no world and no interface.
 func _sheet() -> void:
@@ -1082,6 +1087,8 @@ func found(n: int) -> bool:
 	if paced:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		get_viewport().disable_3d = false
+		if Warm.wanted():
+			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	if left != "":
 		ui.notes.news(L.t("cloud_left", [Cloud.pretty(left)]), 0)
