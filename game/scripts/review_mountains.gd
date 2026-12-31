@@ -83,6 +83,7 @@ static func check(m: Node) -> void:
 	if part in ["", "plots"]:
 		_plots(g)
 	if part in ["", "cross"]:
+		_flex()
 		await _cross(m)
 	if part in ["", "day"]:
 		await _day(m)
@@ -137,6 +138,7 @@ static func _land() -> void:
 				here += int(t._home.has(q))
 		_ok(all >= 2300 and here >= 1300, "%s: %d tiles are or can become building land, %d of them without crossing a bridge" % ["begun in the jungle" if wild else "with the forest open", all, here])
 		if not wild:
+			_waterfall(t)
 			var ist: Array = Terrain.site()["istana"]
 			var p := patches(t, false)
 			var big: Array = []
@@ -165,6 +167,21 @@ static func _land() -> void:
 			_ok(Gorge.decks.size() >= 4 and joins == Gorge.decks.size() and south > 0 and south < Gorge.decks.size(), "%d bridges, %d of them from north to south, the longest over %d tiles of gorge; each joins two mountains" % [Gorge.decks.size(), south, long])
 		t.free()
 	Terrain.wild_on = was
+
+## Test between rows too. A single long segment used to cut through the rim.
+static func _waterfall(t: Terrain) -> void:
+	var path := Bengoh.fall_line(t)
+	var clear := true
+	for i in range(1, path.size()):
+		var a: Vector3 = path[i - 1][0]
+		var b: Vector3 = path[i][0]
+		if a.y < -0.5:
+			break
+		for k in 10:
+			var p := a.lerp(b, k * 0.1)
+			if p.y < t._look_h(p.x, p.z):
+				clear = false
+	_ok(clear and not path.is_empty() and path[-1][0].y < -0.5, "the stream clears the rock all the way over the lip of the waterfall")
 
 static func _shut(m: Node) -> void:
 	print("MOUNTAINS 2. the gorges")
@@ -251,6 +268,34 @@ static func _plots(g: Game) -> void:
 			least = id
 	_ok(none.is_empty(), "each of the %d buildings has a valid place although the town stands already (fewest for %s: %d)%s" % [n, least, fewest, "" if none.is_empty() else "; none for: " + ", ".join(none)])
 	_ok(not_here == [Moving.LANDING], "only what needs a great river is not offered here: %s" % ", ".join(not_here))
+
+## Mirrored loads on east-west and north-south spans at two frame rates.
+static func _flex() -> void:
+	var reference := 0.0
+	for fps in [30, 60]:
+		var d := Gorge.Deck.new()
+		d.first = 1
+		d.last = 7
+		d.south = fps == 60
+		var length := Gorge.to(d) - Gorge.from(d)
+		var near := length * (0.75 if d.south else 0.25)
+		var height := func(x: float) -> float:
+			var q := Gorge.from(d) + x
+			return Gorge.foot(d, 0.5 if d.south else q, q if d.south else 0.5) - Gorge.deck_y(x, length)
+		for i in fps:
+			height.call(near)
+			Gorge._flex(d, 1.0 / fps, (i + 1.0) * 3.4 / fps)
+		var under: float = height.call(near)
+		var away: float = height.call(length - near)
+		_ok(under < away and away < 0.0 and is_zero_approx(height.call(Gorge.ANCHOR)) and is_zero_approx(height.call(length - Gorge.ANCHOR)),
+			"the span gives most under the walker and stays pinned at both masts at %d fps" % fps)
+		if fps == 30:
+			reference = under
+		else:
+			_ok(is_equal_approx(under, reference), "the bow follows the load equally in either direction at 30 and 60 fps")
+		for i in 4 * fps:
+			Gorge._flex(d, 1.0 / fps, 0.0)
+		_ok(d.stir == 0.0 and d.bias == 0.0 and d.dip == 0.0, "the empty bridge settles at %d fps" % fps)
 
 static func _cross(m: Node) -> void:
 	print("MOUNTAINS 4. over the bridges")
