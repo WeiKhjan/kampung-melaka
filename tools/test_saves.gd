@@ -80,7 +80,7 @@ func _run() -> void:
 		push_error("user:// is not empty: set XDG_DATA_HOME to an empty folder")
 		quit(1)
 		return
-	for part: Callable in [_files, _half_way, _no_room, _cloud, _on_the_way, _run_damaged, _paused, _shelf]:
+	for part: Callable in [_files, _half_way, _no_room, _cloud, _on_the_way, _run_damaged, _paused, _shelf, _asked]:
 		var whole = await part.call()
 		_check(whole == true, "every check of this part was made")   # a script error would leave it early, without a word
 	print("Save checks finished with %d failures" % failures)
@@ -531,3 +531,87 @@ func _shelf() -> bool:
 	_check(main.game.settled and main.game.kid == mine and Shelf.count() == Shelf.ROOM - 2, "and one is gone back to")
 	_wipe()
 	return true
+
+## The one question whether a kampung should have a code (CodeNote): when it comes, what each answer does, never twice.
+func _asked() -> bool:
+	print("asked once whether to keep the kampung safe")
+	Prefs.told_code = false
+	await _boot()
+	_found(1111.0)
+	await process_frame
+	main.set_process(false)   # (from here on the check says when time passes)
+	main.playing = true
+	main.ui.rebuild()   # (without the title page, as after choosing a place)
+	main.ui.tutor.on = false
+	var up := func() -> bool:
+		var note: CodeNote = main.ui.code_note   # (made anew with the interface)
+		note.tick(0.05)
+		return note.box != null and note.box.visible
+	CodeNote._played = 0.0
+	CodeNote._shown = 0.0
+	main.game.day = CodeNote.DAY
+	_check(main.ui.news.calm() and not up.call(), "not in the first minute")
+	CodeNote._played = CodeNote.SETTLE
+	main.game.day = CodeNote.DAY - 1
+	_check(not up.call(), "not in a kampung only just begun")
+	main.game.day = CodeNote.DAY
+	main.cloud.set_server("")
+	_check(not up.call(), "not where there is no cloud")
+	main.cloud.set_server(SERVER)
+	main.cloud.code = "ABCDEFGHJKLM"
+	_check(not up.call(), "not when it has a code")
+	main.cloud.code = ""
+	_check(up.call(), "then it asks")
+	main.ui.open_settings()
+	_check(not up.call(), "not over a page that is open")
+	main.ui.close_sheet()
+	_check(up.call(), "and is there again afterwards")
+	for lang in 3:
+		L.lang = lang
+		for size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
+			root.size = size
+			main.ui.rebuild()
+			main.ui.tutor.on = false
+			for k in 4:
+				await process_frame
+				up.call()
+			var box: Control = main.ui.code_note.box
+			var r: Rect2 = box.get_global_rect()
+			var fits := Rect2(Vector2.ZERO, main.ui._vp).encloses(r) and not r.intersects(main.ui.bar.get_global_rect()) and not r.intersects(main.ui.top.get_global_rect())
+			for c: Node in box.find_children("*", "Control", true, false):
+				fits = fits and r.grow(0.5).encloses((c as Control).get_global_rect())
+			_check(up.call() and fits, "all of it is on the screen, language %d, %s: %s" % [lang, size, r])
+	L.lang = 1
+	_press(main.ui.code_note, "no")
+	_check(main.ui.code_note.box == null and not up.call() and Prefs.told_code and main.cloud.code == "", "Not now: gone, and nothing was sent")
+	Prefs.told_code = false
+	Prefs.load_all()
+	_check(Prefs.told_code, "that is remembered")
+	Prefs.told_code = false
+	up.call()
+	CodeNote._shown = CodeNote.PATIENCE
+	_check(not up.call() and Prefs.told_code, "left alone it goes by itself, for good")
+	Prefs.told_code = false
+	CodeNote._shown = 0.0
+	up.call()
+	_press(main.ui.code_note, "yes")
+	_check(main.ui.sheet.visible and main.cloud.busy, "Get my code: the page is open and it is on its way")
+	var r: Array = await main.cloud.saved
+	await process_frame
+	var words := ""
+	for l: Node in main.ui.sheet_body.find_children("*", "Label", true, false):
+		words += l.text + "|"
+	_check(r[0] and main.cloud.code.length() == 12 and Cloud.pretty(main.cloud.code) in words, "the code stands there")
+	_check(int((await _there(main.cloud.code))["res"]["emas"]) == _gold(), "and the kampung is in the cloud")
+	main.ui.close_sheet()
+	_check(not up.call() and Prefs.told_code, "never again")
+	main.set_process(true)
+	_wipe()
+	return true
+
+func _press(note: CodeNote, does: String) -> void:
+	for b: Node in note.box.find_children("*", "Button", true, false):
+		if b.get_meta("does") == does:
+			b.pressed.emit()
+			return
+	_check(false, "a button '%s'" % does)
