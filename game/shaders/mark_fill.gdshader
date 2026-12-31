@@ -1,9 +1,9 @@
 shader_type spatial;
-// A plant that is picked out (Terrain.show_marks, show_hover): its shape is noted in the stencil, seen through
-// whatever stands in front, and washed once with a little colour however many leaves lie over each other.
+// A plant that is picked out (Terrain.show_marks, show_hover): its shape is noted in the stencil, as far as nothing nearer
+// covers it, and washed once with a little colour however many leaves lie over each other.
 // mark_rim.gdshader then draws the line round that shape.
 // (The 1 is the number of the marks; Terrain makes a copy with 2 for the tool's cursor, which lies over them.)
-render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 stencil_mode read, write, compare_not_equal, 1;
 
 uniform vec4 tint : source_color = vec4(1.0, 0.62, 0.16, 0.1);
@@ -21,6 +21,11 @@ void vertex() {
 			0.0, cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01);
 		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
 	}
+	// judged a little nearer than it is: its own leaves and the ground at its foot do not cover it, whatever stands before it does
+	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION = PROJECTION_MATRIX * at;
+	vec4 near = PROJECTION_MATRIX * (at + vec4(0.0, 0.0, 0.12, 0.0));
+	POSITION.z = near.z / near.w * POSITION.w;
 }
 
 void fragment() {

@@ -877,6 +877,10 @@ func _ready() -> void:
 			await by("review_outline").pictures(self, arg("outline"))
 			get_tree().quit()
 			return
+		if arg("sight") != "":   # review: what stands in the way of the view (ReviewSight)
+			await by("review_sight").pictures(self, arg("sight"))
+			get_tree().quit()
+			return
 		if arg("film") != "":
 			await by("review").film(self, arg("film"))
 			get_tree().quit()

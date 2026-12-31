@@ -3006,7 +3006,7 @@ func _process(dt: float) -> void:
 		_pick_stale = false
 		for nm: String in _pick_args.keys():
 			if nm == "mark":
-				show_marks(_pick_args[nm][1])
+				show_marks(_mark_list)
 			else:
 				_pick_out.callv(_pick_args[nm])
 	var cam := get_viewport().get_camera_3d()
@@ -3463,12 +3463,17 @@ func set_opened(list: Array) -> void:
 	_repaint(was + _opened.keys())
 
 # ---------- picking out trees ----------
-# A tile marked for clearing shows on its trees, not on the ground: each gets a warm line round its shape, seen
-# through whatever stands in front (shaders/mark_fill.gdshader, mark_rim.gdshader). The tool's own cursor is the
-# same in another colour. Only a tile with nothing growing on it of its own still gets a wash on the ground.
+# While the player is choosing land (the tool in hand) a marked tile shows on its trees, not on the ground: each gets a warm
+# line round its shape, as far as nothing nearer covers it (shaders/mark_fill.gdshader, mark_rim.gdshader). The tool's own
+# cursor is the same in another colour. Only a tile with nothing growing on it of its own still gets a wash on the ground.
+# Once the tool is put away none of that is left: small pegs with a strip of red cloth stand round the land that waits for
+# the woodcutters, and nothing at all while one watches or walks, or takes a picture (show_pegs, asked by Outline).
 
 const MARK_TINT := Color(1.0, 0.62, 0.16)
-var _marks_bold := false     # while the player is marking the whole crowns are washed, not only lined
+var _marks_bold := false     # the player is marking: the crowns are washed and lined
+var _mark_list: Array = []   # the tiles marked for clearing (Vector2i)
+var _pegs: MultiMeshInstance3D
+var _pegs_shown := true
 var _picked := {}            # "mark" / "hover" -> {MultiMesh of the wood -> [its MultiMesh here, the nodes that draw it]}
 var _pick_mats := {}         # "mark" / "hover" -> [the material of the wash, those of the line (one to each side)]
 var _crowns := {}            # tile index -> [[middle on the ground, reach, top, foot], ...] of its tall plants
@@ -3552,6 +3557,7 @@ func _pick_out(name: String, list: Array, wash: Color, line: Color, ref: int, or
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mi.custom_aabb = AABB(Vector3(0, -2, 0), Vector3(N, 14, N))
 				mi.material_override = m
+				mi.layers = DaySky.LAYER   # (the player's own view, not the album's)
 				add_child(mi)
 				nodes.append(mi)
 			sets[src] = [mm, nodes]
@@ -3584,18 +3590,23 @@ func _redress_picked() -> void:
 			if mm.mesh != src.mesh:
 				mm.mesh = src.mesh
 
-## Shows these tiles (Vector2i) as marked for clearing: a warm line round the trees of each, seen through the
-## others. A marked tile with nothing of its own growing on it gets a warm wash on the ground.
+## These tiles (Vector2i) are marked for clearing. While the player is marking: a warm wash and line on the trees of each, and
+## on the ground of a tile with nothing of its own growing on it. Afterwards: pegs round them.
 func show_marks(list: Array) -> void:
 	_pick_stale = false
-	var bare := _pick_out("mark", list, Color(MARK_TINT, 0.42 if _marks_bold else 0.16), Color(MARK_TINT, 1.0), 1, 4)
+	_mark_list = list
+	var bare: Array = []
+	if _marks_bold or _picked.has("mark"):
+		bare = _pick_out("mark", list if _marks_bold else [], Color(MARK_TINT, 0.42), Color(MARK_TINT, 1.0), 1, 4)
+	_place_pegs()
 	if _marks == null:
+		if bare.is_empty():
+			return
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(1.3, 1.3)
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		sm.no_depth_test = true
 		sm.albedo_color = Color(MARK_TINT, 0.55)
 		var glow := GradientTexture2D.new()   # a soft round patch: the undergrowth between the trees, not a square of land
 		glow.width = 48
@@ -3614,23 +3625,85 @@ func show_marks(list: Array) -> void:
 		_marks.transform_format = MultiMesh.TRANSFORM_3D
 		_marks.mesh = pm
 		var mi := MultiMeshInstance3D.new()
+		mi.name = "MarkedGround"
 		mi.multimesh = _marks
+		mi.layers = DaySky.LAYER   # (the player's own view, not the album's)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.custom_aabb = AABB(Vector3.ZERO, Vector3(N, 2, N))
+		mi.custom_aabb = AABB(Vector3(0, -2, 0), Vector3(N, 9, N))
 		add_child(mi)
 	if _marks.instance_count < bare.size():
 		_marks.instance_count = bare.size() + 64
 	for k in bare.size():
 		var t: Vector2i = bare[k]
-		_marks.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(t.x + 0.5, _look_h(t.x + 0.5, t.y + 0.5) + 0.07, t.y + 0.5)))
+		var p := Vector2(t.x + 0.5, t.y + 0.5)
+		var up := Vector3(_look_h(p.x - 0.5, p.y) - _look_h(p.x + 0.5, p.y), 1.0, _look_h(p.x, p.y - 0.5) - _look_h(p.x, p.y + 0.5)).normalized()   # (it lies on the slope)
+		_marks.set_instance_transform(k, Transform3D(Basis(Quaternion(Vector3.UP, up)), Vector3(p.x, _look_h(p.x, p.y) + 0.07, p.y)))
 	_marks.visible_instance_count = bare.size()
 
 ## While the clearing tool is in hand its marks are to be seen at a glance: the crowns themselves turn warm.
 func bold_marks(on: bool) -> void:
 	if on != _marks_bold:
 		_marks_bold = on
-		if _pick_args.has("mark"):
-			show_marks(_pick_args["mark"][1])
+		show_marks(_mark_list)
+
+## The small pegs round marked land may be seen (Outline asks at every picture: not while watching, walking, taking a picture).
+func show_pegs(on: bool) -> void:
+	if on != _pegs_shown:
+		_pegs_shown = on
+		_peg_look()
+
+func _peg_look() -> void:
+	if _pegs != null:
+		_pegs.visible = _pegs_shown and not _marks_bold and _pegs.multimesh.visible_instance_count > 0
+
+## How many of them are to be seen (for the checks).
+func pegs() -> int:
+	return _pegs.multimesh.visible_instance_count if _pegs != null and _pegs.visible else 0
+
+## Is anything laid over the marked trees or the ground of marked land (for the checks)?
+func marks_drawn() -> int:
+	return picked_count("mark") + (_marks.visible_instance_count if _marks != null else 0)
+
+## One peg to a marked tile at the edge of the marked land, on the side that is not marked (first toward the viewer).
+func _place_pegs() -> void:
+	if _pegs == null:
+		if _mark_list.is_empty() or _marks_bold:
+			return
+		var b := MB.new()
+		b.cyl(0.014, 0.019, 0.36, 0, -0.03, 0, Color(0.62, 0.46, 0.28), MB.BARK, 6)
+		b.cyl(0.0, 0.014, 0.02, 0, 0.33, 0, Color(0.86, 0.72, 0.48), MB.WOOD, 6)
+		b.cyl(0.021, 0.021, 0.035, 0, 0.255, 0, Color(0.72, 0.15, 0.12), MB.COTTON, 7)
+		b.box(0.1, 0.05, 0.006, 0.066, 0.235, 0.0, Color(0.76, 0.17, 0.13), MB.COTTON, Vector3(0, 0.12, -0.18))
+		b.box(0.07, 0.042, 0.006, 0.142, 0.212, -0.012, Color(0.7, 0.14, 0.12), MB.COTTON, Vector3(0, 0.3, -0.42))
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = b.build()
+		_pegs = MultiMeshInstance3D.new()
+		_pegs.name = "MarkPegs"
+		_pegs.multimesh = mm
+		_pegs.layers = DaySky.LAYER   # (the player's own view, not the album's)
+		_pegs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_pegs.custom_aabb = AABB(Vector3(0, -2, 0), Vector3(N, 9, N))
+		add_child(_pegs)
+	var mm := _pegs.multimesh
+	if not _marks_bold:
+		var held := {}
+		for t: Vector2i in _mark_list:
+			held[t] = true
+		var at: Array = []
+		for t: Vector2i in _mark_list:
+			for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]:
+				if not held.has(t + d):
+					var h := fposmod(t.x * 0.618 + t.y * 0.367, 1.0)
+					at.append(Vector3(t.x + 0.5 + d.x * 0.42 + d.y * (h - 0.5) * 0.3, h, t.y + 0.5 + d.y * 0.42 + d.x * (h - 0.5) * 0.3))
+					break
+		if mm.instance_count < at.size():
+			mm.instance_count = at.size() + 32
+		for k in at.size():
+			var p: Vector3 = at[k]
+			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, p.y * 1.6 - 0.8) * Basis(Vector3.RIGHT, (p.y - 0.5) * 0.16), Vector3(p.x, _look_h(p.x, p.z), p.z)))
+		mm.visible_instance_count = at.size()
+	_peg_look()
 
 ## The trees the hand of the guide passes over (Laying): lit as if they were being marked (an empty list: none).
 func show_lit(list: Array) -> void:
