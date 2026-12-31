@@ -2112,7 +2112,7 @@ static func _folk_item(b: MB, id: String) -> void:
 		"lamp":   # brass plate with a burning lamp, flowers and a bell-shaped cup
 			b.lathe(PackedVector2Array([Vector2(0.002, 0.004), Vector2(0.06, 0.006), Vector2(0.078, 0.02), Vector2(0.074, 0.022), Vector2(0.055, 0.012), Vector2(0.002, 0.01)]), 0.012, 0.012, 0.045, BRASS.lightened(0.1), MB.GOLD, 12)
 			b.lathe(PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.008, 0.014), Vector2(0.026, 0.032), Vector2(0.028, 0.038), Vector2(0.004, 0.034)]), 0.012, 0.022, 0.045, GOLD, MB.GOLD, 8)
-			_limb(b, [Vector3(0.012, 0.055, 0.045), Vector3(0.012, 0.072, 0.045), Vector3(0.012, 0.105, 0.045)], [0.008, 0.013, 0.001], Color(1.0, 0.62, 0.16), MB.FIRE, 6)
+			b.flame(0.012, 0.055, 0.045, 0.02, 0.07)
 			for k in 6:
 				var a := TAU * k / 6.0
 				_ball(b, 0.0125, 0.012 + cos(a) * 0.05, 0.028, 0.045 + sin(a) * 0.05, [C_SAFFRON, JASMINE, MB.C("e83a50")][k % 3], MB.COL, Vector3(1, 0.7, 1), 5, 3)

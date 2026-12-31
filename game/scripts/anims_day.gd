@@ -25,14 +25,16 @@ static func install() -> void:
 	Anim.register_item("bamboo_cup", _item.bind("bamboo_cup"), "r")
 	Anim.register_item("dusk_lamp", _item.bind("dusk_lamp"), "r")
 	Anim.register_item("hand_torch", _item.bind("hand_torch"), "r")
+	Anim.register_item("dusk_lamp_go", _item.bind("dusk_lamp_go"), "r")
+	Anim.register_item("hand_torch_go", _item.bind("hand_torch_go"), "r")
 	Anim.register("leaf_meal", {"fn": _meal, "len": 4.4, "seated": true, "items": {"prop": "leaf_meal"}, "face": "calm"})
 	Anim.register("leaf_drink", {"fn": _drink, "len": 4.2, "seated": true, "items": {"r": "bamboo_cup", "prop2": "meal_wraps"}, "face": "calm"})
 	Anim.register("hat_nap", {"fn": _nap, "len": 5.0, "seated": true, "lying": true, "items": {"prop": "nap_hat"}, "face": "sleep", "blend": 0.5})
 	Anim.register("hat_doze", {"fn": _doze, "len": 5.0, "seated": true, "items": {"prop2": "meal_wraps"}, "face": "sleep", "blend": 0.5})
 	Anim.register("jar_wash", {"fn": _wash, "len": WASH, "face": "calm"})
-	Anim.register("lamp_walk", {"fn": _lamp_walk, "len": 0.72, "stride": 0.22, "rate_max": 2.8, "pace": 0.45, "items": {"r": "dusk_lamp"}, "face": "calm"})
+	Anim.register("lamp_walk", {"fn": _lamp_walk, "len": 0.72, "stride": 0.22, "rate_max": 2.8, "pace": 0.45, "items": {"r": "dusk_lamp_go"}, "face": "calm"})
 	Anim.register("lamp_light", {"fn": _lamp_light, "len": 3.2, "items": {"r": "dusk_lamp"}, "face": "calm"})
-	Anim.register("torch_walk", {"fn": _torch_walk, "len": 0.72, "stride": 0.22, "rate_max": 2.8, "pace": 0.45, "items": {"r": "hand_torch"}, "face": "calm"})
+	Anim.register("torch_walk", {"fn": _torch_walk, "len": 0.72, "stride": 0.22, "rate_max": 2.8, "pace": 0.45, "items": {"r": "hand_torch_go"}, "face": "calm"})
 	Anim.register("torch_look", {"fn": _torch_look, "len": 6.0, "items": {"r": "hand_torch"}, "face": "focus"})
 	Anim.register("tale_tell", {"fn": _tell, "len": TELL, "seated": true, "face": "talk"})
 	Anim.register("tale_hear", {"fn": _hear, "len": TELL, "seated": true, "face": "happy"})
@@ -44,6 +46,7 @@ static func _item(id: String) -> ArrayMesh:
 	var b := MB.new()
 	var leaf := Color(0.32, 0.56, 0.24)
 	var cane := Color(0.8, 0.67, 0.4)
+	var go := id.ends_with("_go")   # carried along: the flame streams back
 	match id:
 		"leaf_meal":   # rice and a little fish on an opened banana leaf, the rest of it still tied up beside it
 			b.lathe(PackedVector2Array([Vector2(0.0, 0.004), Vector2(0.085, 0.008), Vector2(0.105, 0.018)]), 0, 0, 0, leaf, MB.LEAF, 8)
@@ -61,16 +64,14 @@ static func _item(id: String) -> ArrayMesh:
 		"bamboo_cup":   # a joint of bamboo cut open at the top
 			b.lathe(PackedVector2Array([Vector2(0.0, -0.05), Vector2(0.021, -0.05), Vector2(0.021, 0.066), Vector2(0.016, 0.066), Vector2(0.015, 0.045), Vector2(0.0, 0.045)]), 0, 0, 0, Color(0.68, 0.7, 0.34), MB.BAMBOO, 8)
 			b.torus(0.0215, 0.003, 0, -0.03, 0, Color(0.52, 0.56, 0.26), MB.BAMBOO, 8, 3)
-		"dusk_lamp":   # a brass oil lamp on a foot, its flame standing up well over the rim: the light that goes from door to door
+		"dusk_lamp", "dusk_lamp_go":   # a brass oil lamp on a foot, its flame standing up well over the rim: the light that goes from door to door
 			b.lathe(PackedVector2Array([Vector2(0.0, -0.05), Vector2(0.026, -0.05), Vector2(0.011, -0.036), Vector2(0.009, 0.002), Vector2(0.036, 0.018), Vector2(0.041, 0.034), Vector2(0.0, 0.026)]), 0, 0, 0, Color(0.9, 0.66, 0.26), MB.GOLD, 10)
-			b.cyl(0.0, 0.021, 0.082, 0, 0.034, 0, Color(1.0, 0.64, 0.22), MB.FIRE, 7)
-			b.cyl(0.0, 0.012, 0.055, 0, 0.038, 0, Color(1.0, 0.92, 0.55), MB.GLOW, 6)
-		"hand_torch":   # dry palm leaves bound round a stick, burning at the top
+			b.flame(0, 0.033, 0, 0.03, 0.115, 1, 0, 0.0, 0.0, 0.35 if go else 0.0)
+		"hand_torch", "hand_torch_go":   # dry palm leaves bound round a stick, burning at the top
 			b.tube(PackedVector3Array([Vector3(0, -0.09, 0), Vector3(0, 0.15, 0)]), 0.0095, Color(0.46, 0.32, 0.18), MB.WOOD, 6)
 			b.cyl(0.026, 0.013, 0.075, 0, 0.12, 0, Color(0.45, 0.33, 0.16), MB.THATCH, 7)
 			b.torus(0.02, 0.004, 0, 0.145, 0, Color(0.62, 0.5, 0.3), MB.ROPE, 7, 3)
-			b.cyl(0.0, 0.033, 0.12, 0, 0.18, 0, Color(1.0, 0.6, 0.2), MB.FIRE, 7)
-			b.cyl(0.0, 0.017, 0.078, 0, 0.19, 0, Color(1.0, 0.9, 0.5), MB.GLOW, 6)
+			b.flame(0, 0.18, 0, 0.055, 0.19, 3, 2, 0.0, 0.0, 0.5 if go else 0.0)
 	b.pattern(0, 2.0)
 	return b.build()
 

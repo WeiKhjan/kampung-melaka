@@ -247,4 +247,4 @@ static func billet(b: MB) -> void:   # one log, held across the body
 static func brand(b: MB) -> void:   # a stick alight at one end
 	_rod(b, Vector3(-0.09, 0, 0), Vector3(0.1, 0.0, 0.03), 0.011, Color(0.36, 0.24, 0.16), MB.WOOD, 6, 0.013)
 	b.sph(0.017, 0.105, 0.002, 0.032, Color(1.0, 0.45, 0.08), MB.GLOW, Vector3.ONE, 7, 4)
-	b.cyl(0.0, 0.018, 0.07, 0.105, 0.0, 0.032, Later.of("staged").FLAME, MB.FIRE, 6)
+	b.flame(0.105, 0.0, 0.032, 0.035, 0.1, 2)

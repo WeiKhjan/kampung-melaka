@@ -88,7 +88,7 @@ static func _item(id: String) -> ArrayMesh:
 		"hand_lamp":   # a coconut-oil lamp on a carrying hoop
 			b.torus(0.03, 0.004, 0, -0.03, 0, wood, MB.WOOD, 8, 3, Vector3(PI * 0.5, 0, 0))
 			b.lathe(PackedVector2Array([Vector2(0.012, -0.1), Vector2(0.034, -0.086), Vector2(0.036, -0.07), Vector2(0.018, -0.066)]), 0, 0, 0, Color(0.9, 0.66, 0.26), MB.GOLD, 9)
-			b.sph(0.015, 0, -0.052, 0, Color(1.0, 0.75, 0.3), MB.GLOW, Vector3(0.8, 1.5, 0.8), 6, 5)
+			b.flame(0, -0.068, 0, 0.022, 0.07, 1, 0, 0.0, 0.0, 0.2)
 		"log_shoulder":   # along z over the right shoulder
 			for q: Array in [[0.0, 0.0, 0.36], [0.034, 0.03, 0.3]]:
 				b.tube(PackedVector3Array([Vector3(float(q[0]), 0.012 + float(q[1]), -float(q[2])), Vector3(float(q[0]), 0.012 + float(q[1]), float(q[2]) - 0.06)]), 0.034, Color(0.42, 0.29, 0.18), MB.WOOD, 8)

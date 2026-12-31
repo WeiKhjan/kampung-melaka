@@ -390,17 +390,6 @@ static func rope_mesh(half := 1.12) -> ArrayMesh:
 	b.cyl(0.015, 0.015, 0.03, 0, -0.015, 0, Models.RED, MB.CLOTH, 6, Vector3(0, 0, PI * 0.5))
 	return b.build()
 
-## The water thrown up where somebody goes in: a ring that widens and a crown of drops (Swim scales it).
-static func splash_mesh() -> ArrayMesh:
-	var b := MB.new()
-	var w := Color(0.93, 0.97, 1.0)
-	b.torus(0.12, 0.014, 0, 0, 0, w, MB.COL, 12, 4)
-	for k in 7:
-		var a := TAU * k / 7.0
-		b.sph(0.016, cos(a) * 0.09, 0.07 + 0.03 * (k % 2), sin(a) * 0.09, w, MB.COL, Vector3(1, 1.6, 1), 5, 3)
-	b.sph(0.02, 0, 0.13, 0, w, MB.COL, Vector3(1, 1.8, 1), 5, 3)
-	return b.build()
-
 ## The pole out in the water that the swimmers turn at, a pennant on it. Its origin is at the water.
 static func pole_mesh() -> ArrayMesh:
 	var b := MB.new()

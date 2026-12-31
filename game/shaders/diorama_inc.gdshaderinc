@@ -89,10 +89,6 @@ void vertex() {
 	VERTEX.z += hang.y * free;
 #endif
 	v_mat = UV2.x;
-	if (UV2.x > 17.5 && UV2.x < 18.5) {   // a free-standing flame: drawn as fire, and gone altogether when the fire is out
-		v_mat = 7.0;
-		if (fire_on < 0.04) VERTEX = vec3(0.0);
-	}
 	v_rim = vec3(0.0);
 	if (UV2.y < 0.0) {
 		float e = -UV2.y;

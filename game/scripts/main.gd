@@ -1054,6 +1054,10 @@ func _sheet() -> void:
 		await RenderingServer.frame_post_draw
 	if arg("shot") != "":
 		get_viewport().get_texture().get_image().save_png(arg("shot"))
+		for k in int(arg("frames", "0")):   # --frames=N --every=S: a film strip of it, as in the village
+			await get_tree().create_timer(float(arg("every", "0.5")), true, false, true).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(arg("shot").replace(".png", "_%d.png" % (k + 1)))
 	get_tree().quit()
 
 ## Settle a new kampung at place n: swap the land if it is another one, then start from nothing. The kampung that was

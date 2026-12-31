@@ -49,6 +49,9 @@ static func _merge(b: MB, m: MB, t: Transform3D) -> void:
 		d.uv2.append_array(s.uv2)
 		for i in s.idx:
 			d.idx.append(i0 + i)
+	for e: Array in m._flames:   # (and what burns on it)
+		var k := x.basis.y.length()
+		b._flames.append([x * (e[0] as Vector3), float(e[1]) * k, float(e[2]) * k, e[3], e[4], float(e[5]) * k, e[6], x * (e[7] as Vector3), e[8]])
 	Bodies.merge(b, m, x, had[0], had[1])
 
 ## Curved patch p = f(u, v), u and v in 0..1, lit as seen from the side away from mid; c(u, v) gives its colour.
@@ -518,7 +521,7 @@ static func _torch(b: MB, x: float, y: float, z: float, h: float) -> void:
 	for f: float in [0.12, 0.5, 0.82]:
 		b.cyl(0.05, 0.05, 0.03, x, y + 0.07 + h * f, z, gold, MB.GOLD, 6)
 	b.lathe(ModelsDecor._pts([0.04, 0, 0.09, 0.04, 0.115, 0.1]), x, y + h - 0.02, z, gold, MB.GOLD, 10)
-	Models._w_flame(b, x, y + h + 0.05, z, 1.15)
+	Models._w_flame(b, x, y + h + 0.05, z, 1.15, y + 0.012)
 
 # ---------- Tempayan Naga ----------
 

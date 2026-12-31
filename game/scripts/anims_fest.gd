@@ -185,7 +185,7 @@ static func _item(id: String) -> ArrayMesh:
 			b.lathe(PackedVector2Array([Vector2(0.016, 0.0), Vector2(0.007, 0.014), Vector2(0.02, 0.026), Vector2(0.024, 0.034), Vector2(0.003, 0.032)]), -0.05, 0.017, 0.012, GOLD, MB.GOLD, 9)
 			for k in 5:
 				var a := TAU * k / 5.0
-				b.cyl(0.0, 0.0065, 0.026, -0.05 + cos(a) * 0.017, 0.049, 0.012 + sin(a) * 0.017, Color(1.0, 0.66, 0.2), MB.FIRE, 5)
+				b.flame(-0.05 + cos(a) * 0.017, 0.049, 0.012 + sin(a) * 0.017, 0.0105, 0.04)
 			for k in 7:
 				var a := TAU * k / 7.0 + 0.3
 				b.sph(0.0105, -0.05 + cos(a) * 0.046, 0.023, 0.012 + sin(a) * 0.046, [Color(1.0, 0.55, 0.06), Color(0.99, 0.97, 0.9), Color(0.9, 0.2, 0.3)][k % 3], MB.FEATHER, Vector3(1, 0.7, 1), 5, 3)
@@ -246,10 +246,10 @@ static func _item(id: String) -> ArrayMesh:
 				b.cyl(0.034, 0.034, 0.002, x, 0.022, 0, Color(0.85, 0.62, 0.2), MB.GLAZE, 9)
 				_rod(b, Vector3(x, 0.022, -0.012), Vector3(x, 0.034, -0.028), 0.004, Color(0.95, 0.93, 0.86), MB.COL, 4)
 				if k < lit:
-					b.lathe(PackedVector2Array([Vector2(0.006, 0), Vector2(0.0125, 0.015), Vector2(0.001, 0.05)]), x, 0.032, -0.03, Color(1.0, 0.64, 0.18), MB.FIRE, 6)
+					b.flame(x, 0.032, -0.03, 0.021, 0.07, 1, 0, 0.26, 0.004)
 		"taper":   # long lighting stick with a small flame
 			_rod(b, Vector3(0, -0.03, 0), Vector3(0, 0.12, 0), 0.0045, BAMBOO, MB.BAMBOO, 4)
-			b.lathe(PackedVector2Array([Vector2(0.004, 0), Vector2(0.0085, 0.01), Vector2(0.001, 0.032)]), 0, 0.118, 0, Color(1.0, 0.64, 0.18), MB.FIRE, 5)
+			b.flame(0, 0.118, 0, 0.014, 0.046)
 		"kolam_0", "kolam_0a", "kolam_0b", "kolam_0c", "kolam_1", "kolam_2", "kolam_3":
 			_kolam(b, int(id[6]), {"a": 0.25, "b": 0.5, "c": 0.75}.get(id.substr(7), 1.0 if id != "kolam_0" else 0.0))
 		"powder":   # falling thread of rice powder, one unit long, hanging from the origin

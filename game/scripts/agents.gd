@@ -1715,6 +1715,8 @@ func _heard(u: Unit) -> void:
 			if e.size() > 3 and not sfx.chance(float(e[3])):
 				continue   # (a sound that comes only now and then)
 			sfx.play_at(e[1], u.node.position, float(e[2]) * 0.8)
+			if u.anim == "splash" and e[1] == "net_splash" and rig.zoom < 14.0:   # (visitors at the beach: the same water as at the pool)
+				Splash.of(g).hand(u.pos + Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y)) * 0.18, Vector2.ZERO, 0.6)
 
 const NO_SOUND := []
 
