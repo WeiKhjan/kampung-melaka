@@ -82,6 +82,7 @@ static func check(m: Node) -> void:
 	await _houses(m)
 	await _unkept(m)
 	await _see(m)
+	await _chip(m)
 	ui.close_sheet()
 	f.events.forced = ""
 	L.lang = was[0]
@@ -292,6 +293,79 @@ static func _unkept(m: Node) -> void:
 		why = FestCard.why_not(f, Festival.entry(id))
 		g.blds.append(b)
 		_ok(L.t("b_" + b.id) in why and FestCard.why_not(f, Festival.entry(id)) == "", "%s without its place: '%s'" % [id, why])
+
+## The name of the day's feast on the screen: a label that lets the finger through while nothing is going on, a button that goes to the
+## scene while there is one. The evenings of the arts and the like are not the feast.
+static func _chip(m: Node) -> void:
+	var g: Game = m.game
+	var f := g.fest
+	var ui: UI = m.ui
+	var day := _plain(f)
+	ui.close_sheet()
+	await _at(m, day, 0.2)
+	var n := FestCard.days_to(f, "raya")
+	var box := ui.fui.box
+	var pace := g.sky.speed
+	# the hours come from the day's own plan: one with a scene of the feast in it, and one between two scenes or after the last
+	await _at(m, day + n, 0.3)
+	var on_at := -1.0
+	var off_at := -1.0
+	for k in 60:
+		var h := 0.02 + k * 0.012
+		var on := false
+		var near := false
+		for p: Array in f._plan:
+			if p.size() > 6:
+				on = on or (h > float(p[0]) + 0.012 and h < float(p[1]) - 0.03)
+				near = near or (h > float(p[0]) - 0.012 and h < float(p[1]) + 0.012)
+		if on and on_at < 0.0:
+			on_at = h
+		if not near:
+			off_at = h
+	_ok(on_at > 0.0 and off_at > 0.0, "the day of Hari Raya has scenes (%.2f) and rests (%.2f)" % [on_at, off_at])
+	for e: Array in [["the eve", day + n - 1, 0.3, false], ["a scene", day + n, on_at, true], ["none", day + n, off_at, false]]:
+		await _at(m, e[1], e[2])
+		if e[0] == "the eve":   # (whatever happens in a house that day has a button of its own)
+			f.events.now = {}
+			f._plan = f._plan.filter(func(p: Array) -> bool: return p.size() <= 6)
+			for a: Festival.Act in f.acts.duplicate():
+				if a.own:
+					f._close(a)
+		g.sky.speed = 0.0
+		f._slow = 0.0
+		var end := Luck.ms() + FestUI.GAP + 400
+		while Luck.ms() < end:
+			await m.get_tree().process_frame
+		var at := "%s: shown %s, a button %s, %.0f high" % [e[0], box.visible, ui.fui.live, box.size.y]
+		var says := (L.t("fest_raya") in ReviewMenus._said(box))
+		_ok(box.visible and says and ui.fui.live == e[3] and (box.mouse_filter == Control.MOUSE_FILTER_STOP) == e[3], at)
+		_ok(box.size.y >= UI.TOUCH if e[3] else box.size.y < 34.0, "...and of the size of %s" % ("a fingertip" if e[3] else "a small label"))
+		var far := Vector3(4, 0, 4)
+		m.rig.focus(far, 14.0)
+		m.moments.eye.let_go()
+		await _frames(m, 3)
+		var had := ui.sheet.visible
+		if e[3]:
+			await _click(m, box.get_global_rect().get_center())
+			end = Luck.ms() + 6000
+			while Luck.ms() < end:
+				await m.get_tree().process_frame
+			var off := Vector2(m.rig.target.x, m.rig.target.z).distance_to(Vector2(f.day_scene().where().x, f.day_scene().where().z)) if f.day_scene() != null else 99.0
+			_ok(off < 5.0 and m.rig.zoom < 9.0 and not ui.sheet.visible and not had, "a tap goes there: %.1f tiles from the scene, zoom %.1f, no panel in the way" % [off, m.rig.zoom])
+		else:
+			for c: Node in box.find_children("*", "Control", true, false):
+				if (c as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
+					_ok(false, "the label holds the finger back (%s)" % c.get_class())
+	g.sky.speed = pace
+	# something else that goes on is not the feast
+	await _at(m, day, 0.3)
+	f._slow = 0.0
+	await _frames(m, 4)
+	var a := Festival.Act.new()
+	a.mid = Vector3(5, 0, 5)
+	f.run(a, "main")
+	_ok(f.day_scene() == null and str(f.status()[0]) != "on", "a scene of another kind is not taken for the feast")
+	f._close(a)
 
 static func _see(m: Node) -> void:
 	var g: Game = m.game
