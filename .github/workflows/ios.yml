@@ -124,7 +124,7 @@ jobs:
   look:
     needs: project
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 50
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -152,20 +152,21 @@ jobs:
           perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "$id" -b > /dev/null || echo "not quite awake after ten minutes: going on"
           xcrun simctl install "$id" "$APP"
           xcrun simctl launch "$id" my.kampung.malaysia
+          home=$(xcrun simctl get_app_container "$id" my.kampung.malaysia data)
           last=0; bad=0
-          for s in 60 180 360; do
+          for s in 60 180 420 900; do
             sleep $((s - last)); last=$s
             xcrun simctl io "$id" screenshot "$n-$s.png" 2> /dev/null || true
-            if xcrun simctl spawn "$id" launchctl list | grep -q my.kampung.malaysia; then echo "$KIND: running after $s s"; else echo "$KIND: NOT running after $s s"; bad=1; break; fi
+            if xcrun simctl spawn "$id" launchctl list | grep -q my.kampung.malaysia; then echo "$KIND: running after $s s, at: $(find "$home" -name start.json -exec cat {} \;)"; else echo "$KIND: NOT running after $s s"; bad=1; break; fi
           done
-          home=$(xcrun simctl get_app_container "$id" my.kampung.malaysia data)
           find "$home" -name start.json -exec cat {} \; ; echo
           find "$home" -name "godot*.log" | sort | tail -1 | while read -r f; do cp "$f" "$n.log"; tail -n 60 "$f"; done
-          for f in "$n"-*.png; do   # small enough to be read in this very log
+          for f in "$n-180.png" "$n-900.png"; do   [ -f "$f" ] || continue   # small enough to be read in this very log
             sips -Z 700 -s format jpeg -s formatOptions 55 "$f" --out small.jpg > /dev/null
-            echo "PICTURE $(basename "$f")"; base64 -b 180 -i small.jpg | sed 's/^/PIC:/'; echo "PICTURE END"
+            echo "PICTURE $(basename "$f")"; base64 -b 3000 -i small.jpg | sed 's/^/PIC:/'; echo "PICTURE END"
           done
           cp ~/Library/Logs/DiagnosticReports/KampungMalaysia* shots/ 2> /dev/null && head -c 6000 shots/KampungMalaysia* || true
+          sleep 5   # (the last lines of a step can be lost if it ends right behind them)
           test $bad = 0
       - uses: actions/upload-artifact@v4
         if: always()
