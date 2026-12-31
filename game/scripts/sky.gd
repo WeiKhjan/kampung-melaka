@@ -360,7 +360,8 @@ func apply(dt: float) -> void:
 	var gloom := overcast
 	var squall := smoothstep(0.62, 1.0, rain_strength)
 	noon = (1.0 - smoothstep(0.025, 0.15, absf(t - 0.27))) * (1.0 - gloom)
-	var dim := lerpf(1.0, 0.18, gloom) + 0.04 * noon
+	# Haze diffuses the high sun. Keep detail in limewash and pale straw at midday.
+	var dim := lerpf(1.0, 0.18, gloom) - 0.045 * noon
 	sun.light_color = (a[1] as Color).lerp(b[1], f).lerp(Color(0.79, 0.86, 1.0), gloom * 0.75)
 	# fade the light out while sun and moon swap sides, so shadows never jump
 	var swap := smoothstep(0.0, 0.03, minf(absf(t - 0.6), minf(t, 1.0 - t)))
@@ -375,7 +376,7 @@ func apply(dt: float) -> void:
 	# Amber sunlight, skylight in the shade. Cloud cover cools both and closes the contrast.
 	var low_sun := gold * swap * (1.0 - gloom)
 	sun.light_color = sun.light_color.lerp(Color(1.0, 0.70, 0.41), low_sun * 0.52)
-	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.52, 0.72, 0.84), (0.52 - 0.16 * noon) * (1.0 - night) * (1.0 - gloom))
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.64, 0.74, 0.81), (0.52 - 0.16 * noon) * (1.0 - night) * (1.0 - gloom))
 	var air := (a[5] as Color).lerp(b[5], f)
 	air = air.lerp(Color(0.57, 0.75, 0.84), 0.46 * (1.0 - night) * (1.0 - gold))
 	air = air.lerp(Color(1.0, 0.63, 0.47).lerp(Color(1.0, 0.85, 0.72), dawn), low_sun * (0.35 + 0.25 * dawn))   # (rose at dawn, amber in the evening)

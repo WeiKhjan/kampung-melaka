@@ -462,11 +462,6 @@ static func _face(h: MB, hl: Loft, cs: Dictionary, skin: Color, kind: String) ->
 			hl.line(h, ue, a, [Vector2(-0.027, -0.01), Vector2(-0.015, 0.001), Vector2(0, 0.0055), Vector2(0.015, 0.001), Vector2(0.027, -0.01)], 0.0095, INK, 0.0055, 0.32)
 			_swing(h, i0, pl, PI)
 			_rigid(h, i0, Anim.B.LID)
-		# Fade the cheek colour into the surrounding skin.
-		i0 = h.solid.v.size()
-		hl.dot(h, hl.uy(0.078, FRONT), FRONT + s * 0.66, 0.029, 0.0175, skin.lerp(Color(0.98, 0.27, 0.22), 0.49 if skin.r > 0.75 else 0.32), 0.0045, 8, MB.SKIN)
-		for i in range(i0 + 1, h.solid.v.size()):
-			h.solid.c[i] = skin.darkened(0.08)
 	# nose, mouth
 	var nz := hl.at(hl.uy(0.086, FRONT), FRONT)
 	_ball(h, 0.0125, 0, nz.y, nz.z, skin.lerp(Color(0.85, 0.4, 0.3), 0.12), MB.SKIN, Vector3(1.1, 0.8, 0.8), 6, 4, 0.0, 0, 0.1)
@@ -1286,6 +1281,13 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	h.grain = 1.6
 	var hl := _head_loft()
 	hl.skin(h, 14, 8, skin, MB.SKIN, Color(-1, 0, 0), 0.0, hl.uy(0.21), 0.16)   # hair or a hat closes the crown
+	# A flush beneath each eye, blended into the head so it shares the face's normals and shadow.
+	for i in h.solid.v.size():
+		var p: Vector3 = h.solid.v[i]
+		if p.z > 0.04 and p.y > 0.04 and p.y < 0.12:
+			var offset := Vector2(absf(p.x) - 0.088, p.y - 0.079) / Vector2(0.06, 0.036)
+			var flush := 1.0 - smoothstep(0.0, 1.0, offset.length_squared())
+			h.solid.c[i] = h.solid.c[i].lerp(Color(0.95, 0.27, 0.21), flush * (0.35 if skin.r > 0.75 else 0.22))
 	_face(h, hl, fc, skin, me if age > 0 else "")
 	if mine.has("folk"):
 		_folk_face(h, hl, fc, me if age > 0 or me == "india_f" else "", variant)
