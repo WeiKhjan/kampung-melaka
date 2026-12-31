@@ -319,13 +319,13 @@ func _survey() -> void:
 	for j in range(maxi(c.y - 9, 0), mini(c.y + 10, Terrain.N)):
 		for i in range(maxi(c.x - 9, 0), mini(c.x + 10, Terrain.N)):
 			var key := j * Terrain.N + i
-			if not g.terrain.tufts.has(key) or not walk._grown(i, j):
+			if not g.terrain.tufts.has(key) or not walk.through._grown(i, j):
 				continue
 			for e: Array in g.terrain.tufts[key]:
 				var mm: MultiMesh = e[0]
 				if mm.mesh == null:
 					continue
-				var bx: AABB = (e[2] as Transform3D) * walk._box(mm.mesh)
+				var bx: AABB = (e[2] as Transform3D) * walk.through._box(mm.mesh)
 				if bx.end.y > 0.55:
 					_tree(bx)
 

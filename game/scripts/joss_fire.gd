@@ -21,12 +21,10 @@ const STICKS := 6
 const RAIN_LOW := 0.55      # how high it burns under the umbrella
 const RING := 0.135         # radius of the ring
 
-static var _shader_f: Shader
 static var _shader_s: Shader
 static var _flames := {}
 static var _sheet: ArrayMesh
 static var _meshes := {}
-static var _plain: ShaderMaterial
 
 var heat := 0.0             # how it burns just now, and how it should
 var want := 0.0
@@ -56,74 +54,22 @@ static func flames(n: int, wide: float, tall: float, sparks := 0, scraps := 0) -
 	var key := "%d %.3f %.3f %d %d" % [n, wide, tall, sparks, scraps]
 	if _flames.has(key):
 		return _flames[key]
-	var v := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var uv2 := PackedVector2Array()
-	var col := PackedColorArray()
-	var idx := PackedInt32Array()
-	for k in n + sparks + scraps:
-		var kind := 0.0 if k < n else (1.0 if k < n + sparks else 2.0)
-		var at := Vector3.ZERO
-		var size := Vector2(0.0075, 0.0075) if kind == 1.0 else Vector2(0.017, 0.013)
-		if kind == 0.0:
-			var a := k * 2.4
-			var r := wide * 0.62 * sqrt(k / float(maxi(n - 1, 1)))
-			at = Vector3(cos(a) * r, 0, sin(a) * r)
-			var big := 1.0 - 0.5 * r / maxf(wide, 0.001)
-			size = Vector2(wide * (0.62 if n > 2 else 0.9) * big, tall * 0.5 * big)
-		var i0 := v.size()
-		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-			v.append(at)
-			uv.append(c)
-			uv2.append(Vector2(fposmod(k * 0.618 + 0.13, 1.0), kind))
-			col.append(Color(size.x, size.y, 0.0))
-		idx.append_array([i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_COLOR] = col
-	arr[Mesh.ARRAY_TEX_UV] = uv
-	arr[Mesh.ARRAY_TEX_UV2] = uv2
-	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, plain())
-	var up := maxf(tall * 1.8, 1.5 if scraps > 0 else (0.9 if sparks > 0 else 0.0))
-	m.custom_aabb = AABB(Vector3(-wide - 0.3, -0.05, -wide - 0.3), Vector3(wide * 2.0 + 0.6, up + 0.1, wide * 2.0 + 0.6))
+	var p := Flames.Pack.new()
+	p.fire(Vector3.ZERO, wide, tall, n)
+	p.fly(Vector3.ZERO, sparks, scraps)
+	var m := p.onto(ArrayMesh.new(), Flames.lit())
 	_flames[key] = m
 	return m
 
-## The stuff of a fire that nobody leads: it burns as it is (a brazier, a hearth).
-static func plain() -> ShaderMaterial:
-	if _plain == null:
-		_plain = blaze()
-	return _plain
-
-static func blaze() -> ShaderMaterial:
-	if _shader_f == null:
-		_shader_f = load("res://shaders/blaze.gdshader")
-	var m := ShaderMaterial.new()
-	m.shader = _shader_f
-	return m
-
 ## A model with living flames instead of modelled ones: the fire goes into the same mesh as a surface of its own, each
-## of `at` as [place, wide, tall]. (One thing more to draw, and no node to look after.)
+## of `at` as [place, wide, tall, tongues]. (One thing more to draw, and no node to look after.)
 static func alight(m: ArrayMesh, at: Array) -> ArrayMesh:
+	var list := []
 	for e: Array in at:
-		var f := flames(int(e[3]) if e.size() > 3 else 5, e[1], e[2])
-		var arr := f.surface_get_arrays(0)
-		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		for k in v.size():
-			v[k] += e[0] as Vector3
-		arr[Mesh.ARRAY_VERTEX] = v
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		m.surface_set_material(m.get_surface_count() - 1, plain())
-	var box := AABB()
-	for e: Array in at:
-		var b := AABB((e[0] as Vector3) - Vector3(1, 0, 1) * float(e[1]) * 1.5, Vector3(float(e[1]) * 3.0, float(e[2]) * 1.8, float(e[1]) * 3.0))
-		box = b if box.size == Vector3.ZERO else box.merge(b)
-	m.custom_aabb = m.get_aabb().merge(box)
-	return m
+		var foot: Vector3 = e[0]
+		var wide: float = e[1]
+		list.append([foot, wide, e[2], int(e[3]) if e.size() > 3 else 5, 2 if wide > 0.05 else 0, wide * 4.5 if wide > 0.05 else 0.0, 0.0, Vector3(foot.x, 0.012, foot.z), false])
+	return Flames.add_to(m, list)
 
 ## Models of the feasts whose fire is a living one: [place, wide, tall, tongues].
 const LIVE := {
@@ -267,7 +213,7 @@ func _init(game: Game, kind: String, number: int, sticks_at: Vector3) -> void:
 	_joss = _many(thing("sticks"), STICKS, false)
 	for k in STICKS:
 		_joss.set_instance_transform(k, Transform3D(Basis(Vector3.UP, k * 1.9), sticks_at + Vector3(stick_x(k), 0, 0.012 * sin(k * 2.6))))
-	_mat = blaze()
+	_mat = Flames.blaze()
 	_mat.set_shader_parameter("heat", 0.0)
 	var f := _put(flames(9, 0.125, 0.27, 4 if Prefs.low else 12, 3 if Prefs.low else 9))
 	f.position.y = 0.024 if kind == "ring" else 0.05

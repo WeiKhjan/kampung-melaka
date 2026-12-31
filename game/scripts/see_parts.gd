@@ -141,7 +141,7 @@ static func _split(m: Map) -> void:
 	var ix: PackedInt32Array = m._ix[m._surf]
 	var parts: PackedInt32Array = m._of[m._surf]
 	var mat := m.mesh.surface_get_material(m._surf)
-	var kind := 1 if mat == MB.mat_leaf else (2 if mat == MB.mat_fire else 0)
+	var kind := 1 if mat == MB.mat_leaf else (2 if mat == MB.mat_fire else (3 if Flames.is_fire(mat) else 0))   # (3: a flame, whose corners all lie at its foot)
 	var end := mini(m._tri + 1500, ix.size())
 	var last := m._last
 	var seen := m._seen
@@ -196,7 +196,7 @@ static func _spots(m: Map, k: int, by := 0.0) -> PackedInt32Array:
 
 ## Pieces whose plans lie over the same spots belong together.
 static func _join(m: Map, k: int, own: Dictionary) -> void:
-	for c in _spots(m, k):
+	for c in _spots(m, k, 0.12 if m._kind[k] == 3 else 0.0):
 		if own.has(c):
 			var a := _root(m._up, own[c])
 			var b := _root(m._up, k)
@@ -254,7 +254,7 @@ static func _sort(m: Map) -> void:
 				if m._role[k] == OVER and maxf(size.x, size.z) <= 0.3:
 					for c in _spots(m, k):
 						var p: int = m._stand.get(c, -1)
-						if p >= 0 and m._hi[p].y >= m._lo[k].y - 0.06 and m._hi[p].y <= m._hi[k].y + 0.02:
+						if p >= 0 and m._hi[p].y >= m._lo[k].y - 0.06 and (m._kind[k] == 3 or m._hi[p].y <= m._hi[k].y + 0.02):
 							m._role[k] = POST
 							m._up[k] = _root(m._up, p)
 							m._stand[c] = k
@@ -404,6 +404,8 @@ static func _draw(m: Map) -> void:
 	var ix: PackedInt32Array = m._ix[m._surf]
 	var parts: PackedInt32Array = m._of[m._surf]
 	var end := ix.size()
+	if Flames.is_fire(m.mesh.surface_get_material(m._surf)):   # (a flame hides nobody)
+		m._tri = end
 	var points := 0
 	var t := m._tri
 	while t < end and points < 700:
@@ -479,10 +481,12 @@ static func _write(m: Map) -> void:
 		var was: Array = []
 		if kept.is_valid():
 			was = kept.call(m.mesh)
+		var box := m.mesh.custom_aabb
 		m.mesh.clear_surfaces()
 		for e: Array in parts:
 			m.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0], [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 			m.mesh.surface_set_material(m.mesh.get_surface_count() - 1, e[1])
+		m.mesh.custom_aabb = box
 		for e: Array in was:   # [who shows it, surface, what lay over it]
 			(e[0] as MeshInstance3D).set_surface_override_material(e[1], e[2])
 	for name_: String in ["_v", "_ix", "_of", "_custom", "_posts"]:

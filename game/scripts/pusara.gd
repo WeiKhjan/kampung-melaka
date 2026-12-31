@@ -337,29 +337,33 @@ static func plan(id: String, lvl: int, turn: int, at: Vector2, others: Array[Rec
 	for slot: String in SPOTS:
 		var q: Vector2 = SPOTS[slot]
 		var want := at + Vector2(q.x * side.x, -q.y * side.y)
-		var p := _stand(free, want, at, side, taken, float(REACH[slot]), 0.85 if slot in CLOSE else 9.0, 0.3)
+		var p := _stand(free, want, at, side, taken, float(REACH[slot]), 0.85 if slot in CLOSE else 9.0, 0.4)
 		if p == Vector2.INF:   # no room near: wherever there is, as near the grave as can be
+			p = _stand(free, at, at, side, taken, 9.0, 9.0, 0.36)
+		if p == Vector2.INF:   # (a crowded ground: shoulder to shoulder then)
 			p = _stand(free, at, at, side, taken, 9.0, 9.0, 0.3)
 		if p == Vector2.INF:
 			p = want
 		taken.append(p)
 		d[slot] = p
 	var back: Array = []
-	var gate: Array = [Vector2(1.36, 2.66), Vector2(1.64, 2.66), Vector2(1.32, 3.3), Vector2(1.68, 3.3), Vector2(0.86, 3.3), Vector2(2.14, 3.3), Vector2(0.5, 3.32), Vector2(2.5, 3.32), Vector2(1.5, 3.62)]
+	var gate: Array = [Vector2(1.3, 2.66), Vector2(1.7, 2.66), Vector2(1.28, 3.3), Vector2(1.72, 3.3), Vector2(0.83, 3.3), Vector2(2.17, 3.3), Vector2(0.38, 3.32), Vector2(2.62, 3.32), Vector2(1.5, 3.7)]
 	for k in rows:   # two rows behind the family; who finds no room stands at the gate, inside it or along the fence outside
-		var q := Vector2(-0.66 + (k % 4) * 0.44 + (0.22 if k > 3 else 0.0), 1.62 + (k / 4) * 0.4)
-		var p := _stand(free, at + Vector2(q.x * side.x, -q.y * side.y), at, side, taken, 0.95, 9.0, 0.28)
+		var q := Vector2(-0.75 + (k % 4) * 0.5 + (0.25 if k > 3 else 0.0), 1.68 + (k / 4) * 0.46)   # (a hat's width and more between any two)
+		var p := _stand(free, at + Vector2(q.x * side.x, -q.y * side.y), at, side, taken, 0.95, 9.0, 0.44)
 		if p == Vector2.INF:
-			p = _stand(free, at, at, side, taken, 1.7, 9.0, 0.28)
+			p = _stand(free, at, at, side, taken, 1.7, 9.0, 0.38)
 		while p == Vector2.INF and not gate.is_empty():
 			var c: Vector2 = gate.pop_front()
-			if in_view(c - at, side) or not _clear(c, taken, 0.26):
+			if in_view(c - at, side) or not _clear(c, taken, 0.36):
 				continue
 			if c.y < 3.0 and not (open(c, bl) and (grid == null or not grid.ready or Solid.floor_at(grid, c.x, c.y, lift(id, c), UP) >= 0.0)):
 				continue
 			if c.y > 3.0 and not (out.is_valid() and out.call(c)):
 				continue
 			p = c
+		if p == Vector2.INF and back.size() < 4:   # (a crowded ground: a few closer together, rather than next to nobody)
+			p = _stand(free, at, at, side, taken, 1.7, 9.0, 0.3)
 		if p != Vector2.INF:
 			taken.append(p)
 			back.append(p)
@@ -382,9 +386,9 @@ static func visit(id: String, lvl: int, turn: int, at: Vector2, others: Array[Re
 	var l: Array = []
 	for k in n:
 		var q: Vector2 = VISIT[k % VISIT.size()]
-		var p := _stand(free, at + Vector2(q.x * side.x, -q.y * side.y), at, side, taken, 0.8, 9.0, 0.3)
+		var p := _stand(free, at + Vector2(q.x * side.x, -q.y * side.y), at, side, taken, 0.8, 9.0, 0.4)
 		if p == Vector2.INF:
-			p = _stand(free, at, at, side, taken, 9.0, 9.0, 0.3)
+			p = _stand(free, at, at, side, taken, 9.0, 9.0, 0.36)
 		if p != Vector2.INF:
 			taken.append(p)
 			l.append(p)

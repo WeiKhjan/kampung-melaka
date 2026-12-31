@@ -82,8 +82,7 @@ static func _lamp() -> ArrayMesh:
 
 static func _wick() -> ArrayMesh:
 	var b := MB.new()
-	b.lathe(PackedVector2Array([Vector2(0.009, 0), Vector2(0.019, 0.015), Vector2(0.013, 0.036), Vector2(0, 0.065)]), 0, 0, 0, Color(1, 0.56, 0.08), MB.FIRE, 9)
-	b.sph(0.011, 0, 0.018, 0.011, Color(1, 0.95, 0.55), MB.FIRE, Vector3(1, 1.6, 1), 7, 4)
+	b.flame(0, -0.001, 0, 0.026, 0.085)
 	return b.build()
 
 # The partner answers the nod, then catches the lead's eye at the handover.

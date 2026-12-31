@@ -776,7 +776,7 @@ static func open(m: Node, what: String) -> void:
 			"fire", "fire2", "bomba":   # hazard: lightning has found a roof (fire2: with the fire watch at hand; bomba: only the watch)
 				var roofs: Array[Game.Bld] = []
 				for b in g.blds:
-					if b.id == "rumah" and g.haz.can_burn(b):
+					if b.id == (m.arg("roof") if m.arg("roof") != "" else "rumah") and g.haz.can_burn(b):   # (--roof=menara: another kind of house)
 						roofs.append(b)
 				var heart := g.find("istana").center()
 				roofs.sort_custom(func(x: Game.Bld, y: Game.Bld) -> bool: return x.center().distance_to(heart) < y.center().distance_to(heart))
@@ -787,8 +787,9 @@ static func open(m: Node, what: String) -> void:
 				if what == "bomba":
 					m.rig.focus(watch.center() if watch != null else roof.center(), 5.0)
 				elif roof != null:
-					g.sky.raining = true
+					g.sky.raining = m.arg("dry") == ""   # (--dry=1: without the rain)
 					g.sky.rain_left = 600.0
+					g.sky.heavy = g.sky.raining and m.arg("heavy") != ""
 					g.haz.strike(roof)
 					if m.arg("bars") != "":   # --bars=1: with the film bars the camera brings along in play
 						ui.letterbox(60.0)

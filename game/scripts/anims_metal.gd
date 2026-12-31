@@ -86,10 +86,7 @@ static func _item(id: String) -> ArrayMesh:
 				ModelsMetal.block(b, BOARD.x - 0.03 + 0.062 * (k % 2), 0.018 + 0.0145 * (k / 2), BOARD.z + 0.01, 0.0, 1.0, 0.04 * (k % 3))
 		"furnace_breath":   # the fire in the furnace's mouth: a bright bed and tongues of flame, standing on y = 0
 			b.cyl(0.085, 0.085, 0.004, 0, 0, 0, Color(1.0, 0.86, 0.45), MB.FIRE, 10)
-			for k in 6:
-				var a := k * TAU / 6.0
-				var q := 0.04 if k else 0.0
-				b.tube(PackedVector3Array([Vector3(cos(a) * q, 0, sin(a) * q), Vector3(cos(a) * q * 1.2, 0.045, sin(a) * q * 1.2), Vector3(cos(a) * q * 0.4, 0.1 if k else 0.135, sin(a) * q * 0.4)]), 0.026, Color(1.0, 0.6, 0.15) if k else Color(1.0, 0.85, 0.4), MB.FIRE, 5, 0.002)
+			b.flame(0, 0.002, 0, 0.075, 0.17, 6, 3)
 	if id in ["plunger_r", "plunger_l", "long_ladle", "tin_block"]:   # (held close: its pattern is finer than on a house)
 		b.pattern(0, 2.0)
 	return b.build()

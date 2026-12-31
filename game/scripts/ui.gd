@@ -1097,16 +1097,16 @@ func _draw_dial() -> void:
 	var r := 18.0
 	var t: float = g.sky.t
 	var night: float = g.sky.night
-	dial.draw_circle(c, r, Color("9ad2ee").lerp(Color("f0a868"), clampf(1.0 - absf(night - 0.4) * 2.5, 0.0, 1.0) * 0.8).lerp(Color("232f58"), smoothstep(0.45, 1.0, night)))
+	dial.draw_circle(c, r, Color("9ad2ee").lerp(Color("f0a868"), clampf(1.0 - absf(night - 0.4) * 2.5, 0.0, 1.0) * 0.8).lerp(Color("232f58"), smoothstep(0.45, 1.0, night)), true, -1.0, true)
 	var by_day := t < 0.5
 	var a := PI * (1.0 - (t if by_day else t - 0.5) / 0.5)
 	var p := c + Vector2(cos(a) * 11.0, 5.0 - sin(a) * 13.0)
 	if by_day:
-		dial.draw_circle(p, 5.2, Color("ffd24a"))
+		dial.draw_circle(p, 5.2, Color("ffd24a"), true, -1.0, true)
 		dial.draw_arc(p, 5.2, 0, TAU, 20, Color("e39a1c"), 1.2, true)
 	else:
-		dial.draw_circle(p, 4.8, Color("f6ecc0"))
-		dial.draw_circle(p + Vector2(2.4, -1.4), 4.0, Color("232f58"))
+		dial.draw_circle(p, 4.8, Color("f6ecc0"), true, -1.0, true)
+		dial.draw_circle(p + Vector2(2.4, -1.4), 4.0, Color("232f58"), true, -1.0, true)
 	var land := PackedVector2Array()
 	var a0 := asin(8.0 / r)
 	for k in 13:
@@ -1480,7 +1480,9 @@ func _process(dt: float) -> void:
 			if pn == 0:
 				print("TIMING %d pictures drawn in %d ms over %d frames (longest frame %d ms), done at %d ms" % [_pend_n, Time.get_ticks_msec() - _pend_from, _pend_frames, int(_pend_worst), Time.get_ticks_msec()])
 				_pend_from = 0
-	_layout()
+	# (where the scripts are too slow, everything is only put in its place now and then: nothing moves but by a new text)
+	if Turns.now() < 2 or _dirty or sheet.visible or not placing.is_empty() or title != null or Engine.get_process_frames() % Turns.now() == 0 or root.get_viewport_rect().size != _vp:
+		_layout()
 	if rui != null:
 		rui.tick()
 	if _dirty:
@@ -1684,12 +1686,15 @@ func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 func _badge(p: Vector2, kind: int) -> void:
 	if not Rect2(Vector2.ZERO, _vp).grow(24.0).has_point(p):
 		return   # a big town has many of them out of the picture
-	if _badges.is_empty():
+	if _badges.is_empty() or _badges_fine != Glyphs.fine():
+		_badges_fine = Glyphs.fine()
+		_badges.clear()
 		for k in 4:
 			_badges.append(_badge_shape(k))
 	(_badges[kind] as Glyphs.Shape).draw(overlay.get_canvas_item(), p)
 
 var _badges: Array = []
+var _badges_fine := 0.0
 var _lack_box: StyleBoxFlat
 
 ## A speech bubble over a workshop that stands still for want of something: the goods it is waiting for, side by side
@@ -1710,12 +1715,13 @@ func _lack_bubble(p: Vector2, lack: Array[String]) -> void:
 		_lack_box.shadow_offset = Vector2(0, 2)
 	var b := Vector2(p.x, r.end.y)
 	overlay.draw_colored_polygon(PackedVector2Array([b + Vector2(-8, -1), b + Vector2(8, -1), p]), RED)
+	overlay.draw_polyline(PackedVector2Array([b + Vector2(-8, -1), p, b + Vector2(8, -1)]), RED, 1.0, true)
 	overlay.draw_style_box(_lack_box, r)
 	overlay.draw_colored_polygon(PackedVector2Array([b + Vector2(-5, -3), b + Vector2(5, -3), p + Vector2(0, -3.5)]), PAPER)
 	for k in n:
 		overlay.draw_texture_rect(Glyphs.tex(lack[k], 28, Glyphs.INK) if lack[k] in ["rain", "fire"] else tex_of(lack[k], 28), Rect2(r.position + Vector2(6.0 + k * (ic + 3.0), 5.0), Vector2(ic, ic)), false)
 	var c := r.position + Vector2(size.x - 1.0, 1.0)
-	overlay.draw_circle(c, 9.0, RED)
+	overlay.draw_circle(c, 9.0, RED, true, -1.0, true)
 	overlay.draw_rect(Rect2(c + Vector2(-1.5, -5.5), Vector2(3.0, 7.0)), PAPER)
 	overlay.draw_rect(Rect2(c + Vector2(-1.5, 3.0), Vector2(3.0, 3.0)), PAPER)
 

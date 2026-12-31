@@ -28,9 +28,9 @@ const PAINT := {
 	"ground": ["ground", "patch", "turf", "outland"],
 	"water": ["water", "fall"],
 	"trees": ["diorama"],
-	"houses": ["diorama", "contact", "flag_cloth", "pool", "smoke"],
-	"people": ["diorama"],
-	"small things": ["fx_smoke", "fx_splash", "fx_sunbeams", "fx_wing", "fx_rain", "smoke", "pool", "contact"],
+	"houses": ["diorama", "contact", "flag_cloth", "pool", "smoke", "blaze"],
+	"people": ["diorama", "blaze"],
+	"small things": ["fx_smoke", "fx_splash", "fx_sunbeams", "fx_wing", "fx_rain", "smoke", "pool", "contact", "blaze", "splash"],
 	"sky": ["backdrop"],
 }
 const EXTRA := ["bloom", "shadows", "finish"]   # ...and those that a picture can do without
@@ -242,6 +242,8 @@ static func stand_in(id: String, code: String) -> String:
 		return "shader_type spatial;\nrender_mode cull_disabled;\nuniform sampler2D flag : source_color, repeat_disable;\nvoid fragment() { ALBEDO = UV2.x > 0.5 ? vec3(0.42, 0.31, 0.17) : texture(flag, UV).rgb; ROUGHNESS = 0.9; }\n"
 	if id in ["wayang", "fx_wing", "backdrop"]:
 		return "shader_type spatial;\nrender_mode cull_disabled;\nvoid fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 0.9; }\n"
+	if id == "blaze":   # a still tongue of one colour: a fire that is not there at all would leave lamps with nothing on them
+		return "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled, world_vertex_coords;\nuniform float heat = 1.0;\nuniform float flare = 0.0;\nuniform float loose = 1.0;\nuniform float thin = 0.0;\nuniform float wild = 0.0;\nvoid vertex() {\n	vec2 h = COLOR.rg * COLOR.rg * length(MODEL_MATRIX[1].xyz) * step(UV2.y, 0.5) * (COLOR.a < 0.5 ? 1.0 : heat);\n	VERTEX += INV_VIEW_MATRIX[0].xyz * (UV.x * 2.0 - 1.0) * h.x * 0.5 * (1.0 - UV.y) + vec3(0.0, UV.y * h.y * 1.5, 0.0);\n}\nvoid fragment() { ALBEDO = mix(vec3(1.0, 0.7, 0.25), vec3(1.0, 0.3, 0.05), UV.y); }\n"
 	return "shader_type spatial;\nrender_mode unshaded, shadows_disabled;\nvoid fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }\n"
 
 ## Empties the engine's own store of ready-made shaders (nothing else lies there).

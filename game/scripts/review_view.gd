@@ -135,6 +135,9 @@ static func _floors(m: Node) -> void:
 	var cut: Array[String] = []
 	var borne := 0
 	var goes := 0
+	var high := 0
+	var along := 0
+	var alone: Array[String] = []
 	for b in g.blds:
 		var key := "%s%d" % [b.id, b.lvl]
 		if kinds.has(key) or not SeeThrough.solid_thing(b):
@@ -143,6 +146,11 @@ static func _floors(m: Node) -> void:
 		var x := th.map_of(b)
 		SeeParts.finish(x)
 		goes += int(x.n > 1)
+		var fl := _flames(b.mesh.mesh)
+		high += fl[0]
+		along += fl[1]
+		for e: String in fl[2]:
+			alone.append(key + " " + e)
 		var stands := th._posts(b)
 		places += stands.size()
 		if not stands.is_empty():
@@ -153,7 +161,44 @@ static func _floors(m: Node) -> void:
 					cut.append("%s at %.1f,%.1f,%.2f" % [key, q[0], q[1], q[2]])
 			await m.get_tree().process_frame
 	_ok("what people stand and sit on never goes", cut.is_empty() and borne > 80, "%d places in %d kinds of buildings, %d with a floor or a seat right under them; %s" % [places, kinds.size(), borne, ", ".join(cut)])
+	_ok("lamps overhead go with what they hang on", alone.is_empty() and along > 0, "%d flames, %d of them on a part that can go; %s" % [high, along, "; ".join(alone)])
 	_ok("most buildings have a part that can go", goes * 2 > kinds.size(), "%d of %d" % [goes, kinds.size()])
+
+## The flames of a building that burn overhead, and which of them do not go with what they hang on or stand on (the point of the
+## building nearest to their foot): [how many, how many of those on a part that can go, [where it is not so]].
+static func _flames(mesh: ArrayMesh) -> Array:
+	var out := [0, 0, []]
+	for s in mesh.get_surface_count():
+		if not Flames.is_fire(mesh.surface_get_material(s)):
+			continue
+		var arr := mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var kind: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+		for k in range(0, v.size(), 4):
+			if kind[k].y > 0.5 or v[k].y < 1.2:
+				continue
+			var near := 9.0
+			var on := 0
+			for o in mesh.get_surface_count():
+				if o == s:
+					continue
+				var other := mesh.surface_get_arrays(o)
+				var w: PackedVector3Array = other[Mesh.ARRAY_VERTEX]
+				for q in w.size():
+					var d := w[q].distance_squared_to(v[k])
+					if d < near:
+						near = d
+						on = _part(other, q)
+			out[0] += 1
+			out[1] += int(on > 0)
+			if _part(arr, k) != on:
+				out[2].append("%s part %d on part %d, %.2f off" % [v[k], _part(arr, k), on, sqrt(near)])
+	return out
+
+static func _part(arr: Array, k: int) -> int:
+	var c: Variant = arr[Mesh.ARRAY_CUSTOM0]
+	@warning_ignore("integer_division")
+	return int(c[k * (c.size() / (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())]) if c != null else 0
 
 ## Of what bears a person at q [x, z, height]: the number of the part it belongs to (0: it stays; -1: nothing there).
 static func _under(mesh: ArrayMesh, q: Array) -> int:
@@ -252,7 +297,7 @@ static func _hidden(m: Node) -> void:
 		var left := false
 		for k in b.mesh.mesh.get_surface_count():
 			var o := b.mesh.get_surface_override_material(k)
-			left = left or (o != null and o != MB.mat_cold)
+			left = left or (o != null and o != MB.mat_cold and o != Flames.cold())
 		back += int(not th.worn.has(b) and not left)
 		u.director = null
 	print("SIGHT behind %s" % ", ".join(done.keys()))

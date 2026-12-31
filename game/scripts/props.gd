@@ -153,44 +153,88 @@ static func _feather(b: MB, o: Vector3, ry: float, length: float, rise: float, d
 		_leaf(b, a0 + Vector3(0, 0.006, 0), a1 + Vector3(0, 0.006, 0), side * length * 0.016, n0, c1, c1, 0.5)
 		a0 = a1
 
-## Keep the broken planes of the rock but roll some light across the edges.
-static func _boulder(b: MB, x: float, y: float, z: float, rad: Vector3, col: Color, rng: RandomNumberGenerator, moss := 0.5, seg := 7) -> void:
+## A weathered rock: an uneven lump, rounded off all over, with the grain, the seams and the moss of the stuff CRAG on it.
+## The corners are shared between the faces, so that the light rolls over it (and a rock is a third fewer corners to work out
+## than when every face had its own); a big one is given twice the sides, as one stands before it.
+## Gives back its rings of points from the foot up, the last one the top alone, for whatever lies on the rock.
+static func _boulder(b: MB, x: float, y: float, z: float, rad: Vector3, col: Color, rng: RandomNumberGenerator, moss := 0.5, seg := 7) -> Array[PackedVector3Array]:
 	var f := b.solid
-	var prof := [Vector2(0.92, 0.0), Vector2(1.04, 0.38), Vector2(0.74, 0.82)]
-	var pts: Array[Vector3] = []
 	var spin := _r(rng, 0, TAU)
-	for ring: Vector2 in prof:
+	var knots: Array[PackedVector3Array] = []
+	for ring: Vector2 in [Vector2(0.92, 0.0), Vector2(1.04, 0.38), Vector2(0.74, 0.82)]:
+		var l := PackedVector3Array()
 		for s in seg:
 			var a := spin + TAU * (s + _r(rng, -0.28, 0.28)) / seg
 			var k := ring.x * _r(rng, 0.84, 1.12)
-			pts.append(Vector3(x + cos(a) * rad.x * k, y + rad.y * ring.y * _r(rng, 0.88, 1.1), z + sin(a) * rad.z * k))
-	var top := Vector3(x + _r(rng, -0.15, 0.15) * rad.x, y + rad.y, z + _r(rng, -0.15, 0.15) * rad.z)
-	var mid := Vector3(x, y + rad.y * 0.35, z)
+			l.append(Vector3(cos(a) * rad.x * k, rad.y * ring.y * _r(rng, 0.88, 1.1), sin(a) * rad.z * k))
+		knots.append(l)
+	var top := Vector3(_r(rng, -0.15, 0.15) * rad.x, rad.y, _r(rng, -0.15, 0.15) * rad.z)
+	var tints := PackedFloat32Array()
+	for k in 5 * seg:   # (as many as ever, so that whatever is made after a rock with the same dice stays where it was)
+		tints.append(rng.randf())
+	var big := maxf(rad.x, rad.z) > 0.2 and seg < 12
+	if big:   # a further point between every two, out on the curve
+		var swell := 1.0 + 0.7 * (1.0 / cos(PI / seg) - 1.0)
+		for r in knots.size():
+			var l := PackedVector3Array()
+			for s in seg:
+				var p := knots[r][s]
+				var q := knots[r][(s + 1) % seg]
+				l.append(p)
+				l.append(Vector3((p.x + q.x) * 0.5 * swell, (p.y + q.y) * 0.5, (p.z + q.z) * 0.5 * swell))
+			knots[r] = l
+	var n := knots[0].size()
+	var crown := PackedVector3Array()
+	var belly := PackedVector3Array()
+	for s in n:
+		var p := knots[2][s]
+		crown.append(Vector3(lerpf(top.x, p.x, 0.52), lerpf(top.y, p.y, 0.34), lerpf(top.z, p.z, 0.52)))
+		var m := knots[1][s].lerp(p, 0.52)
+		belly.append(Vector3(m.x * 1.07, m.y, m.z * 1.07))
+	if big:
+		knots.insert(2, belly)
+	knots.append(crown)
+	knots.append(PackedVector3Array([top]))
+	# the faces, and at each corner the mean of those that meet there
+	var flat := PackedVector3Array()
+	for l in knots:
+		flat.append_array(l)
+	var tris := PackedInt32Array()
+	for r in knots.size() - 2:
+		for s in n:
+			var t := (s + 1) % n
+			tris.append_array([r * n + s, (r + 1) * n + s, r * n + t, r * n + t, (r + 1) * n + s, (r + 1) * n + t])
+	var tip := flat.size() - 1
+	for s in n:
+		tris.append_array([tip - n + s, tip, tip - n + (s + 1) % n])
+	var nor := PackedVector3Array()
+	nor.resize(flat.size())
+	var mid := Vector3(0, rad.y * 0.35, 0)
+	for k in range(0, tris.size(), 3):
+		var p := flat[tris[k]]
+		var c := (flat[tris[k + 1]] - p).cross(flat[tris[k + 2]] - p)
+		if c.dot(p - mid) < 0.0:
+			c = -c
+		for e in 3:
+			nor[tris[k + e]] += c
 	var mossc := _g("6f8f3f")
-	var tri := func(p0: Vector3, p1: Vector3, p2: Vector3) -> void:
-		var n := (p1 - p0).cross(p2 - p0).normalized()
-		if n.dot((p0 + p1 + p2) / 3.0 - mid) < 0.0:
-			n = -n
-		var face := col.lightened(0.05).lerp(col.darkened(0.2), rng.randf())
-		face = face.lerp(mossc, smoothstep(0.55, 0.9, n.y) * moss)
-		var i0 := f.v.size()
-		for p: Vector3 in [p0, p1, p2]:
-			var g := 0.62 + 0.38 * smoothstep(0.0, 0.6, (p.y - y) / rad.y)
-			var rounded := n.lerp(((p - mid) / rad).normalized(), 0.38)
-			f.v.append(b.base * p); f.n.append((b.base.basis * rounded).normalized())
-			f.c.append(Color(face.r * g, face.g * g, face.b * g, 1.0))
-			f.uv.append(Vector2(p.x + p.z, p.y)); f.uv2.append(Vector2(MB.CRAG, moss))
-		b._face(f, i0, i0 + 1, i0 + 2)
-	for ri in 2:
-		for s in seg:
-			var a0 := pts[ri * seg + s]
-			var a1 := pts[ri * seg + (s + 1) % seg]
-			var b0 := pts[(ri + 1) * seg + s]
-			var b1 := pts[(ri + 1) * seg + (s + 1) % seg]
-			tri.call(a0, b0, a1)
-			tri.call(a1, b0, b1)
-	for s in seg:
-		tri.call(pts[2 * seg + s], top, pts[2 * seg + (s + 1) % seg])
+	var i0 := f.v.size()
+	var at := Vector3(x, y, z)
+	for k in flat.size():
+		var p := flat[k]
+		var up := nor[k].normalized()
+		var c := col.lightened(0.05).lerp(col.darkened(0.2), 0.15 + 0.7 * tints[(k * 3) % tints.size()])
+		c = c.lerp(mossc, smoothstep(0.5, 0.92, up.y + (tints[(k * 7 + 2) % tints.size()] - 0.5) * 0.3) * moss * 0.4)   # (a breath of it: the moss itself is the shader's, with an edge)
+		var g := 0.62 + 0.38 * smoothstep(0.0, 0.6, p.y / rad.y)
+		f.v.append(b.base * (p + at)); f.n.append((b.base.basis * up).normalized())
+		f.c.append(Color(c.r * g, c.g * g, c.b * g, 1.0))
+		f.uv.append(Vector2(p.x + x + p.z + z, p.y + y)); f.uv2.append(Vector2(MB.CRAG, moss))
+	for k in range(0, tris.size(), 3):
+		b._face(f, i0 + tris[k], i0 + tris[k + 1], i0 + tris[k + 2])
+	for r in knots.size():
+		for s in knots[r].size():
+			knots[r][s] += at
+	return knots
 
 ## Thin, double-sided plant surfaces. UVs in tile units keep the leaf shader's
 ## brushwork small on a tree but subtle on something as small as a petal.
@@ -701,7 +745,7 @@ static func shrine_stone(b: MB, rng: RandomNumberGenerator) -> void:
 	b.box(0.07, 0.17, 0.012, 0.08, 0.14, 0.045, _g("f0c030"), MB.COTTON)
 	for s: float in [-0.16, 0.16]:
 		b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.045, 0.025), Vector2(0.04, 0.035)]), s, 0.12, 0.13, _g("b0643c"), MB.CLAY, 6)
-		b.sph(0.02, s, 0.17, 0.13, _g("ffc860"), MB.FLAME, Vector3(1, 1.7, 1), 4, 3)
+		b.flame(s, 0.148, 0.13, 0.024, 0.08)
 	b.sway = 0.1
 	for k in 3:
 		_flower(b, Vector3(-0.06 + 0.06 * k, 0.135, 0.12), Vector3(0.2, 1, 0.3).normalized(), 0.035, _g("fff4e8"))
@@ -979,23 +1023,71 @@ static func tree_platform(b: MB, y: float, roofed: bool) -> void:
 ## Tin ore breaking the surface: dark boulders cut by silvery veins, a few glinting crystals, scree (2x2 tiles, origin in the middle).
 static func ore_outcrop(b: MB, rng: RandomNumberGenerator) -> void:
 	var dark := _g("5d5a62")
-	var silver := _g("d6dde6")
+	var silver := _g("a9b3bf")
+	var quartz := _g("a8a59c")
+	var rocks: Array = []
 	for e: Array in [[-0.32, -0.3, 0.42, 0.52], [0.34, -0.22, 0.36, 0.4], [-0.02, 0.3, 0.33, 0.3], [-0.56, 0.28, 0.2, 0.2]]:
-		_boulder(b, e[0], -0.06, e[1], Vector3(e[2], e[3], e[2] * 0.9), dark.darkened(rng.randf() * 0.12), rng, 0.0, 6)
-	# veins: thin bright sheets of cassiterite standing a little proud of the rock
-	for e: Array in [[-0.3, 0.05, -0.28, 0.42, 0.5, 0.5], [-0.24, 0.1, -0.24, 0.4, -0.6, 0.35], [0.36, 0.02, -0.2, 0.35, 0.9, 0.38], [0.0, 0.0, 0.31, 0.31, 0.2, 0.28]]:
-		b.box(0.045, float(e[5]) * 0.95, float(e[3]) * 1.72, e[0], e[1], e[2], silver, MB.GOLD, Vector3(0.12, e[4], 0.2), 0.1)
-	for k in 8:
+		rocks.append(_boulder(b, e[0], -0.06, e[1], Vector3(e[2], e[3], e[2] * 0.9), dark.darkened(rng.randf() * 0.12), rng, 0.0, 6))
+	# veins: seams of pale quartz that run over the rocks from the foot to the crown, the tin sitting in them in small crystals
+	for e: Array in [[0, 0.08, 1.0, 0.05], [0, 0.36, 0.8, 0.036], [1, 0.02, 1.0, 0.045], [1, 0.7, 0.7, 0.03], [2, 0.16, 1.0, 0.042]]:
+		_vein(b, rocks[e[0]], e[1], e[2], e[3], quartz, silver)
+	for k in 8:   # loose crystals about the foot
 		var a := k * 2.4
 		var rr := 0.42 + 0.05 * (k % 3)
-		b.cyl(0.0, 0.05, _r(rng, 0.14, 0.25), cos(a) * rr, 0.03, sin(a) * rr + 0.05, silver.lerp(_g("bcd0e2"), rng.randf()), MB.GOLD if k % 2 else MB.GLAZE, 4, Vector3(sin(a) * 0.6, 0, -cos(a) * 0.6), 0.15)
+		var h := _r(rng, 0.14, 0.25) * 0.5
+		b.cyl(0.0, 0.03, h, cos(a) * rr, 0.0, sin(a) * rr + 0.05, silver.lerp(_g("8d98a6"), rng.randf()), MB.GOLD, 5, Vector3(sin(a) * 0.7, 0, -cos(a) * 0.7), 0.25)
 	for k in 7:   # scree
 		var a := k * 0.9 + 0.3
 		var s := _r(rng, 0.05, 0.09)
 		var from := b.mark()
-		b.box(s * 1.4, s, s, cos(a) * 0.78, 0.0, sin(a) * 0.74, dark.lightened(_r(rng, 0.0, 0.25)) if k % 3 else silver, MB.COL if k % 3 else MB.GOLD, Vector3(0.2, a * 2.0, 0.15))
+		b.sph(s * 0.62, cos(a) * 0.78, s * 0.22, sin(a) * 0.74, dark.lightened(_r(rng, 0.0, 0.25)) if k % 3 else quartz, MB.CRAG, Vector3(1.2, 0.62, 0.9), 6, 4, 0.22, k + 3)
 		if k % 3:
 			Coat.of(b, from, MB.CRAG)
+
+## A seam in a rock (the rings _boulder gave back): a thin uneven band that hugs it, from the foot up to the share `up` of
+## its height, starting `side` of the way round; here and there a little crystal stands out of it.
+static func _vein(b: MB, rings: Array, side: float, up: float, wide: float, col: Color, ore: Color) -> void:
+	var n: int = rings[0].size()
+	var last := rings.size() - 1
+	var mid := Vector3.ZERO
+	for p: Vector3 in rings[1]:
+		mid += p / n
+	var on := func(v: float, turn: float) -> Vector3:   # the place on the rock at ring v, `turn` of the way round
+		var r := clampi(int(v), 0, last - 1)
+		var u := fposmod(turn, 1.0) * n
+		var s := int(u) % n
+		var lo: Vector3 = rings[r][s].lerp(rings[r][(s + 1) % n], u - floorf(u))
+		var hi: Vector3 = rings[last][0] if r == last - 1 else rings[r + 1][s].lerp(rings[r + 1][(s + 1) % n], u - floorf(u))
+		return lo.lerp(hi, v - r)
+	var f := b.solid
+	var steps := 9
+	var i0 := f.v.size()
+	var spine := PackedVector3Array()
+	for k in steps + 1:
+		var v := last * up * 0.96 * k / steps
+		var turn := side + 0.045 * sin(k * 1.7 + side * 9.0) + 0.02 * k / steps
+		spine.append(on.call(v, turn))
+	for k in steps + 1:
+		var way := (spine[mini(k + 1, steps)] - spine[maxi(k - 1, 0)]).normalized()
+		var out := (spine[k] - mid).normalized()
+		out = (out - way * out.dot(way)).normalized()
+		var across := way.cross(out)
+		var w := wide * (0.55 + 0.45 * absf(sin(k * 2.3 + side * 20.0))) * (0.25 if k == steps else 1.0)
+		for j in 3:   # edge, ridge, edge: the edges go into the rock
+			var o := out * (0.012 if j == 1 else -0.014) + across * w * (j - 1)
+			f.v.append(b.base * (spine[k] + o))
+			f.n.append((b.base.basis * (out + across * (j - 1) * 0.6)).normalized())
+			var c := col.darkened(0.12 * absf(sin(k * 3.1 + j)))
+			f.c.append(Color(c.r, c.g, c.b, 1.0))
+			f.uv.append(Vector2(w * j, spine[k].y)); f.uv2.append(Vector2(MB.CRAG, 0.0))
+	for k in steps:
+		for j in 2:
+			var a := i0 + k * 3 + j
+			b._face(f, a, a + 3, a + 4)
+			b._face(f, a, a + 4, a + 1)
+	for k in range(1, steps, 2):
+		var p := spine[k] + (spine[k] - mid).normalized() * 0.01
+		b.sph(0.014 + 0.007 * (k % 3), p.x, p.y, p.z, ore, MB.GOLD, Vector3(1.0, 1.25, 1.0), 5, 3, 0.2, k)
 
 ## What is left of a felled jungle tile: two stumps with pale cut faces, a log, chips.
 static func stumps(b: MB, rng: RandomNumberGenerator) -> void:

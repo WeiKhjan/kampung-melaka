@@ -73,6 +73,9 @@ class Bld:
 	var leaves: Array = []    # a family house: the two leaves of its door (MeshInstance3D), which swing
 	var ajar := 0.0           # how far they stand open, 0..1
 	var ajar_t := 0.0         # seconds for which somebody still holds them open
+	var unit_at := -1         # what SiteStock.unit and good gave when nothing had changed since (Game.stamp)
+	var unit_n := 0.0
+	var unit_r := ""
 	func w() -> int:          # tiles taken on the map, along x and z
 		return D.B[id]["w"] if turn % 2 == 0 else D.B[id]["d"]
 	func d() -> int:
@@ -103,6 +106,7 @@ var tours: Tours                 # the visitors who come to walk the route of th
 var glim = Later.of("glimmer").new(self)    # the lights of the kampung on the water after dark
 
 var res := {}
+var stamp := 0                # goes up with every step and whenever goods, hands or recipes change: what has been worked out holds as long as it stands still
 var cap := 250
 var blds: Array[Bld] = []
 var occ := {}
@@ -405,6 +409,7 @@ func add(r: String, n: float, at = null) -> float:
 			_full_t = 90.0
 			toast.emit(L.t("storage_full"), 1)
 	res[r] = after
+	stamp += 1
 	var got := after - before
 	if at != null and got >= 1.0:
 		floater.emit(at, "+%d" % int(round(got)), r)
@@ -1191,6 +1196,7 @@ func _resettle_folk(b: Bld) -> void:
 ## Works out everything that follows from the buildings and the people. `layout` is false when only people
 ## changed (a newcomer, a worker moved): the walking grid and the delivery routes are then left alone.
 func recompute(layout := true) -> void:
+	stamp += 1
 	pop_cap = 0
 	cap = 250
 	troop_cap = 0
@@ -1323,6 +1329,7 @@ func has_wine() -> bool:
 
 ## Fewer villagers than jobs (someone left or became a warrior): take workers off, food producers last.
 func _fit_workers() -> void:
+	stamp += 1
 	var avail := maxi(0, pop - troops)
 	var total := 0
 	for b in blds:
@@ -1450,14 +1457,24 @@ func food_days() -> float:
 ## time the stores would last that long even if nothing at all were brought in: that is soon said (only the kitchens
 ## that use food up are gone through), and only when it is not so, the whole town is.
 func food_lasts(days: float) -> bool:
-	var most := pop * D.EAT * rule("eat")   # what is eaten and used up at the most
-	for id: String in _kitchens():
-		for b: Bld in ways.kind(id):
-			if b.workers > 0:
-				most += day_rate(b) / maxf(1.0, batch(b)) * float(_uses_food[id])
-	if food() > days * most * DaySky.DAY_LEN / 60.0 * 1.001:
+	if _eaten_at != stamp:
+		_eaten_at = stamp
+		_eaten_net = INF
+		_eaten = pop * D.EAT * rule("eat")   # what is eaten and used up at the most
+		for id: String in _kitchens():
+			for b: Bld in ways.kind(id):
+				if b.workers > 0:
+					_eaten += day_rate(b) / maxf(1.0, batch(b)) * float(_uses_food[id])
+	var have := food()
+	if have > days * _eaten * DaySky.DAY_LEN / 60.0 * 1.001:
 		return true
-	return food_days() >= days
+	if _eaten_net == INF:
+		_eaten_net = food_net()
+	return (99.0 if _eaten_net >= 0.0 else have / (-_eaten_net * DaySky.DAY_LEN / 60.0)) >= days   # (= food_days() >= days)
+
+var _eaten_at := -1      # ...as it was worked out at that `stamp`
+var _eaten := 0.0
+var _eaten_net := INF
 
 static var _uses_food := {}   # the workshops that use up food -> how much of it for one batch at the most
 static func _kitchens() -> Dictionary:
@@ -1817,6 +1834,7 @@ func stock_put(b: Bld, r: String, n: float) -> float:
 	var got := clampf(stock_cap(b, r) - stock_of(b, r), 0.0, n)
 	if got > 0.0:
 		b.stock[r] = stock_of(b, r) + got
+		stamp += 1
 	return got
 
 ## Take goods out of the building's stock; returns what was there to take.
@@ -1826,6 +1844,7 @@ func stock_take(b: Bld, r: String, n: float) -> float:
 		b.stock[r] = stock_of(b, r) - got
 		if float(b.stock[r]) < 0.01:
 			b.stock.erase(r)
+		stamp += 1
 	return got
 
 ## A workshop good is known once a building that makes it stands or some of it is in the stores. Any other good is
@@ -1984,6 +2003,7 @@ func pickup(from: Bld, r: String, n: float) -> float:
 	if D.is_store(from.id):
 		var got := minf(n, float(res.get(r, 0.0)))
 		res[r] = float(res.get(r, 0.0)) - got
+		stamp += 1
 		if got > 0.0:
 			changed.emit()
 		return got
@@ -2045,7 +2065,7 @@ func idle_reason(b: Bld) -> String:
 	if def.get("fell", false) and b.no_tree:
 		return "no_tree"
 	var r := out_res(b)
-	if r != "" and def.has("cycle") and stock_of(b) >= stock_cap(b) - 0.01:
+	if r != "" and def.has("cycle") and stock_of(b, r) > 0.0 and stock_of(b, r) >= stock_cap(b) - 0.01:   # (nothing there: no need to work out how much there may be)
 		if r == "air" and homewater.on() and def.has("enough") and float(res[r]) >= float(def["enough"]):
 			return "enough"   # plenty in the stores and the Well's own jars full: it waits for the homes to come and take it
 		return "store_full" if (r != "emas" and float(res[r]) >= cap - 0.5) else "stock_full"
@@ -2802,7 +2822,9 @@ func _process(dt: float) -> void:
 	var n := clampi(int(ceil(dt / 0.2)), 1, 4) if dt > 0.1 else 1
 	var h := minf(dt / n, 0.2)
 	for k in n:
+		stamp += 1
 		_step(h)
+		stamp += 1
 		agents.tick(h)
 		moving.tick(h)
 		customs.tick(h)
@@ -2851,13 +2873,16 @@ func _step(dt: float) -> void:
 	_hungry_t -= dt
 	# production
 	var rainy := 1.2 if sky.raining else 1.0
+	var share := Turns.now() if run == null else 1
+	var pic := Engine.get_process_frames()
 	for b in blds:
 		var def: Dictionary = D.B[b.id]
 		# work goes on only while workers are at their posts (not at night, not while they carry goods away)
 		# and stops when the site's own stock is full
 		if b.slots > 0:
-			b.idle_reason = idle_reason(b)
-			b.hint = work_hint(b) if b.idle_reason == "" else ""
+			if share <= 1 or (pic - b.uid) % share == 0:   # (a slow machine asks them in turns: Turns)
+				b.idle_reason = idle_reason(b)
+				b.hint = work_hint(b) if b.idle_reason == "" else ""
 			b.fetch_t -= dt
 		if def.has("cycle") and b.eff > 0.0 and b.woe == "" and stock_of(b) < stock_cap(b) - 0.01 and b.idle_reason != "enough":
 			# a workshop takes the ingredients for a batch out of its own stock when it starts one

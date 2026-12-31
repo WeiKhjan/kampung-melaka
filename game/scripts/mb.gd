@@ -10,7 +10,7 @@ const WEAVE := 3.0
 const STONE := 4.0
 const TILE := 5.0
 const GLOW := 6.0
-const FIRE := 7.0
+const FIRE := 7.0        # embers, hot iron, the mouth of a stove (an open flame: flame(), below)
 const GOLD := 8.0
 const CLOTH := 9.0
 const PADDY := 10.0
@@ -21,7 +21,7 @@ const CARVE := 14.0     # pierced floral wood carving (kerawang)
 const SONGKET := 15.0   # rich cloth with gold-thread motifs
 const PANDAN := 16.0    # fine two-tone woven mat
 const GLAZE := 17.0     # glossy glazed ceramic
-const FLAME := 18.0     # a free-standing flame: drawn like FIRE, and not drawn at all while the building's fire is out
+# (18 was a flame made of cones. Now a flame is a living one: flame(), below)
 const SKIN := 19.0      # soft reflected light on faces, no painted grain
 const CRAG := 20.0     # weathered bedrock and boulders
 # The fine surfaces: what each is for, and how large its pattern is, stands in docs/SURFACES.md (21 and 22 are left free)
@@ -62,13 +62,15 @@ class Buf:
 	var idx := PackedInt32Array()
 
 var solid := Buf.new()
-var fire := Buf.new()     # FIRE and FLAME, when split_fire: a surface of its own, so that one building's fires can go out
+var fire := Buf.new()     # FIRE, when split_fire: a surface of its own, so that one building's fires can go out
 var split_fire := false
 var bodies: MB = null     # the plain forms of the plants of a building, for the map of its ways, and where in the
 var cuts := PackedInt32Array()   # indices each belongs (Bodies)
 var _lamps := PackedInt32Array()   # start of each glowing primitive in the solid buffer
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
+var _flames: Array = []  # where it burns, see flame()
+var _shines: Array = []  # ...and where that is a lamp whose light hangs in the night air: like _lamps
 var _smokes: Array = []  # where it smokes: [place, kind, size, strength, ahead], see smoke()
 var _walls: Array = []   # large upright boxes of this mesh, see _join
 var grain := 1.0   # how fine the kinds from COTTON on are drawn on a lathe, tube, torus or cyl (figures: 1.6, as Chars.Loft)
@@ -142,7 +144,7 @@ func pattern(from: int, k := 1.0, turned := false, back := false) -> MB:
 func _buf(mat: float) -> Buf:
 	if mat == GLOW:
 		_lamps.append(solid.v.size())
-	if split_fire and (mat == FIRE or mat == FLAME):
+	if split_fire and mat == FIRE:
 		return fire
 	return leaf if mat >= LEAF else solid
 
@@ -592,6 +594,17 @@ func smoke(x: float, y: float, z: float, kind: int, size := 1.0, strong := 1.0, 
 	_smokes.append([base * Vector3(x, y, z), kind, size * base.basis.y.length(), strong, ahead])
 	return self
 
+## Here a flame burns, its foot at (x, y, z): `n` living tongues within `wide`, up to `tall` high (Flames). With `sparks`, so many fly up
+## from it at a time. `pool`: how far the light it lays on the ground by night reaches (0: none), that ground at `floor_y` (as given: the
+## foot of whatever is being built). `trail`: how far it streams back from whoever carries it. `shines`: it is a lamp, and its light hangs
+## in the night air about it as about anything of GLOW.
+func flame(x: float, y: float, z: float, wide: float, tall: float, n := 1, sparks := 0, pool := 0.0, floor_y := 0.012, trail := 0.0, shines := false) -> MB:
+	var k := base.basis.y.length()
+	_flames.append([base * Vector3(x, y, z), wide * k, tall * k, n, sparks, pool * k, trail, base * Vector3(x, floor_y, z), shines])
+	if shines:
+		_shines.append([base * Vector3(x, y + tall * 0.4, z), tall * k, Color(0.8, 0.49, 0.14)])
+	return self
+
 ## Adds one triangle between existing vertices, wound so that it faces the way their normals point.
 func _face(b: Buf, ia: int, ib: int, ic: int) -> void:
 	var g := (b.v[ic] - b.v[ia]).cross(b.v[ib] - b.v[ia])
@@ -921,7 +934,7 @@ func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color
 	return self
 
 func is_empty() -> bool:
-	return solid.v.is_empty() and leaf.v.is_empty() and fire.v.is_empty()
+	return solid.v.is_empty() and leaf.v.is_empty() and fire.v.is_empty() and _flames.is_empty()
 
 func build() -> ArrayMesh:
 	if _walls.size() > 1:
@@ -930,8 +943,8 @@ func build() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	# Keep just the centre, size and colour of each lamp for the night air.
 	# Read these before upload so no mesh data has to come back from the GPU.
-	if not _lamps.is_empty():
-		var lights := []
+	if not _lamps.is_empty() or not _shines.is_empty():
+		var lights := _shines
 		for i in _lamps.size():
 			var start := _lamps[i]
 			var end := _lamps[i + 1] if i + 1 < _lamps.size() else solid.v.size()
@@ -945,6 +958,7 @@ func build() -> ArrayMesh:
 			lights.append([bounds.get_center(), bounds.get_longest_axis_size(), solid.c[start]])
 		mesh.set_meta(&"lights", lights)
 		_lamps.clear()
+		_shines = []
 	var kinds := PackedInt32Array()   # what each surface is: solid, leaf, fire
 	for pair in [[solid, mat_solid], [leaf, mat_leaf], [fire, mat_fire]]:
 		var b: Buf = pair[0]
@@ -961,6 +975,10 @@ func build() -> ArrayMesh:
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, pair[1])
+	if not _flames.is_empty():
+		kinds.append(2)
+		Flames.add_to(mesh, _flames)
+		_flames = []
 	if bodies != null:
 		mesh.set_meta(&"bodies", [kinds, cuts, bodies.solid.v, bodies.solid.idx, bodies.leaf.v, bodies.leaf.idx])
 		bodies = null

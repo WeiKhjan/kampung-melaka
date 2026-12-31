@@ -532,13 +532,15 @@ static func set_points(p: Pair) -> void:
 	var sb := p.nb.scale.y
 	var e := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
 	var gy := (a.y + b.y) * 0.5
+	var apart := Vector2(b.x - a.x, b.z - a.z).length()
 	match KIND[p.id]:
-		"kiss":
-			p.m = Vector3(b.x, gy + sb * (HAND_CHILD if p.age_a == 0 else HAND_GROWN), b.z) - e * (HAND_FWD * sb)
+		"kiss":   # (wide heads keep the two farther apart than they were placed: the elder holds the hand out to meet the other's)
+			var more := maxf(0.0, apart - gap_of(p.id, sa, sb, p.age_a, (p.na.get_meta(&"rig") as Anim.Rig).head_s))
+			p.m = Vector3(b.x, gy + sb * (HAND_CHILD if p.age_a == 0 else HAND_GROWN), b.z) - e * (HAND_FWD * sb + more)
 		"mid":
-			p.m = Vector3(a.x, gy + 0.235 * (sa + sb) * 0.5, a.z) + e * (0.175 * sa)
+			p.m = Vector3(a.x, gy + 0.235 * (sa + sb) * 0.5, a.z) + e * (apart * sa / (sa + sb))
 		"pass":
-			p.m = Vector3(a.x, gy + 0.3 * 0.245 * minf(sa, sb) + 0.7 * 0.215 * maxf(sa, sb), a.z) + e * (0.17 * sa)   # (a child holds it up)
+			p.m = Vector3(a.x, gy + 0.3 * 0.245 * minf(sa, sb) + 0.7 * 0.215 * maxf(sa, sb), a.z) + e * (apart * sa / (sa + sb))   # (a child holds it up)
 		"feet":
 			p.f = Vector3(b.x, b.y + 0.014 * sb, b.z) - e * (FEET_FWD * sb)
 	if KIND[p.id] != "feet":   # the hands meet a little on the camera's side of the line between the two: there they are seen
@@ -666,6 +668,7 @@ func _step(r: Rite, dt: float) -> void:
 		u.vel = 0.0
 		u.gr = r.secs - r.t + 2.0
 		ag._place(u)
+	set_points(r)   # (by where they are seen to stand: ElbowRoom)
 	set_cues(r)
 
 ## Poses the two as they are at this moment whatever the camera sees (checks and review pictures).

@@ -16,10 +16,10 @@ const NOT := ["jalan", "sawah", "pelita"]   # (low things)
 
 class Wear:
 	var map: SeeParts.Map
-	var mats: Array[ShaderMaterial] = []   # solid, leaf, fire, cold
+	var mats: Array[ShaderMaterial] = []   # solid, leaf, fire, cold, flames
 	var gone := PackedFloat32Array()
 	var held := PackedFloat32Array()
-	var kids := {}                          # MeshInstance3D -> [part it hangs on, its own four materials or [], its layers]
+	var kids := {}                          # MeshInstance3D -> [part it hangs on, its own five materials or [], its layers]
 	var most := 0.0
 
 var g: Game
@@ -150,6 +150,7 @@ func _four() -> Array:
 		if k == 3:
 			m.set_shader_parameter("fire_on", 0.0)
 		mats.append(m)
+	mats.append(Flames.see())
 	return mats
 
 func _fresh() -> Array[ShaderMaterial]:
@@ -169,11 +170,16 @@ func _dress(b: Game.Bld, m: SeeParts.Map) -> Wear:
 	_clothe(b, x)
 	return x
 
-## Which of the four a surface takes (-1: it is not one of ours).
+## Which of the five a surface takes (-1: it is not one of ours).
 static func _which(m: Material, cold: bool) -> int:
-	return 0 if m == MB.mat_solid else (1 if m == MB.mat_leaf else ((3 if cold else 2) if m == MB.mat_fire else -1))
+	return 0 if m == MB.mat_solid else (1 if m == MB.mat_leaf else ((3 if cold else 2) if m == MB.mat_fire else (4 if m == Flames.lit() else -1)))
+
+## What lies over the fire of a cold hearth (Fx._fire).
+static func _put_out(m: Material) -> Material:
+	return MB.mat_cold if m == MB.mat_fire else (Flames.cold() if m == Flames.lit() else null)
 
 static func _lay(mi: MeshInstance3D, mats: Array[ShaderMaterial], cold: bool) -> void:
+	mats[4].set_shader_parameter("heat", 0.0 if cold else 1.0)
 	for k in mi.mesh.get_surface_count():
 		var w := _which(mi.mesh.surface_get_material(k), cold)
 		if w >= 0 and mi.get_surface_override_material(k) != mats[w]:
@@ -265,7 +271,7 @@ func _undress(b: Game.Bld) -> void:
 			(mi as MeshInstance3D).layers = kid[2]
 		for k in (mi as MeshInstance3D).mesh.get_surface_count():
 			if (mi as MeshInstance3D).get_surface_override_material(k) in kid[1]:
-				(mi as MeshInstance3D).set_surface_override_material(k, MB.mat_cold if cold and (mi as MeshInstance3D).mesh.surface_get_material(k) == MB.mat_fire else null)
+				(mi as MeshInstance3D).set_surface_override_material(k, _put_out((mi as MeshInstance3D).mesh.surface_get_material(k)) if cold else null)
 	for mi: Variant in all:
 		if not (all[mi][1] as Array).is_empty() and _pool.size() < 12:
 			_pool.append(all[mi][1])

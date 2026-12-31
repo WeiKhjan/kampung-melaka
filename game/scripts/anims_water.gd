@@ -3,13 +3,13 @@ extends RefCounted
 ## Play in the water (scripts/water_play.gd): what villagers do of a free afternoon at the pool under the falls, on the
 ## beach and in the shallows of a river. Same rules as the other anims_*.gd files (see anim.gd). Every one of them
 ## leaves both hands free: an elder's walking stick is put away for them.
-##   at the pool     fall_shower, tuck_jump (cue.x 0..1 through the leap), come_up, swing_hold and swing_ride (a grown-up
+##   at the pool     fall_shower, tuck_jump, pencil_jump, star_jump and pair_jump (cue.x 0..1 through the leap), come_up, swing_hold and swing_ride (a grown-up
 ##                   swings a child through the water by the hands; led by the cue), wash_hair, fill_tube, bank_watch
 ##   on the beach    wave_flee, wave_jump (cue.x 0..1 through one jump), sand_dig, crab_hunt, husk_boat (cue.y: where the
 ##                   water stands on the figure), skip_stone
 ##   at both         splash_at, splash_hit, feet_in, dry_off
-## Also here: the few things of the game that are not held by anybody (the rock to jump from, the clothes left on the
-## bank, rings and drops on the water, a wet footprint).
+## Also here: the few things of the game that are not held by anybody (the stage to jump from, the clothes left on
+## the bank, a wet footprint). The rings and the drops are Splash's.
 ##
 ## Look at one:  --sheet="s:melayu_f:0:splash_at:8"
 
@@ -23,9 +23,6 @@ const HIPS := Anim.HIPS
 const CHEST := Anim.CHEST
 
 const WATER := Color(0.72, 0.9, 0.97)
-const FOAM := Color(0.95, 0.98, 1.0)
-const DROP := Color(0.9, 0.97, 1.0)
-const RING := [0.62, 0.45, 0.28, 0.14]   # how thick the foam of a ripple is as it widens
 const SAND := Color(0.8, 0.7, 0.5)
 const BAMBOO := Color(0.74, 0.7, 0.38)
 const LEAF := Color(0.33, 0.62, 0.24)
@@ -37,6 +34,9 @@ static func install() -> void:
 	Anim.register("splash_at", {"fn": _splash_at, "len": 1.7, "face": "laugh", "blend": 0.2})
 	Anim.register("splash_hit", {"fn": _splash_hit, "len": 1.7, "face": "laugh", "blend": 0.2})
 	Anim.register("tuck_jump", {"fn": _tuck_jump, "len": 1.0, "face": "cheer", "blend": 0.1})
+	Anim.register("pencil_jump", {"fn": _pencil_jump, "len": 1.0, "face": "cheer", "blend": 0.1})
+	Anim.register("star_jump", {"fn": _star_jump, "len": 1.0, "face": "laugh", "blend": 0.1})
+	Anim.register("pair_jump", {"fn": _pair_jump, "len": 1.0, "face": "cheer", "blend": 0.1})
 	Anim.register("come_up", {"fn": _come_up, "len": 2.6, "face": "laugh", "blend": 0.15})
 	Anim.register("swing_hold", {"fn": _swing_hold, "len": 2.0, "face": "happy", "blend": 0.3})
 	Anim.register("swing_ride", {"fn": _swing_ride, "len": 1.0, "lying": true, "face": "laugh", "blend": 0.3})
@@ -90,61 +90,50 @@ static func _item(id: String) -> ArrayMesh:
 	return b.build()
 
 static var _things := {}
-static var _clear := {}
 
-## Water in the air and foam on the water: seen through, and drawn over the surface it lies on. `a`: how thick it is.
-static func clear_mat(a: float) -> StandardMaterial3D:
-	if not _clear.has(a):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = true
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.render_priority = 6   # (after the water, the fall and its spray)
-		m.albedo_color = Color(1, 1, 1, a)
-		_clear[a] = m
-	return _clear[a]
-
-static func clear(mesh: ArrayMesh, a := 0.85) -> ArrayMesh:
-	for k in mesh.get_surface_count():
-		mesh.surface_set_material(k, clear_mat(a))
-	return mesh
-
-## The things of the place: "rock" a low flat-topped boulder at the edge of the pool to jump from (its top at
-## ROCK_TOP, the origin on the ground); "clothes" what is taken off before going in, folded on the bank; "ring" one
-## ripple on the water (scaled as it widens); "drop" one round drop, a unit across (WaterPlay throws up a crown of them);
-## "print" a wet footprint.
+## The things of the place: "stage" the little jumping stage of planks at the edge of the pool (its end at the origin, the water before
+## it at +z, its planks at STAGE_TOP); "clothes" what is taken off before going in, folded on the bank; "print" a wet footprint.
 static func thing(id: String) -> ArrayMesh:
 	if _things.has(id):
 		return _things[id]
 	var b := MB.new()
 	match id:
-		"rock":   # a boulder like those of the pool, its top flat enough to stand on; a smaller one behind it for a step
-			var rng := RandomNumberGenerator.new()
-			rng.seed = 11
-			Props._boulder(b, 0, ROCK_TOP - 0.3, 0, Vector3(0.25, 0.3, 0.23), Props._g("6d665a"), rng, 0.55, 8)
-			Props._boulder(b, 0.02, -0.1, -0.27, Vector3(0.16, 0.19, 0.14), Props._g("7a7264"), rng, 0.4, 6)
-			b.cyl(0.11, 0.15, 0.02, 0, ROCK_TOP - 0.02, 0, Props._g("7d766a"), MB.CRAG, 8)
+		"stage":   # planks on posts, two steps up at the back, a rail to hold on to on one side; it ends at z = 0, the water is before it
+			var plank := Color(0.62, 0.47, 0.31)
+			var post := Color(0.42, 0.3, 0.2)
+			for z: float in [-0.05, -0.38, -0.7]:
+				for x: float in [-0.19, 0.19]:
+					b.cyl(0.02, 0.024, STAGE_TOP + 0.42, x, -0.44, z, post, MB.WOOD, 6)
+				b.box(0.44, 0.022, 0.03, 0, STAGE_TOP - 0.042, z, post.lightened(0.06), MB.WOOD)
+			for x: float in [-0.19, 0.19]:   # braced against the runners
+				b.tube(PackedVector3Array([Vector3(x, -0.02, -0.05), Vector3(x, STAGE_TOP - 0.05, -0.38)]), 0.009, post, MB.WOOD, 5)
+				b.tube(PackedVector3Array([Vector3(x, -0.02, -0.7), Vector3(x, STAGE_TOP - 0.05, -0.38)]), 0.009, post, MB.WOOD, 5)
+			for k in 5:   # five planks, not one as long as another; the wet end is darker
+				var x := -0.168 + 0.084 * k
+				var end: float = [0.0, 0.018, 0.03, 0.012, 0.004][k]
+				b.box(0.078, 0.02, 0.6, x, STAGE_TOP - 0.02, -0.46, plank.lightened([0.03, -0.02, 0.05, 0.0, 0.02][k]), MB.WOOD)
+				b.box(0.078, 0.02, 0.17 + end, x, STAGE_TOP - 0.02, -0.075 + end * 0.5, plank.darkened(0.2 + 0.03 * (k % 2)), MB.WOOD)
+			for k in 2:   # the steps
+				b.box(0.36, 0.02, 0.1, 0, STAGE_TOP * (0.62 - 0.32 * k), -0.81 - 0.1 * k, plank.darkened(0.06 * k), MB.WOOD)
+				for x: float in [-0.15, 0.15]:
+					b.cyl(0.013, 0.015, STAGE_TOP * (0.62 - 0.32 * k) + 0.1, x, -0.1, -0.81 - 0.1 * k, post, MB.WOOD, 5)
+			for z: float in [-0.38, -0.7]:   # the rail
+				b.cyl(0.013, 0.015, 0.26, 0.205, STAGE_TOP - 0.03, z, BAMBOO.darkened(0.15), MB.BAMBOO, 6)
+			b.tube(PackedVector3Array([Vector3(0.205, STAGE_TOP + 0.2, -0.32), Vector3(0.205, STAGE_TOP + 0.205, -0.76)]), 0.011, BAMBOO, MB.BAMBOO, 6)
+			for z: float in [-0.38, -0.7]:
+				b.torus(0.016, 0.004, 0.205, STAGE_TOP + 0.2, z, Color(0.72, 0.6, 0.38), MB.ROPE, 7, 3, Vector3(PI * 0.5, 0, 0))
 		"clothes":   # a headcloth, a jacket and a sash, folded and laid one on another, and a basket beside them
 			b.box(0.15, 0.022, 0.11, 0, 0.0, 0, Color(0.86, 0.8, 0.66), MB.CLOTH, Vector3(0, 0.2, 0))
 			b.box(0.13, 0.02, 0.095, 0.005, 0.022, 0.0, Color(0.62, 0.3, 0.26), MB.CLOTH, Vector3(0, -0.1, 0))
 			b.box(0.1, 0.018, 0.075, -0.005, 0.042, 0.004, Color(0.28, 0.42, 0.5), MB.CLOTH, Vector3(0, 0.35, 0))
 			b.lathe(PackedVector2Array([Vector2(0.04, 0), Vector2(0.058, 0.05), Vector2(0.05, 0.085), Vector2(0.0, 0.085)]), 0.15, 0, 0.05, Color(0.78, 0.66, 0.4), MB.WEAVE, 9)
-		"ring":
-			b.torus(0.1, 0.007, 0, 0, 0, FOAM, MB.COL, 22, 3)
-			b.torus(0.066, 0.004, 0, 0, 0, FOAM, MB.COL, 18, 3)
-			_things[id] = clear(b.build(), RING[0])
-			return _things[id]
-		"drop":
-			b.sph(0.5, 0, 0, 0, DROP, MB.COL, Vector3.ONE, 7, 5)
-			_things[id] = clear(b.build())
-			return _things[id]
 		"print":
 			b.cyl(0.014, 0.014, 0.002, 0, 0, 0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
 			b.cyl(0.011, 0.011, 0.002, 0, 0, -0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
 	_things[id] = b.build()
 	return _things[id]
 
-const ROCK_TOP := 0.17
+const STAGE_TOP := 0.27
 
 # ---------- at the pool ----------
 
@@ -182,6 +171,56 @@ static func _tuck_jump(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 	Anim.reach(p, R, Vector3(-0.06, 0.2, 0.125), hug, HIPS, 0.6)
 	p[J.FACE] = Vector3(0.7 * hug, minf(1.0, tuck + fling), 1.0)
 	p[J.EXPR] = Vector3(5.0, 0, 0)
+
+## ...straight as a pencil: the arms go up beside the ears, the legs stay long and close.
+static func _pencil_jump(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	var c := r.cue.x
+	var crouch := Anim.hill(c, -0.2, 0.04, 0.1, 0.2)
+	var long := Anim.hill(c, 0.12, 0.3, 0.95, 1.1)
+	p[J.HIPS] = Vector3(0, -0.05 * crouch + 0.012 * long, 0)
+	p[J.CHEST] = Vector3(0.35 * crouch - 0.05 * long, 0, 0)
+	p[J.HEAD] = Vector3(-0.2 * crouch - 0.1 * long, 0, 0)
+	p[J.FOOT_L] = Vector3(-0.012 * long, 0.012 * long, -0.012 * long)
+	p[J.FOOT_R] = Vector3(0.012 * long, 0.012 * long, -0.012 * long)
+	p[J.LEG_L] = Vector3(0.5 * long, 0, 0)   # (the toes down)
+	p[J.LEG_R] = Vector3(0.5 * long, 0, 0)
+	Anim.arm(p, BOTH, -0.7 * crouch + 3.0 * long, 0.12, 0.0, 0.1)
+	p[J.FACE] = Vector3(0.9 * long, 0.4, 0.8)
+	p[J.EXPR] = Vector3(5.0, 0, 0)
+
+## ...all wide: arms and legs flung out like a star, the feet together again just before the water.
+static func _star_jump(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var c := r.cue.x
+	var crouch := Anim.hill(c, -0.2, 0.04, 0.1, 0.2)
+	var wide := Anim.hill(c, 0.14, 0.36, 0.76, 0.98)
+	p[J.HIPS] = Vector3(0, -0.045 * crouch + 0.015 * wide, 0)
+	p[J.CHEST] = Vector3(0.35 * crouch - 0.12 * wide, 0, 0.06 * sin(t * 13.0) * wide)
+	p[J.HEAD] = Vector3(-0.2 * crouch - 0.2 * wide, 0, 0)
+	p[J.FOOT_L] = Vector3(0.085 * wide, 0.05 * wide, 0.02 * wide)
+	p[J.FOOT_R] = Vector3(-0.085 * wide, 0.05 * wide, 0.02 * wide)
+	Anim.arm(p, BOTH, -0.7 * crouch + 1.9 * wide, 1.25 * wide, 0.0, 0.15)
+	p[J.FACE] = Vector3(0.2, 1.0, 1.0)
+	p[J.EXPR] = Vector3(5.0, 1.0, 0)
+
+## ...two of them hand in hand, the knees half up; the free arm goes round and round. cue.y: on which side the friend is (1 left, -1 right).
+static func _pair_jump(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
+	var c := r.cue.x
+	var crouch := Anim.hill(c, -0.2, 0.04, 0.1, 0.2)
+	var up := Anim.hill(c, 0.12, 0.32, 0.92, 1.05)
+	p[J.HIPS] = Vector3(0, -0.045 * crouch + 0.015 * up, 0)
+	p[J.HIPR] = Vector3(-0.12 * up, 0, 0)
+	p[J.CHEST] = Vector3(0.3 * crouch + 0.12 * up, 0, 0)
+	p[J.HEAD] = Vector3(-0.2 * crouch - 0.15 * up, 0.45 * r.cue.y * Anim.hill(c, 0.1, 0.25, 0.45, 0.6), 0)
+	p[J.FOOT_L] = Vector3(0.01, 0.075 * up, 0.045 * up)
+	p[J.FOOT_R] = Vector3(-0.01, 0.06 * up, 0.0)
+	p[J.LEG_L] = Vector3(0.25 * up, 0, 0)
+	p[J.LEG_R] = Vector3(0.45 * up, 0, 0)
+	var near: int = L if r.cue.y > 0.0 else R
+	var free: int = R if r.cue.y > 0.0 else L
+	Anim.arm(p, free, -0.6 * crouch + (2.6 + 0.5 * sin(c * 22.0)) * up, 0.5, 0.0, 0.2)
+	Anim.hand(p, near, Vector3(0.1 * r.cue.y, 0.27 + 0.08 * up, 0.03), ROOT, 0.3)   # (as far as the middle between the two)
+	p[J.FACE] = Vector3(0.4, 1.0, 1.0)
+	p[J.EXPR] = Vector3(5.0, 1.0, 0)
 
 ## Up out of the water again: the head shaken, both hands down over the face, and a laugh with the arms in the air.
 static func _come_up(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:

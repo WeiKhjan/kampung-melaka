@@ -271,6 +271,9 @@ class Rig extends RefCounted:
 	var body: MeshInstance3D   # the one welded mesh of the figure (Chars.redress changes it)
 	var head_top := 0.58   # where a load on the head stands
 	var head_s := 1.0      # children have bigger heads
+	var head_w := 0.165    # half the width of the head with whatever is on it (ElbowRoom)
+	var head_up := Vector3.UP   # and which way it is up
+	var head_at := Vector3(0, 0.432, 0)   # the middle of the head as it is held now, in the figure's own space
 	# the current animation
 	var anim := ""
 	var prev := ""
@@ -576,6 +579,9 @@ static var _cam_h := 1.0
 static var _cam_px := 100.0      # pixels per unit
 static var _every := PackedInt32Array([1, 1, 1, 1])   # frames between poses: middling, small, out of sight, tiny
 
+static var _short := PackedInt32Array([1, 1, 1, 1, 1])  # the same as they are taken: more while the scripts are too slow; and the tall
+const TALL := 110.0       # pixels: whoever stands taller than this on the screen is posed in every picture, come what may
+
 # Smooth mode. People of middling size on the screen are posed about 30 times a second, small ones 22, tiny ones 15:
 # that halves the work, and is why a kampung on a screen that draws 60 pictures a second still moves like 30.
 # While the device keeps close to its screen's rate (60 at most) they are posed twice as often instead: every picture
@@ -687,6 +693,14 @@ static func _pose_intervals(seconds: float) -> void:
 	# there is room. At 120 Hz every other frame already gives 60 poses/s.
 	if smooth and seconds > 1.0 / 110.0:
 		_every[0] = 1
+	# while the scripts are what is too slow (Turns), a pose in every picture is what everybody in the picture waits for: then
+	# those who are small on it move their limbs every second picture (they still go along in every one)
+	var share := Turns.now()
+	_short[0] = maxi(_every[0], 2 if share >= 3 else 1)
+	_short[1] = maxi(_every[1], 2 if share >= 2 else 1)
+	_short[2] = _every[2]
+	_short[3] = maxi(_every[3], mini(share, 3))
+	_short[4] = 2 if share >= 4 else 1
 
 ## Poses a figure at time t. lod 0 = everything; 1 = no face, gaze, wrists or cloth; 2 = as 1, renewed every third call;
 ## -1 = chosen from its size on the screen: everything for people taller than 70 pixels, everything at half rate down
@@ -709,14 +723,16 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 					var ev := 1
 					if absf(d.dot(_cam_x)) > _cam_w or absf(d.dot(_cam_y)) > _cam_h:
 						lod = 1
-						ev = _every[2]
+						ev = _short[2]
 					else:
 						var px := _cam_px * n.scale.y * 0.55
 						if px < 36.0:
 							lod = 1
-							ev = _every[1] if px > 20.0 else _every[3]
+							ev = _short[1] if px > 20.0 else _short[3]
 						elif px < 70.0:
-							ev = _every[0]
+							ev = _short[0]
+						elif px < TALL:
+							ev = _short[4]
 					if ev > 1 and (now + r.seed) % ev != 0:
 						return
 	elif lod < 0:
@@ -843,6 +859,8 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 	sk.set_bone_pose_rotation(B.HEAD, qn)
 	var qg := qh * qc
 	var cg := hp + qh * (P_WAIST - P_HIP)
+	r.head_at = cg + qg * (P_NECK - P_WAIST + qn * Vector3(0, 0.12 * r.head_s, 0))
+	r.head_up = qg * (qn * Vector3.UP)
 	var holds := not r.active.is_empty()
 	# arms
 	for side in 2:
@@ -873,7 +891,7 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 			v = v / vl if vl > 0.0001 else Vector3(0, -1, 0)   # a hand right on the shoulder still needs a direction
 			var d := maxf(vl, 0.02)
 			if d > _ARM_MAX:
-				ext = minf(d / _ARM_MAX, 1.45)
+				ext = minf((d - 0.022) / (_ARM_MAX - 0.022), 2.3)   # (the hand itself stays as large as it is; wide heads keep people apart, and the arms are longer for it: ElbowRoom)
 				d = _ARM_MAX
 			var fl := 0.4072 - acos(clampf((d * d - _S2 - 2.0 * _A) / 0.0090087, -1.0, 1.0))
 			var c := cos(fl)

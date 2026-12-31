@@ -29,6 +29,9 @@ func _run() -> void:
 	_check_others()
 	_check_targets()
 	_check_feet()
+	_check_fires()
+	print("%d kinds of buildings have a living flame on them" % burn.size())
+	_check(burn.size() >= 1, "no building has a flame")
 	print("the largest two faces in one plane: %s" % worst)
 	print("Buildings checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
@@ -93,6 +96,11 @@ func _check_others() -> void:
 			_check(_solid_smoke(m) < 0.0005, "the thing \"%s\" holds a solid puff of smoke" % id)
 
 func _look(name: String, id: String, m: Mesh, top: bool) -> void:
+	for i in m.get_surface_count():
+		if Flames.is_fire(m.surface_get_material(i)):
+			burn[id] = true
+	var solid := Flames.solid_tongues(m)
+	_check(solid.is_empty(), "%s has a flame built as a thing, %d of them, the first at %s: say b.flame() and Flames draws it" % [name, solid.size(), "" if solid.is_empty() else str(solid[0])])
 	_check(_solid_smoke(m) < 0.0005, "%s holds solid smoke: say b.smoke() and Smoke draws it" % name)
 	if top and id in SMOKES:
 		_check(m.has_meta(&"smoke") and not (m.get_meta(&"smoke") as Array).is_empty(), "%s has no place where it smokes" % name)
@@ -108,6 +116,7 @@ func _look(name: String, id: String, m: Mesh, top: bool) -> void:
 		worst = "%s, %.4f at %s" % [name, p[0], p[1]]
 	_check(p[0] <= OVERLAP, "%s: two faces lie in one plane and will flicker, %.4f square tiles of them, at %s" % [name, p[0], p[1]])
 
+var burn := {}   # what has a living flame on it
 var worst := "none"
 var worst_area := 0.0
 
@@ -289,3 +298,40 @@ func _check_feet() -> void:
 				Chars.pose(man, anim, 0.5)
 				_check(r.stick != "" or r.own == "" or not r.own in r.ids, "%s %d still holds the %s at the counter (%s)" % [folk, v, r.own, anim])
 			man.free()
+
+## A house on fire burns on itself (HouseFire): every building that can catch fire has tongues of flame under its eaves and along its
+## roof, on all its sides, the narrow watchtower as well; none stands beside it, over it or down on the ground.
+func _check_fires() -> void:
+	var n := 0
+	var few := 999
+	var which := ""
+	for id: String in D.B:
+		if id in Hazard.NO_FIRE or D.B[id].get("water", false) or ModelsDecor.CATALOGUE.has(id) or D.flat(id) or D.joins(id):
+			continue
+		for lv: int in ([1, D.max_lvl(id)] if D.max_lvl(id) > 1 else [1]):
+			var m := Models.mesh(id, lv, 0)
+			var scan := HouseFire.Scan.new(m)
+			scan.go(1 << 30)
+			var seats := scan.seats(1.0)
+			var box := m.get_aabb().grow(0.12)
+			var kinds := [0, 0, 0]
+			var beside := 0
+			var low := 0
+			var over := Rect2()
+			for e: Array in seats:
+				var foot: Vector3 = e[0]
+				kinds[e[3]] += 1
+				beside += int(not box.has_point(foot))
+				low += int(foot.y < 0.07)
+				over = Rect2(foot.x, foot.z, 0, 0) if over == Rect2() else over.expand(Vector2(foot.x, foot.z))
+			n += 1
+			if seats.size() < few:
+				few = seats.size()
+				which = "%s %d" % [id, lv]
+			var small := scan._top < 0.4   # (a stump with an axe in it and a few logs: no roof to burn)
+			_check(seats.size() >= (3 if small else 6) and beside == 0 and low == 0 and (small or kinds[HouseFire.EAVES] + kinds[HouseFire.THATCH] >= 5 and (kinds[HouseFire.EAVES] >= 2 or scan._top < 0.6) and maxf(over.size.x, over.size.y) > 0.3),
+				"%s, level %d, on fire: %d flames at the eaves, %d on the roof, %d at windows; %d beside it, %d on the ground, over %s" % [id, lv, kinds[0], kinds[1], kinds[2], beside, low, over.size])
+			if id == "menara":
+				print("the watchtower, level %d, on fire: %d flames at the eaves, %d on the roof, %d at windows" % [lv, kinds[0], kinds[1], kinds[2]])
+		Models._cache.clear()
+	print("%d buildings on fire looked at; the fewest flames: %s, %d" % [n, which, few])

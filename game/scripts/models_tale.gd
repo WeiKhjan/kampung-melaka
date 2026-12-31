@@ -114,7 +114,7 @@ static func _kelir(b: MB) -> void:
 	# the lamp, hung behind the middle of the cloth
 	b.tube(_v([Vector3(0, 0.9, -0.2), Vector3(0, 0.62, -0.2)]), 0.004, DARK, MB.COL, 3)
 	b.lathe(PackedVector2Array([Vector2(0.004, 0), Vector2(0.035, 0.012), Vector2(0.045, 0.03), Vector2(0.03, 0.034)]), 0, 0.585, -0.2, BRASS, MB.GOLD, 8)
-	b.sph(0.022, 0, 0.64, -0.2, Color(1.0, 0.62, 0.2), MB.FIRE, Vector3(0.8, 1.5, 0.8), 6, 4)
+	b.flame(0, 0.612, -0.2, 0.028, 0.095)
 	# those who wait their turn, their shadows at the edges of the cloth
 	for q in 3:
 		_puppet(b, q % 2, 0.007, 0.78, -0.62 + q * 0.085, 0.24, 1.0)
@@ -127,7 +127,7 @@ static func _teller(b: MB) -> void:
 	ModelsBorneo._mat(b, 0, 0.002, 0, 0.8, 0.6, Color(0.84, 0.7, 0.44), Color(0.24, 0.42, 0.34))
 	b.tube(_v([Vector3(0.36, 0, -0.16), Vector3(0.36, 0.3, -0.16)]), 0.012, TEAK, MB.WOOD, 6)
 	b.lathe(PackedVector2Array([Vector2(0.01, 0), Vector2(0.04, 0.012), Vector2(0.05, 0.03), Vector2(0.036, 0.034)]), 0.36, 0.3, -0.16, BRASS, MB.GOLD, 8)
-	b.sph(0.022, 0.36, 0.35, -0.16, Color(1.0, 0.62, 0.2), MB.FIRE, Vector3(0.8, 1.5, 0.8), 6, 4)
+	b.flame(0.36, 0.328, -0.16, 0.028, 0.095, 1, 0, 0.45, 0.014)
 	b.lathe(PackedVector2Array([Vector2(0.002, 0), Vector2(0.06, 0.004), Vector2(0.072, 0.02), Vector2(0.066, 0.022)]), -0.3, 0.012, 0.16, BRASS, MB.GOLD, 9)
 	for k in 4:
 		b.box(0.034, 0.003, 0.022, -0.3 + cos(k * 1.6) * 0.03, 0.03, 0.16 + sin(k * 1.6) * 0.03, Color(0.3, 0.56, 0.26), MB.COL, Vector3(0, k, 0.2))
@@ -140,7 +140,7 @@ static func _ring(b: MB) -> void:
 		var z := 1.2 * (1 if q > 1 else -1)
 		b.tube(_v([Vector3(x, 0, z), Vector3(x, 0.78, z)]), 0.022, BAMBOO, MB.BAMBOO, 6)
 		b.cyl(0.04, 0.02, 0.06, x, 0.78, z, Color(0.3, 0.22, 0.16), MB.WOOD, 7)
-		b.sph(0.045, x, 0.86, z, Color(1.0, 0.56, 0.14), MB.FIRE, Vector3(0.8, 1.6, 0.8), 6, 4)
+		b.flame(x, 0.83, z, 0.075, 0.24, 4, 2, 0.6)
 	for q in 3:   # the side toward the onlookers in front is left open
 		var a: Vector3 = [Vector3(-1.2, 0.62, -1.2), Vector3(-1.2, 0.62, -1.2), Vector3(1.2, 0.62, -1.2)][q]
 		var c: Vector3 = [Vector3(1.2, 0.62, -1.2), Vector3(-1.2, 0.62, 1.2), Vector3(1.2, 0.62, 1.2)][q]
@@ -166,8 +166,7 @@ static func _chest(b: MB) -> void:
 ## A brass oil lamp on a turned stand, a hand high to the knee: its flame is the only light of the little gathering.
 static func _pelita(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.045, 0), Vector2(0.05, 0.012), Vector2(0.014, 0.03), Vector2(0.012, 0.15), Vector2(0.03, 0.165), Vector2(0.04, 0.185), Vector2(0.03, 0.195)]), 0, 0, 0, BRASS, MB.GOLD, 9)
-	b.cyl(0.0, 0.016, 0.05, 0, 0.193, 0, Color(1.0, 0.8, 0.36), MB.FIRE, 6)
-	b.sph(0.012, 0, 0.2, 0, Color(1.0, 0.93, 0.6), MB.GLOW, Vector3.ONE, 6, 4)
+	b.flame(0, 0.19, 0, 0.026, 0.085, 1, 0, 0.5)
 
 ## A pandan mat with a darker border, w x d.
 static func _tikar(b: MB, w: float, d: float) -> void:
@@ -178,8 +177,7 @@ static func _tikar(b: MB, w: float, d: float) -> void:
 static func _suluh(b: MB) -> void:
 	b.tube(_v([Vector3(0, 0, 0), Vector3(0.012, 0.2, 0), Vector3(0.03, 0.36, 0)]), 0.009, BAMBOO.darkened(0.25), MB.BAMBOO, 5)
 	b.cyl(0.03, 0.014, 0.07, 0.034, 0.34, 0, Color(0.45, 0.33, 0.16), MB.THATCH, 7, Vector3(0, 0, -0.1))
-	b.cyl(0.0, 0.03, 0.1, 0.04, 0.4, 0, Color(1.0, 0.62, 0.2), MB.FIRE, 7)
-	b.cyl(0.0, 0.016, 0.07, 0.04, 0.42, 0, Color(1.0, 0.9, 0.5), MB.GLOW, 6)
+	b.flame(0.038, 0.395, 0, 0.055, 0.17, 3, 2, 0.5)
 
 ## The fisherman's creel, with the first of the catch beside it.
 static func _bakul(b: MB) -> void:
@@ -198,8 +196,7 @@ static func _api(b: MB) -> void:
 		var a := k * TAU / 3.0 + 0.4
 		b.cyl(0.016, 0.02, 0.2, cos(a) * 0.035, 0.025, sin(a) * 0.035, Color(0.24, 0.15, 0.09), MB.WOOD, 6, Vector3(1.2 * cos(a), 0, 1.2 * sin(a)))
 	b.sph(0.07, 0, 0.012, 0, Color(1.0, 0.42, 0.1), MB.GLOW, Vector3(1.2, 0.25, 1.2), 8, 4)
-	b.cyl(0.0, 0.06, 0.2, 0, 0.03, 0, Color(1.0, 0.55, 0.14), MB.FIRE, 7)
-	b.cyl(0.0, 0.035, 0.13, 0.02, 0.05, 0.01, Color(1.0, 0.86, 0.4), MB.GLOW, 6)
+	b.flame(0, 0.025, 0, 0.09, 0.24, 6, 4, 0.75)
 	for k in 2:
 		b.sph(0.022, -0.06 + k * 0.1, 0.02, 0.07 - k * 0.02, Color(0.36, 0.24, 0.14), MB.PEEL, Vector3(2.0, 0.8, 0.9), 6, 4)
 	for sgn: float in [-1.0, 1.0]:
