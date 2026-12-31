@@ -61,6 +61,14 @@ func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_DISABLED
 		get_viewport().disable_3d = true   # under the cover only the cover is drawn: the pictures in between cost next to nothing
 		await Loading.step("land")
+	if Stumble.on:   # on a phone every shader is handed to the graphics driver here, one after the other (Stumble)
+		if Stumble.gentle and not Prefs.low:
+			Prefs.low = true   # (Saver; it can be turned off again in Settings)
+			Prefs.save_all()
+		for id in Stumble.shaders():
+			Stumble.ready_shader(id)
+			await Loading.step("land")
+		Stumble.step("land")
 	MB.init_materials()
 	if arg("sheet") != "" or arg("customs") != "":   # (--customs=<id>: a custom between two people as a film strip)
 		await _sheet()
@@ -86,6 +94,7 @@ func _ready() -> void:
 	if not terrain.whole:
 		await terrain.built
 	await Loading.step("village")
+	Stumble.step("village")
 	rig = CamRig.new()
 	add_child(rig)
 	sky = DaySky.new()
@@ -128,6 +137,7 @@ func _ready() -> void:
 	game.agents.rig = rig   # who is close to the camera gets sounds and glances
 	game.agents.sfx = sfx
 	await Loading.step("paint")
+	Stumble.step("paint")
 	fx = Fx.new()
 	add_child(fx)
 	fx.setup(rig, sky, game, terrain)
@@ -194,9 +204,11 @@ func _ready() -> void:
 	else:
 		ui.show_title()
 		ui.show_trouble()
+	Stumble.step("light")
 	if paced:
 		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
 		Loading.done()
+	_stood()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
 		var id := placed.get_slice("@", 0)   # (review: --placed=rumah_pelawat@2: at that level)
 		var at := Demo.spot(game, id)
@@ -1212,6 +1224,19 @@ func go_run(which: String) -> void:
 	Game.SAVE_OFF = true   # nothing more is written on the way out
 	Engine.time_scale = 1.0
 	_reload(Cabaran.title(which if which != "" else Cabaran.unfinished()))
+
+## The kampung has been on the screen for a moment: this start is a good one (Stumble).
+func _stood() -> void:
+	if not Stumble.on:
+		return
+	while Loading.up():
+		await get_tree().process_frame
+	for k in 20:
+		await get_tree().process_frame
+	Stumble.whole()
+	Diag.note("start whole%s" % (", gently, without: %s" % [Stumble.plain] if Stumble.gentle or not Stumble.plain.is_empty() else ""))
+	if "--stumble" in OS.get_cmdline_user_args():
+		get_tree().quit()
 
 ## Back to the player's own kampung (a run that is not over waits where it was left).
 func go_home() -> void:
