@@ -361,6 +361,8 @@ Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) 
 
 Each build carries the run number of that workflow (`tools/stamp_build.py`), and `version.json` beside the downloads lists the number and the size and SHA-256 of every file. Installed copies read it to offer an update (`updater.gd`). The Android version can only be updated by one signed with the same key. On Windows the old program stays in the folder as `Kampung Malaysia (old).exe` until the new one has been opened twice. **Never rename or delete this GitHub account or repository:** installed copies trust whatever is published at this address. A build for an app store leaves all of this out through the feature tag `store`.
 
+**A phone that falls over while it starts** (`stumble.gd`, `first_light.gd`): every step of the start is written down before it is taken, and on a phone the land is drawn for the first time in pieces (ground, water, trees, houses, people, small things, sky, shadows, finish), so that a report names the one. The next start goes another way: gently with the stored shaders thrown away, then with the known shaders for that piece, then with everything plain; what got it in is kept until the next update. 手机上打不开时，游戏会一次比一次用更轻的画面再试，甘榜不会丢。 Jika permainan tidak terbuka di telefon, ia mencuba lagi dengan gambar yang lebih ringan setiap kali; kampung anda selamat.
+
 ## Run it yourself
 
 1. Install [Godot 4.6](https://godotengine.org/download) (standard edition).

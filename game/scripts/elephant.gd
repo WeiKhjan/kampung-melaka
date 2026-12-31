@@ -118,7 +118,8 @@ func _part(m: ArrayMesh) -> MeshInstance3D:
 	mi.skin = _bind
 	mi.custom_aabb = AABB(Vector3(-0.7, -0.2, -0.95), Vector3(1.4, 2.1, 2.3))   # room for every pose
 	skel.add_child(mi)
-	mi.skeleton = NodePath("..")
+	if not Stumble.off.has("bones"):
+		mi.skeleton = NodePath("..")
 	return mi
 
 ## With its cloths and the seat, or bare (going to bathe).

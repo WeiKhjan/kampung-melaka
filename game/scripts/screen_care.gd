@@ -85,7 +85,7 @@ func remake() -> void:
 	if is_equal_approx(vp.scaling_3d_scale, fine * 0.9):   # (unless the settings were changed meanwhile)
 		vp.scaling_3d_scale = fine
 	await get_tree().process_frame
-	main.sky.post_layer.visible = not Prefs.low
+	main.sky.post_layer.visible = not Prefs.low and not Stumble.off.has("finish")
 	busy = false
 
 ## The game's own picture, for the log; noise is mended. If this reads as a proper picture while the phone shows noise, the
