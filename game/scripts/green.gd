@@ -132,13 +132,17 @@ static func blade(b: MB, root: Vector3, reach: Vector3, h: float, wide: float, n
 	var out := Vector3(reach.x, 0, reach.z)
 	var side := Vector3(-out.z, 0, out.x).normalized() if out.length() > 0.001 else Vector3.RIGHT
 	var flex := b.sway * clampf(h * 3.0, 0.15, 1.0)
+	# A shallow fold about the midrib catches a narrow moving highlight.
+	var roll := t.basis * side * 0.32
+	var left := (nn - roll).normalized()
+	var right := (nn + roll).normalized()
 	for k in seg:
 		var s := float(k) / seg
 		var p := root + out * s * s + Vector3.UP * h * s * (1.32 - 0.32 * s)
 		var w := side.rotated(Vector3.UP, s * 0.5) * wide * (1.0 - 0.45 * s * s)
 		var cc := low.lerp(high, s)
-		_put(f, t * (p - w), nn, cc, flex * s * s, Vector2(-1, s))
-		_put(f, t * (p + w), nn, cc, flex * s * s, Vector2(1, s))
+		_put(f, t * (p - w), left, cc, flex * s * s, Vector2(-1, s))
+		_put(f, t * (p + w), right, cc, flex * s * s, Vector2(1, s))
 		if k > 0:
 			f.idx.append_array([i + k * 2 - 2, i + k * 2 - 1, i + k * 2, i + k * 2 - 1, i + k * 2 + 1, i + k * 2])
 	_put(f, t * (root + out + Vector3.UP * h), nn, high, flex, Vector2(0, 1))
@@ -185,27 +189,44 @@ static func blossom(b: MB, p: Vector3, n: Vector3, r: float, col: Color, heart :
 		for k in petals:
 			f.idx.append_array([i, i + 1 + k, i + 1 + (k + 1) % petals])
 		return
-	var half := PI / petals * 1.12
+	# Keep the overlap near the throat. At the nearest level one extra point
+	# rounds the lip of each petal. The two flanks catch the light separately.
+	var width := sin(PI / petals)
+	var phase := p.x * 123.0 + p.z * 47.0
+	var root := t * p
+	var throat := deep.lerp(heart, 0.14).darkened(0.18)
 	for k in petals:
 		var a := TAU * k / petals
 		var j := f.v.size()
-		var lift := 0.24 + 0.1 * (k % 2)
-		var at := func(rr: float, da: float, up: float) -> Vector3:
-			return t * (p + (u * cos(a + da) + v * sin(a + da)) * r * rr + n * r * up)
-		var pn := (t.basis * (n - (u * cos(a) + v * sin(a)) * 0.3)).normalized()
-		_put(f, t * p, nn, deep, b.sway, Vector2(0, 0))
-		_put(f, at.call(0.66, -half, lift * 0.55), pn, col, b.sway, Vector2(-1, 0.6))
-		_put(f, at.call(0.98, -half * 0.5, lift), pn, pale, b.sway, Vector2(-0.6, 1))
-		_put(f, at.call(0.98, half * 0.5, lift), pn, pale, b.sway, Vector2(0.6, 1))
-		_put(f, at.call(0.66, half, lift * 0.55 + 0.05), pn, col, b.sway, Vector2(1, 0.6))
+		var lift := 0.29 + 0.09 * sin(phase + k * 2.4)
+		var reach := 1.0 + 0.065 * cos(phase - k * 2.4)
+		var d := u * cos(a) + v * sin(a)
+		var side := n.cross(d)
+		var mid := t * (p + r * (d * 0.53 + n * (lift * 0.76)))
+		var rim := t * (p + r * (d * (reach * 0.88) + n * lift))
+		var w := t.basis * side * (width * r)
+		var pn := (t.basis * (n - d * lift)).normalized()
+		var roll := t.basis * side * 0.42
+		var left := (pn + roll).normalized()
+		var right := (pn - roll).normalized()
+		_put(f, root, nn, throat, b.sway, Vector2(0, 0))
+		_put(f, mid - w * 0.76, left, col.darkened(0.11), b.sway, Vector2(-1, 0.6))
+		_put(f, rim - w * 0.5, left, pale, b.sway, Vector2(-0.6, 1))
+		if lod == 2:
+			var tip := t * (p + r * (d * reach + n * (lift - 0.055)))
+			_put(f, tip, pn, col.lightened(0.2), b.sway, Vector2(0, 1))
+		_put(f, rim + w * 0.5, right, pale, b.sway, Vector2(0.6, 1))
+		_put(f, mid + w * 0.76, right, col, b.sway, Vector2(1, 0.6))
 		f.idx.append_array([j, j + 1, j + 2, j, j + 2, j + 3, j, j + 3, j + 4])
+		if lod == 2:
+			f.idx.append_array([j, j + 4, j + 5])
 	var j := f.v.size()
-	var hr := r * 0.2
-	_put(f, t * (p + n * r * 0.26), nn, heart.lightened(0.12), b.sway, Vector2(0, 0))
+	var hr := r * 0.235
+	_put(f, t * (p + n * r * 0.29), nn, heart.lightened(0.32), b.sway, Vector2(0, 0))
 	for k in 5:
 		var a := TAU * k / 5
 		var d := u * cos(a) + v * sin(a)
-		_put(f, t * (p + d * hr + n * r * 0.1), (t.basis * (n + d)).normalized(), heart.darkened(0.18), b.sway, Vector2(0, 1))
+		_put(f, t * (p + d * hr + n * r * 0.075), (t.basis * (n + d)).normalized(), heart.darkened(0.26), b.sway, Vector2(0, 1))
 	for k in 5:
 		f.idx.append_array([j, j + 1 + k, j + 1 + (k + 1) % 5])
 

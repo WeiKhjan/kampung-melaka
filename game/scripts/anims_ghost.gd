@@ -39,7 +39,7 @@ static func _hands(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	var st := sin(t * 13.0)
 	p[J.FOOT_L] = Vector3(0, maxf(0.0, st) * 0.022 * go, 0)
 	p[J.FOOT_R] = Vector3(0, maxf(0.0, -st) * 0.022 * go, 0)
-	p[J.HIPS] = Vector3(0, -0.002 - absf(st) * 0.004 * go, 0.022)
+	p[J.HIPS] = Vector3(0, -0.002 - absf(st) * 0.004 * go, -0.018)
 	var z := r.cue2.z if r.cue2.z > 0.0 else 0.27
 	var gaze := 0.0
 	var n := 0.0
@@ -56,8 +56,10 @@ static func _hands(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	else:
 		Anim.hand(p, R, Vector3(-0.1, 0.2 + sin(t * 3.0 + 1.5) * 0.02, 0.12), CHEST, 0.4)
 	gaze = gaze / n if n > 0.0 else sin(t * 0.8) * 0.1
-	p[J.CHEST] = Vector3(0.0, clampf(gaze * 1.4, -0.35, 0.35), 0)
-	p[J.HEAD] = Vector3(0.02, clampf(gaze * 1.6, -0.4, 0.4), sin(t * 1.9) * 0.06)
+	# Tip the chin towards the overhead cues. A wide terendak clears the backcloth
+	# even when the puppeteer faces forward. Hand targets stay in the stage frame.
+	p[J.CHEST] = Vector3(-0.16, clampf(gaze * 1.4, -0.35, 0.35), 0)
+	p[J.HEAD] = Vector3(-0.22, clampf(gaze * 1.6, -0.4, 0.4), sin(t * 1.9) * 0.06)
 	Anim.talk(p, t * 1.15, 0.0 if n > 0.0 else 1.0)   # he speaks for them all
 
 # ---------- beside it ----------

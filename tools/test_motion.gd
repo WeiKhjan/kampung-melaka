@@ -25,6 +25,8 @@ func _initialize() -> void:
 	_elephant()
 	_rail()
 	_paddles()
+	_potehi()
+	_paper()
 	_porters()
 	_duets()
 	_kitchen()
@@ -282,6 +284,51 @@ func _rail() -> void:
 			hem += 1
 			_check(b.solid.c[i].a < 0.7, "Wind cannot move the silk hem")
 	_check(top > 0 and hem > 0, "Missing hanging silk")
+
+func _potehi() -> void:
+	var play := PotehiShow.new(44)
+	for id: String in PotehiDolls.CAST:
+		var sk: Skeleton3D = play.dolls[id].bones
+		var mi := sk.get_child(0) as MeshInstance3D
+		_check(mi.skin.get_bind_count() == sk.get_bone_count(), "wrong skin on " + id)
+		_check(mi.mesh == PotehiDolls.mesh(id) and mi.mesh.get_surface_count() == 1, id + " needs one shared mesh")
+	var lady: PotehiShow.Doll = play.dolls.lady
+	var fan := lady.bones
+	var spread := false
+	var folded := false
+	var flared := false
+	var settled := false
+	play.begin("dance", "lady")
+	for i in 240:
+		play.tick(1.0 / 30.0)
+		if not lady.armed:
+			continue
+		play._show(lady)   # headless skips the draw
+		var angle := fan.get_bone_pose_rotation(PotehiDolls.BONES).get_angle()
+		spread = spread or angle < 0.12
+		folded = folded or (spread and angle > 0.72 and lady.spin != 0.0)
+		var fullness := fan.get_bone_pose_scale(PotehiDolls.HEM).x
+		flared = flared or fullness > 1.4
+		settled = settled or (flared and lady.spin == 0.0 and fullness < 1.1)
+	_check(spread and folded and settled, "fan must open, fold into a turn and let the robe settle")
+	play.free()
+
+func _paper() -> void:
+	var fire := JossFire.new(null, "ring", 1, Vector3.ZERO)
+	var headless := Agents.HEADLESS
+	Agents.HEADLESS = false   # exercise the MultiMesh updates with the dummy renderer
+	_check(fire._papers.visible_instance_count == 0, "paper visible before the first offering")
+	fire.feed(Vector3.UP)
+	fire.tick(0.25)
+	fire.feed(Vector3.UP, true)
+	fire.tick(0.01)
+	_check(fire._papers.visible_instance_count == 2, "lost a sheet when another was offered")
+	fire.tick(JossFire.FLY + JossFire.BURN - 0.1)
+	_check(fire._papers.visible_instance_count == 1, "second sheet lost when the first burned away")
+	fire.tick(0.25)
+	_check(fire._papers.visible_instance_count == 0 and fire.burnt == 2, "spent offerings still being drawn")
+	Agents.HEADLESS = headless
+	fire.free()
 
 func _paddles() -> void:
 	# A glance at the riverbank must leave both grips on the same stroke.
