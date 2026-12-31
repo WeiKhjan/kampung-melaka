@@ -835,6 +835,10 @@ func _ready() -> void:
 			await by("review_sultan").strip(self, arg("shot"))
 			get_tree().quit()
 			return
+		if arg("close") == "probe":
+			by("review_close").probe(self)
+			get_tree().quit()
+			return
 		if arg("mat") != "":   # review: the night of the long mat, moment by moment (ReviewMat)
 			await by("review_mat").strip(self, arg("mat"), arg("shot"))
 			get_tree().quit()

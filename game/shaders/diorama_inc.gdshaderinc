@@ -808,7 +808,7 @@ void fragment() {
 		c = mix(c, c * vec3(1.12, 0.95, 0.75), clamp((c.r - c.b) * 1.5, 0.0, 1.0));   // yellow metal turns to warm gold
 		d = 0.9 + 0.12 * a1.x;
 		rough = 0.3; metal = 0.35; spec = 0.7; shine = 0.8; rim = 0.3;
-		em = c * 0.16 * (0.4 + 0.6 * day);
+		em = c * 0.16 * day;   // (after dark next to nothing of its own: gold is no lamp)
 	} else if (m == 9) { // batik: wax-drawn flowers in a diamond lattice
 		vec2 q = uv * 9.0;
 		vec2 f = fract(q) - 0.5;

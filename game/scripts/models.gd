@@ -1157,9 +1157,10 @@ static func _jeti(b: MB) -> void:
 	_w_oar(b, Vector3(1.42, 0.0, 0.92), Vector3(1.4, 0.62, 0.86))
 	_w_oar(b, Vector3(1.48, 0.0, 0.84), Vector3(1.4, 0.58, 0.74))
 	_w_coil(b, 1.22, 0.235, 2.72, 0.07)
-	# rods propped at the end of the jetty
+	# rods propped at the end of the jetty, each on a short stake
 	for s: float in [0.0, 1.0]:
-		_w_bar(b, Vector3(1.32 - s * 0.64, 0.24, 2.8), Vector3(1.55 - s * 1.05, 0.66, 3.2), 0.01, BAMBOO, 3, 0.004, MB.COL)
+		_w_bar(b, Vector3(1.32 - s * 0.64, 0.24, 2.8), Vector3(1.55 - s * 1.05, 0.66, 3.2), 0.007, BAMBOO, 4, 0.003, MB.BAMBOO)
+		_w_bar(b, Vector3(1.4 - s * 0.77, 0.1, 2.93), Vector3(1.4 - s * 0.77, 0.38, 2.93), 0.012, WD, 4, 0.01)
 		_w_bar(b, Vector3(1.55 - s * 1.05, 0.66, 3.2), Vector3(1.58 - s * 1.1, -0.06, 3.26), 0.003, LIME, 3, -1.0, MB.COL)
 	if LV < 3:
 		Props.pelita(b, 0.7, 1.46, 0.62)   # stand: by the walkway, clear of whoever casts the net at the end

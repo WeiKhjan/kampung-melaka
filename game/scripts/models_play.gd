@@ -241,11 +241,13 @@ static func wakaf(b: MB, lvl: int) -> void:
 		b.box(0.2, 0.03, 0.74, x, 0.38, 2.22, Color(0.62, 0.47, 0.3), MB.WOOD)
 		for z: float in [1.92, 2.52]:
 			b.box(0.16, 0.12, 0.04, x, 0.265, z, post, MB.WOOD)
-	# a lamp by the steps, a creel and two rods at the far rail
+	# a lamp by the steps, a creel, and two rods leant on the rails, their tips out over the water
 	ModelsTown._pelita(b, 0.3, 0.0, 0.62, 0.9)
 	Props.basket(b, 1.5, 0.265, 2.82, Color(0.72, 0.79, 0.85))
-	for x: float in [0.44, 1.56]:
-		Models._w_bar(b, Vector3(x, 0.27, 2.86), Vector3(x + (0.1 if x < 1.0 else -0.1), 1.0, 3.15), 0.006, BAMBOO.darkened(0.2), 4, 0.003, MB.BAMBOO)
+	for s: float in [-1.0, 1.0]:
+		var foot := Vector3(1.0 + s * 0.5, DECK, 2.7)
+		var rail := Vector3(1.0 + s * 0.69, 0.6, 2.76)   # (on the bar, a hair above it)
+		Models._w_bar(b, foot, foot + (rail - foot) * 2.5, 0.006, BAMBOO.darkened(0.2), 5, 0.0025, MB.BAMBOO)
 	if lvl >= 2:   # lanterns under the eaves, pots of flowers at the steps
 		for x: float in [0.44, 1.56]:
 			for z: float in [1.9, 2.78]:
