@@ -2,7 +2,7 @@ class_name Stumble
 extends RefCounted
 ## A game that falls over while it starts, on a phone nobody here can look at. Every step of the start is written down before
 ## it is taken (user://start.json) and struck out when the kampung stands. If the last start did not get that far, this one
-##   - goes gently: the scripts are read without a second thread, the picture is the one of Saver;
+##   - goes gently: the picture is the one of Saver;
 ##   - does without the shader that was being handed to the graphics driver when it fell: the one of build 229, which phones
 ##     have run for long, stands in for it (shaders/known), and if that falls too, a plain one of a few lines;
 ##   - says so, with what the phone itself noted about the fall, to be copied and sent (StumbleCard).
@@ -181,7 +181,32 @@ static func _ends() -> PackedStringArray:
 	for k in mini(int(list.size()), 3):
 		var e: Variant = list.get(k)
 		if e != null:
+			if k == 0:
+				var tomb: Variant = e.getTraceInputStream()   # (Android 12 and later: the whole note about the crash)
+				var raw: Variant = tomb.readAllBytes() if tomb != null else null
+				if raw is PackedByteArray:
+					out.append_array(tomb_lines(raw))
 			out.append("end %d: reason %s, status %s, memory %s kB, %s" % [k, e.getReason(), e.getStatus(), e.getPss(), e.getDescription()])
+	return out
+
+## The words in Android's own note about a crash, which is not plain text: what it was ended for, and the names of what was running.
+static func tomb_lines(raw: PackedByteArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	var from := -1
+	for k in mini(raw.size(), 400000):
+		var c := raw[k]
+		if c >= 32 and c < 127:
+			if from < 0:
+				from = k
+		elif from >= 0:
+			if k - from >= 6:
+				var s := raw.slice(from, k).get_string_from_ascii()
+				var worth := "abort" in s.to_lower() or "SIG" in s or "error" in s.to_lower() or " " in s or "_Z" in s or s.ends_with(".so")
+				if worth and not s in out:
+					out.append(s.left(200))
+					if out.size() >= 90:
+						return out
+			from = -1
 	return out
 
 ## An app may read its own lines of the system's log: the note about a crash is among them.

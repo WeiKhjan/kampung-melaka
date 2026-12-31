@@ -1234,7 +1234,7 @@ func _stood() -> void:
 	for k in 20:
 		await get_tree().process_frame
 	Stumble.whole()
-	Diag.note("start whole%s" % (", gently, without: %s" % [Stumble.plain] if Stumble.gentle or not Stumble.plain.is_empty() else ""))
+	Diag.note("start whole, fps limit %d%s" % [Engine.max_fps, (", gently, without: %s" % [Stumble.plain] if Stumble.gentle or not Stumble.plain.is_empty() else "")])
 	if "--stumble" in OS.get_cmdline_user_args():
 		get_tree().quit()
 

@@ -9,6 +9,12 @@ func _check(ok: bool, what: String) -> void:
 	print("  %s  %s" % ["ok  " if ok else "FAIL", what])
 	failures += int(not ok)
 
+## (closed at once: a file object without a name lives on until its place is needed, and would write over what the game wrote)
+func _put(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
 func _init() -> void:
 	_go.call_deferred()
 
@@ -29,6 +35,8 @@ func _go() -> void:
 	var log_ := "--------- beginning of crash\nF/libc    ( 1234): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x10 in tid 77 (GLThread 60)\nF/DEBUG   ( 99): backtrace:\nF/DEBUG   ( 99):       #00 pc 000000000 /vendor/lib64/egl/libGLESv2_adreno.so (abc+12)\nI/other   ( 1): nothing to see\n"
 	var got := Stumble.crash_lines(log_)
 	_check(got.size() == 4 and got[1].begins_with("Fatal signal 11") and "adreno" in got[3], "the lines about a crash are found: %d" % got.size())
+	var tomb := PackedByteArray([10, 7, 1]) + "SIGABRT".to_ascii_buffer() + PackedByteArray([0, 114, 5]) + "Scudo ERROR: corrupted chunk header".to_ascii_buffer() + PackedByteArray([3, 0, 9]) + "ab".to_ascii_buffer() + PackedByteArray([0])
+	_check(Array(Stumble.tomb_lines(tomb)) == ["SIGABRT", "Scudo ERROR: corrupted chunk header"], "the words in Android's note are found: %s" % Stumble.tomb_lines(tomb))
 	var ids := Stumble.shaders()
 	_check(ids.size() > 25 and "diorama" in ids, "%d shaders to hand over" % ids.size())
 	for id in ids:
@@ -41,9 +49,11 @@ func _go() -> void:
 			_check(ids.has(f.get_basename()) and s.get_mode() == (load(Stumble.DIR + f) as Shader).get_mode() and s.get_shader_uniform_list().size() > 0, "%s: the known one is whole" % f)
 	# a store from before an update is emptied, and a good start leaves nothing behind
 	DirAccess.make_dir_recursive_absolute(Stumble.CACHE + "/Old")
-	FileAccess.open(Stumble.CACHE + "/Old/a.cache", FileAccess.WRITE).store_string("x")
-	FileAccess.open(Stumble.FILE, FileAccess.WRITE).store_string(JSON.stringify({"n": -5, "at": "", "fell": 0}))
+	_put(Stumble.CACHE + "/Old/a.cache", "x")
+	_put(Stumble.FILE, JSON.stringify({"n": -5, "at": "", "fell": 0}))
 	var r := _start([])
+	_check("fps limit 0" in r[1], "the brake of the loading screen is off again")
+	_check("in one go" in r[1], "a phone reads the scripts without a second thread")
 	_check("start whole" in r[1] and not "gently" in r[1] and Stumble._read().get("at") == "", "a good start (%.0f s): %s" % [r[2], Stumble._read()])
 	_check(not FileAccess.file_exists(Stumble.CACHE + "/Old/a.cache"), "the store of an older build is emptied")
 	# down in the middle of a shader: the next start does without it
@@ -66,7 +76,7 @@ func _go() -> void:
 		for f in DirAccess.get_files_at("user://logs"):
 			if f != "godot.log":
 				DirAccess.remove_absolute("user://logs/" + f)
-		FileAccess.open("user://logs/godot2099-01-01T00.00.00.log", FileAccess.WRITE).store_string("DIAG 01:00:00 boot: first picture after 100 ms\n" + ("" if old else "DIAG 01:00:09 loading boot 9000 ms: read 1\n"))
+		_put("user://logs/godot2099-01-01T00.00.00.log", "DIAG 01:00:00 boot: first picture after 100 ms\n" + ("" if old else "DIAG 01:00:09 loading boot 9000 ms: read 1\n"))
 		Stumble.on = true
 		Stumble.begin()
 		_check((Stumble.fell == 1) == old, "the log of an older build %s: fell %d at '%s'" % ["breaks off" if old else "is whole", Stumble.fell, Stumble.at])
