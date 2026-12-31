@@ -361,9 +361,9 @@ func _lead_to_person() -> Dictionary:
 		_way = Vector2.INF
 	return _trail(_who.pos, _feet(_who), L.t("res_to", [_name(_who)])) if _who != null else {}
 
-## Good for a word: a villager, one of the children or elders, or a hero, awake and out of doors.
+## Good for a word: a villager, one of the children or elders (people one can become friends with), awake and out of doors.
 func _company(u: Agents.Unit) -> bool:
-	if u == walk().who or u.gone or not u.node.visible or u.lying or u.gr > 0.0 or u.anim == "sleep" or u.director != null or not Walk.speaks(u):
+	if u == walk().who or u.gone or not u.node.visible or u.lying or u.gr > 0.0 or u.anim == "sleep" or u.director != null or not Walk.has_life(u):
 		return false
 	var b: Game.Bld = g.occ.get(Vector2i(int(u.pos.x), int(u.pos.y)))
 	return b == null or D.flat(b.id) or b.id in ["jalan", "sawah"]

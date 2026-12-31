@@ -156,6 +156,7 @@ static func _drive(m: Node, till := "", turn := false) -> Dictionary:
 		seen["steps"][s] = true
 		if s == till:
 			break
+		seen["said"] = seen.get("said", false) or w.meet.mine != ""
 		if t._box == null or t.hint.is_empty():
 			last = ""
 			await _let_go(m)
@@ -315,7 +316,7 @@ static func _whole(m: Node, seen: Dictionary, what: String, steps: Array, kinds:
 		_fail("%s: at its end the player is not back over the kampung ('%s')" % [what, m.walk.mode])
 	if g.bonds.my_unit() == null:
 		_fail("%s: nobody has become the player's own" % what)
-	if g.bonds.talked.is_empty():
+	if not seen.get("said", false):
 		_fail("%s: nobody was spoken to" % what)
 	print("RESIDENT %s: %s | %s | taps that found nobody %d" % [what, " ".join(seen["steps"].keys()), " / ".join(seen["keys"].keys()), int(seen.get("missed", 0))])
 
@@ -480,6 +481,7 @@ static func check(m: Node) -> void:
 	g.guide_me = "wait"
 	Prefs.tutor_me = 0
 	g.bonds.places["sawah"] = 1
+	g.bonds.talked["%d/1" % g.bonds.me] = g.day
 	m.ui.tutor.me = TutorWalk.new(m.ui.tutor)
 	if not await _till(m, func() -> bool: return g.guide_me == "done") or m.ui.tutor.on:
 		_fail("somebody who lives here already gets the guide (at '%s', '%s', %s)" % [m.ui.tutor.name_now(), g.guide_me, m.ui.tutor.me.what_is_on()])
