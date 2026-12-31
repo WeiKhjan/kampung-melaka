@@ -73,10 +73,19 @@ vec3 hairs(vec2 p) {
 // how visible a pattern repeating `freq` times per unit is, given the pixel size in world units
 float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px); }
 
+#ifdef HANGING
+uniform vec3 hang = vec3(0.0, 0.0, 1.0);   // how far the middle is up and to the side just now, and the length
+#endif
 void vertex() {
 #ifdef BLOOM
 	// flowers set out for a feast (Year): each plant comes up in its own time as the day nears, and goes after it
 	VERTEX *= smoothstep(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.x + 0.4, season.z);
+#endif
+#ifdef HANGING
+	// a hanging bridge (Gorge): its middle gives under those who cross it, its ends stand still
+	float free = sin(3.14159 * clamp(VERTEX.x / hang.z, 0.0, 1.0));
+	VERTEX.y += hang.x * free;
+	VERTEX.z += hang.y * free;
 #endif
 	v_mat = UV2.x;
 	if (UV2.x > 17.5 && UV2.x < 18.5) {   // a free-standing flame: drawn as fire, and gone altogether when the fire is out
