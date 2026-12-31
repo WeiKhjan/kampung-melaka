@@ -2639,11 +2639,40 @@ static func check_fight(m: Node) -> void:
 	a.spawn_tiger()
 	var tiger: Agents.Unit = a.foes[0] if not a.foes.is_empty() else null
 	var leap := 0.0
+	var by := 0             # so many at it at once, those nearest to it, and two of them side by side
+	var near_ := 9.0
+	var side := 9.0
+	var thrust := 9.0       # how near a point comes to its hide as the blow lands
+	if tiger != null:   # held at bay, so that there is something to look at
+		var men_ := a._defenders().slice(0, 4)
+		tiger.hp = 900.0
+		tiger.hp_max = 900.0
+		tiger.pos = men_[0].pos + Vector2(1.6, 0.0)
+		for k in men_.size():
+			men_[k].hp = 9000.0
+			men_[k].pos = men_[0].pos + Vector2(0.0, 0.05 * k)   # all from one side: they have to spread out
 	w = 0.0
 	while w < 120.0 and not a.foes.is_empty():
 		w += await _frame(m)
 		if tiger != null and is_instance_valid(tiger.node) and not tiger.dead:
 			leap = maxf(leap, tiger.hop)
+			if w > 14.0:
+				tiger.hp = minf(tiger.hp, 40.0)
+			var at_it: Array = []
+			for u: Agents.Unit in a.guards + a.heroes:
+				if u.foe == tiger and u.state == "fight" and u.pos.distance_to(tiger.pos) < 0.7:
+					var d := Vector2(u.node.position.x - tiger.node.position.x, u.node.position.z - tiger.node.position.z)
+					near_ = minf(near_, d.length() - Fight.bulk(tiger, d) - Fight.CHEST * u.node.scale.y)
+					if u.swing > float(Fight.CONTACT[u.swing_kind]) - 0.05 and u.swing <= float(Fight.CONTACT[u.swing_kind]):
+						thrust = minf(thrust, absf(d.length() - Fight.bulk(tiger, d) - Fight.blade(u)))
+					for o: Agents.Unit in at_it:
+						if w > 4.0:
+							side = minf(side, Vector2(o.node.position.x - u.node.position.x, o.node.position.z - u.node.position.z).length())
+					at_it.append(u)
+			by = maxi(by, at_it.size())
+	print("FIGHT tiger: up to %d at it at once, none nearer to its hide than %.2f (want 0 or more), side by side %.2f or more, a thrust ended %.2f from the hide" % [by, near_, side, thrust])
+	if by < 2 or near_ < -0.01 or side < 0.2 or thrust > 0.15:
+		bad += 1
 	print("FIGHT tiger: gone after %.0f s, sprang %.2f high, its blows %d of them heavy %d; on its side %s" % [w, leap, s["landed"] - landed0, s["heavy"] - heavy0, "yes" if tiger != null and tiger.dead else "no (it got away)"])
 	if tiger == null or not a.foes.is_empty():
 		bad += 1
