@@ -704,7 +704,7 @@ func _wear(b: Game.Bld, yes: bool) -> void:
 			continue
 		for k in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(k)
-			if m == MB.mat_fire:
+			if m == MB.mat_fire or m == Flames.lit():
 				continue   # Fx looks after this one: lit or out
 			var over: Material = null
 			if yes and m == MB.mat_solid:

@@ -1085,7 +1085,7 @@ static func rounds(f: Festival) -> Festival.Act:
 				continue
 			var yard: Festival.Venue = a.stops[k][0]
 			var s: Array = seats[q % 8]
-			var torch: Dictionary = {"r": "hand_torch"} if q == 1 or q == 3 else {}
+			var torch: Dictionary = {"r": "hand_torch_go"} if q == 1 or q == 3 else {}
 			var gate_ := f._local(a.v, yard.at(0.62 + 0.13 * q, 3.75 + 0.12 * (q % 2)))
 			var seat := f._local(a.v, yard.at((s[0] as Vector2).x, (s[0] as Vector2).y))
 			var t0: float = a.stops[k][1]
