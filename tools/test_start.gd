@@ -214,6 +214,7 @@ func _go() -> void:
 	_check("gently" in r[1] and int(Stumble._read()["plain"].get("diorama", 0)) == 2, "down while reading, then gently; the shader stays out: %s" % Stumble._read())
 	# down at a piece of the first drawing, again and again: another start each time, and it opens
 	DirAccess.remove_absolute(Stumble.FILE)
+	DirAccess.remove_absolute("user://settings.json")   # (Saver was turned on above; with it there are no shadows and no finish)
 	r = _start([])
 	var pieces := RegEx.create_from_string("drawn in pieces in \\d+ ms: (.*)").search(r[1])
 	var drawn := pieces.get_string(1) if pieces != null else ""

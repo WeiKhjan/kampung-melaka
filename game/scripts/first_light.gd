@@ -38,8 +38,9 @@ static func draw(main: Node) -> void:
 	sky.sun.shadow_enabled = false
 	sky.post_layer.visible = false
 	vp.disable_3d = false
-	Stumble.step("draw air" if Stumble.off.has("bloom") else "draw bloom")   # nothing but the air: the buffers that the land will be drawn into, and what is done to them
-	_through(eye, "bloom")
+	var air := "air" if Stumble.off.has("bloom") else "bloom"
+	Stumble.step("draw " + air)   # nothing but the air: the buffers that the land will be drawn into, and what is done to them
+	_through(eye, air)
 	if shadows:   # the same with the buffer for the shadows. From here on it is on: without it, every surface would need a program more
 		Stumble.step("draw shadows")
 		sky.sun.shadow_enabled = true
