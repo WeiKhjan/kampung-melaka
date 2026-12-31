@@ -11,6 +11,8 @@ var unique_triangles := 0
 func _initialize() -> void:
 	MB.init_materials()
 	Anim.ready()
+	_check_round_ends()
+	_check_wildlife()
 	for id: String in D.B:
 		if D.is_decor(id):
 			var info: Dictionary = ModelsDecor.CATALOGUE[id]
@@ -104,6 +106,61 @@ func _initialize() -> void:
 		print(group, " meshes ", counts[group], ", triangles ", triangles[group])
 	print("Checked ", checked, ". Unique meshes ", unique.size(), ", triangles ", unique_triangles, ", failures ", failures)
 	quit(1 if failures else 0)
+
+func _check_round_ends() -> void:
+	var b := MB.new()
+	b.sph(0.01, 0, 0, 0, Color.WHITE, MB.COL, Vector3.ONE, 4, 4)
+	b.lathe(PackedVector2Array([Vector2.ZERO, Vector2(0.1, 0.1), Vector2(0, 0.2)]), 0, 0, 0, Color.WHITE, MB.COL, 4, Vector3.ZERO, 0.25, false)
+	var f := b.solid
+	# Both primitives keep their UV seam and pole vertices for painting.
+	if f.v.size() != 25 + 15 or f.idx.size() != (24 + 8) * 3:
+		push_error("Unexpected smooth sphere or closed lathe topology")
+		failures += 1
+	for i in range(0, f.idx.size(), 3):
+		var p := f.v[f.idx[i]]
+		if (f.v[f.idx[i + 1]] - p).cross(f.v[f.idx[i + 2]] - p).length_squared() < 1e-16:
+			push_error("Zero-area triangle at a smooth pole")
+			failures += 1
+			break
+	var rough := MB.new()
+	rough.sph(0.01, 0, 0, 0, Color.WHITE, MB.COL, Vector3.ONE, 4, 4, 0.4)
+	if rough.solid.idx.size() != 32 * 3:
+		push_error("Rough poles need both triangles when their heights differ")
+		failures += 1
+
+func _check_wildlife() -> void:
+	var bat := SmallArt.mesh("bat").surface_get_arrays(0)
+	var sides := {}
+	for i in bat[Mesh.ARRAY_VERTEX].size():
+		if bat[Mesh.ARRAY_TEX_UV2][i].x > 0.0 and bat[Mesh.ARRAY_TEX_UV][i].x > 0.0:
+			sides[signf(bat[Mesh.ARRAY_VERTEX][i].x)] = true
+	if not sides.has(-1.0) or not sides.has(1.0):
+		push_error("Both bat wingtips need a fold weight")
+		failures += 1
+	for id: String in ["swallow", "swallow_fly"]:
+		var mesh := SmallArt.mesh(id)
+		var cutoff := mesh.get_aabb().position.z * 0.85
+		sides.clear()
+		for p: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if p.z < cutoff:
+				sides[signf(p.x) if absf(p.x) > 0.005 else 0.0] = true
+		if not sides.has(-1.0) or not sides.has(1.0) or sides.has(0.0):
+			push_error("Missing forked tail on " + id)
+			failures += 1
+	for id: String in ["dragonfly_blue", "dragonfly_red"]:
+		var mesh := SmallArt.mesh(id)
+		var phases := {}
+		for uv: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]:
+			if uv.x < 0.0:
+				phases[uv.y] = true
+		if mesh.surface_get_material(0) != SmallArt.wing() or not phases.has(0.0) or phases.size() != 3:
+			push_error("Expected a still body and two wing phases on " + id)
+			failures += 1
+	var heron := SmallArt.mesh("heron_fly").surface_get_arrays(0)
+	var egret := SmallArt.mesh("egret_fly").surface_get_arrays(0)
+	if heron[Mesh.ARRAY_COLOR] == egret[Mesh.ARRAY_COLOR]:
+		push_error("A flying grey heron needs its own plumage")
+		failures += 1
 
 func _check_lights(id: String, model: ArrayMesh) -> void:
 	var lights: Array = model.get_meta(&"lights", [])

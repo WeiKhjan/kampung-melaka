@@ -3063,6 +3063,9 @@ func _loop(c: Critter, t: float, mid: Vector3, r: float, h: float, w: float, swi
 	var b := w * 1.37 * (1.0 + 0.2 * fmod(c.ph * 7.0, 1.0)) * t + c.ph * 91.0
 	return mid + Vector3(r * sin(a), h + swing * sin(w * 0.9 * t + c.ph * 17.0) + 0.25 * swing * sin(w * 7.1 * t + c.ph * 5.0), r * 0.8 * sin(b))
 
+static func _bat_dip(t: float, phase: float) -> float:
+	return pow(maxf(0.0, sin(t * 0.45 + phase * 30.0)), 10.0)
+
 ## Small bats at nightfall: they come out and hunt over the roofs, each on its own crooked way, over whatever part
 ## of the kampung is being looked at.
 func _bats(band: Band, dt: float) -> void:
@@ -3079,12 +3082,17 @@ func _bats(band: Band, dt: float) -> void:
 	if rig != null:
 		var to := Vector3(clampf(rig.target.x, 6.0, Terrain.N - 6.0), 0, clampf(rig.target.z, 6.0, Terrain.SEA_Z - 4.0))
 		_air_mid = _air_mid.move_toward(to, dt * 0.8)
+	# Sample the entire swoop at both times so the head follows the dive and recovery.
+	const AHEAD := 0.05
+	var next_t := move_toward(band.t, 1.0 if band.want else 0.0, AHEAD * 0.4)
 	for c in band.all:
-		var p := _loop(c, clock, _air_mid, 3.0 + c.ph * 2.5, 3.4 + c.ph * 0.8, 0.8, 0.3)   # (over the roofs and most of the trees)
-		var q := _loop(c, clock + 0.05, _air_mid, 3.0 + c.ph * 2.5, 3.4 + c.ph * 0.8, 0.8, 0.3)
-		p.y += (1.0 - band.t) * 5.0   # down out of the dark, and up into it again
-		var dip := pow(maxf(0.0, sin(clock * 0.45 + c.ph * 30.0)), 10.0)   # now and then a swoop after something
-		p.y -= 0.55 * dip
+		var radius := 3.0 + c.ph * 2.5
+		var height := 3.4 + c.ph * 0.8
+		var p := _loop(c, clock, _air_mid, radius, height, 0.8, 0.3)
+		var q := _loop(c, clock + AHEAD, _air_mid, radius, height, 0.8, 0.3)
+		var dip := _bat_dip(clock, c.ph)
+		p.y += (1.0 - band.t) * 5.0 - 0.55 * dip
+		q.y += (1.0 - next_t) * 5.0 - 0.55 * _bat_dip(clock + AHEAD, c.ph)
 		if dip > 0.8 and c.k == 0:
 			_note(band, "swoop", 2.0)
 		c.pos = p

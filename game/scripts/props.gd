@@ -1047,25 +1047,42 @@ static func pinnacles(b: MB, rng: RandomNumberGenerator, area: Rect2, count: int
 
 ## Kenyalang, the rhinoceros hornbill, perched: black body, white tail with a black band, great orange casque.
 static func hornbill_perched(b: MB) -> void:
-	var black := _g("3a383f")
+	var black := _g("302f39")
+	var white := _g("f4efe2")
+	var gold := _g("f5ad30")
 	var from := b.mark()
-	b.sph(0.11, 0, 0.14, 0, black, MB.FEATHER, Vector3(0.85, 1.25, 1.0), 8, 5)
+	b.sph(0.11, 0, 0.15, 0, black, MB.FEATHER, Vector3(0.85, 1.29, 1.0), 8, 5)
+	b.sph(0.08, 0, 0.085, 0.038, white, MB.FEATHER, Vector3(0.85, 0.95, 1.0), 6, 4)
 	Coat.lay(b, from, 1.3, Vector3.UP)
+	# The dark band follows the splay of the five cream tail feathers.
+	for k in 5:
+		var t := (k - 2) * 0.5
+		var root := Vector3(t * 0.025, 0.12, -0.06)
+		var tip := Vector3(t * 0.055, -0.25 + 0.025 * t * t, -0.19 + 0.015 * t * t)
+		var a := root.lerp(tip, 0.53)
+		var z := root.lerp(tip, 0.76)
+		b.tube(PackedVector3Array([root, a]), 0.018, white, MB.FEATHER, 4, 0.022, 0.2, false)
+		b.tube(PackedVector3Array([a, z]), 0.022, black, MB.FEATHER, 4, 0.022, 0.2, false)
+		b.tube(PackedVector3Array([z, tip]), 0.022, white, MB.FEATHER, 4, 0.015)
+	for side: float in [-1.0, 1.0]:
+		from = b.mark()
+		b.sph(0.074, side * 0.073, 0.17, -0.03, _g("41404c"), MB.FEATHER, Vector3(0.45, 1.24, 0.98), 7, 5)
+		for k in 3:
+			var start := Vector3(side * 0.085, 0.17, 0.008 - 0.036 * k)
+			var end := Vector3(side * 0.062, 0.028 - 0.033 * k, -0.078 - 0.03 * k)
+			b.tube(PackedVector3Array([start, end]), 0.023, black, MB.FEATHER, 4, 0.008)
+		Coat.lay(b, from, 1.4, Vector3(0, 1, 0.6).normalized())
 	from = b.mark()
-	b.sph(0.08, 0, 0.09, 0.03, _g("f4efe2"), MB.FEATHER, Vector3(0.8, 0.8, 0.9), 6, 4)
-	Coat.lay(b, from, 1.3, Vector3.UP)
-	from = b.mark()
-	b.box(0.1, 0.3, 0.03, 0, -0.2, -0.13, _g("f4efe2"), MB.FEATHER, Vector3(0.35, 0, 0))
-	b.box(0.105, 0.07, 0.034, 0, -0.12, -0.11, black, MB.FEATHER, Vector3(0.35, 0, 0))
-	from = b.mark()
-	b.sph(0.07, 0, 0.33, 0.05, black, MB.FEATHER, Vector3.ONE, 7, 5)
+	b.sph(0.08, 0, 0.31, 0.05, black, MB.FEATHER, Vector3(0.94, 1.12, 1.04), 8, 5)
 	Coat.lay(b, from, 1.8)
 	from = b.mark()
-	b.tube(PackedVector3Array([Vector3(0, 0.33, 0.1), Vector3(0, 0.32, 0.22), Vector3(0, 0.26, 0.32)]), 0.036, _g("f6dca0"), MB.CLAY, 5, 0.01, 0.2)
-	b.tube(PackedVector3Array([Vector3(0, 0.38, 0.07), Vector3(0, 0.4, 0.17), Vector3(0, 0.46, 0.23)]), 0.034, _g("ee6a22"), MB.CLAY, 5, 0.012, 0.2)
-	b.pattern(from, 0.7)   # the ridges of the bill and the casque
-	for s: float in [-0.055, 0.055]:
-		b.sph(0.014, s, 0.35, 0.09, _g("f8f0e0"), MB.COL, Vector3.ONE, 4, 3)
+	b.tube(PackedVector3Array([Vector3(0, 0.33, 0.1), Vector3(0, 0.33, 0.21), Vector3(0, 0.31, 0.27), Vector3(0, 0.26, 0.32)]), 0.045, gold, MB.CLAY, 7, 0.006)
+	b.tube(PackedVector3Array([Vector3(0, 0.38, 0.08), Vector3(0, 0.39, 0.17), Vector3(0, 0.42, 0.21), Vector3(0, 0.46, 0.23)]), 0.036, _g("ee6a22"), MB.CLAY, 7, 0.013)
+	b.pattern(from, 0.7)
+	for side: float in [-1.0, 1.0]:
+		b.sph(0.018, side * 0.063, 0.34, 0.088, gold, MB.COL, Vector3.ONE, 6, 4)
+		b.sph(0.012, side * 0.071, 0.34, 0.092, _g("18141a"), MB.COL, Vector3.ONE, 6, 4)
+		b.sph(0.004, side * 0.08, 0.345, 0.096, white, MB.COL, Vector3.ONE, 4, 3)
 
 ## A standing oil lamp (pelita) on a post.
 static func pelita(b: MB, x: float, z: float, h := 0.7) -> void:
