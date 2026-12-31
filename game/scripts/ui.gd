@@ -105,6 +105,7 @@ var code_note                 # once: would the player like a code for this kamp
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
+var compass: Compass                   # while the view is turned: one tap turns it back
 var kui                       # the kampung's story: its chip below those, and its pages
 var _me_key := ""
 var build_grp := "border"
@@ -980,6 +981,9 @@ func rebuild() -> void:
 	_me_key = ""
 	kui = KisahUI.new(self)
 	pui = RepaveUI.new(self)
+	compass = Compass.new(self)   # (over the map and its chips, under the pages and the title)
+	root.add_child(compass)
+	root.move_child(compass, hud.get_index() + 1)
 	var guide_was = tutor
 	tutor = Later.of("tutor").new(self, tutor != null and tutor.on)
 	if guide_was != null:

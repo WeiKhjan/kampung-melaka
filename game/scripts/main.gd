@@ -909,6 +909,10 @@ func _ready() -> void:
 			await by("review_sight").pictures(self, arg("sight"))
 			get_tree().quit()
 			return
+		if arg("around") != "":   # review: places from all sides, the view turned round (ReviewTurnview)
+			await by("review_turnview").pictures(self, arg("around"))
+			get_tree().quit()
+			return
 		if arg("film") != "":
 			await by("review").film(self, arg("film"))
 			get_tree().quit()

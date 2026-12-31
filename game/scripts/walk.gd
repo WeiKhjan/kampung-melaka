@@ -759,7 +759,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 		a._greeting(u, dt)
 		return
 	var v := _joy_v
-	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
+	var way := CamRig.flat(Vector2(v.x + v.y, v.y - v.x) * 0.70711)   # right on the screen is (+x, -z), down is (+x, +z), as the view has been turned
 	if act != "":
 		if way.length() > 0.35 and act_t > 0.5 and play == null and act != "ride" and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb, nor a boat on the water; out of the water one wades)
 			_rise()
@@ -1762,11 +1762,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if _fingers.size() == 2:
 				var k := _fingers.values()
 				_pinch = (k[0] as Vector2).distance_to(k[1])
+				rig.twist(k[0], k[1], true)
 				if _joy_v.length() < 0.35:   # two fingers put down together: a pinch, not a walk
 					_joy = -1
 					_joy_v = Vector2.ZERO
 		else:
 			_fingers.erase(ev.index)
+			rig.untwist()
 			if ev.index == _joy:
 				_joy = -1
 				_joy_v = Vector2.ZERO
@@ -1781,7 +1783,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 				rig._zoom_by(_pinch / d)
 				_glide = false
 				view.pinched()
+				rig.twist(k[0], k[1], false)
 			_pinch = d
+	elif rig.swing(ev):
+		pass
 	elif rig.gesture(ev, false):   # wheel or pinch: the zoom is the player's again
 		_glide = false
 		view.pinched()
