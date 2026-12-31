@@ -19,7 +19,9 @@ const FAR := 16.0            # nobody and nothing further off than this is walke
 const NOT_THESE := ["trade", "about", "crew", "dress", "serve"]   # deeds that open a page, a talk or the purse: not the first one to point at
 const FACE := 0.35           # where on a villager the finger goes
 
-var t                        # the Tutor
+var t:                       # the Tutor (which holds this one: a circle of two would never be let go of)
+	get: return _of.get_ref()
+var _of: WeakRef
 var g: Game
 var ui: UI
 var all := false             # asked for: nothing is left out
@@ -40,7 +42,7 @@ var _did := 0.0              # seconds they have been doing something at a place
 var _rest := 0.0
 
 func _init(tutor) -> void:
-	t = tutor
+	_of = weakref(tutor)
 	g = tutor.g
 	ui = tutor.ui
 
@@ -62,7 +64,7 @@ func wait(dt: float) -> void:
 	if _look > 0.0:
 		return
 	_look = 0.5
-	if _told or g.guide_me == "done" or g.guide != "" or t._offer_t > 0.0 or g.run != null or walk() == null or not t.allowed() or g.istana_lvl() < 2:
+	if _told or g.guide_me == "done" or t._offer_t > 0.0 or g.run != null or walk() == null or not t.allowed() or g.istana_lvl() < 2:
 		return
 	if not calm():
 		_calm = 0.0
