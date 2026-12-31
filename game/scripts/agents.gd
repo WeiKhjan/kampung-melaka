@@ -1082,6 +1082,8 @@ func _fields(from: Vector2, path: PackedVector2Array) -> PackedVector2Array:   #
 func step(u: Unit, dt: float) -> bool:
 	if dt <= 0.0:
 		return false   # (the game stands still: nobody arrives, and nothing is handed over)
+	if Gorge.on and u.pi < u.path.size():
+		Gorge.keep(g, u)
 	if u.pi >= u.path.size():
 		u.vel = 0.0
 		return true

@@ -182,6 +182,39 @@ static func over_land(t: Terrain, a: Vector2i, b: Vector2i) -> PackedVector2Arra
 	var from := open_by(_land, a, b)
 	return _land.get_point_path(from, b) if not _land.is_point_solid(b) else beside(_land, from, b)
 
+## Is there nothing under one's feet at this point: over the edge, and no bridge there?
+static func air(p: Vector2) -> bool:
+	return drop(p.x, p.y) > 0.3 and deck_at(p.x, p.y, 0.1) == null
+
+## Whoever is about to walk on over the edge (their way was laid from another place than where they stand: a guest sent
+## home by a festival, a hunter called off the hunt, a deer that was scared) goes round by the bridges instead.
+## Agents.step asks for it before every step.
+static func keep(g: Game, u: Agents.Unit) -> void:
+	var to: Vector2 = u.path[u.pi]
+	var d := to - u.pos
+	if deck_at(u.pos.x, u.pos.y, 0.1) != null or not (air(u.pos + d.limit_length(1.0)) or air(u.pos + d.limit_length(0.5))):
+		return
+	if air(to):   # (nobody has any business there)
+		u.pi += 1
+		return
+	if d.length() <= 1.6:
+		return
+	var on_ := PackedVector2Array()
+	var by := u.pos
+	for q in way(g.terrain, g.grid, g.agents._tile(u.pos), g.agents._tile(to)):
+		if air(q):
+			continue
+		for k in range(1, ceili(by.distance_to(q) / 1.5)):   # (in short steps, so that it is not asked for over and over)
+			on_.append(by.move_toward(q, 1.5 * k))
+		on_.append(q)
+		by = q
+	if on_.is_empty():
+		u.pi += 1
+		return
+	on_.append_array(u.path.slice(u.pi))
+	u.path = on_
+	u.pi = 0
+
 static var _land: AStarGrid2D = null
 static var _land_of := 0
 
