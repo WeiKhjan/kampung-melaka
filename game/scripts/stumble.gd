@@ -242,6 +242,8 @@ static func stand_in(id: String, code: String) -> String:
 
 ## Empties the engine's own store of ready-made shaders (nothing else lies there).
 static func _sweep(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
 	for d in DirAccess.get_directories_at(dir):
 		_sweep(dir + "/" + d)
 	for f in DirAccess.get_files_at(dir):

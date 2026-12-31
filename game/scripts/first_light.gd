@@ -16,7 +16,7 @@ static var took: PackedStringArray = []   # each piece and its time
 
 static func draw(main: Node) -> void:
 	var vp: Viewport = main.get_viewport()
-	if _seen or "--flskip" in OS.get_cmdline_user_args():   # another kampung in the same run: the driver has all this
+	if _seen:   # another kampung in the same run: the driver has all this
 		vp.disable_3d = false
 		_leave_out(main, _sorted(main))
 		return
@@ -38,7 +38,7 @@ static func draw(main: Node) -> void:
 	sky.sun.shadow_enabled = false
 	sky.post_layer.visible = false
 	vp.disable_3d = false
-	Stumble.step("draw bloom")   # nothing but the air: the buffers that the land will be drawn into, and what is done to them
+	Stumble.step("draw air" if Stumble.off.has("bloom") else "draw bloom")   # nothing but the air: the buffers that the land will be drawn into, and what is done to them
 	_through(eye, "bloom")
 	if shadows:   # the same with the buffer for the shadows. From here on it is on: without it, every surface would need a program more
 		Stumble.step("draw shadows")

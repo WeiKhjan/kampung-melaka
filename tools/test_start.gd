@@ -1,6 +1,7 @@
 extends SceneTree
 ## A start that falls over is followed by one that does not (scripts/stumble.gd). The game itself is started, brought down on
-## purpose at three places, and started again.
+## purpose at several places, and started again; and for each piece of the first drawing (scripts/first_light.gd) a phone that
+## can only draw it plainly, or not at all, is played through without the game.
 ##   godot --headless --path game --script ../tools/test_start.gd
 
 ## The most memory (MB, as the engine counts it) that reading the scripts may take. A phone closes the game a little above what
@@ -53,7 +54,118 @@ func _all_in_parts() -> void:
 	var out: Array = asked.keys().filter(func(id: String) -> bool: return not ResourceLoader.has_cached("res://scripts/%s.gd" % id))
 	_check(asked.size() > 40 and out.is_empty(), "all %d scripts asked for through Later are read at the start; not so: %s" % [asked.size(), out.map(func(id: String) -> String: return "%s (%s)" % [id, asked[id]])])
 
+## A phone that falls over `what` until the ladder has come to where `good` says yes: how many starts it takes.
+func _climb(what: String, good: Callable) -> int:
+	_put(Stumble.FILE, JSON.stringify({"n": Stumble.build(), "at": "", "fell": 0}))
+	for k in 8:
+		Stumble.begin()
+		if Stumble.gentle != (k > 0) or Stumble.card != (k > 0) or Stumble.fell != k:
+			_check(false, "%s, start %d: fell %d, gentle %s, card %s" % [what, k + 1, Stumble.fell, Stumble.gentle, Stumble.card])
+		if good.call():
+			Stumble.step("light")
+			Stumble.whole()
+			return k + 1
+		Stumble.step(what)
+	return 99
+
+## The ladder, without the game: whatever the piece is, the kampung opens by the fourth start, and what got it in is kept.
+func _ladder() -> void:
+	Stumble.on = true
+	var plain_of := func(piece: String) -> bool:   # is everything that paints it plain?
+		return Stumble.all or (Stumble.PAINT[piece] as Array).all(func(id: String) -> bool: return int(Stumble.plain.get(id, 0)) == 2)
+	for piece: String in Stumble.PAINT:
+		for id: String in Stumble.PAINT[piece]:
+			_check(id in Stumble.shaders(), "%s is painted with %s, which there is" % [piece, id])
+		_check(piece in FirstLight.PIECES, "%s is drawn as a piece of its own" % piece)
+		var known := func() -> bool: return Stumble.all or (Stumble.PAINT[piece] as Array).all(func(id: String) -> bool: return int(Stumble.plain.get(id, 0)) >= 1)
+		var n := _climb("draw " + piece, known)
+		_check(n == 3 and not Stumble.all and not Stumble.off.has("shadows"), "%s: a phone that wants the known shaders is in at start %d: %s" % [piece, n, Stumble.ladder()])
+		n = _climb("draw " + piece, plain_of.bind(piece))
+		var kept := Stumble.ladder()
+		_check(n <= 4, "%s: one that can only draw it plainly is in at start %d: %s" % [piece, n, kept])
+		Stumble.begin()
+		_check(plain_of.call(piece) and not Stumble.gentle and not Stumble.card, "...and the next start does the same, with nothing to say: %s" % Stumble.ladder())
+		n = _climb("draw " + piece, func() -> bool: return Stumble.off.has("no " + piece))
+		_check(n <= 5, "%s: one that cannot draw it at all is in at start %d, without it" % [piece, n])
+	for what: String in Stumble.EXTRA:
+		var n := _climb("draw " + what, func() -> bool: return Stumble.off.has(what))
+		_check(n == 2 and not Stumble.all and Stumble.plain.is_empty(), "%s: left out from start %d on: %s" % [what, n, Stumble.ladder()])
+	for what: String in ["draw panels", "draw together", "draw air", "light"]:
+		var n := _climb(what, func() -> bool: return Stumble.all)
+		_check(n == 3 and Stumble.off.has("shadows") and Stumble.off.has("size"), "%s, which names nothing: everything plain at start %d: %s" % [what, n, Stumble.ladder()])
+	# here and there: the third fall in a row is the last
+	_put(Stumble.FILE, JSON.stringify({"n": Stumble.build(), "at": "", "fell": 0}))
+	for what: String in ["draw trees", "shader water", "draw people"]:
+		Stumble.begin()
+		Stumble.step(what)
+	Stumble.begin()
+	_check(Stumble.all and Stumble.fell == 3, "three falls at three places: everything plain")
+	# whoever closes the game while it is still being read is not to end up with a plain picture
+	_put(Stumble.FILE, JSON.stringify({"n": Stumble.build(), "at": "", "fell": 0}))
+	for k in 5:
+		Stumble.begin()
+		Stumble.step("read")
+	Stumble.begin()
+	_check(Stumble.gentle and Stumble.fell == 5 and not Stumble.all and Stumble.plain.is_empty() and Stumble.off.is_empty(), "ended five times while reading: gently, and no more than that")
+	# an update from a build that fell; those from Google Play up to 1.0.1 had the number 0, others have one
+	for was: Dictionary in [{"n": -5, "fell": 3, "at": "light", "plain": {}}, {"n": -5, "fell": 0, "at": "", "plain": {"water": 1}}, {"n": -5, "fell": 0, "at": "", "off": {"shadows": 1}}]:
+		_put(Stumble.FILE, JSON.stringify(was))
+		Stumble.begin()
+		_check(Stumble.gentle and not Stumble.card and Stumble.fell == 0 and Stumble.plain.is_empty() and Stumble.off.is_empty(), "an update after %s: gently, without a word" % [was])
+		Stumble.step("draw trees")
+		Stumble.begin()
+		_check(Stumble.card and int(Stumble.plain.get("diorama", 0)) == 1, "...and if it falls all the same, it is a step further at once: %s" % Stumble.ladder())
+	_put(Stumble.FILE, JSON.stringify({"n": -5, "fell": 0, "at": "", "plain": {}}))
+	Stumble.begin()
+	_check(not Stumble.gentle and Stumble.ladder() == "", "an update of a build that stood changes nothing")
+	var words := Stumble.report()
+	_check("memory: " in words and "MB" in words and "at: " in words and Stumble.kind() in words, "the report: %s" % words.left(500))
+	Stumble.off = {}
+	Stumble.plain = {}
+	Stumble.all = false
+	DirAccess.remove_absolute(Stumble.FILE)
+
+## Android, played: what it says about the last end, and why nothing comes when nothing comes.
+class End extends RefCounted:
+	func getReason() -> int: return 5
+	func getStatus() -> int: return 11
+	func getPss() -> int: return 812000
+	func getDescription() -> Variant: return "crash"
+	func getTraceInputStream() -> Variant: return self
+	func readAllBytes() -> PackedByteArray: return "libGLESv2_adreno.so".to_ascii_buffer() + PackedByteArray([0])
+
+class Ends extends RefCounted:
+	var all: Array = []
+	func toArray() -> Array: return all
+
+class Phone extends RefCounted:
+	var ends := Ends.new()
+	var lacks := ""
+	func has_java_method(what: String) -> bool: return what != lacks
+	func getActivity() -> Variant: return self
+	func getPackageName() -> String: return "my.kampung.malaysia"
+	func getSystemService(_what: String) -> Variant: return self
+	func getHistoricalProcessExitReasons(_app: String, _pid: int, _most: int) -> Variant: return ends
+
+func _android() -> void:
+	var p := Phone.new()
+	p.ends.all = [End.new()]
+	var l := Stumble._ends(p)
+	_check(l.size() == 2 and l[0].begins_with("end 0: reason 5, status 11, memory 812000 kB, crash") and l[1] == "libGLESv2_adreno.so", "what Android says: %s" % l)
+	p.ends.all = []
+	l = Stumble._ends(p)
+	_check(l.size() == 1 and "its list is empty" in l[0], "or why not: %s" % l)
+	p.lacks = "getHistoricalProcessExitReasons"
+	l = Stumble._ends(p)
+	_check(l.size() == 1 and "there is no getHistoricalProcessExitReasons" in l[0], "or why not: %s" % l)
+	l = Stumble._ends(null)
+	_check(l.size() == 1 and "nothing to ask for getActivity" in l[0], "or why not: %s" % l)
+	l = Stumble.driver_lines("E/Adreno-GSL( 123): <gsl_memory_alloc_pure:2297>: GSL MEM ERROR\nI/Adreno  ( 1): hello\nW/Other( 2): nothing\nF/libc    ( 1): Fatal signal 6\n")
+	_check(l.size() == 2 and "GSL MEM ERROR" in l[0], "what the graphics driver said: %s" % l)
+
 func _go() -> void:
+	_ladder()
+	_android()
 	# the words of a crash as Android writes them
 	var log_ := "--------- beginning of crash\nF/libc    ( 1234): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x10 in tid 77 (GLThread 60)\nF/DEBUG   ( 99): backtrace:\nF/DEBUG   ( 99):       #00 pc 000000000 /vendor/lib64/egl/libGLESv2_adreno.so (abc+12)\nI/other   ( 1): nothing to see\n"
 	var got := Stumble.crash_lines(log_)
@@ -92,7 +204,7 @@ func _go() -> void:
 	_check(Stumble._read().get("at") == "shader diorama", "brought down: %s" % Stumble._read())
 	r = _start([])
 	var six := ids.size() - Array(ids).filter(func(k: String) -> bool: return not k.begins_with("diorama")).size()
-	_check("gently, without: {" in r[1] and (Stumble._read()["plain"] as Dictionary).size() == six and int(Stumble._read()["plain"]["diorama_see"]) == 1 and Stumble._read().get("at") == "" and int(Stumble._read().get("fell", 9)) == 0, "then gently, with the known one for it and its kin (%.0f s): %s" % [r[2], Stumble._read()])
+	_check("limit 0, gently · known: diorama" in r[1] and (Stumble._read()["plain"] as Dictionary).size() == six and int(Stumble._read()["plain"]["diorama_see"]) == 1 and Stumble._read().get("at") == "" and int(Stumble._read().get("fell", 9)) == 0, "then gently, with the known one for it and its kin (%.0f s): %s" % [r[2], Stumble._read()])
 	_start(["--fall=shader_diorama_leaf"])
 	r = _start([])
 	_check("start whole" in r[1] and int(Stumble._read()["plain"]["diorama"]) == 2, "the known one falls too: the plain one: %s" % Stumble._read())
@@ -100,6 +212,21 @@ func _go() -> void:
 	_start(["--fall=read"])
 	r = _start([])
 	_check("gently" in r[1] and int(Stumble._read()["plain"].get("diorama", 0)) == 2, "down while reading, then gently; the shader stays out: %s" % Stumble._read())
+	# down at a piece of the first drawing, again and again: another start each time, and it opens
+	DirAccess.remove_absolute(Stumble.FILE)
+	r = _start([])
+	var pieces := RegEx.create_from_string("drawn in pieces in \\d+ ms: (.*)").search(r[1])
+	var drawn := pieces.get_string(1) if pieces != null else ""
+	for p: String in ["panels", "bloom", "shadows"] + FirstLight.PIECES + ["together", "finish"]:
+		_check((p + " ") in drawn, "%s is a piece of its own" % p)
+	for k in 3:
+		r = _start(["--fall=draw_small_things"])
+		_check(Stumble._read().get("at") == "draw small things" and int(Stumble._read().get("fell", 9)) == k, "brought down at the small things, fall %d (%.0f s)" % [k + 1, r[2]])
+	r = _start(["--fall=draw_small_things"])
+	_check("start whole" in r[1] and "everything plain" in r[1] and bool(Stumble._read().get("all", false)) and int(Stumble._read().get("fell", 9)) == 0, "the fourth start opens: %s" % Stumble._read())
+	_start(["--fall=draw_shadows"])
+	r = _start(["--fall=draw_shadows"])
+	_check("start whole" in r[1] and not "SCRIPT ERROR" in r[1], "and what is left out is not drawn at all")
 	# an older build, without this file, that fell: only its log is there
 	DirAccess.remove_absolute(Stumble.FILE)
 	for old in [true, false]:

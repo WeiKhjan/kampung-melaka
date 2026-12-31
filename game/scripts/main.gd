@@ -1260,7 +1260,7 @@ func _stood() -> void:
 		await get_tree().process_frame
 	Stumble.whole()
 	Diag.note("start whole, fps limit %d%s" % [Engine.max_fps, (", " + Stumble.ladder() if Stumble.ladder() != "" else "")])
-	if "--stumble" in OS.get_cmdline_user_args():
+	if "--stumble" in OS.get_cmdline_user_args() and arg("shot") == "":
 		get_tree().quit()
 
 ## Back to the player's own kampung (a run that is not over waits where it was left).
