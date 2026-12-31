@@ -190,14 +190,14 @@ class Lying extends Node3D:
 # ---------- people on the gallery ----------
 
 ## What the eve and the morning after have in common: the floor above the ground, the ladder up to it, the doors.
-class Gallery extends Staged.Tale:
+class Gallery extends Staged.Tale:   # (Later: this class is built on elsewhere, see later.gd)
 	var b: Game.Bld
 	var lvl := 1
 	var fy := 0.0
 	var x0 := 0.1
 	var x1 := 3.5
 	var doors := 0
-	var road: Road
+	var road: Node3D   # a Road
 	var up := {}               # role -> second of the climb, -1 when they are up
 	var _next := 0.0
 	var wait := {}             # role -> second of the story before which they do not climb (guests, one after another)
@@ -232,12 +232,12 @@ class Gallery extends Staged.Tale:
 	func start(snap: bool) -> void:
 		_made = b.lvl if b != null else 0
 		if b != null:
-			var had := Lying.there(f)
+			var had: Node3D = Later.of("long_mat").Lying.there(f)
 			if had != null:
 				had.queue_free()
-			LongMat.deck(b, true)
+			Later.of("long_mat").deck(b, true)
 			_aside(true)
-		road = Road.new(5 if b != null else 4, x0 + 0.05, x1 - 0.05)
+		road = Later.of("long_mat").Road.new(5 if b != null else 4, x0 + 0.05, x1 - 0.05)
 		put(road, 0, MAT_Z, fy)
 		var c := v.at((x0 + x1) * 0.5, 1.3)
 		mid = Vector3(c.x, 0, c.y)
@@ -311,7 +311,7 @@ class Gallery extends Staged.Tale:
 				up[r] = -1
 	func tick(dt: float) -> void:
 		if b != null:
-			if b.lvl != _made or b.woe != "" or not LongMat.seen(b):
+			if b.lvl != _made or b.woe != "" or not Later.of("long_mat").seen(b):
 				over = true
 				return
 			_climb(dt)
@@ -572,7 +572,7 @@ class Eve extends Gallery:
 			return
 		var k := minf(c / LAID * road.n, road.n - 0.001)
 		var u := k - int(k)
-		var at := road.roll()
+		var at: Vector3 = road.roll()
 		for r: String in ["A", "B"]:
 			if since(r, "mat_unroll") < 0.0:
 				continue
@@ -956,7 +956,7 @@ class After extends Gallery:
 		if not is_instance_valid(road) or cover == null:
 			return
 		road.set_out(5.0 * (1.0 - clampf((c - ROLL) / (EACH * 5.0), 0.0, 1.0)))
-		var at := road.roll()
+		var at: Vector3 = road.roll()
 		for r: String in ["A", "B"]:
 			if since(r, "mat_unroll") < 0.0 or c < ROLL:
 				continue

@@ -1,13 +1,31 @@
 class_name Later
-## The scripts of the drawing (models*, anims*, props, chars and what they stand on: data, mb, smoke, solid, pusara ...) must not name
-## one of the game itself (terrain, fx, festival, moving, sky ...). While one names the other in both directions the engine has to hold the
-## parsed text of all of them at once, and a phone has no room for that (see boot.gd). What the drawing needs from the game it
-## asks for here, at the moment it draws:   Later.of("terrain").N
-## tools/test_start.gd measures how much the reading takes, and fails when the two are tied together again.
+## The scripts of the game are read in PARTS, and this is what lets them be told apart. While scripts name each other in a
+## circle the engine has to hold the parsed text of all of them at once, and a phone has no room for that (see boot.gd). So
+## wherever a circle would close, one side does not name the other but asks for it here, at the moment it needs it:
+##     Later.of("terrain").N      Later.of("court").new(self)
+##
+## Four rules keep the reading small. tools/test_start.gd measures it, and fails when they are forgotten:
+##   1  The scripts of the drawing (models*, anims*, props, chars and what they stand on: data, mb, smoke, solid, pusara ...) do
+##      not name one of the game itself (terrain, fx, festival, moving, sky ...).
+##   2  Two scripts do not both declare each other as the kind of a member or a parameter: in Game, Agents, Festival and UI the
+##      members that hold a helper have no kind ("var piles = ..."), the helper has ("var g: Game").
+##   3  A class that a script elsewhere builds on ("class Day" in weddings.gd, "extends Weddings.Day"; or a whole script, "extends Court")
+##      does not call its own file or a class of its own file by name: the engine (4.6) never lets go of what it read for that.
+##      It asks here, or the small class moves out (court_book.gd). Nor does a script name one that is built on it.
+##   4  Whatever is asked for here is named in the_rest.gd, which boot.gd reads behind the loading screen. What is missing there
+##      would be read in the middle of the game, and the picture would stop.
+
+## What boot.gd reads before main.tscn, in this order. More and smaller parts would need a little less room but much more time: the
+## engine reads what two parts share once for each (70 parts: 411 MB and 27 s, these: 460 MB and 14 s, all in one: 751 MB and 10 s).
+const PARTS: Array[String] = ["agents", "ui", "the_rest"]
 
 static var _got := {}
+static var whole := false          # all of PARTS has been read (boot.gd)
 
 static func of(id: String) -> Variant:
 	if not _got.has(id):
-		_got[id] = load("res://scripts/%s.gd" % id)
+		var path := "res://scripts/%s.gd" % id
+		if whole and not ResourceLoader.has_cached(path):
+			printerr("DIAG later: %s is read in the middle of the game" % id)
+		_got[id] = load(path)
 	return _got[id]

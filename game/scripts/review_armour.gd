@@ -52,7 +52,7 @@ static func _dress(g: Game, sets: int, coats: int, men := 0) -> void:
 
 static func pose(m: Node, how: String) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var p := how.split(",")
 	var step := p[0]
 	var sets := int(p[1]) if p.size() > 1 else 0
@@ -81,7 +81,7 @@ static func pose(m: Node, how: String) -> void:
 				_feed(g, b)
 				if not s.is_empty() and (b.prog >= float(s[1]) - 0.012 or b.prog < float(s[0]) + 0.012):
 					b.prog = float(s[0]) + 0.015
-				var f := g.armour.fit
+				var f = g.armour.fit
 				if step == "tie" and f != null and f.step == 3:
 					f.t = minf(f.t, ArmourScene.TIE * 0.5)
 					if f.who != null:
@@ -89,7 +89,7 @@ static func pose(m: Node, how: String) -> void:
 		"watch":
 			var gate := g.door(g.find("istana"))
 			for k in a.guards.size():
-				var u := a.guards[k]
+				var u = a.guards[k]
 				u.pos = gate + (Vector2(-0.45 if k == 0 else 0.45, 0.0) if k < 2 else Vector2(0.4 + 0.85 * k, 1.3 + 0.3 * (k % 2)))
 				u.path = PackedVector2Array()
 				u.pi = 0
@@ -117,7 +117,7 @@ static func pose(m: Node, how: String) -> void:
 				foes.append(a.foes[a.foes.size() - 1])
 			else:
 				for k in 4:
-					var f := a._unit("lanun", "lanun", at, k % 3)
+					var f = a._unit("lanun", "lanun", at, k % 3)
 					f.hp = 400.0
 					f.hp_max = 400.0
 					f.atk = 3.0
@@ -184,8 +184,8 @@ static func _gears(a: Agents) -> Array:
 static func check(m: Node) -> void:
 	_bad = 0
 	var g: Game = m.game
-	var a := g.agents
-	var am := g.armour
+	var a = g.agents
+	var am = g.armour
 	var was_lang := L.lang
 	_calm(g)
 	g.peace = true
@@ -220,8 +220,8 @@ static func check(m: Node) -> void:
 			u.loot = 0.0
 	g.troops = 0
 	_dress(g, 0, 0, 5)
-	var n := a.guards.size()
-	var bare := a.guards[0].atk
+	var n = a.guards.size()
+	var bare = a.guards[0].atk
 	var guard0 := 0.0
 	_ok(n == 5 and _gears(a).max() == 0 and not g.good_known(Armour.SET) and am.rows().is_empty() and g.info_rows(g.find("gelanggang")).all(func(r: Dictionary) -> bool: return r["icon"] != Armour.SET), "%d warriors in cloth; hide armour is not known and the arena does not speak of it" % n)
 	var plain: Dictionary = JSON.parse_string(g.save_text())
@@ -262,8 +262,8 @@ static func check(m: Node) -> void:
 	tiger.node.queue_free()
 
 	print("ARMOUR 4. how it is worn and borne")
-	var u0 := a.guards[0]
-	var u1 := a.guards[1]
+	var u0 = a.guards[0]
+	var u1 = a.guards[1]
 	for u: Agents.Unit in [u0, u1]:
 		u.path = PackedVector2Array()
 		u.pi = 0
@@ -305,7 +305,7 @@ static func check(m: Node) -> void:
 	_dress(g, 1, 0)
 	u0 = a.guards[0]
 	u1 = a.guards[1]
-	var kids := a.get_child_count()
+	var kids = a.get_child_count()
 	a._die(u0)
 	_ok(u0.state != "recover" and not u0.dead and u0.gear == 0 and am.worn == 0 and u0.hp >= u0.hp_max * 0.49 and _is(_times(a, u0), 1.0) and _is(u0.atk, u1.atk) and a.wounded() == 0, "in hide armour: nobody is wounded, the set is used up, the warrior fights on in cloth (%.0f of %.0f)" % [u0.hp, u0.hp_max])
 	_ok(a.get_child_count() == kids + 1, "and the spent cuirass falls to the ground")
@@ -320,7 +320,7 @@ static func check(m: Node) -> void:
 	_dress(g, 0, 1)
 	u0 = a.guards[0]
 	a._die(u0)
-	var first := u0.state != "recover" and u0.gear == 2 and am.coats == 1
+	var first = u0.state != "recover" and u0.gear == 2 and am.coats == 1
 	a._die(u0)
 	_ok(first and u0.state == "recover" and u0.gear == 2 and am.coats == 1, "a coat turns one such blow in a fight; the second wounds, and the coat is kept")
 	ArmourScene.hold(a, u0)
@@ -381,7 +381,7 @@ static func check(m: Node) -> void:
 	am.worn = 1
 	g.recompute()
 	a.sync()
-	var rows := am.rows()
+	var rows = am.rows()
 	_ok(rows.size() == 2 and rows[0]["icon"] == Armour.SET and rows[1]["icon"] == Armour.COAT and _gears(a) == [2, 2, 2, 1, 0], "the arena says how many wear hide armour and how many a coat")
 	var kept: Dictionary = JSON.parse_string(g.save_text())
 	_ok(int(kept.get("worn", 0)) == 1 and int(kept.get("coats", 0)) == 3, "the save keeps the counts")
@@ -480,7 +480,7 @@ static func check(m: Node) -> void:
 	g.res[Armour.SET] = 1.0
 	_feed(g, shed)
 	var day := {"steps": {}, "guard": {}, "smith": {}, "near": 99.0, "state": {}, "back": false, "t": 0.0, "at_give": 99.0}
-	var who := a.guards[0]
+	var who = a.guards[0]
 	who.pos = g.door(shed) + Vector2(2.0, 1.5)
 	who.state = "idle"
 	who.path = PackedVector2Array()
@@ -489,7 +489,7 @@ static func check(m: Node) -> void:
 	var watch := func(dt: float) -> void:
 		day["t"] += dt
 		shed.prog = 0.1   # (no other set is finished meanwhile)
-		var f := am.fit
+		var f = am.fit
 		if f != null:
 			who = f.u
 			(day["steps"] as Dictionary)[f.step] = true
@@ -510,7 +510,7 @@ static func check(m: Node) -> void:
 	_ok(who.gear == 1 and who.kind == "pendekar_kulit" and am.worn == 1 and float(g.res[Armour.SET]) == 0.0 and day["back"], "and the warrior walks back wearing it, the shield slung")
 	# raiders in sight: no walk to the shed
 	g.res[Armour.SET] = 1.0
-	var foe := a._unit("lanun", "lanun", Vector2(4, 4), 0)
+	var foe = a._unit("lanun", "lanun", Vector2(4, 4), 0)
 	a.foes.append(foe)
 	am.tick(0.5)
 	_ok(am.worn == 2 and am.fit == null and float(g.res[Armour.SET]) == 0.0, "with raiders in sight the next set is simply put on")

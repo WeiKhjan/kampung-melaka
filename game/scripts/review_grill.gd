@@ -113,8 +113,8 @@ class Hold extends Node:
 					break
 			at = at if q != l[0] or beat != "" and l[0].anim == beat else l[0]
 			var f := at.face
-			var p := g.agents._world(b, at.x, at.z)
-			var d := g.agents._dir(b, f)
+			var p = g.agents._world(b, at.x, at.z)
+			var d = g.agents._dir(b, f)
 			u.pos = p
 			u.node.visible = true
 			u.node.position = Vector3(p.x, at.y, p.y)
@@ -174,7 +174,7 @@ static func pose(m: Node, what: String) -> void:
 	h.b = b
 	h.beat = w[2] if w.size() > 2 else ""
 	h.share = float(w[3]) if w.size() > 3 else 0.4
-	var ag := g.agents
+	var ag = g.agents
 	var spare: Array = ag.folk.filter(func(u: Agents.Unit) -> bool: return u.age == 1 and u.visit == null)
 	for k in mini(D.slots(b.id, b.lvl), spare.size()):
 		var u: Agents.Unit = spare.pop_back()
@@ -185,7 +185,7 @@ static func pose(m: Node, what: String) -> void:
 			break
 		var u: Agents.Unit = spare.pop_back()
 		var q: Array = ag._spots(b)[k]
-		var d := ag._dir(b, q[3])
+		var d = ag._dir(b, q[3])
 		u.director = h
 		u.pos = ag._world(b, q[0], q[1])
 		u.node.visible = true

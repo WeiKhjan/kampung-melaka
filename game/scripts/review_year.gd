@@ -112,7 +112,7 @@ static func check(m: Node) -> void:
 				break
 			# the story's own seasons, at the middle of the day
 			if k % (96 / pace) == 48 / pace:
-				var s := g.story.season(g.day)
+				var s = g.story.season(g.day)
 				if (s == "ne" and now.x < 0.25) or (s == "sw" and now.y < 0.25) or (s == "calm" and maxf(now.x, now.y) > 0.75):
 					print("bad: day ", g.day, " is ", s, " in the story, and the land is wet ", now.x, " dry ", now.y)
 					bad += 1
@@ -137,7 +137,7 @@ static func check(m: Node) -> void:
 		y._feast_day = -1000
 		var feasts: Array = []
 		for d in range(int(from), int(from) + Festival.YEAR):
-			var e := g.fest.on_day(d)
+			var e = g.fest.on_day(d)
 			if not e.is_empty():
 				feasts.append([d, bool(e.get("major", false)), str(e["id"])])
 		var gone := 0

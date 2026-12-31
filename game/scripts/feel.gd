@@ -104,7 +104,7 @@ func placed(b: Game.Bld) -> void:
 		return
 	var light := not Works.takes(b.id)   # a path, a lamp, a flower bed
 	if g.works.is_site(b):   # only its frame stands so far; that is in the frame of the land
-		var j := g.works.job_of(b)
+		var j = g.works.job_of(b)
 		if j.prop != null:
 			_bounce(j.prop, b.center(), "new")
 		main.sfx.play("sack_drop")

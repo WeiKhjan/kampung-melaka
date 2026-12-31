@@ -180,13 +180,13 @@ static func _scenes(m: Node, g: Game, f: Festival) -> void:
 ## The hall the flooded are taken to is moved meanwhile: whoever is at the hall goes along, and nobody else.
 static func _flood(m: Node, g: Game, f: Festival) -> void:
 	await _to(m, "", 0.3)
-	var hz := g.haz
+	var hz = g.haz
 	Demo.low_houses(g, 3)
 	hz.begin(0, 1.0)
 	hz.rained = Hazard.RISE_AFTER + 1.0
 	hz.level = hz.peak * Hazard.EVAC_AT
 	hz.tick(0.1)
-	var ev := hz.evac
+	var ev = hz.evac
 	_ok(ev != null, "the flooded are fetched")
 	if ev == null:
 		return
@@ -214,10 +214,10 @@ static func _flood(m: Node, g: Game, f: Festival) -> void:
 
 ## The game is closed during a burial and opened again: one grave for one death.
 static func _grave(m: Node, g: Game, f: Festival) -> void:
-	var ev := f.events
+	var ev = f.events
 	ev.forced = "funeral:melayu"
 	await _to(m, "", 0.16)
-	var n := ev.graves.size()
+	var n = ev.graves.size()
 	var keep: Variant = JSON.parse_string(JSON.stringify(ev.save()))
 	_ok(n > 0 and int(ev.graves[-1][4]) == g.day, "a grave is dug on the day of the funeral")
 	ev.forced = ""
@@ -281,7 +281,7 @@ static func _family(g: Game) -> void:
 
 ## The story's child has come of age and dies: the part goes to a child, who has not grown up.
 static func _child(g: Game) -> void:
-	var ks := g.kisah
+	var ks = g.kisah
 	var kid: Agents.Unit = null
 	for u in g.agents.kin:
 		if u.age == 0 and not u.gone and u.pid > 0:
@@ -292,7 +292,7 @@ static func _child(g: Game) -> void:
 	ks.cast["k"] = [987654, "n:melayu:0:1", -1, 1]
 	ks.grown = true
 	ks._refill()
-	var u := ks.unit("k")
+	var u = ks.unit("k")
 	_ok(u != null and ks.grown == (u.age != 0), "the new child of the story is not said to have grown up")
 
 ## Another day, at this hour, with everybody on their marks.

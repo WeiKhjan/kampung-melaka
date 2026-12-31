@@ -144,8 +144,8 @@ const MOODS := {
 static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsCore.install(),
 	func() -> void: AnimsHurt.install(),
-	func() -> void: AnimsWork.install(),
-	func() -> void: AnimsPen.install(),
+	func() -> void: Later.of("anims_work").install(),
+	func() -> void: Later.of("anims_pen").install(),
 	func() -> void: AnimsRescue.install(),
 	func() -> void: AnimsHome.install(),
 	func() -> void: AnimsFest.install(),
@@ -153,34 +153,34 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsLife.install(),
 	func() -> void: AnimsSport.install(),
 	func() -> void: AnimsTour.install(),
-	func() -> void: AnimsSights.install(),
+	func() -> void: Later.of("anims_sights").install(),
 	func() -> void: AnimsWater.install(),
 	func() -> void: AnimsTavern.install(),   # tavern
 	func() -> void: AnimsFight.install(),
-	func() -> void: AnimsVariety.install(),
+	func() -> void: Later.of("anims_variety").install(),
 	func() -> void: AnimsCustoms.install(),
-	func() -> void: AnimsMat.install(),   # the night of the long mat, and a thing that goes along a row (PassRow)
+	func() -> void: Later.of("anims_mat").install(),   # the night of the long mat, and a thing that goes along a row (PassRow)
 	func() -> void: AnimsMoving.install(),   # the sling, the sledge, the raft
-	func() -> void: AnimsCourt.install(),
-	func() -> void: AnimsWood.install(),   # the wood chain
-	func() -> void: AnimsCloth.install(),  # the cloth chain
-	func() -> void: AnimsMetal.install(),   # the metal chain
-	func() -> void: AnimsGrill.install(),
-	func() -> void: AnimsHomeWater.install(),
-	func() -> void: AnimsMarket.install(),   # at the counter
-	func() -> void: AnimsArmour.install(),   # the Armourer's Shed, and how a shield is borne
+	func() -> void: Later.of("anims_court").install(),
+	func() -> void: Later.of("anims_wood").install(),   # the wood chain
+	func() -> void: Later.of("anims_cloth").install(),  # the cloth chain
+	func() -> void: Later.of("anims_metal").install(),   # the metal chain
+	func() -> void: Later.of("anims_grill").install(),
+	func() -> void: Later.of("anims_homewater").install(),
+	func() -> void: Later.of("anims_market").install(),   # at the counter
+	func() -> void: Later.of("anims_armour").install(),   # the Armourer's Shed, and how a shield is borne
 	func() -> void: AnimsDay.install(),   # the hours of the day
-	func() -> void: AnimsStall.install(),   # at the cloth stall
+	func() -> void: Later.of("anims_stall").install(),   # at the cloth stall
 	func() -> void: AnimsBoats.install(),   # the longboat, the lighters
-	func() -> void: AnimsOuting.install(),   # the litter and the royal elephant
+	func() -> void: Later.of("anims_outing").install(),   # the litter and the royal elephant
 	func() -> void: AnimsGhost.install(),   # the glove puppets and the joss paper of the Hungry Ghost nights
 	func() -> void: AnimsTamil.install(),   # the Tamil mornings: the pot, the kolam, oil and lamps
-	func() -> void: AnimsHands.install(),   # weddings, a child's first days
-	func() -> void: AnimsRice.install(),   # the rice comes home; and a file of people who hold on to one another (ActMarch)
-	func() -> void: AnimsRaya.install(),   # the last nights of Ramadan, Hari Raya and Haji: the great pan, ketupat, lamps, the drum
-	func() -> void: AnimsTaboh.install(),   # the Iban gongs and drum, and those who dance to them one at a time
-	func() -> void: AnimsBegin.install(),   # small beginnings: a first bath, the last ears, the bird, sowing, treading the yarn
-	func() -> void: AnimsTemple.install(),   # the road to the temple, the walk over the embers
+	func() -> void: Later.of("anims_hands").install(),   # weddings, a child's first days
+	func() -> void: Later.of("anims_rice").install(),   # the rice comes home; and a file of people who hold on to one another (ActMarch)
+	func() -> void: Later.of("anims_raya").install(),   # the last nights of Ramadan, Hari Raya and Haji: the great pan, ketupat, lamps, the drum
+	func() -> void: Later.of("anims_taboh").install(),   # the Iban gongs and drum, and those who dance to them one at a time
+	func() -> void: Later.of("anims_begin").install(),   # small beginnings: a first bath, the last ears, the bird, sowing, treading the yarn
+	func() -> void: Later.of("anims_temple").install(),   # the road to the temple, the walk over the embers
 ]
 
 static var ANIMS := {}      # name -> spec

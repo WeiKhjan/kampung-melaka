@@ -132,7 +132,7 @@ func pick(b: Game.Bld) -> bool:
 
 ## The part at the head of the planner's sheet.
 func part(body: Container) -> void:
-	var rp := g.repave
+	var rp = g.repave
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", ui.sbox(Color("f3e2b8"), UI.R_BTN, Color(UI.MAROON, 0.75), 2, 8))
 	body.add_child(p)
@@ -147,7 +147,7 @@ func part(body: Container) -> void:
 	# the two big ones
 	var two := ui.hbox(UI.GAP)
 	col.add_child(two)
-	var loose := rp.loose().size()
+	var loose = rp.loose().size()
 	var take := ui.ibtn("up", ask, 1, t("rp_take"), 24)
 	take.disabled = loose == 0
 	var pave := ui.ibtn("road", show_plan, 2, t("rp_repave"), 24)
@@ -198,7 +198,7 @@ func part(body: Container) -> void:
 				fr.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_BEGIN
 				rw.add_child(fr)
 			var go := ui.btn(t("rp_lay"), func() -> void:
-				var why := rp.lay_plan(shown)
+				var why = rp.lay_plan(shown)
 				if why != "":
 					ui.toast(why, 1)
 					return
@@ -297,9 +297,9 @@ func _see(tiles: Array) -> void:
 
 ## Before every road is taken up: how many, what is kept, and that life goes on.
 func ask() -> void:
-	var rp := g.repave
-	var n := rp.count_loose()
-	var all := n[1] + n[2] + n[3]
+	var rp = g.repave
+	var n = rp.count_loose()
+	var all = n[1] + n[2] + n[3]
 	ui._open("repave_ask", t("rp_take"), "road")
 	if all == 0:
 		ui.sheet_body.add_child(ui.lbl(t("rp_none"), 18, UI.TEAK, true))
@@ -312,7 +312,7 @@ func ask() -> void:
 			st.add_child(ui.chip({"icon": "jalan%d" % lv, "text": "%s ×%d" % [t("rp_lvl", [lv]), n[lv]], "tone": "", "tip": ""}, 17, true))
 	ui.sheet_body.add_child(ui.lbl(t("rp_ask_keep"), 16, UI.INK, true))
 	ui.sheet_body.add_child(ui.lbl(t("rp_ask_life"), 16, UI.INK, true))
-	var under := g.count("jalan") - all
+	var under = g.count("jalan") - all
 	if under > 0:
 		ui.sheet_body.add_child(ui.lbl(t("rp_ask_gate", [under]), 15, Color(UI.TEAK, 0.9), true))
 	var rw := ui.hbox(UI.GAP)

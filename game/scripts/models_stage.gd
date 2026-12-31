@@ -258,10 +258,10 @@ static func ghost_table(b: MB) -> void:
 
 ## Glove-puppet booth (po te hi) for the Hungry Ghost nights. Its actors are alive: PotehiShow moves them.
 static func puppet_booth(b: MB) -> void:
-	PotehiDolls.booth(b)
+	Later.of("potehi_dolls").booth(b)
 
 static func potehi_drum(b: MB) -> void:
-	PotehiDolls.drum(b)
+	Later.of("potehi_dolls").drum(b)
 
 ## Parcels of meat in leaf for Hari Raya Haji, on a mat with a balance basket: already shared out, nothing of the slaughter.
 static func meat_share(b: MB) -> void:

@@ -306,7 +306,7 @@ func _survey() -> void:
 				if n is MeshInstance3D:
 					_boxes.append((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb())
 	_folk = []
-	var a := g.agents
+	var a = g.agents
 	for l: Array in [a.folk, a.kin, a.guards, a.heroes, a.clergy, a.foes]:
 		for u: Agents.Unit in l:
 			if fits(u) and u.pos.distance_to(mid) < 6.0:

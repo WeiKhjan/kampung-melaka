@@ -96,26 +96,6 @@ static func t(key: String) -> String:
 static func pace(u: Agents.Unit) -> float:
 	return STATELY if u.role == "sultan" else 1.0
 
-## One person paying their respect.
-class Bow:
-	var u: Agents.Unit
-	var rite := ""
-	var phase := 0             # 0 has seen him and turned to him, 1 down, 2 rising, 3 looking after him
-	var t := 0.0               # seconds in this phase
-	var d := 0.0               # how far down (0..1)
-	var awe := 0.0             # a child's wide eyes
-	var emptied := false       # what was in the hands has been put down
-	var said := false
-
-## One of those who come before the seat.
-class Guest:
-	var u: Agents.Unit
-	var spot := Vector2.ZERO
-	var rite := ""
-	var phase := 0             # 0 called, 1 on the way, 2 waiting, 3 bowing, 4 has bowed
-	var t := 0.0
-	var d := 0.0
-
 var g: Game
 var a: Agents
 var walk: Walk                   # set by Walk.setup
@@ -147,7 +127,7 @@ var deed_at := Vector2.ZERO
 var deed_d := 0.0                # how far down whoever is to have the alms still is, if they were just bowing
 var seated := false
 var seat_node: MeshInstance3D
-var guests: Array[Guest] = []
+var guests: Array[CourtBook.Guest] = []
 var _all_t := 0.0
 
 var day := -1                    # the day the alms and blessings below are of
@@ -172,7 +152,7 @@ func setup(game: Game) -> void:
 func here() -> bool:
 	if g.run != null or g.fest == null or str(g.fest.today.get("id", "")) != DAY or g.find("istana") == null:
 		return false
-	var h := g.fest.hour()
+	var h = g.fest.hour()
 	return h >= FROM and h < DUSK
 
 ## Asked by the procession as it forms (FestActs.royal): does he walk in it?
@@ -270,7 +250,7 @@ func _depart() -> void:
 	if walk != null and walk.who != null and list.has(walk.who):
 		walk.close()
 	_stop_deed()
-	for rec: Bow in bows.values():
+	for rec: CourtBook.Bow in bows.values():
 		_release(rec, false)
 	for u in list:
 		u.gone = true
@@ -533,7 +513,7 @@ func _bows(dt: float) -> void:
 	if _scan <= 0.0:
 		_scan = SCAN
 		_look_round()
-	for rec: Bow in bows.values():
+	for rec: CourtBook.Bow in bows.values():
 		_bow(rec, dt)
 
 func _look_round() -> void:
@@ -551,23 +531,23 @@ func _look_round() -> void:
 				continue
 			if u.role == "kin":
 				a.kith._leave_scene(u)
-			var rec := Bow.new()
+			var rec := CourtBook.Bow.new()
 			rec.u = u
 			rec.rite = _rite_of(u, false)
 			bows[u] = rec
 
 ## The nearest grown-up who is bowing: a child does as they do.
-func _elder_of(u: Agents.Unit) -> Bow:
-	var best: Bow = null
+func _elder_of(u: Agents.Unit) -> CourtBook.Bow:
+	var best: CourtBook.Bow = null
 	var bd := 6.5
-	for rec: Bow in bows.values():
+	for rec: CourtBook.Bow in bows.values():
 		var q := rec.u.pos.distance_squared_to(u.pos)
 		if rec.u.age > 0 and rec.phase >= 1 and q < bd:
 			bd = q
 			best = rec
 	return best
 
-func _bow(rec: Bow, dt: float) -> void:
+func _bow(rec: CourtBook.Bow, dt: float) -> void:
 	var u := rec.u
 	var s := sultan
 	if u.gone or u.dead or not is_instance_valid(u.node) or not u.node.visible or u.director != null or u.led or u.lying or (u.rite != "" and u.rite != rec.rite):
@@ -621,7 +601,7 @@ func _bow(rec: Bow, dt: float) -> void:
 		for slot: String in ["r", "l", "both"]:
 			Chars.set_item(u.node, slot, "none")
 
-func _release(rec: Bow, bowed: bool) -> void:
+func _release(rec: CourtBook.Bow, bowed: bool) -> void:
 	var u := rec.u
 	bows.erase(u)
 	_calm(u, rec.rite)
@@ -761,7 +741,7 @@ func do(what: String) -> void:
 		"alms":
 			deed_who = _n_alms
 			alms[deed_who.pid] = true
-			deed_d = (bows[deed_who] as Bow).d if bows.has(deed_who) else 0.0
+			deed_d = (bows[deed_who] as CourtBook.Bow).d if bows.has(deed_who) else 0.0
 			if bows.has(deed_who):
 				_release(bows[deed_who], true)
 			met[deed_who] = a.clock + AGAIN
@@ -863,7 +843,7 @@ func _stop_deed() -> void:
 		Chars.set_cue(sultan.node, Vector3.ZERO)
 		sultan.lift = 0.0
 		sultan.anim = "ry_stand"
-	for gst: Guest in guests:
+	for gst: CourtBook.Guest in guests:
 		_send_off(gst)
 	guests.clear()
 	if seat_node != null and is_instance_valid(seat_node):
@@ -925,11 +905,11 @@ func _sit(dt: float) -> void:
 	a._face(s, out, dt)
 	s.anim = "ry_seat"
 	var nod := 0.0
-	var turn: Guest = null
-	for gst: Guest in guests:
+	var turn: CourtBook.Guest = null
+	for gst: CourtBook.Guest in guests:
 		if gst.phase < 4 and turn == null:
 			turn = gst
-	for gst: Guest in guests.duplicate():
+	for gst: CourtBook.Guest in guests.duplicate():
 		var u := gst.u
 		if u.gone or not is_instance_valid(u.node) or (gst.phase > 0 and u.director != self):
 			guests.erase(gst)
@@ -971,7 +951,7 @@ func _sit(dt: float) -> void:
 	if turn == null and not guests.is_empty():
 		_all_t += dt
 		if _all_t > 2.5:   # all have bowed: they go back to their day
-			for gst: Guest in guests:
+			for gst: CourtBook.Guest in guests:
 				_send_off(gst)
 			guests.clear()
 
@@ -995,7 +975,7 @@ func _call_guests(out: Vector2) -> void:
 			if e[0] == u:
 				cheers.erase(e)
 				_calm(u, e[2])
-		var gst := Guest.new()
+		var gst := CourtBook.Guest.new()
 		gst.u = u
 		gst.rite = _rite_of(u, k % 2 == 0)
 		var ang := (k - (n - 1) * 0.5) * 0.46
@@ -1003,7 +983,7 @@ func _call_guests(out: Vector2) -> void:
 		u.director = self   # (Agents lets go of them at its next step: then they set out)
 		guests.append(gst)
 
-func _send_off(gst: Guest) -> void:
+func _send_off(gst: CourtBook.Guest) -> void:
 	var u := gst.u
 	if u == null or not is_instance_valid(u.node):
 		return

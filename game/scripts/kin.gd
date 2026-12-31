@@ -359,7 +359,7 @@ func _watch(u: Agents.Unit) -> bool:
 	s.who = [u]
 	s.at = PackedVector2Array([w[0]])
 	var f := int(rad_to_deg(float(w[1])))
-	var sh := a.crowd.show(u.look)
+	var sh = a.crowd.show(u.look)
 	s.beats = [Life.chore(["%s 60 f%d" % ["idle" if sh != null and sh.solemn else "watch", f]], 0)]   # (what they do as they watch: see _run)
 	s.secs = randf_range(18.0, 30.0)
 	s.mid = w[0]

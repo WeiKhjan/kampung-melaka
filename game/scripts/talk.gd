@@ -254,4 +254,4 @@ static func hail(u: Agents.Unit) -> String:
 ## Something this person might say right now, by what is going on (Says). `salt` changes every few seconds; the same
 ## person with the same salt says the same thing.
 static func line(g: Game, u: Agents.Unit, salt: int) -> String:
-	return Says.line(g, u, salt)
+	return Later.of("says").line(g, u, salt)

@@ -87,7 +87,7 @@ func _story() -> void:
 		g.peace = false
 		g.tiger_cd = 3.0
 	if m.arg("arts") != "":   # an evening of the arts: wayang, ...
-		var act := g.fest.threads._begin(m.arg("arts"))
+		var act = g.fest.threads._begin(m.arg("arts"))
 		g.fest.snap_for = 5
 		g.fest.run(act, "show")
 	if m.arg("tour") != "":   # sitting back, with this picture of the programme up ("wide kampung", "wide lights", "wide rain")
@@ -104,7 +104,7 @@ func _story() -> void:
 		g.haz.begin(0, 1.0)
 	var told := 0
 	var t := 0.0
-	var seen := g.album.pics.size()
+	var seen = g.album.pics.size()
 	var only: PackedStringArray = m.arg("only").split(",", false)
 	while t < secs and seen < most:
 		for x: AlbumWatch.Wish in w.wishes.duplicate():
@@ -122,7 +122,7 @@ func _story() -> void:
 		if g.album.pics.size() > seen:
 			seen = g.album.pics.size()
 			var p: Array = g.album.pics[-1]
-			var im := g.album.picture(p)
+			var im = g.album.picture(p)
 			print("ALBUM picture %d day %d hour %.2f %s '%s' %d KB" % [seen, p[Album.DAY], g.sky.t, p[Album.WHAT], g.album.text(p), p[Album.SIZE] / 1024])
 			if out != "" and im != null:
 				im.save_png("%s/%02d_%s.png" % [out, seen, p[Album.WHAT]])
@@ -269,7 +269,7 @@ func _go(secs: float, until := Callable()) -> bool:
 
 ## The day is quiet again: no scene, no weather, no foe, an album without pictures of today.
 func _calm(day: int, hour: float) -> void:
-	var f := g.fest
+	var f = g.fest
 	w.forget()
 	f.stop_all(true)
 	f.forced = ""
@@ -320,7 +320,7 @@ func _moment(what: String, hour: float, begin: Callable, secs := 60.0, much := 1
 	var said := _line(p)
 	print("ALBUM %s: %d picture%s after %.1f s, %d KB, of %s: %s" % [what, of.size(), "" if of.size() == 1 else "s", (_k - t0) / 60.0, p[Album.SIZE] / 1024, w.eye.last.get("way"), " / ".join(said)])
 	_ok(of.size() == much, "%d pictures of one %s" % [of.size(), what])
-	var im := g.album.picture(p)
+	var im = g.album.picture(p)
 	_ok(im != null and im.get_size() == AlbumEye.size(), "the picture of %s cannot be read back" % what)
 	if im != null and not w.eye.draw.is_valid():
 		_ok(not AlbumEye.blank(im), "the picture of %s is blank" % what)
@@ -334,7 +334,7 @@ func _line(p: Array) -> PackedStringArray:
 	var out := PackedStringArray()
 	for lang in 3:
 		L.lang = lang
-		var s := g.album.text(p)
+		var s = g.album.text(p)
 		out.append(s)
 		_ok(s.length() > 1 and not s.contains("%") and not s.contains("…") and not s.contains("_"), "the line of a picture is not whole: '%s' (%s)" % [s, str(p[Album.LINE])])
 		_signs(s)
@@ -388,7 +388,7 @@ func _all() -> void:
 	print("ALBUM %s" % ("all well" if bad.is_empty() else "%d things wrong" % bad.size()))
 
 func _moments() -> void:
-	var f := g.fest
+	var f = g.fest
 	var day := func(kind: String) -> void:   # a day of a household, or of a feast: the plan of the day is made, and everybody is on their mark
 		if Festival.entry(kind).is_empty():
 			f.events.forced = kind
@@ -402,7 +402,7 @@ func _moments() -> void:
 	await _moment("fest", 0.2, day.bind("raya"))
 	await _moment("fest_eve", 0.5, day.bind("cny"))
 	await _moment("arts", 0.55, func() -> void:
-		var a := f.threads._begin("wayang")
+		var a = f.threads._begin("wayang")
 		f.snap_for = 5
 		f.run(a, "show"))
 	await _moment("first_b", 0.2, func() -> void:   # a building of a kind there is none of yet
@@ -526,7 +526,7 @@ func _rules() -> void:
 # ---------- the cap ----------
 
 func _cap() -> void:
-	var al := g.album
+	var al = g.album
 	_empty()
 	_ok(al.most == (Album.MOST_WEB if OS.has_feature("web") else Album.MOST) and Album.MOST <= 120 and Album.BYTES <= 12 * 1024 * 1024, "the cap is not what was asked for")
 	var full := [al.most, al.most_bytes]
@@ -558,7 +558,7 @@ func _cap() -> void:
 	# every one of them kept: nothing new, and nothing lost
 	for p: Array in al.pics:
 		al.keep(p, true)
-	var n := al.pics.size()
+	var n = al.pics.size()
 	al.most = n
 	var got := _put("first_b", ["log_first_b", "b:jeti"], 1200)
 	print("ALBUM all kept and full: a new one is taken %s, %d of %d are there" % [got, al.pics.size(), n])
@@ -570,7 +570,7 @@ func _cap() -> void:
 # ---------- saves ----------
 
 func _saves() -> void:
-	var al := g.album
+	var al = g.album
 	al.clear()
 	var none: Dictionary = JSON.parse_string(g.save_text())
 	_ok(not none.has("album"), "a kampung without pictures is not saved as it always was")
@@ -596,7 +596,7 @@ func _saves() -> void:
 # ---------- kampungs ----------
 
 func _folders() -> void:
-	var al := g.album
+	var al = g.album
 	var mine := g.kid
 	var a := "aaaa1111"
 	var b := "bbbb2222"
@@ -696,7 +696,7 @@ func _pictures() -> Array:
 	return ui.sheet_body.find_children("*", "PanelContainer", true, false).filter(func(p: Control) -> bool: return p.has_meta("tap") and p.is_visible_in_tree())
 
 func _book() -> void:
-	var al := g.album
+	var al = g.album
 	al.clear()
 	var lines: Array = [["wedding", ["log_wedding", "n:melayu:0:1", "n:melayu:1:2"]], ["ship", ["al_ship", "s:keling"]], ["fest_eve", ["al_fest_eve", "f:sultan"]], ["birth", ["log_birth", "n:india:1:3", "n:india:1:5"]],
 		["first_b", ["log_first_b", "b:rumah_panjang"]], ["funeral", ["log_funeral_of", "n:kadazan:0:4", "c:kadazan"]], ["sixty", ["al_sixty", "n:cina:1:2"]]]
@@ -763,7 +763,7 @@ func _book() -> void:
 	await _press(_with("star"))
 	var kept: bool = al.pics[2][Album.KEPT] == 1 and _with("star").text == L.t("al_kept")
 	await _press(_with("demolish"))
-	var once := al.pics.size()
+	var once = al.pics.size()
 	await _press(_with("demolish"))
 	print("ALBUM on the phone: kept by a press %s; 'delete' pressed once %d pictures, twice %d, and back at a page %s" % [kept, once, al.pics.size(), AlbumUI.big == "" and not _pictures().is_empty()])
 	_ok(kept and once == 7 and al.pics.size() == 6 and AlbumUI.big == "", "keeping or deleting a picture does not work")
@@ -784,7 +784,7 @@ func _book() -> void:
 	ui.book.welcome()
 	await _wait(0.2)
 	var said_there := ReviewMenus._said(ui._card_dim)
-	var on_card := al.text(al.pics[-1]) in said_there
+	var on_card = al.text(al.pics[-1]) in said_there
 	ui.close_card()
 	ui.open_settings()
 	await _wait(0.2)

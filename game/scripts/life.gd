@@ -701,24 +701,24 @@ const DOING := {
 	"reap_ears": "do_harvest",
 }
 
-static func doing(u: Agents.Unit) -> String:
+static func doing(u) -> String:
 	if not u.node.visible:
 		return "do_sleep" if u.ill <= 0.0 else "do_sick"
 	if u.ill > 0.0:
 		return "do_sick"
 	if u.aboard and u.anim != "angle":
 		return "do_boat"
-	if u.director is WaterPlay or (u.led and u.state == "led" and WaterPlay.MINE.has(u.anim)):
+	if is_instance_of(u.director, Later.of("water_play")) or (u.led and u.state == "led" and Later.of("water_play").MINE.has(u.anim)):
 		return "do_splash"
-	if u.director is DayLife:
-		return (u.director as DayLife).doing(u)
+	if is_instance_of(u.director, Later.of("day_life")):
+		return (u.director).doing(u)
 	if u.walking:
 		return "do_work"
 	if u.led and u.seat != "" and u.anim != "eat":
 		return "do_rest"
 	match u.state:
 		"to_work", "work_walk", "to_tree", "to_log", "pickup": return "do_to_work"
-		"thread_go", "thread_quay", "thread_off", "thread_home": return "do_fetch_fine" if u.work != null and u.work.id == ClothStall.ID else "do_fetch_thread"
+		"thread_go", "thread_quay", "thread_off", "thread_home": return "do_fetch_fine" if u.work != null and u.work.id == Later.of("cloth_stall").ID else "do_fetch_thread"
 		"home": return "do_home" if u.tipsy <= 0 else "do_sway"   # tavern
 		"hunt": return "do_hunt"
 		"gaze": return "do_gaze"

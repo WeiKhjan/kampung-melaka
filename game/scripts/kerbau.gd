@@ -50,7 +50,7 @@ var _rng := RandomNumberGenerator.new()
 ## Gives a field or a pen of the right level its buffalo (Game._make_node: so also after moving, turning, raising, loading).
 static func settle(game: Game, bld: Game.Bld) -> void:
 	if bld.id == "kandang":   # the pen's one animal lives a life of its own
-		PenBeast.settle(game, bld)
+		Later.of("pen_beast").settle(game, bld)
 		return
 	if bld.id != "sawah" or bld.lvl < 2 or bld.node == null:
 		return
@@ -267,7 +267,7 @@ func plot_free() -> bool:
 func _think(dt: float) -> void:
 	wait -= dt
 	var night := g.sky.is_night()
-	var noon := g.day_life.noon()   # (down in the wallow while the sun is high, when there is nothing to plough)
+	var noon = g.day_life.noon()   # (down in the wallow while the sun is high, when there is nothing to plough)
 	if doing == "lie":
 		if wait > 0.0 or night or noon:
 			return

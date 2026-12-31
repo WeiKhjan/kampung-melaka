@@ -141,7 +141,7 @@ static func host(e: Dictionary, u: Agents.Unit) -> bool:
 static func hush(g: Game, u: Agents.Unit, act: Festival.Act = null) -> String:
 	var f: Festival = g.fest
 	var topic := topic_of(g, act)
-	var mourns := f != null and f.events != null and f.events.mourns(u)
+	var mourns = f != null and f.events != null and f.events.mourns(u)
 	if topic == "funeral":
 		return "res_family" if mourns else "res_near"
 	if topic == "grave":
@@ -319,7 +319,7 @@ static func tiers(g: Game, u: Agents.Unit, m: Agents.Unit = null, hint := {}, ar
 		_add(pr, [_first(["buy_" + u.visit.id, "buy"])])
 	elif u.state == "work" and u.work != null and u.anim in ["sell", "haggle_sell", "serve", "call_in"]:
 		_add(pr, [_first(["sell_" + u.work.id, "sell"])])
-	var cloth := g.stall.words(u)   # (at the cloth stall: what fits the moment, and a kind word in the street)
+	var cloth = g.stall.words(u)   # (at the cloth stall: what fits the moment, and a kind word in the street)
 	if cloth != "":
 		_add(pr, [cloth])
 	elif u.state in ["mk_at", "mk_home"] and g.selling.of(u) != null:   # (at market, and on the way home from it)
@@ -453,7 +453,7 @@ static func doing(g: Game, u: Agents.Unit, spot := "", arg: Array = []) -> Array
 						if q.u == u:
 							return ["guide"] if p.guide == q else (["outing"] if p.local else ["visitor"])
 			return ["visitor"]
-	var fetching := g.homewater.saying(u)   # (for the jar at home: HomeWater)
+	var fetching = g.homewater.saying(u)   # (for the jar at home: HomeWater)
 	if fetching != "":
 		return [fetching]
 	if u.cargo != "" or u.pack != "":

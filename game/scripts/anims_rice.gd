@@ -17,7 +17,7 @@ const PICKED := Vector3(-0.045, 0.2, 0.13)     # what was picked up, in the righ
 
 static func install() -> void:
 	for id: String in ["knife", "light", "basket", "basket_full"]:
-		Anim.register_item("rice_" + id, ModelsRice.mesh.bind(id), "back" if id.begins_with("basket") else "r")
+		Anim.register_item("rice_" + id, Later.of("models_rice").mesh.bind(id), "back" if id.begins_with("basket") else "r")
 	var walk := {"len": 1.0, "stride": 0.19, "rate_max": 2.2, "pace": 0.27, "face": "calm"}
 	Anim.register("line_walk", walk.merged({"fn": _line}))
 	Anim.register("line_light", walk.merged({"fn": _line_light, "items": {"r": "rice_light"}}))

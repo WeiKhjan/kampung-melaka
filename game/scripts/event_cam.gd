@@ -28,7 +28,7 @@ const JUMP := 6.0            # a place that moves so far at once is another one:
 var main: Node
 var g: Game
 var rig: CamRig
-var ui: UI
+var ui
 var on := false
 var who: Array[Agents.Unit] = []   # those in the picture
 var centre := Vector3.ZERO         # the middle of them, chest high
@@ -153,7 +153,7 @@ func _fits(u: Agents.Unit) -> bool:
 	return not u.gone and is_instance_valid(u.node) and u.node.is_visible_in_tree()
 
 func _look() -> void:
-	var a := g.agents
+	var a = g.agents
 	var p := _flat(_p)
 	if _act != null:
 		who = []

@@ -152,7 +152,7 @@ func _scene(hour_: float, fest: String, event: String) -> void:
 
 func _tap_note() -> void:
 	# notes come one at a time (Notes): the one just sent waits its turn, here with nothing else before it but what shows
-	var nt := ui.notes
+	var nt = ui.notes
 	var want: Notes.Note = null
 	for n: Notes.Note in nt.waiting + [nt.cur]:
 		if n != null and n.where.is_valid() and (want == null or n.born >= want.born):

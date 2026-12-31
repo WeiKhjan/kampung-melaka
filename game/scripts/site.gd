@@ -358,7 +358,7 @@ func _job(j: Job, dt: float) -> void:
 ## The villager to send: somebody free before somebody at work, whoever is near before whoever is far. At night they are asleep:
 ## then one gets up. Never children, guards, the sick, or anybody a feast or the player has.
 func _pick(j: Job, at: Vector2) -> Agents.Unit:
-	var a := g.agents
+	var a = g.agents
 	var away := 0          # workers who have left their posts for this: never too many at once
 	for q in jobs:
 		for h in q.crew:
@@ -371,7 +371,7 @@ func _pick(j: Job, at: Vector2) -> Agents.Unit:
 	for u in a.folk:
 		if u.director != null or u.ride != null or u.ill > 0.0 or u.led or u.gone or (a.starred == u and u.state == "led"):   # (ride: in the landing boat, or waiting for it)
 			continue
-		var s := u.pos.distance_to(at)
+		var s = u.pos.distance_to(at)
 		if u.state in ["haul", "pickup"] or u.loot > 0.0:
 			if not any:
 				continue
@@ -418,7 +418,7 @@ func _release(h: Hand) -> void:
 func _go(h: Hand, to: Vector2, pace: float) -> void:
 	var u := h.u
 	u.speed = D.WALK * pace
-	var a := g.agents._tile(to)
+	var a = g.agents._tile(to)
 	if g.grid.is_point_solid(a):
 		g.agents.go(u, g.door(g.occ[a]) if g.occ.has(a) else to)
 		u.path.append(to)

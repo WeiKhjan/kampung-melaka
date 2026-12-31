@@ -460,8 +460,8 @@ func _taken(u: Agents.Unit) -> bool:
 
 ## Somebody for a part: null if nobody suits.
 func _find(r: String, strict := false) -> Agents.Unit:
-	var a := g.agents
-	var hy := g.hayat
+	var a = g.agents
+	var hy = g.hayat
 	var best: Agents.Unit = null
 	var top := -1e9
 	var pool: Array = a.kin if r == "k" else (a.kin + a.folk if r == "e" else a.folk)
@@ -648,7 +648,7 @@ func plan() -> void:
 		read = false
 		g.story.fresh += 1
 	_boat_refresh()
-	var th := f.threads
+	var th = f.threads
 	if not th.quiet_day():
 		return
 	var h := f.hour()
@@ -922,7 +922,7 @@ func _dock_ok() -> bool:
 	if sh.is_empty():
 		# no bank to stand her on: she is built on open ground in the kampung, and waits there on her rollers for the
 		# day she is carried down to the water (the story is told all the same)
-		var v := f.threads._field(3, 3, f._heart(), "kisah_dock", 9.0)
+		var v = f.threads._field(3, 3, f._heart(), "kisah_dock", 9.0)
 		dock = [v.o.x + 1.5, v.o.y + 1.2, 0.0, -1.0]
 		return true
 	var d := (sh[1] as Vector2).normalized()
@@ -934,7 +934,7 @@ func _dock_ok() -> bool:
 ## the kampung the better. [] if there is none.
 func _bank_place() -> Array:
 	var f := _fest()
-	var th := f.threads
+	var th = f.threads
 	var heart := f._heart()
 	var best: Array = []
 	var most := -1e9

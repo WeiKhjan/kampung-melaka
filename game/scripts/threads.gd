@@ -721,7 +721,7 @@ func nakhoda() -> Festival.Act:
 		l.append(m(3.38 + 0.1 * k, 3.32 + 0.44 * k, look(3.4, 3.4, 2.0, 2.6), "watch", {"who": "@nelayan", "comm": ["cina" if junk else "india"], "y": y, "from": quay + Vector2(0.3 * k, 0.2), "own": true,
 			"next": [["watch", 6.0], ["clap", 4.0], ["talk", 4.0], ["cheer", 3.0]]}))
 	# what he brings: a treasure of his country if the kampung has not got it yet, otherwise gold for the new household
-	var gift := g.story._gift_of(from) if Story.ORIGIN.has(from) else ""
+	var gift = g.story._gift_of(from) if Story.ORIGIN.has(from) else ""
 	if gift != "":
 		g.story.goods[gift] = g.day
 		g.story.fresh += 1
@@ -879,7 +879,7 @@ func lipur() -> Festival.Act:
 	var s := FestActs.scene(f, st[0], Festival.ALL, l, things)
 	_lamp(s, _at(st, 1.86, 0.75), 0.42, Color(1.0, 0.74, 0.42), 1.3, 3.0)
 	facts.erase("teller")
-	var id := g.story._tale()   # the tale he tells stays in the book
+	var id = g.story._tale()   # the tale he tells stays in the book
 	if id != "":
 		g.story.find(id, "tale_new")
 	return s

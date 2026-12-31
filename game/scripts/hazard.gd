@@ -66,7 +66,7 @@ static func _spread() -> float:
 var _sheet_mat: ShaderMaterial
 var _told_flood := false
 var _tipped := false
-var evac: Rescue.Evac          # the sampans and the people they fetch, while the water stands
+var evac          # the sampans and the people they fetch, while the water stands
 var _evac_tried := false
 var banked := {}               # workshops whose door the fire watch has banked with sacks: they work on in the water
 var bail := {}                 # workshops whose own people bail: the water leaves them a little sooner
@@ -148,7 +148,7 @@ func tick(dt: float) -> void:
 		_evac_tried = true
 		evac = Rescue.evacuate(self)
 		if evac != null and not evac.boats.is_empty():
-			var a := evac
+			var a = evac
 			g.spot.emit(L.t("evac_start" if a.site.id == "balai" else "evac_start_yard"), 1, func() -> Vector3:
 				return a.where() if evac == a else Vector3.INF)
 			g.sound.emit("drum_call", a.where())
@@ -226,7 +226,7 @@ func bank(b: Game.Bld) -> void:
 	g.changed.emit()
 
 func _evac_end() -> void:
-	var a := evac
+	var a = evac
 	evac = null
 	if a != null and g.fest != null and g.fest.acts.has(a):
 		g.fest._close(a)
@@ -263,7 +263,7 @@ func _wet() -> void:
 		g.spot.emit(L.t("flood_rise" if first != null else "flood_fields"), 1, func() -> Vector3:
 			return at.center() if at != null and g.blds.has(at) and level > 0.0 else Vector3.INF)
 	if _was_wet and not any and level <= 0.0:
-		var helped := evac.helpers if evac != null else 0
+		var helped = evac.helpers if evac != null else 0
 		g.toast.emit((L.t("flood_gone_boats", [fetched]) if fetched > 0 else L.t("flood_gone")) + ("\n" + L.t("spirit_flood", [helped]) if helped >= 4 else ""), 0)
 		if fetched > 0:
 			g.stats["fetched"] = int(g.stats.get("fetched", 0)) + fetched

@@ -1403,9 +1403,9 @@ static func ketupat_bunch(b: MB) -> void:
 ## mesh in place of the villager's own head mesh (same origin, the neck): a hat or hair would poke through it.
 static func buddha_mask(b: MB) -> void:
 	var skin := Color(0.98, 0.72, 0.58)
-	var l := Chars.Loft.new([[0.0, 0.0, 0.07, 0.07], [0.03, 0.004, 0.115, 0.115], [0.09, 0.006, 0.148, 0.143], [0.16, 0.0, 0.142, 0.138], [0.225, -0.008, 0.115, 0.115], [0.275, -0.014, 0.06, 0.06], [0.288, -0.016, 0.001, 0.001]])
+	var l = Later.of("chars").Loft.new([[0.0, 0.0, 0.07, 0.07], [0.03, 0.004, 0.115, 0.115], [0.09, 0.006, 0.148, 0.143], [0.16, 0.0, 0.142, 0.138], [0.225, -0.008, 0.115, 0.115], [0.275, -0.014, 0.06, 0.06], [0.288, -0.016, 0.001, 0.001]])
 	l.skin(b, 14, 9, skin, MB.GLAZE)
-	var f := Chars.FRONT
+	var f = Later.of("chars").FRONT
 	for s: float in [-1.0, 1.0]:
 		l.line(b, 0.63, f + s * 0.42, [Vector2(-0.036, 0), Vector2(-0.016, 0.016), Vector2(0.016, 0.016), Vector2(0.036, 0)], 0.014, BLACK, 0.004, 0.4)   # laughing eyes
 		l.line(b, 0.74, f + s * 0.42, [Vector2(-0.03, 0), Vector2(0, 0.012), Vector2(0.03, 0)], 0.012, BLACK, 0.004, 0.3)

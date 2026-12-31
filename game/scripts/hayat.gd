@@ -458,7 +458,7 @@ func _if(u: Agents.Unit, what: String) -> bool:
 
 ## Whom a crossroads is about, for this person; null when there is nobody.
 func _target(u: Agents.Unit, kind: String) -> Agents.Unit:
-	var a := g.agents
+	var a = g.agents
 	match kind:
 		"spouse":
 			return a.by_pid(u.wed)
@@ -737,7 +737,7 @@ func _settle(u: Agents.Unit, kept: bool) -> void:
 		mile(u, "vow", [Story.who(to)])
 		mile(to, "vow", [Story.who(u)])
 	elif fx == "card":
-		var id := g.story._tale()
+		var id = g.story._tale()
 		if id != "":
 			g.story.find(id, "tale_new")
 	elif fx.begins_with("job:"):
@@ -760,7 +760,7 @@ func _settle(u: Agents.Unit, kept: bool) -> void:
 		var line := fill(tx(out["say"]), Story.who(u), str(nw["tok"]))
 		if not tx(out["say"]).contains("{me}"):
 			line = "%s · %s" % [g.agents.name_of(u), line]
-		g.toast.emit(line, (2 if kept else 0) + Notes.OWN)
+		g.toast.emit(line, (2 if kept else 0) + Later.of("notes").OWN)
 		if is_instance_valid(u.node):
 			g.floater.emit(u.node.position + Vector3(0, 0.8, 0), "", "heart" if kept else "sad")
 			g.sound.emit("good" if kept else "error", u.node.position)
@@ -785,13 +785,13 @@ func trade_fits(u: Agents.Unit, id: String) -> bool:
 
 ## Somebody who has made a trade their own goes to work at it: they change places with a worker there who has not.
 func _to_trade(u: Agents.Unit, grp: String) -> void:
-	var a := g.agents
+	var a = g.agents
 	if u.role != "villager" or (u.work != null and (GROUPS[grp] as Array).has(u.work.id)):
 		return
 	for v in a.folk:
 		if v == u or v.gone or v.work == null or v.ill > 0.0 or v.led or v.director != null or not (GROUPS[grp] as Array).has(v.work.id) or trade_fits(v, v.work.id):
 			continue
-		var vb := v.work
+		var vb = v.work
 		var ub := u.work
 		var own: String = D.B[vb.id].get("comm", "")
 		if not D.may_work(u.comm, vb.id) or (own != "" and u.comm != own) or (not vb.pref.is_empty() and not vb.pref.has(u.comm)):
@@ -844,7 +844,7 @@ func wed(man: Agents.Unit, woman: Agents.Unit) -> void:
 # ---------- every dawn ----------
 
 func new_day() -> void:
-	var a := g.agents
+	var a = g.agents
 	if a == null:
 		return
 	_due = []
@@ -862,7 +862,7 @@ func new_day() -> void:
 			alive[str(u.pid)] = true
 			var l := life(u)
 			if int(l["vow"]) != 0:   # a promise of marriage holds only while both are here and free
-				var m := a.by_pid(int(l["vow"]))
+				var m = a.by_pid(int(l["vow"]))
 				if m == null or u.wed > 0 or m.wed > 0:
 					l["vow"] = 0
 					(l["tags"] as Dictionary).erase("vow")
@@ -919,7 +919,7 @@ func _tell(fresh: Array) -> void:
 			return
 		pick = fresh[randi() % fresh.size()]
 	_told = g.day
-	g.spot.emit(L.t("hy_spot", [g.agents.name_of(pick), title(pick)]), 2 + (Notes.OWN if pick.pin or bool(life(pick)["me"]) else 0), func() -> Vector3:
+	g.spot.emit(L.t("hy_spot", [g.agents.name_of(pick), title(pick)]), 2 + (Later.of("notes").OWN if pick.pin or bool(life(pick)["me"]) else 0), func() -> Vector3:
 		return pick.node.position if not pick.gone and is_instance_valid(pick.node) and at_cross(pick) else Vector3.INF)
 
 # ---------- in words ----------
@@ -1050,7 +1050,7 @@ func close_to(u: Agents.Unit, most := 2) -> Array:
 	var l: Array = b.keys()
 	l.sort_custom(func(x: String, y: String) -> bool: return int(b[x]) > int(b[y]) or (int(b[x]) == int(b[y]) and x < y))
 	for k: String in l:
-		var m := g.agents.by_pid(int(k))
+		var m = g.agents.by_pid(int(k))
 		if m != null and int(b[k]) >= 2 and out.size() < most:
 			out.append(m)
 	return out
@@ -1099,7 +1099,7 @@ func born(u: Agents.Unit) -> int:
 	elif u.age == 2:
 		y = mini(OLD_AT + 1 + u.pid % 8, _span0(u.pid) - 6 - u.pid % 5)
 	elif u.kid != 0 and u.since > 0 and g.day - u.since < 40:
-		y = GROWN_AT + maxi(0, g.day - u.since - Events.GROWN) / YEAR_DAYS
+		y = GROWN_AT + maxi(0, g.day - u.since - Later.of("events").GROWN) / YEAR_DAYS
 	else:
 		y = 18 + (u.pid * 7) % 25 + maxi(0, g.day - maxi(u.since, 0)) / YEAR_DAYS
 		if y > 50:   # (a kampung older than the count of its people's years)
@@ -1148,7 +1148,7 @@ func mile_text(tok: String, e: Array) -> String:
 ## Dawn: the children of the house who are of age join the villagers, the grown who are sixty are old, and those
 ## whose years are up do not wake.
 func _ages() -> void:
-	var a := g.agents
+	var a = g.agents
 	var taken := 0
 	for u: Agents.Unit in (a.folk + a.kin):
 		if u.gone or u.pid <= 0:
@@ -1171,7 +1171,7 @@ func _ages() -> void:
 func _grow_up(u: Agents.Unit) -> bool:
 	if g.pop >= g.pop_cap or g.homeless > 0:
 		return false
-	var a := g.agents
+	var a = g.agents
 	var c := u.comm
 	var parent: Agents.Unit = null
 	for m in a.folk:
@@ -1191,7 +1191,7 @@ func _grow_up(u: Agents.Unit) -> bool:
 	g.pop += 1
 	g.comm[c] = int(g.comm.get(c, 0)) + 1
 	g.recompute(false)
-	var v := a.by_pid(u.pid)
+	var v = a.by_pid(u.pid)
 	if v == null:
 		return true
 	if home != null and g.blds.has(home):
@@ -1249,7 +1249,7 @@ func tick(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 3.0
-	var a := g.agents
+	var a = g.agents
 	if a == null:
 		return
 	for u in a.folk:   # the old look their years (made again when nobody has them by the hand, and not in the middle of a custom or a bow: when that is over)
@@ -1258,20 +1258,20 @@ func tick(dt: float) -> void:
 			a.relook(u)
 	if _due.is_empty():
 		return
-	var h := g.fest.hour()
+	var h = g.fest.hour()
 	for e: Array in _due.duplicate():
 		if h < float(e[1]):
 			continue
 		_due.erase(e)
-		var u := a.by_pid(int(e[0]))
+		var u = a.by_pid(int(e[0]))
 		if u != null and not u.led and u.ill <= 0.0 and u.work != null and str(RISK.get(u.work.id, "")) == str(e[2]) and g.pop > D.MIN_POP and may_take():
 			die(u, str(e[2]))
 
 ## Who would carry on after them: wife or husband, a grown child, a parent, whoever they were closest to, somebody
 ## of the house.
 func heir(u: Agents.Unit) -> Agents.Unit:
-	var a := g.agents
-	var m := a.by_pid(u.wed)
+	var a = g.agents
+	var m = a.by_pid(u.wed)
 	if m != null and m != u:
 		return m
 	for v in a.folk:
@@ -1297,12 +1297,12 @@ func still(b: Game.Bld, age: int) -> bool:
 func die(u: Agents.Unit, cause: String) -> bool:
 	if not knows(u) or u.gone or not CAUSES.has(cause):
 		return false
-	var a := g.agents
+	var a = g.agents
 	var tok := Story.who(u)
 	var l := life(u)
 	var rec := _memorial(u, cause)
 	var led := u.led
-	var told := u.pin or led or bool(l["me"]) or g.bonds.is_me(u)
+	var told = u.pin or led or bool(l["me"]) or g.bonds.is_me(u)
 	var at := u.node.position if is_instance_valid(u.node) and u.node.visible else Vector3.INF
 	gone.append(rec)
 	while gone.size() > GONE_MAX:
@@ -1358,7 +1358,7 @@ func die(u: Agents.Unit, cause: String) -> bool:
 
 ## A life as it stood on its last day: who they were, whom they leave, what life made of them and the road they took.
 func _memorial(u: Agents.Unit, cause: String) -> Dictionary:
-	var a := g.agents
+	var a = g.agents
 	var l := life(u)
 	var kids: Array = []
 	for m in a.folk:
@@ -1370,14 +1370,14 @@ func _memorial(u: Agents.Unit, cause: String) -> Dictionary:
 	var tags: Dictionary = l["tags"]
 	var tl: Array = tags.keys()
 	tl.sort_custom(func(x: String, y: String) -> bool: return int(tags[x]) > int(tags[y]) or (int(tags[x]) == int(tags[y]) and x < y))
-	var mate := a.by_pid(u.wed)
+	var mate = a.by_pid(u.wed)
 	var h := heir(u)
 	var friends: Array = []   # the player's own villager: the friends the player made as them (Bonds)
 	if g.bonds.is_me(u):
 		for m: Agents.Unit in g.bonds.circle():
 			if friends.size() < 4 and g.bonds.level(m) >= 2:
 				friends.append(Story.who(m))
-	return {"friends": friends, "pid": u.pid, "tok": Story.who(u), "comm": u.comm, "face": Walk.face_key(u), "role": u.role, "age": u.age,
+	return {"friends": friends, "pid": u.pid, "tok": Story.who(u), "comm": u.comm, "face": Later.of("walk").face_key(u), "role": u.role, "age": u.age,
 		"years": years(u), "day": g.day, "cause": cause, "since": u.since, "here": u.kid != 0 or (u.role == "kin" and u.age == 0),
 		"work": u.work.id if u.work != null and g.blds.has(u.work) else "", "wed": Story.who(mate) if mate != null else "",
 		"kids": kids, "near": near, "tags": tl.slice(0, 8), "path": (l["path"] as Array).duplicate(true), "log": (l["log"] as Array).duplicate(true),
@@ -1397,7 +1397,7 @@ func died_text(rec: Dictionary) -> String:
 
 ## The telling of it: [[picture, line], ...], from where they came to how it ended and what will be said of them.
 func told_life(rec: Dictionary) -> Array:
-	var name := g.story.word(str(rec["tok"]))
+	var name = g.story.word(str(rec["tok"]))
 	var out: Array = []
 	if str(rec["role"]) == "kin":
 		out.append(["home", L.t("hm_was_child" if int(rec["age"]) == 0 else "hm_was_elder", [name])])

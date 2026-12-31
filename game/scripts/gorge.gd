@@ -189,9 +189,9 @@ static func air(p: Vector2) -> bool:
 ## Whoever is about to walk on over the edge (their way was laid from another place than where they stand: a guest sent
 ## home by a festival, a hunter called off the hunt, a deer that was scared) goes round by the bridges instead.
 ## Agents.step asks for it before every step.
-static func keep(g: Game, u: Agents.Unit) -> void:
+static func keep(g, u) -> void:
 	var to: Vector2 = u.path[u.pi]
-	var d := to - u.pos
+	var d = to - u.pos
 	if deck_at(u.pos.x, u.pos.y, 0.1) != null or not (air(u.pos + d.limit_length(1.0)) or air(u.pos + d.limit_length(0.5))):
 		return
 	if air(to):   # (nobody has any business there)
@@ -200,7 +200,7 @@ static func keep(g: Game, u: Agents.Unit) -> void:
 	if d.length() <= 1.6:
 		return
 	var on_ := PackedVector2Array()
-	var by := u.pos
+	var by = u.pos
 	for q in way(g.terrain, g.grid, g.agents._tile(u.pos), g.agents._tile(to)):
 		if air(q):
 			continue

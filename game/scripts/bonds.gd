@@ -128,7 +128,7 @@ func _kin(u: Agents.Unit) -> float:
 		return LEVELS[4]
 	if g.hayat.vow_of(m) == u.pid:
 		return LEVELS[3]
-	var warm := WARMTH * g.hayat.warmth(m, u)   # one steps into a life midway: whom they were close to already
+	var warm = WARMTH * g.hayat.warmth(m, u)   # one steps into a life midway: whom they were close to already
 	return maxf(warm, float(LEVELS[2]) if m.home != null and u.home == m.home else 0.0)
 
 static func level_of(p: float) -> int:
@@ -143,7 +143,7 @@ func level(u: Agents.Unit) -> int:
 
 ## Somebody the player's villager can get to know: a person of the kampung, and not themselves.
 func can_know(u: Agents.Unit) -> bool:
-	return u != null and u.pid > 0 and u.pid != me and Walk.has_life(u)
+	return u != null and u.pid > 0 and u.pid != me and Later.of("walk").has_life(u)
 
 ## More (or fewer) points with somebody. Returns true if they are now closer than before.
 func add(u: Agents.Unit, n: float) -> bool:
@@ -374,7 +374,7 @@ func finish(u: Agents.Unit) -> Dictionary:
 	if not ends_with(u):
 		return {}
 	var gold := randi_range(ERRAND_GOLD[0], ERRAND_GOLD[1])
-	var from := g.agents.by_pid(int(errand["from"]))
+	var from = g.agents.by_pid(int(errand["from"]))
 	errand = {}
 	runs += 1
 	g.stats["errands"] = int(g.stats.get("errands", 0)) + 1
@@ -408,7 +408,7 @@ func did(b: Game.Bld, d: Dictionary, u: Agents.Unit) -> Dictionary:
 			if n > 0.0:
 				out["get"][r] = int(n)
 		if d.get("card", "") == "tale" and not _today.has("tale") and g.story != null:   # one page a day, wherever it is told
-			var id := g.story._tale()
+			var id = g.story._tale()
 			if id != "":
 				_today["tale"] = true
 				g.story.find(id, "")
@@ -420,7 +420,7 @@ func did(b: Game.Bld, d: Dictionary, u: Agents.Unit) -> Dictionary:
 func tale() -> String:
 	if _today.has("tale") or g.story == null:
 		return ""
-	var id := g.story._tale()
+	var id = g.story._tale()
 	if id != "":
 		_today["tale"] = true
 		g.story.find(id, "")

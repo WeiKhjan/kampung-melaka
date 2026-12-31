@@ -55,14 +55,14 @@ static func yards(f: Festival) -> Array[Festival.Venue]:
 
 ## A story of the kampung. By day only those are taken who have no work (or the family at home): a feast in the making
 ## must not cost the village its day's work.
-class Kampung extends Staged.Tale:
+class Kampung extends Staged.Tale:   # (Later: this class is built on elsewhere, see later.gd)
 	var by_day := false
 	var suit := ""              # "plain" or "good": in that set of the Malay dress (Outfits), not in sun hats
 	var mats: Array = []        # [its middle, half its size]: no blade of grass comes through
 	var _worn: Array = []       # [Agents.Unit, the kind, the set they came in]
 	func _init() -> void:
 		dress = "petani"
-		comms = RayaNights.MALAY
+		comms = MALAY
 	func _ours() -> void:
 		var taken := {}
 		for k: Dictionary in todo:
@@ -120,7 +120,7 @@ class Kampung extends Staged.Tale:
 		var w := v.at(at.x, at.y)
 		p.u.pos = w if dt <= 0.0 else p.u.pos.move_toward(w, dt * 0.5)
 		p.goal = p.u.pos
-		p.face = RayaNights.toward(at, to) + v.rot
+		p.face = Later.of("raya_nights").toward(at, to) + v.rot
 	func now(r: String) -> int:
 		return int(_beat[r][0]) if _beat.has(r) else -1
 

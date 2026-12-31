@@ -44,7 +44,7 @@ static func folk(f: Festival) -> int:
 static func new_day(f: Festival) -> void:
 	if off(f):
 		return
-	var e := f.events
+	var e = f.events
 	if str(e.now.get("kind", "")) == "birth" and str(e.now.get("comm", "")) == "iban" and f.threads.open_hours(BATH_HOURS):
 		_plan(f, BATH_HOURS, bath, "bath_iban")
 		return

@@ -130,7 +130,7 @@ func _deal(a: Agents, gear: int, want: int) -> void:
 func tick(_dt: float) -> void:
 	if g.run != null or g.agents == null:
 		return
-	var a := g.agents
+	var a = g.agents
 	if a.foes.is_empty():
 		for u in a.guards:
 			u.turned = false

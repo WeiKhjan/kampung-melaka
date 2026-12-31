@@ -15,7 +15,7 @@ const STEP := 1.0 / 20.0
 static var pace := STEP
 
 static func make(f: Festival, id: String) -> Festival.Act:
-	var e := f.events
+	var e = f.events
 	match id:
 		"walk", "walk_india":
 			return Festival.about(e.bridal_walk(), "wedding")
@@ -130,7 +130,7 @@ static func tell(g: Game, tale: Staged.Tale) -> void:
 	print("DBG %.1f" % tale.clock)
 	for r: String in tale.role:
 		var p: Festival.Part = tale.role[r]
-		var l := g.fest._local(tale.v, p.u.pos)
+		var l = g.fest._local(tale.v, p.u.pos)
 		print("   %s %s%s age %d mode %d %s seat '%s' at %.2f,%.2f lift %.2f %s %s" % [r, p.u.kind, " extra " + p.extra if p.extra != "" else "", p.u.age, p.mode, p.anim, p.seat, l.x, l.y, p.u.lift, (p.u.node.get_meta(&"rig") as Anim.Rig).dress_g + ("" if p.u.node.visible else " UNSEEN"), str(p.items)])
 	for e: Array in strangers(g, tale, 1.6):
 		var u: Agents.Unit = e[0]
@@ -140,7 +140,7 @@ static func tell(g: Game, tale: Staged.Tale) -> void:
 static func strangers(g: Game, tale: Staged.Tale, r: float) -> Array:
 	var out: Array = []
 	for u: Agents.Unit in g.agents.folk:
-		var l := g.fest._local(tale.v, u.pos)
+		var l = g.fest._local(tale.v, u.pos)
 		if u.node.visible and l.distance_to(Vector2(2.0, 3.0)) < r and not tale.parts.any(func(p: Festival.Part) -> bool: return p.u == u):
 			out.append([u, l])
 	return out
@@ -380,7 +380,7 @@ static func _days(m: Node) -> void:
 	else:
 		var court: Variant = f.threads.facts.get("court")
 		f.threads.facts["court"] = [day - 1, man.pid, woman.pid, true]
-		var next := f.events.next.duplicate()
+		var next = f.events.next.duplicate()
 		f.events.next["wedding"] = day + 1
 		f.events.next["birth"] = day + 9
 		seed(5)
@@ -416,7 +416,7 @@ static func _days(m: Node) -> void:
 	for k in range(1, on.size()):
 		close = close or on[k] - on[k - 1] < FirstDays.BANGLE_GAP
 	_ok(on.size() >= 2 and on.size() <= 7 and not close, "in sixty days there are bangles on %s" % str(on))
-	var d := f.events.save()
+	var d = f.events.save()
 	f.events.bangles = 3
 	f.events.load_from(d)
 	_ok(f.events.bangles == int(d["bangles"]), "the day of the last is kept with the game")

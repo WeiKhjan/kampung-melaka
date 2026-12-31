@@ -255,7 +255,7 @@ func quiet() -> bool:
 ## the evening (nobody who has arrived somewhere, or is with somebody) goes for water first.
 ## At first light, if it would not last until the evening, also one who is about to go to work.
 func _call(home: Game.Bld) -> void:
-	var a := g.agents
+	var a = g.agents
 	var dawn: bool = (g.sky.t >= D.WAKE_AT or g.sky.t < 0.1) and days(home) < fposmod(D.WORK_END - g.sky.t, 1.0) + 0.1
 	for early: bool in ([false, true] if dawn else [false]):
 		for u in a.folk:
@@ -447,7 +447,7 @@ func send(u: Agents.Unit, called := false) -> bool:
 	if src == null:
 		return false
 	# never at the cost of work or sleep: there and back before their own work begins, and before bedtime
-	var a := g.agents
+	var a = g.agents
 	var far := u.pos.distance_to(g.door(home)) * (0.4 if D.is_store(src.id) else 1.0) + 2.0 * g.door(home).distance_to(g.door(src))
 	var stick: bool = u.age == 2 and (u.node.get_meta(&"rig") as Anim.Rig).stick != ""   # (who walks with a stick takes longer)
 	var est := far / (D.WALK * (0.8 if u.age == 2 else 1.0) * (Agents.STICK_PACE if stick else 1.0)) + 32.0
@@ -593,7 +593,7 @@ func drive(u: Agents.Unit, dt: float) -> bool:
 	if tr == null:
 		u.wt = NONE
 		return false
-	var a := g.agents
+	var a = g.agents
 	var want: String = "pickup" if u.wt == STORE else ("haul" if u.wt == OUT or u.wt == STEP or u.wt == BACK else "water")
 	var gone: bool = u.wt != BACK and u.wt != POUR and u.wt != FEET and (tr.src == null or not g.blds.has(tr.src) or tr.src.woe != "")
 	if u.state != want or u.home != tr.home or not g.blds.has(tr.home) or u.ill > 0.0 or gone:
@@ -773,7 +773,7 @@ func _end(tr: Trip) -> void:
 ## Review (--homewater=draw and the like, ReviewHomeWater.stage): somebody is put into the middle of a trip, at the place where
 ## that stage of it is done.
 func place(u: Agents.Unit, src: Game.Bld, kind: int, stage: int, k := 0) -> Trip:
-	var a := g.agents
+	var a = g.agents
 	var tr := Trip.new()
 	tr.u = u
 	tr.home = u.home
@@ -963,7 +963,7 @@ func short_line() -> String:
 func note() -> String:
 	if not on():
 		return ""
-	return "\n" + Chain._all_of(Chain.uses("air")) + ("\n" + short_line() if _short > 0 else "")
+	return "\n" + Later.of("chain")._all_of(Later.of("chain").uses("air")) + ("\n" + short_line() if _short > 0 else "")
 
 ## What the player's own villager shows in hand: the household's vessel, filled at the Well ("" none).
 func tote(u: Agents.Unit) -> String:

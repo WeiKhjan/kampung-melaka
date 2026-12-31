@@ -40,7 +40,7 @@ static func _c(a: Array, i: int, otherwise: Color) -> Color:
 	return Color(str(a[i])) if a.size() > i and str(a[i]) != "" else otherwise
 
 static func _sketch(p: Glyphs.Pen, name: String, col: Color) -> void:
-	var kind := Finds.kind(name.trim_prefix("fd_"))
+	var kind = Later.of("finds").kind(name.trim_prefix("fd_"))
 	if kind.is_empty():
 		p.r(12, 12, 7, col)
 		return

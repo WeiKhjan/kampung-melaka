@@ -439,12 +439,12 @@ class Bangles extends Weddings.Day:
 ## no dice are thrown for it.
 static func new_day(f: Festival) -> void:
 	var g := f.g
-	var e := f.events
+	var e = f.events
 	if g.run != null or not f.today.is_empty() or not e.now.is_empty() or not f.threads.open_hours(BANGLE_HOURS):
 		return
 	if g.day - e.bangles < BANGLE_GAP or g.day < 5 or hash([g.day, "bangles"]) % 2 != 0:
 		return
-	var folk := g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u.comm == "india" and u.age == 1 and not u.gone)
+	var folk = g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u.comm == "india" and u.age == 1 and not u.gone)
 	if folk.size() < 4 or expecting(f, "india") == null or yard(f, "india") == null:
 		return
 	e.bangles = g.day

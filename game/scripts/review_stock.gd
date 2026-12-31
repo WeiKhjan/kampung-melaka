@@ -69,7 +69,7 @@ static func _seen(m: Node) -> void:
 			continue
 		kinds[b.id] = true
 		var lvl0 := b.lvl
-		var r := g.piles.good(b)
+		var r = g.piles.good(b)
 		var had: float = g.stock_of(b, g.piles.good(b))
 		for lvl in range(1, D.max_lvl(b.id) + 1):
 			b.lvl = lvl
@@ -137,7 +137,7 @@ static func _asks(m: Node) -> void:
 	for b: Game.Bld in _makers(g):
 		b.stock[g.piles.good(b)] = g.piles.unit(b) * (2 if g.piles.good(b) != "emas" else 0)
 		b.prog = 0.0
-	var from := g.piles.log.size()
+	var from = g.piles.log.size()
 	await _run(m, 14.0)
 	var went := 0
 	for k in range(from, g.piles.log.size()):
@@ -255,7 +255,7 @@ static func _wilds(m: Node) -> void:
 		if b.id == "balak" or b.id == "pemburu":
 			b.stock.erase(g.piles.good(b))
 	var past0 := float(g.piles.past.get("kayu", 0.0))
-	var from := g.piles.log.size()
+	var from = g.piles.log.size()
 	await _run(m, 150.0, func() -> bool: return g.piles.pieces(camp) >= 2)
 	_ok(g.piles.pieces(camp) >= 2 and SiteStock.of(camp) != null and absf(float(g.piles.past.get("kayu", 0.0)) - past0) < 0.01 and _loads(g, from, "store", "kayu").is_empty(),
 		"plenty of timber in the stores: the woodcutters bring it home, %d logs on the camp's stack, none past it" % g.piles.pieces(camp))
@@ -278,7 +278,7 @@ static func _wilds(m: Node) -> void:
 	if hunter == null:
 		_ok(false, "no hunter to be had in 120 s: %s" % ", ".join(g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u.work == lodge).map(func(u: Agents.Unit) -> String: return "%s, %s in hand, ill %s" % [u.state, u.loot, u.ill])))
 		return
-	var a := g.agents
+	var a = g.agents
 	for way: String in ["home", "stores"]:
 		if way == "stores":
 			g.res["daging"] = 0.0
@@ -313,7 +313,7 @@ static func _night(m: Node) -> void:
 	if hero == null:
 		_ok(false, "no hero at a hunters' lodge in the test city")
 		return
-	var a := g.agents
+	var a = g.agents
 	var lodge := hero.work
 	g.res["daging"] = 0.0
 	var load := 15.0
@@ -355,7 +355,7 @@ static func _piece(m: Node) -> void:
 	m.rig.refresh()
 	for k in 4:
 		await Review._frame(m)
-	var r := g.piles.good(b)
+	var r = g.piles.good(b)
 	Engine.time_scale = 1.0
 	for step: Array in [[2, false], [3, false], [2, false], [3, true]]:
 		Prefs.low = step[1]
@@ -378,8 +378,8 @@ static func _piece(m: Node) -> void:
 			if is_instance_valid(pc):
 				moved = maxf(moved, absf(pc.position.y - y0))
 		var mi := SiteStock.of(b)
-		var lie := g.piles.pieces(b)   # (the garden goes on working meanwhile)
-		var whole := mi != null and int(mi.get_meta("n")) == lie and mi.mesh == SiteStock.mesh(b.id, Cargo.look(r, b.id), lie if not Prefs.low else (lie + 1) / 2)
+		var lie = g.piles.pieces(b)   # (the garden goes on working meanwhile)
+		var whole = mi != null and int(mi.get_meta("n")) == lie and mi.mesh == SiteStock.mesh(b.id, Cargo.look(r, b.id), lie if not Prefs.low else (lie + 1) / 2)
 		if step[1]:
 			_ok(not had and whole, "on Saver the pile changes at once, no extra node")
 		else:
@@ -425,7 +425,7 @@ static func _day(m: Node) -> void:
 		var c := sl.cargo()
 		if not c.is_empty():
 			way0[c[1]] = float(way0.get(c[1], 0.0)) + float(c[2])
-	var from := g.piles.log.size()
+	var from = g.piles.log.size()
 	var stuck := {}
 	var most := 0
 	var day0 := g.day
@@ -504,7 +504,7 @@ static func _goods(g: Game) -> float:
 	for r: String in g.res:
 		n += float(g.res[r])
 	for b in g.blds:
-		var st := g.moving.stock_for_save(b)
+		var st = g.moving.stock_for_save(b)
 		for r: String in st:
 			n += float(st[r])
 	return n
@@ -520,7 +520,7 @@ static func _kept(m: Node) -> void:
 	if b == null:
 		_ok(false, "no spice garden in the test city")
 		return
-	var r := g.piles.good(b)
+	var r = g.piles.good(b)
 	b.stock[r] = g.piles.unit(b) * 3
 	g.piles.show(b, true)
 	var n0: float = g.stock_of(b, g.piles.good(b))
@@ -532,7 +532,7 @@ static func _kept(m: Node) -> void:
 	b.lvl = 1
 	g._make_node(b)
 	b.stock[r] = g.piles.unit(b) * 3
-	var per := g.piles.unit(b)
+	var per = g.piles.unit(b)
 	g._raise(b)
 	g.piles.show(b, true)
 	mi = SiteStock.of(b)
@@ -547,7 +547,7 @@ static func _kept(m: Node) -> void:
 		for u in l:
 			arms += u.loot
 	var all := arms + _goods(g)
-	var held := g.agents.hands_for_save()
+	var held = g.agents.hands_for_save()
 	for o: Game.Bld in _makers(g):   # (what a sledge took from there comes back to it, and what was being carried)
 		want[Vector2i(o.i, o.j)] = float(g.moving.stock_for_save(o).get(g.piles.good(o), 0.0)) + float((held.get(o, {}) as Dictionary).get(g.piles.good(o), 0.0))
 	var total := 0.0
