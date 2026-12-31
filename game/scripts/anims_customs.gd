@@ -334,8 +334,8 @@ static func _yi(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void
 	Anim.reach(p, R, Vector3(-0.012, y, 0.142 + 0.02 * bow), e, CHEST, 0.6)
 	Anim.reach(p, L, Vector3(0.016, y - 0.002, 0.152 + 0.02 * bow), e, CHEST, 0.6)
 	p[J.HIPS] = Vector3(0, 0, -0.022 * bow).rotated(UP, tw)
-	p[J.HIPR] = Vector3(0.2 * bow, tw, 0)
-	p[J.CHEST] = Vector3(0.45 * bow, 0, 0)
+	p[J.HIPR] = Vector3(0.16 * bow, tw, 0)
+	p[J.CHEST] = Vector3(0.38 * bow, 0, 0)
 	p[J.HEAD] = Vector3(0.12 * bow - 0.18 * (1.0 - bow) * Anim.hill(c, 0.0, 0.3, 1.2, 1.6), 0, 0)
 	p[J.FACE].x = bow * 0.85
 	p[J.EXPR].x = 1.0

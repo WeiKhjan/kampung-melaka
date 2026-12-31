@@ -680,7 +680,7 @@ static func warung(b: MB, lvl: int) -> void:
 	# round the low tables on the mats: levels 1-2 tables (0.5, 1.6) and (1.46, 1.64), seats 0.28 to either side in x and
 	# 0.22 in front / behind (eight; skip the seat at x 0.78 and 1.18, next to the roti stand);
 	# level 3 tables (0.42, 1.6), (1.66, 1.58), seats 0.22 in front / behind (four). Counter stools from level 2:
-	# x 0.4 / 0.72 / 1.04, z 1.32, y 0.13, facing -z. Entrance: the whole front edge.
+	# x 0.34 / 0.76 / 1.04, z 1.32, y 0.13, facing -z. Entrance: the whole front edge.
 	var post: Color = [WD, Color(0.42, 0.25, 0.15), Color(0.2, 0.38, 0.42)][lvl - 1]
 	var trim: Color = [WL, Color(0.95, 0.82, 0.5), Color(0.95, 0.72, 0.3)][lvl - 1]
 	var ca: Color = [Color(0.8, 0.56, 0.26), Color(0.86, 0.36, 0.16), Color(0.72, 0.16, 0.16)][lvl - 1]
@@ -764,8 +764,8 @@ static func warung(b: MB, lvl: int) -> void:
 		b.cyl(0.018, 0.022, 0.92, x, 0.012, 0.12, post, MB.WOOD, 5)
 	_sail(b, 1.55, 1.97, 0.1, 0.56, 0.95, 0.8, 3, cb, ca, 0.03, true)
 	_cook(b, 1.72, 0.012, 1.24, 0.95, CLAY.darkened(0.2), Color(0.96, 0.82, 0.62))
-	for x: float in [0.4, 0.72, 1.04]:
-		_stool(b, x, 1.32, 0.13, [RED, TEAL, WM][int(x * 3.0) % 3])
+	for k in 3:   # (a hat's width apart)
+		_stool(b, [0.34, 0.76, 1.04][k], 1.32, 0.13, [TEAL, WM, RED][k])
 	for x: float in [0.08, 1.92]:
 		b.cyl(0.016, 0.022, 1.02, x, 0, 1.93, post, MB.WOOD, 5)
 		b.box(0.05, 0.03, 0.05, x, 1.02, 1.93, ROYAL, MB.GOLD)

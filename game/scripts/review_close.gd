@@ -359,7 +359,7 @@ static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 		var d := deepest(us)
 		over += int(d[0] > TOUCH)
 		if d[0] > TOUCH and m.arg("dbg") != "":
-			print("  %.1f: %.3f %s %s %s %s with %s %s %s %s, %.2f apart, asked %.3f" % [t, d[0], d[1].kind, d[1].anim, d[1].sep, d[1].state, d[2].kind, d[2].anim, d[2].sep, d[2].state, d[1].pos.distance_to(d[2].pos), ElbowRoom.need(d[1].node, d[1].node.get_meta(&"rig"), d[2].node, d[2].node.get_meta(&"rig"))])
+			print("  %.1f: %.3f %s %s %s %s with %s %s %s %s, %.2f apart, asked %.3f, at %s sl %.2f gy %.2f, %s sl %.2f" % [t, d[0], d[1].kind, d[1].anim, d[1].sep, d[1].state, d[2].kind, d[2].anim, d[2].sep, d[2].state, d[1].pos.distance_to(d[2].pos), ElbowRoom.need(d[1].node, d[1].node.get_meta(&"rig"), d[2].node, d[2].node.get_meta(&"rig")), d[1].pos, d[1].sl, d[1].gy, d[2].pos, d[2].sl])
 		if d[0] > worst[0]:
 			worst = d + [t, d[1].anim, d[2].anim]
 		for u: Agents.Unit in us:
@@ -453,6 +453,8 @@ static func check(m: Node) -> void:
 		for id: String in only.split(","):
 			if id == "wakaf":
 				_landing(m)
+			elif id == "pairs":
+				_pairs(m)
 			else:
 				_scene(m, id, 12.0, 12.0 if id == "fire" else (25.0 if id.begins_with("seats") else 4.0))
 		print("CLOSE only these")

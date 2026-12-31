@@ -638,7 +638,14 @@ func rite() -> Festival.Act:
 				gx = 1.5 + q.x
 				gz = 1.5 + wet - q.y
 				break
-		l = [m.call(wx.call(1.2, 1.55), 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(gx, gz, atan2(1.5 - gx, 1.5 + wet - gz), "strew", {"own": true}), m.call(wx.call(2.1, 1.35), 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(wx.call(0.5, 1.3), 1.3, 0.0, "doa", {"own": true})]
+		var by: float = wx.call(1.2, 1.55)   # whoever says the prayers
+		l = [m.call(by, minf(1.55, gz - 0.42) if absf(by - gx) < 0.42 else 1.55, 0.0, "doa", {"who": "@sami", "own": true}), m.call(gx, gz, atan2(1.5 - gx, 1.5 + wet - gz), "strew", {"own": true}), m.call(wx.call(2.1, 1.35), 1.35, 0.0, "mourn", {"own": true, "fem": 1}), m.call(wx.call(0.5, 1.3), 1.3, 0.0, "doa", {"own": true})]
+		for k in range(2, 4):   # (the bank may leave little room to the side: whoever has none beside the others stands a step behind)
+			for n in 8:
+				var e: Dictionary = l[k]
+				if not l.slice(0, k).any(func(o: Dictionary) -> bool: return Vector2(o["x"] - e["x"], o["z"] - e["z"]).length() < 0.42):
+					break
+				e["z"] -= 0.1
 		roles = [[gx, gz, "give"]]
 		var lamps: Array = []
 		for k in 5:

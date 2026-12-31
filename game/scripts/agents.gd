@@ -4058,7 +4058,12 @@ func _spots(b: Game.Bld) -> Array:
 			var tables := [Vector2(0.5, 1.6 if lv < 2 else 1.7), Vector2(1.46, 1.64)] if lv < 3 else [Vector2(0.42, 1.7), Vector2(1.66, 1.58)]
 			for t: Vector2 in tables:
 				l.append([t.x, t.y + 0.22, 0.02, PI, "floor", "eat"])
-				l.append([0.56 if lv > 1 and t.x < 1.0 else t.x, t.y - 0.22, 0.02, 0.0, "floor", "eat"])   # (between the stools behind)
+				if lv == 1 or t.x > 1.0:
+					l.append([t.x, t.y - 0.22, 0.02, 0.0, "floor", "eat"])
+				elif lv == 2:   # (behind the table are the counter's stools: their hats would touch)
+					l.append([0.62, 2.32, 0.0, 0.2, "floor", "eat"])   # on the ground before the mat
+				else:
+					l.append([t.x - 0.28, t.y, 0.02, PI * 0.5, "floor", "eat"])   # at the table's end
 				if lv < 3:
 					for sx: float in [-0.28, 0.28]:
 						var x := t.x + sx
@@ -4068,7 +4073,7 @@ func _spots(b: Game.Bld) -> Array:
 				l.append([0.16, 1.24, 0.0, 0.0, "stool", "eat"])
 				l.append([1.7, 1.26, 0.0, 0.0, "stool", "eat"])
 			else:
-				for x: float in [0.4, 0.72]:
+				for x: float in [0.34, 0.76]:
 					l.append([x, 1.33, 0.0, PI, "stool", "eat"])
 				l.append([0.98, 1.93, 0.0, 0.7, "floor", "eat"])   # on the ground before the stall, bowl in hand
 			if lv < 3:

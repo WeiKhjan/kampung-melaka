@@ -265,7 +265,8 @@ static func _on_floor(ag: Agents, u: Agents.Unit, to: Vector2) -> Vector3:
 			if not gr.ready or absf(Solid.level(gr, ag._local(b, q), u.sl) - u.sl) < 0.1:
 				return Vector3(to.x * k, 0, to.y * k)
 		else:
-			var rise: float = ag.g.terrain.walk_y(q.x, q.y) - ag.g.terrain.walk_y(u.pos.x, u.pos.y)
-			if absf(rise) < 0.2 * k and ag.g.terrain.walk_y(q.x, q.y) > -0.005:
+			var here: float = ag.g.terrain.walk_y(u.pos.x, u.pos.y)
+			var rise: float = ag.g.terrain.walk_y(q.x, q.y) - here
+			if absf(rise) < 0.2 * k and here + rise > minf(-0.005, here - 0.02):   # (at the water's edge along it, not in)
 				return Vector3(to.x * k, rise, to.y * k)
 	return Vector3.ZERO
