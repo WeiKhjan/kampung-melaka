@@ -174,6 +174,7 @@ func _tend() -> void:
 	if _site != Terrain.site_id:   # a new kampung in another place: its own river, its own fireflies
 		_make_mist()
 		game.terrain.look.bind(_splash)
+		_splash.set_shader_parameter("gorge_map", Gorge.mask(game.terrain))
 		_place_flies(game.terrain)
 		_place_butterflies(game.terrain)
 	for b in game.blds:
@@ -633,6 +634,8 @@ func _make_mist() -> void:
 			at.append(foot + Vector3.UP * _rng.randf_range(0.48, 1.05))
 			sz.append(_rng.randf_range(1.3, 1.85))
 	var bounds := AABB(Vector3(-6, -1, -6), Vector3(Terrain.N + 12, 12, Terrain.N + 12))
+	if Gorge.on:
+		bounds = bounds.expand(Vector3(0, -8, 0))
 	_shafts.mesh = _puffs(openings, widths, _sunbeams, bounds)
 	for pool: Array in Terrain.site()["pools"]:
 		for k in 4:
@@ -784,6 +787,7 @@ func _make_splashes() -> void:
 	_splash = ShaderMaterial.new()
 	_splash.shader = load("res://shaders/fx_splash.gdshader")
 	game.terrain.look.bind(_splash)
+	_splash.set_shader_parameter("gorge_map", Gorge.mask(game.terrain))
 	var q := PlaneMesh.new()
 	q.size = Vector2.ONE
 	q.material = _splash

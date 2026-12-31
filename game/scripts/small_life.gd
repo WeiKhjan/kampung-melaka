@@ -577,7 +577,7 @@ func free_at(p: Vector2, wide := 3) -> bool:
 	if Terrain.water_dist(p.x, p.y) < 0.12:
 		return false
 	var t := Vector2i(floori(p.x), floori(p.y))
-	if terrain.tile(t.x, t.y) in [Terrain.ROCK, Terrain.WATER, Terrain.ORE, Terrain.CAVE]:
+	if terrain.tile(t.x, t.y) in [Terrain.ROCK, Terrain.WATER, Terrain.ORE, Terrain.CAVE, Terrain.GORGE]:
 		return false
 	if not terrain.bars(p, 0.1).is_empty():
 		return false

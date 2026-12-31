@@ -170,6 +170,9 @@ func _paint_roads() -> void:
 	path.resize(N * PX, N * PX, Image.INTERPOLATE_CUBIC)
 	path_tex.update(path)
 
+func g_tile(i: int, j: int) -> int:
+	return (get_parent() as Terrain).tile(i, j)
+
 func _paint_land() -> void:
 	var wear := _wear.duplicate()
 	# footpaths: the gap between a building and a road, and wherever people have been walking
@@ -181,6 +184,8 @@ func _paint_land() -> void:
 				var near_home := near_road and ((i > 0 and wear[k - 1] >= 0.7) or (i < N - 1 and wear[k + 1] >= 0.7) or (j > 0 and wear[k - N] >= 0.7) or (j < N - 1 and wear[k + N] >= 0.7))
 				var h := smoothstep(0.12, 0.7, _heat[k]) * 0.75
 				wear[k] = maxf(wear[k], maxf(h, 0.45 if near_home else 0.0))
+			if Gorge.on and g_tile(i, j) == Terrain.GORGE:
+				wear[k] = 0.0   # (whoever walks there is on a bridge, high above it)
 	var land := Image.create(N, N, false, Image.FORMAT_RGBA8)
 	for j in N:
 		for i in N:

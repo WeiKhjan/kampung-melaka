@@ -120,6 +120,66 @@ static func along(step: float) -> PackedVector3Array:
 			out.append(Vector3(_b[k].x, 0.0, _b[k].y))
 	return out
 
+## Does the straight line between two points lead over a gorge?
+static func between(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 0.4)
+	for k in range(1, n):
+		var p := a.lerp(b, float(k) / n)
+		if dist(p.x, p.y) < 0.0:
+			return true
+	return false
+
+const RING := 4   # so many tiles round a place that is shut one looks for ground beside it
+
+## The open tiles round a place that is itself shut, the nearest first.
+static func _round(grid: AStarGrid2D, at: Vector2i, to: Vector2i) -> Array:
+	var out: Array = []
+	for j in range(-RING, RING + 1):
+		for i in range(-RING, RING + 1):
+			var q := at + Vector2i(i, j)
+			if grid.is_in_boundsv(q) and not grid.is_point_solid(q):
+				out.append([i * i + j * j, (q - to).length_squared(), q])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and (a[1] < b[1] or (a[1] == b[1] and a[2] < b[2]))))
+	return out
+
+## The way from one tile to the ground beside another that nobody can step on, ending with that tile itself; nothing if
+## there is none.
+static func beside(grid: AStarGrid2D, a: Vector2i, b: Vector2i) -> PackedVector2Array:
+	for e: Array in _round(grid, b, a):
+		var pts := grid.get_point_path(a, e[2])
+		if not pts.is_empty():
+			pts.append(Vector2(b) + Vector2(0.5, 0.5))
+			return pts
+	return PackedVector2Array()
+
+## The way over the land as it was before anything was built on it, for whoever is shut in or out by the houses: through
+## a yard rather than through the air.
+static func over_land(t: Terrain, a: Vector2i, b: Vector2i) -> PackedVector2Array:
+	if _land == null or _land_of != t.get_instance_id():
+		_land = AStarGrid2D.new()
+		_land.region = Rect2i(0, 0, Terrain.N, Terrain.N)
+		_land.offset = Vector2(0.5, 0.5)
+		_land.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		_land.update()
+		for j in Terrain.N:
+			for i in Terrain.N:
+				_land.set_point_solid(Vector2i(i, j), not t.walkable(i, j))
+		_land_of = t.get_instance_id()
+	if not _land.is_in_boundsv(a) or not _land.is_in_boundsv(b):
+		return PackedVector2Array()
+	var from := open_by(_land, a, b)
+	return _land.get_point_path(from, b) if not _land.is_point_solid(b) else beside(_land, from, b)
+
+static var _land: AStarGrid2D = null
+static var _land_of := 0
+
+## The tile itself, or the nearest open one to it.
+static func open_by(grid: AStarGrid2D, a: Vector2i, b: Vector2i) -> Vector2i:
+	if not grid.is_point_solid(a):
+		return a
+	var l := _round(grid, a, b)
+	return l[0][2] if not l.is_empty() else a
+
 ## Where the stream of this place leaves its mountain and falls into the gorge; far off the map where there is none.
 static func fall_at() -> Vector2:
 	if not on or (Terrain.site()["streams"] as Array).is_empty():
@@ -175,6 +235,25 @@ static func lay_bridges(t: Terrain) -> void:
 			for end: float in [d.first - 0.2, d.last + 1.2]:
 				t._bridge_ends.append(Vector2(d.lane + 0.5, end) if d.south else Vector2(end, d.lane + 0.5))
 
+## Ledges and corners that no way leads to belong to the gorge: nobody is to be put on one.
+static func shut_ledges(t: Terrain) -> void:
+	var n := Terrain.N
+	var seen := {}
+	var ist: Array = Terrain.site()["istana"]
+	var todo: Array[Vector2i] = [Vector2i(int(ist[0]), int(ist[1]))]
+	seen[todo[0]] = true
+	while not todo.is_empty():
+		var p: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q := p + d
+			if not seen.has(q) and t.walkable(q.x, q.y):
+				seen[q] = true
+				todo.append(q)
+	for j in n:
+		for i in n:
+			if t.walkable(i, j) and not seen.has(Vector2i(i, j)):
+				t.tiles[j * n + i] = Terrain.GORGE
+
 const RIM := 0.7        # from the foot of a bridge to where it leaves the rim
 const FULL := 5.0       # so many people on a bridge move it as much as it will move
 
@@ -193,6 +272,25 @@ static func deck_at(x: float, z: float, out := 0.0) -> Deck:
 		if absf(v - d.lane - 0.5) < 0.46 + out * 0.4 and u > from(d) - out and u < to(d) + out:
 			return d
 	return null
+
+## May one stand at this point of a bridge's tiles (Walk.stand): between the handrails, or on the ground at its ends.
+static func stand(q: Vector2) -> float:
+	for d in decks:
+		var u := q.y if d.south else q.x
+		var v := q.x if d.south else q.y
+		if absf(v - d.lane - 0.5) < 0.5 and u > from(d) - 1.0 and u < to(d) + 1.0:
+			return 0.0 if absf(v - d.lane - 0.5) < 0.3 or dist(q.x, q.y) > 0.25 else -1.0
+	return -1.0
+
+## Black where the land is, white where a gorge is, a dot for every tile (fx_splash.gdshader).
+static func mask(t: Terrain) -> Texture2D:
+	if not on:
+		return null
+	var im := Image.create(Terrain.N, Terrain.N, false, Image.FORMAT_L8)
+	for j in Terrain.N:
+		for i in Terrain.N:
+			im.set_pixel(i, j, Color.WHITE if t.tile(i, j) == Terrain.GORGE else Color.BLACK)
+	return ImageTexture.create_from_image(im)
 
 ## How high the bamboo lies, so far along a bridge of that length: a step up at the rim, then it hangs in a shallow bow.
 static func deck_y(along: float, length: float) -> float:

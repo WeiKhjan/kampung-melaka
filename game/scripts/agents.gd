@@ -983,11 +983,16 @@ func go(u: Unit, dest: Vector2, exact := false) -> void:
 	var b := _tile(dest)
 	u.path = PackedVector2Array()
 	u.pi = 0
-	if a != b and not g.grid.is_point_solid(b):
+	var shut := g.grid.is_point_solid(b)
+	if a != b and (not shut or (Gorge.on and Gorge.between(u.pos, dest))):
 		var was := g.grid.is_point_solid(a)
 		if was:
 			g.grid.set_point_solid(a, false)
-		var pts := g.grid.get_point_path(a, b)
+		var pts := g.grid.get_point_path(a, b) if not shut else PackedVector2Array()
+		if pts.is_empty() and Gorge.on:   # no way right up to it: to the ground beside it, not straight on through the air
+			pts = Gorge.beside(g.grid, a, b)
+			if pts.is_empty():
+				pts = Gorge.over_land(g.terrain, a, b)
 		if was:
 			g.grid.set_point_solid(a, true)
 		# keep to one side of the way, so that people coming the other way pass by

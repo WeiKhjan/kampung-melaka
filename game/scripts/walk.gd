@@ -913,6 +913,8 @@ func stand(q: Vector2, y: float) -> float:
 	var t := a._tile(q)
 	var b: Game.Bld = g.occ.get(t)
 	if b == null and g.terrain.bridge.has(t):   # between the rails (the height of the planks is the ground's: Terrain.walk_y)
+		if Gorge.on:
+			return Gorge.stand(q)
 		return 0.0 if absf(q.y - t.y - 0.5) < 0.36 or Terrain.water_dist(q.x, q.y) > 0.1 else -1.0
 	if b == null and g.terrain.tile(t.x, t.y) == Terrain.WATER:   # the far end of a pier
 		b = a.pier_at(q)   # stand

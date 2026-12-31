@@ -943,6 +943,13 @@ func route(stops: Array) -> PackedVector2Array:
 		if raw.is_empty():
 			raw.append(stops[k])
 		var grid := _walk_grid()
+		if Gorge.on and a != b and (grid.is_point_solid(a) or grid.is_point_solid(b)) and Gorge.between(stops[k], stops[k + 1]):
+			var from := Gorge.open_by(grid, a, b)
+			var round_ := Gorge.beside(grid, from, b)   # (over the bridges, not straight on)
+			for q in round_.size() - 1:
+				raw.append(round_[q])
+			raw.append(stops[k + 1])
+			continue
 		if a == b or grid.is_point_solid(a) or grid.is_point_solid(b):
 			raw.append(stops[k + 1])
 			continue

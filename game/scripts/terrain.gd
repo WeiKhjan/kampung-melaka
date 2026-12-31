@@ -903,6 +903,7 @@ func _init() -> void:
 		deposits.append(Vector2i(d[0], d[1]))
 	if Gorge.on:
 		Gorge.lay_bridges(self)
+		Gorge.shut_ledges(self)
 	for e: Array in _s["bridges"]:
 		var j: int = e[0]
 		for i in range(e[1], e[2]):

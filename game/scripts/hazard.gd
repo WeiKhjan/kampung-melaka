@@ -177,7 +177,7 @@ func _lows() -> PackedFloat32Array:
 				var x := i + 0.5
 				var z := j + 0.5
 				var wd := Terrain.water_dist(x, z)
-				var dry := wd < 0.0 or Terrain.hill(x, z) > HIGH or g.terrain.tile(i, j) == Terrain.ROCK
+				var dry := wd < 0.0 or Terrain.hill(x, z) > HIGH or g.terrain.tile(i, j) == Terrain.ROCK or g.terrain.tile(i, j) == Terrain.GORGE
 				_low[j * Terrain.N + i] = 99.0 if dry else wd / _spread()
 	return _low
 
@@ -344,7 +344,7 @@ func _sheet_mesh() -> ArrayMesh:
 					wd /= _spread()
 				w.append(wd)
 				near = near or (wd < far and wd > -0.6)
-			if not near or Terrain.hill(i + 0.5, j + 0.5) > 0.4:
+			if not near or Terrain.hill(i + 0.5, j + 0.5) > 0.4 or Gorge.dist(i + 0.5, j + 0.5) < 0.4:   # (a gorge takes all the water that comes)
 				continue
 			for k: int in [0, 1, 2, 0, 2, 3]:
 				var q: Vector2i = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)][k]
