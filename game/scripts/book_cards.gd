@@ -24,7 +24,8 @@ static func cards(ui: UI, list: VBoxContainer, w: float) -> void:
 		Prefs.book_page = all[0]
 	var at := Prefs.book_page
 	# ---- the subjects: small pictures ----
-	var cols := all.size() if w >= 560.0 else 5
+	var tip := FestCard.finger(ui)
+	var cols := all.size() if (w + 5.0) / all.size() >= tip + 5.0 else 5   # (in two rows where a fingertip would cover two)
 	var row := GridContainer.new()
 	row.columns = cols
 	row.add_theme_constant_override("h_separation", 5)
@@ -32,7 +33,7 @@ static func cards(ui: UI, list: VBoxContainer, w: float) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	list.add_child(row)
 	var cw := floorf((w - 5.0 * (cols - 1)) / cols)
-	var ch := minf(cw, 58.0)
+	var ch := minf(cw, maxf(tip, 58.0))
 	for grp: String in all:
 		var p := PanelContainer.new()
 		var on := grp == at
@@ -69,7 +70,7 @@ static func cards(ui: UI, list: VBoxContainer, w: float) -> void:
 			next.append(id)
 	_head(ui, list, L.t("cg_" + at), have.size(), have.size() + next.size())
 	if have.is_empty():
-		list.add_child(ui.lbl(L.t("book_cards_d"), 15, UI.TEAK, true))
+		list.add_child(ui.lbl(L.t("book_cards_d"), FestCard.pt(ui, UI.F_S), UI.TEAK, true))
 	var tiles: Array = []
 	for k in have.size():
 		var id := have[k]
@@ -105,14 +106,14 @@ static func goods(ui: UI, list: VBoxContainer, w: float) -> void:
 			shades.append({"art": "good:" + id, "small": from})   # (a word on whose ships to look out for)
 	_head(ui, list, L.t("book_goods"), tiles.size(), Story.GOODS_ORDER.size())
 	if tiles.is_empty():
-		list.add_child(ui.lbl(L.t("book_goods_d"), 15, UI.TEAK, true))
+		list.add_child(ui.lbl(L.t("book_goods_d"), FestCard.pt(ui, UI.F_S), UI.TEAK, true))
 	grid(ui, list, w, tiles, shades)
 
 ## What has been caught and found (Finds). A shadow answers here: a tap says where and when to look.
 static func finds(ui: UI, list: VBoxContainer, w: float) -> void:
 	var fi = ui.g.finds
 	if fi.found() == 0:
-		list.add_child(ui.lbl(L.t("book_finds_d"), 15, UI.TEAK, true))
+		list.add_child(ui.lbl(L.t("book_finds_d"), FestCard.pt(ui, UI.F_S), UI.TEAK, true))
 	for pg: String in Finds.PAGES:
 		var tiles: Array = []
 		var shades: Array = []
@@ -125,7 +126,7 @@ static func finds(ui: UI, list: VBoxContainer, w: float) -> void:
 			else:
 				shades.append({"icon": "fd_" + id, "cb": func() -> void: CardView.show_page(ui, {"icon": "fd_" + id, "shade": true, "name": L.t("fd_unknown"), "line": fi.hint(k), "body": ""})})
 		_head(ui, list, L.t("fd_pg_" + pg), tiles.size(), tiles.size() + shades.size())
-		grid(ui, list, w, tiles, shades)
+		grid(ui, list, w, tiles, shades, 3)
 
 static func _find(ui: UI, k: Dictionary, e: Array) -> void:
 	var bits: PackedStringArray = [L.t("fd_times", [int(e[0])])]
@@ -139,15 +140,15 @@ static func _find(ui: UI, k: Dictionary, e: Array) -> void:
 static func _head(ui: UI, list: VBoxContainer, word: String, n := -1, of := 0) -> void:
 	var h := ui.hbox(8)
 	list.add_child(h)
-	h.add_child(ui.lbl(word, 21, UI.MAROON))
+	h.add_child(ui.lbl(word, FestCard.pt(ui, 20), UI.MAROON))
 	if n >= 0:
-		var c := ui.lbl("%d/%d" % [n, of], 16, UI.TEAK)
+		var c := ui.lbl("%d/%d" % [n, of], FestCard.pt(ui, 15), UI.TEAK)
 		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(c)
 
-## Tiles of {art | icon, name, small, new, cb}, three to five in a row; then of `shades` as many as end the row begun, or one row.
-static func grid(ui: UI, list: VBoxContainer, w: float, tiles: Array, shades: Array) -> void:
-	var cols := 5 if w >= 600.0 else (4 if w >= 480.0 else 3)
+## Tiles of {art | icon, name, small, new, cb}, three to five in a row; then of `shades` as many as end the row begun, or one row (`most` at most).
+static func grid(ui: UI, list: VBoxContainer, w: float, tiles: Array, shades: Array, most := 5) -> void:
+	var cols := clampi(int((w + 8.0) / FestCard.pt(ui, 116)), 3, 5)
 	var side := floorf((w - 8.0 * (cols - 1)) / cols)
 	var g := GridContainer.new()
 	g.columns = cols
@@ -160,11 +161,11 @@ static func grid(ui: UI, list: VBoxContainer, w: float, tiles: Array, shades: Ar
 	var few := posmod(-tiles.size(), cols)
 	if few == 0:
 		few = cols
-	few = mini(few, shades.size())
+	few = mini(mini(few, most), shades.size())
 	for k in few:
 		g.add_child(_tile(ui, shades[k], side, true))
 	if shades.size() > few:
-		var more := ui.lbl("+%d" % (shades.size() - few), 17, Color(UI.TEAK, 0.75))
+		var more := ui.lbl("+%d" % (shades.size() - few), FestCard.pt(ui, 16), Color(UI.TEAK, 0.75))
 		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		more.set_meta("rest", true)
@@ -193,9 +194,9 @@ static func _tile(ui: UI, t: Dictionary, side: float, shade: bool) -> Control:
 		pic.add_child(ic)
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(pic)
-	for e: Array in [["name", 16, UI.INK], ["small", 14, UI.TEAK]]:
+	for e: Array in [["name", 15, UI.INK], ["small", 13, UI.TEAK]]:
 		if t.has(e[0]):
-			var l := ui.lbl(t[e[0]], e[1], e[2], true)   # (a long name takes two lines, it is not cut)
+			var l := ui.lbl(t[e[0]], FestCard.pt(ui, e[1]), e[2], true)   # (a long name takes two lines, it is not cut)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.custom_minimum_size.x = px
 			v.add_child(l)

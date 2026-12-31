@@ -141,7 +141,7 @@ static func _pictures(m: Node) -> void:
 	sc.free()
 	DirAccess.remove_absolute("user://picbook.pic")
 
-## What is drawn over the open sheet and does not belong there.
+## What is drawn over the open sheet and does not belong there. (What people say and do is on a layer of its own below: Walk.)
 static func over(ui: UI) -> PackedStringArray:
 	var out := PackedStringArray()
 	var r := ui.sheet.get_global_rect()
@@ -150,9 +150,6 @@ static func over(ui: UI) -> PackedStringArray:
 		later.append(c)
 	for c: Node in ui.root.get_children().slice(ui.hud.get_index() + 1):
 		later.append(c)
-	var w: Node = ui.main.walk.root
-	if w != null:
-		later.append(w)
 	while not later.is_empty():
 		var c: Node = later.pop_back()
 		if c is CanvasItem and not (c as CanvasItem).is_visible_in_tree():
@@ -249,7 +246,7 @@ static func _page(ui: UI, at: String) -> void:
 			if tiles[i].get_global_rect().grow(-0.5).intersects(tiles[j].get_global_rect()):
 				bad.append("%s: %s lies over %s" % [at, tiles[i].get_meta("tile"), tiles[j].get_meta("tile")])
 	var shades := tiles.filter(func(c: Control) -> bool: return c.get_meta("shade"))
-	if shades.size() > 5 * (3 if BookUI.tab == "finds" else 1):
+	if shades.size() > (3 * Finds.PAGES.size() if BookUI.tab == "finds" else 5):
 		bad.append("%s: %d shadows" % [at, shades.size()])
 	for o in over(ui):
 		bad.append("%s: over the sheet lies %s" % [at, o])
@@ -304,6 +301,7 @@ static func _card(m: Node) -> void:
 	L.lang = 1
 	ui.rebuild()
 	await _wait(m, 4)
+	_some(g)   # (all of them have been looked at by now)
 	Prefs.book_page = "food"
 	ui.book.open("cards")
 	await _wait(m, 4)
@@ -316,11 +314,12 @@ static func _card(m: Node) -> void:
 	ui._own_list().ensure_control_visible(tile)
 	await _wait(m, 2)
 	var at := tile.get_global_rect().get_center()
+	var marked := not _with(tile, "dot").is_empty()
 	await _drag(m, at, at)
 	await _wait(m, 2)
 	var opened: bool = ui.card_open() and (_with(ui._card_pan, "line")[0] as Label).text == CardLines.of("satay", 1)
 	await _wait(m, 40)
-	_ok(opened and dots == 3 and not g.story.unread.has("satay") and _with(ui.sheet_body, "dot").size() == 1, "a tap on a tile opens its card, and its dots go (%d, then %d)" % [dots, _with(ui.sheet_body, "dot").size()])
+	_ok(opened and marked and not g.story.unread.has("satay") and _with(tile, "dot").is_empty(), "a tap on a tile opens its card, and its dot goes (dots on the page: %d, then %d)" % [dots, _with(ui.sheet_body, "dot").size()])
 	# on and back
 	var have := PackedStringArray(Array(Cards.ids("food")).filter(func(id: String) -> bool: return g.story.seen.has(id)))
 	var k := have.find("satay")
@@ -443,6 +442,7 @@ static func _lines(m: Node) -> void:
 
 static func _saves(g: Game) -> void:
 	var st: Story = g.story
+	st.unread["harimau"] = true
 	var now: Dictionary = st.save()
 	var old := now.duplicate(true)
 	old.erase("unread")

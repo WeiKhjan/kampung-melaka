@@ -263,25 +263,29 @@ static func open(fui: FestUI, id: String, comm := "") -> void:
 	var top := ui.hbox(UI.GAP + 2)
 	ui.sheet_body.add_child(top)
 	var pic := ui.pic("f_" + id, pt(ui, 64))
+	if ART.has(id):   # the picture of the book, large
+		(pic.get_child(0) as Control).free()
+		pic.add_child(CardArt.rect(ui, ART[id], pt(ui, 128)))
 	pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	top.add_child(pic)
 	var fl := ui.chips_live(func() -> Array: return chips(fui, id, comm), pt(ui, UI.F_M - 1))
 	fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(fl)
-	ui.sheet_body.add_child(ui.lbl(about(id, comm), pt(ui, UI.F_M), UI.INK, true))
+	# one sentence; the whole text and what is to be seen here wait behind "more"
+	var view = Later.of("card_view")
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", ui.sbox(UI.PAPER2, UI.R_CHIP, Color(0, 0, 0, 0), 0, 9))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.sheet_body.add_child(p)
 	var v := ui.vbox(2)
 	p.add_child(v)
 	v.add_child(ui.lbl(say("here"), pt(ui, UI.F_S), UI.MAROON))
 	v.add_child(ui.lbl(here(id), pt(ui, UI.F_M - 1), UI.INK, true))
+	view.fold(ui, ui.sheet_body, [ui.lbl(view.fest_page(id, comm)["line"], pt(ui, UI.F_M + 1), UI.INK, true)], [ui.lbl(about(id, comm), pt(ui, UI.F_M), UI.INK, true), p])
 	if id == Court.DAY and fui.f.g.run == null:   # the treat of that day (not in a Cabaran run)
-		v.add_child(ui.lbl(Court.t("cal"), pt(ui, UI.F_M - 1), UI.MAROON, true))
+		ui.sheet_body.add_child(ui.lbl(Court.t("cal"), pt(ui, UI.F_M - 1), UI.MAROON, true))
 	if not HOUSE.has(id):
 		var why := ui.lbl("", pt(ui, UI.F_S + 1), UI.TEAK, true)
-		v.add_child(why)
+		ui.sheet_body.add_child(why)
 		var upd := func() -> void:
 			if is_instance_valid(why):
 				why.text = why_not(fui.f, Festival.entry(id))

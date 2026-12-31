@@ -14,7 +14,6 @@ const AT := {"roti_canai": ["warung"], "teh_tarik": ["warung"], "nasi_lemak": ["
 	"pendekar": ["gelanggang"], "petani": ["sawah"], "nelayan": ["jeti"], "tin_money": ["lombong"], "shahbandar": ["pelabuhan"], "monsoon": ["pelabuhan"],
 	"baba_nyonya": ["kedai"], "chitty": ["chetti"], "mamak": ["warung"], "bobohizan": ["kaamatan"], "lemambang": ["gawai"], "rempah": ["pasar", "pelabuhan"],
 	"ketupat": ["sawah"], "pansoh": ["rumah_panjang"], "undang": ["istana", "balai"], "gamelan_gong": ["balai"], "open_house": ["balai"]}
-const LOW := 520.0      # a screen lower than this has the words beside the picture
 
 static var _cards: PackedStringArray = []   # what is being paged through
 static var _at := 0
@@ -92,16 +91,20 @@ static func where(ui: UI, id: String) -> Callable:
 
 # ---------- the card ----------
 
+## On a phone held sideways the words stand beside the picture: below it there is no room for both.
+static func beside(ui: UI) -> bool:
+	return ui._wide and FestCard.finger(ui) > UI.TOUCH * 1.3
+
 static func _build(ui: UI) -> void:
 	ui.close_card()
 	ui._card("", "", "", {})
 	ui.card_page = ["book"]
 	var pan := ui._card_pan
-	var wide := ui._vp.y < LOW and ui._vp.x > ui._vp.y
-	var w := minf(700.0 if wide else 430.0, ui._vp.x - 32.0 - 2.0 * maxf(ui._side.x, ui._side.y))
+	var wide := beside(ui)
+	var w := minf(FestCard.pt(ui, 660 if wide else 460), ui._vp.x - 32.0 - 2.0 * maxf(ui._side.x, ui._side.y))
 	pan.custom_minimum_size.x = w
 	var hl: Label = ((ui._card_box.get_parent().get_parent() as Control).get_child(0) as Control).get_child(0)
-	hl.add_theme_font_size_override("font_size", UI.F_M)
+	hl.add_theme_font_size_override("font_size", FestCard.pt(ui, UI.F_S + 1))
 	hl.add_theme_color_override("font_color", UI.TEAK)
 	hl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var v := ui._card_box
@@ -133,7 +136,7 @@ static func _fill(ui: UI, w: float, wide: bool) -> void:
 	if wide:
 		to = ui.hbox(14)
 		v.add_child(to)
-		high = minf(room - 8.0, 240.0)
+		high = minf(room - 8.0, 330.0)
 	var top := _picture(ui, page, w if not wide else minf(high * 1.15, w * 0.42), high)
 	to.add_child(top)
 	if wide:
@@ -141,20 +144,20 @@ static func _fill(ui: UI, w: float, wide: bool) -> void:
 		to = ui.vbox(8)
 		to.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.get_child(0).add_child(to)
-	var nm := ui.lbl(str(page["name"]), 26, UI.MAROON, true)
-	var ln := ui.lbl(str(page["line"]), 20, UI.INK, true)
+	var nm := ui.lbl(str(page["name"]), FestCard.pt(ui, 25), UI.MAROON, true)
+	var ln := ui.lbl(str(page["line"]), FestCard.pt(ui, 19), UI.INK, true)
 	ln.set_meta("line", true)
 	for l: Label in [nm, ln]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
 		to.add_child(l)
-	var body := ui.lbl(str(page["body"]), 18, UI.INK, true)
+	var body := ui.lbl(str(page["body"]), FestCard.pt(ui, 17), UI.INK, true)
 	var more: Array[Control] = [body]
 	to.add_child(body)
 	if str(page.get("extra", "")) != "":
 		var ep := PanelContainer.new()
 		ep.add_theme_stylebox_override("panel", ui.sbox(UI.PAPER2, UI.R_CHIP, Color(0, 0, 0, 0), 0, 9))
 		ep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ep.add_child(ui.lbl(str(page["extra"]), 16, UI.TEAK, true))
+		ep.add_child(ui.lbl(str(page["extra"]), FestCard.pt(ui, UI.F_S), UI.TEAK, true))
 		to.add_child(ep)
 		more.append(ep)
 	var acts := ui.flow(8, 8)
@@ -177,6 +180,9 @@ static func _fill(ui: UI, w: float, wide: bool) -> void:
 	else:
 		body.visible = false
 	acts.visible = acts.get_child_count() > 0
+	for b: Button in acts.get_children():
+		b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, FestCard.finger(ui))
+		b.add_theme_font_size_override("font_size", FestCard.pt(ui, 17))
 
 ## The picture, with the arrows on its sides when there is a next one.
 static func _picture(ui: UI, page: Dictionary, w: float, h: float) -> Control:
@@ -201,9 +207,12 @@ static func _picture(ui: UI, page: Dictionary, w: float, h: float) -> Control:
 		for k: int in [-1, 1]:
 			var b := ui.ibtn("left" if k < 0 else "right", step.bind(ui, k), 1, "", 24)
 			b.set_meta("step", k)
-			b.modulate.a = 0.8
+			b.modulate.a = 0.75
+			b.custom_minimum_size = Vector2(FestCard.finger(ui) * 0.8, FestCard.finger(ui))
+			b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, UI.TOUCH)
 			on.add_child(b)
 			b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT if k < 0 else Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
+			b.grow_horizontal = Control.GROW_DIRECTION_END if k < 0 else Control.GROW_DIRECTION_BEGIN
 	return p
 
 static func step(ui: UI, k: int) -> void:
@@ -211,7 +220,7 @@ static func step(ui: UI, k: int) -> void:
 		return
 	_at = posmod(_at + k, _cards.size())
 	_open = false
-	var wide := ui._vp.y < LOW and ui._vp.x > ui._vp.y
+	var wide := beside(ui)
 	_fill(ui, ui._card_pan.custom_minimum_size.x - 40.0, wide)
 
 ## A finger drawn sideways over the card turns the page.
@@ -232,7 +241,8 @@ static func _more(ui: UI, short: Array, all: Array) -> Button:
 	for c: Control in all:
 		c.visible = false
 	var b := ui.ibtn("down", func() -> void: pass, 1, L.t("card_more"), 18)
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", FestCard.pt(ui, 16))
+	b.custom_minimum_size.y = FestCard.finger(ui)
 	b.set_meta("more", true)
 	for st: String in ["normal", "hover", "pressed"]:   # quiet: a word on the paper, not one more thing that calls
 		b.add_theme_stylebox_override(st, ui.sbox(UI.PAPER2, UI.R_BTN, Color(UI.TEAK, 0.3), 1, 8))

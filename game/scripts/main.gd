@@ -1410,7 +1410,7 @@ func _on_tap(sp: Vector2) -> void:
 	if bt != null and not ui.sheet.visible and (bt.state != "moor" or game.agents.pick_person(sp, rig) == null):
 		sfx.play("tap")
 		var c: Array = game.boats.card(bt)
-		ui.show_card(c[0], c[1], c[2])
+		Later.of("card_view").show_page(ui, {"icon": "perahu", "name": c[0], "line": c[1], "body": "", "extra": c[2]})
 		return
 	var man = game.agents.pick_person(sp, rig)
 	if small != null and not ui.sheet.visible and small.tap(sp, man):   # an animal (and nobody nearer to the finger): its name in a small line

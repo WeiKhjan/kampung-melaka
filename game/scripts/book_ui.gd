@@ -8,6 +8,9 @@ const TABS := [["log", "quest"], ["cards", "book"], ["finds", "ikan"], ["goods",
 const MILE_ICON := {"pop": "people", "day": "sun", "kinds": "star", "weddings": "heart", "births": "smile", "meals": "food", "keris": "shield", "trades": "trade",
 	"happy": "smile", "seri": "star", "comm": "harmony", "cards": "book", "goods": "gift", "photos": "camera", "friends": "heart", "errands": "quest", "places": "home", "found": "fd_kembung"}
 
+const LOG_DAYS := 4           # so many days of the chronicle are read at a glance
+const MILES_NOW := 6         # ...and so many of the milestones
+
 static var tab := "log"
 static var life_pid := 0          # whose life page is open (for a turn of the screen)
 static var gone_rec := {}         # ...and which of those who have died
@@ -75,7 +78,7 @@ func open(which := "") -> void:
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.scroll_deadzone = 12
-	sc.custom_minimum_size = Vector2(0, clampf(ui._sheet_max_h() - 150.0, 160.0, 560.0))
+	sc.custom_minimum_size = Vector2(0, clampf(ui._sheet_max_h() - 150.0, 160.0, 760.0 if tab in ["cards", "goods", "finds"] else 560.0))
 	ui.sheet_body.add_child(sc)
 	var list := ui.vbox(6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -109,13 +112,16 @@ func _log(list: VBoxContainer, w: float) -> void:
 	list.add_child(ui.chips_live(season_rows))
 	ui.kui.book_panel(list)
 	var day := -1
+	var days := 0
 	var box: VBoxContainer = null
+	var old := ui.vbox(6)      # the last few days are there at once, the older ones behind "more"
 	for k in range(st.log.size() - 1, -1, -1):
 		var e: Array = st.log[k]
 		if int(e[0]) != day:
 			day = int(e[0])
+			days += 1
 			var p := _panel()
-			list.add_child(p)
+			(list if days <= LOG_DAYS else old).add_child(p)
 			var h := ui.hbox(10)
 			p.add_child(h)
 			var dl := ui.lbl(L.t("day", [day]), 15, UI.MAROON)
@@ -128,20 +134,32 @@ func _log(list: VBoxContainer, w: float) -> void:
 		var l := ui.lbl(st.text(e), 17, UI.INK, true)
 		l.custom_minimum_size = Vector2(maxf(120.0, w - 120.0), 0)
 		box.add_child(l)
+	_rest(list, old)
 	if st.log.is_empty():
 		list.add_child(ui.lbl(L.t("book_empty"), UI.F_M, UI.TEAK, true))
 
+## What is not shown at once waits behind a quiet "more".
+func _rest(list: VBoxContainer, rest: Control) -> void:
+	if rest.get_child_count() == 0:
+		rest.free()
+		return
+	Later.of("card_view").fold(ui, list, [], [rest])
+
 func _miles(list: VBoxContainer) -> void:
 	list.add_child(ui.chip(UI.row("star", "%d / %d" % [st.done.size(), Story.MILES.size()], "good" if st.done.size() >= Story.MILES.size() else ""), UI.F_M))
-	list.add_child(ui.lbl(L.t("book_miles_d"), 15, UI.TEAK, true))
-	for pass_ in 2:   # what is still ahead first, then what has been reached
+	if st.done.is_empty():
+		list.add_child(ui.lbl(L.t("book_miles_d"), 15, UI.TEAK, true))
+	var n := 0
+	var rest := ui.vbox(6)
+	for pass_ in 2:   # what is still ahead first (the next few of it), then what has been reached
 		for m: Array in Story.MILES:
 			var ok: bool = st.done.has(m[0])
 			if ok != (pass_ == 1):
 				continue
 			var goal := int(m[2]) if m[1] != "cards" else mini(int(m[2]), st.cards_total())
 			var p := _panel("good" if ok else "")
-			list.add_child(p)
+			n += 1
+			(list if n <= MILES_NOW else rest).add_child(p)
 			var h := ui.hbox(10)
 			p.add_child(h)
 			h.add_child(ui.icon("ok" if ok else MILE_ICON.get(m[1], "star"), 28))
@@ -164,6 +182,7 @@ func _miles(list: VBoxContainer) -> void:
 				v.add_child(bar)
 				v.add_child(ui.lbl("%d / %d" % [have, goal], 14, UI.TEAK))
 			h.add_child(ui.chip(UI.row("emas", "+%d" % int(m[3]), "good" if ok else ""), 16, true))
+	_rest(list, rest)
 
 # ---------- a villager's life ----------
 
