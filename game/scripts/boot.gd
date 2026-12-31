@@ -2,12 +2,23 @@ extends Node
 ## The first scene: nothing but the loading screen, put up at once, while the game itself (main.tscn and, through it,
 ## every script there is) is read on a thread. Reading it takes longer than building the land; done here it took
 ## place before the first picture, behind the engine's still splash.
-## Only Loading is named here: any other class of the game would have to be read before this could start.
+## Only Loading and what looks after a start that fell over (Stumble, StumbleCard) are named here: any other class of the game would
+## have to be read before this could start.
 ## Checks, pictures and the automatic player (Loading.wanted) go straight on to main.tscn, as they always did.
 
 const MAIN := "res://main.tscn"
 
 func _ready() -> void:
+	Stumble.begin()
+	if Stumble.gentle:
+		var asked := Stumble.at != "report"   # (asking the phone is not what brought it down)
+		Stumble.step("report")
+		var card := StumbleCard.new(Stumble.report(asked))
+		add_child(card)
+		if "--stumble" not in OS.get_cmdline_user_args():   # (checks: nobody there to tap)
+			await card.gone
+		card.queue_free()
+	Stumble.step("read")
 	if not Loading.cover(get_tree(), "boot", ""):
 		get_tree().change_scene_to_file.call_deferred(MAIN)
 		return
@@ -16,7 +27,7 @@ func _ready() -> void:
 	var fps := Engine.max_fps
 	Engine.max_fps = 12              # the kite can do with that, and the reading gets the rest of the machine
 	# (a browser without threads reads it right here, in one go: the page's own moving cover is still up then, shell.html)
-	if ResourceLoader.load_threaded_request(MAIN) != OK:
+	if Stumble.gentle or ResourceLoader.load_threaded_request(MAIN) != OK:
 		get_tree().change_scene_to_file(MAIN)
 		return
 	while ResourceLoader.load_threaded_get_status(MAIN) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -24,6 +35,7 @@ func _ready() -> void:
 	var scene := ResourceLoader.load_threaded_get(MAIN) as PackedScene
 	Engine.max_fps = fps
 	printerr("DIAG %s boot: first picture after %d ms, scripts read in %d ms" % [Time.get_time_string_from_system(), t0, Time.get_ticks_msec() - t0])
+	Stumble.step("game")
 	if scene == null:
 		get_tree().change_scene_to_file(MAIN)
 	else:
