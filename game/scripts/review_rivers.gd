@@ -28,7 +28,7 @@ static func pose(m: Node, a: String) -> void:
 	if p.size() > 3 and p[3] == "1":
 		for d: Dictionary in g.ship["deals"]:
 			d["done"] = true
-	var ag := g.agents
+	var ag = g.agents
 	ReviewMoving._phase = func() -> String:
 		if ag._lighters == null:
 			return "none"
@@ -36,7 +36,7 @@ static func pose(m: Node, a: String) -> void:
 	ReviewMoving._subject = func() -> Vector3:
 		g.sky.next_rain = 99999.0
 		var o := Vector3(pel.i, 0, pel.j)
-		var l := ag._lighters
+		var l = ag._lighters
 		if l != null and on.begins_with("boat"):
 			var c: Lighters.Craft = l.boats[mini(int(on.substr(4)), l.boats.size() - 1)]
 			return o + Vector3(c.pos.x, 0.2, c.pos.y)
@@ -45,7 +45,7 @@ static func pose(m: Node, a: String) -> void:
 ## --marketraft=1: the bamboo raft of the market evenings comes down now; --mfilm=<down|in|land|off|on>+<seconds>:...
 static func pose_raft(m: Node) -> void:
 	var g: Game = m.game
-	var r := g.market_raft
+	var r = g.market_raft
 	if r.market() == null:
 		ReviewBoat._put(m, "tukar")
 	Lighters.watched = true
@@ -54,7 +54,7 @@ static func pose_raft(m: Node) -> void:
 		g.sky.next_rain = 99999.0
 		return Vector3(r.sail.pos.x, 0.2, r.sail.pos.y) if r.sail != null else Vector3(15, 0, 25)
 	await ReviewBoat._frames(m, 30)   # (until every boat lies where it belongs)
-	var ok := await r.start(true)
+	var ok = await r.start(true)
 	print("RAFT %s; market %s; %s" % [ok, r.market().id if r.market() != null else "none", r._none])
 	if not ok:
 		print("RAFT ", "\n     ".join(r.note))
@@ -237,7 +237,7 @@ static func _trade(m: Node) -> void:
 ## One ship with her lighters, looked at all the while.
 static func _visit(m: Node) -> void:
 	var g: Game = m.game
-	var ag := g.agents
+	var ag = g.agents
 	Lighters.off = false
 	Lighters.merchant = 1
 	Lighters.watched = true   # (everybody is posed, though nothing is drawn)
@@ -245,14 +245,14 @@ static func _visit(m: Node) -> void:
 	await ReviewBoat._until(m, 60.0, func() -> bool: return ag._lighters == null and ag.ship_node == null)
 	_ok(ag._lighters == null and ag.ship_node == null, "no ship, no lighters")
 	come(g, "gujarat")
-	var l := ag._lighters
+	var l = ag._lighters
 	_ok(l != null and l.boats.size() == 2, "a ship comes, and two lighters behind her")
 	if l == null:
 		return
 	var v := {"most": 0, "in": [], "out": [], "struck": false, "early": 0, "bank": -9.0, "sent": 0, "chest": 0, "wave": 0, "st": {}, "late": 0, "load": 0}
 	var pel := g.find("pelabuhan")
 	var done := await ReviewBoat._until(m, 160.0, func() -> bool:
-		var now := ag._lighters   # (not kept from outside: it is freed when all is done)
+		var now = ag._lighters   # (not kept from outside: it is freed when all is done)
 		if now == null:
 			return true
 		for k: String in ["landed", "shipped_out", "apart", "sailed", "hands_off"]:
@@ -295,7 +295,7 @@ static func _visit(m: Node) -> void:
 	# saved while the boats are between ship and shore
 	come(g, "ming")
 	var mid := await ReviewBoat._until(m, 90.0, func() -> bool: return ag._lighters != null and ag._lighters.phase == "row" and ag._lighters.pt > 3.0)
-	var folk0 := ag.folk.size() + ag.kin.size()
+	var folk0 = ag.folk.size() + ag.kin.size()
 	await ReviewBoat._reload(m)
 	ag = m.game.agents
 	await ReviewBoat._frames(m, 20)
@@ -306,7 +306,7 @@ static func _visit(m: Node) -> void:
 ## Where or when there are none: the harbour pulled down under her, a phone that saves power, no room, Cabaran.
 static func _no_room(m: Node) -> void:
 	var g: Game = m.game
-	var ag := g.agents
+	var ag = g.agents
 	var pel := g.find("pelabuhan")
 	await ReviewBoat._until(m, 90.0, func() -> bool: return ag._lighters != null and ag._lighters.phase == "work" and ag._lighters.pt > 2.0)
 	g.demolish(pel)
@@ -475,7 +475,7 @@ static func _river(m: Node, id: String) -> void:
 	if id == "rajang":   # saved while they are out
 		tr.send(bt.pier, ReviewBoat.free_folk(g, 3, bt.berth))
 		var out := await ReviewBoat._until(m, 150.0, func() -> bool: return bt.state == "out" and bt.s > 1.0)
-		var folk0 := g.agents.folk.size() + g.agents.kin.size()
+		var folk0 = g.agents.folk.size() + g.agents.kin.size()
 		await ReviewBoat._reload(m)
 		g = m.game
 		var wet := 0
@@ -551,13 +551,13 @@ static func _meet(m: Node) -> void:
 
 ## Is there a way down the river to the market, and does it keep to it: always down, always in clear water?
 static func _raft_way(g: Game, id: String) -> void:
-	var r := g.market_raft
+	var r = g.market_raft
 	if r.market() == null:
 		ReviewBoat._put(g.get_parent(), "tukar")
 	if r.market() == null:
 		print("RIVERS   %s: no ground for a market" % id)
 		return
-	var p := await r.plan(r.market())
+	var p = await r.plan(r.market())
 	if p.is_empty():
 		print("RIVERS   %s: no market raft here: %s" % [id, r._none])
 		return
@@ -590,7 +590,7 @@ static func _gap(r: MarketRaft, at: Vector2, along: Vector2) -> float:
 ## One market evening on the Rajang.
 static func _raft(m: Node) -> void:
 	var g: Game = m.game
-	var r := g.market_raft
+	var r = g.market_raft
 	Engine.time_scale = 4.0
 	g.sky.speed = 0.0
 	g.day = 6
@@ -610,10 +610,10 @@ static func _raft(m: Node) -> void:
 	g.sky.t = 0.44   # (below a fall it lies at the far bank already, elsewhere it comes with the river)
 	await ReviewBoat._until(m, 9.0, func() -> bool: return r.sail != null)
 	g.sky.t = 0.48
-	var folk0 := g.agents.folk.size() + g.agents.kin.size()
+	var folk0 = g.agents.folk.size() + g.agents.kin.size()
 	Lighters.watched = true
 	r.hands_off = 0.0
-	var landed0 := r.landed
+	var landed0 = r.landed
 	await ReviewBoat._until(m, 4.0, func() -> bool: return r.sail != null)
 	_ok(r.sail != null, "on a market evening a raft comes into sight (%s)" % r._none)
 	if r.sail == null:
@@ -626,7 +626,7 @@ static func _raft(m: Node) -> void:
 		v["st"][r.sail.state] = true
 		if r.sail.goer.node.get_parent() == r:
 			v["ashore"] = true
-			var at := r.sail.goer.node.position
+			var at = r.sail.goer.node.position
 			v["dry"] = v["dry"] and Terrain.water_dist(at.x, at.z) > -0.1
 		return false)
 	_ok(done and (v["st"] as Dictionary).size() >= 5 and v["ashore"] and v["dry"], "it came down, put in, somebody stepped ashore, and it went on to the sea (%s)" % ", ".join((v["st"] as Dictionary).keys()))
@@ -646,7 +646,7 @@ static func _raft(m: Node) -> void:
 	if on and m.walk != null and m.walk.boat != null:   # the player ties up just where it means to put in
 		var own: Boating = m.walk.boat
 		var lay := own.pos
-		var free := r.berth_free(r.sail)
+		var free = r.berth_free(r.sail)
 		var far := lay.distance_to(r.sail.berth)
 		v["st"] = {}
 		await ReviewBoat._until(m, 60.0, func() -> bool:

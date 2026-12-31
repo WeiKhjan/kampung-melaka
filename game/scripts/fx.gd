@@ -485,7 +485,7 @@ func _make_birds() -> void:
 
 func _fly(dt: float, fair: bool) -> void:
 	for f in FLOCKS:
-		if f == 1 and SmallLife.live != null:   # the hornbills are SmallLife's there (on the Borneo places only, and with a name)
+		if f == 1 and Later.of("small_life").live != null:   # the hornbills are SmallLife's there (on the Borneo places only, and with a name)
 			_flocks[f].visible = false
 			continue
 		if _go[f] < 0.0:

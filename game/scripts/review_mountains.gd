@@ -255,7 +255,7 @@ static func _plots(g: Game) -> void:
 static func _cross(m: Node) -> void:
 	print("MOUNTAINS 4. over the bridges")
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	for d in Gorge.decks:
 		var who := ReviewBoat.free_folk(g, 3, middle(d))
 		var there := {}
@@ -290,7 +290,7 @@ static func _cross(m: Node) -> void:
 					continue
 				got = false
 				u.anim = "walk"
-				var came := a.step(u, dt)
+				var came = a.step(u, dt)
 				a._animate(u, dt)
 				if came:
 					there[u] = true
@@ -313,7 +313,7 @@ static func _cross(m: Node) -> void:
 static func _day(m: Node) -> void:
 	print("MOUNTAINS 5. a day in the mountains")
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var air := {}
 	var came := false
 	var strange := {}

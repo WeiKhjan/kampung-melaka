@@ -213,7 +213,7 @@ func _market_waits() -> bool:
 ## Somebody free to go: the nearer the likelier, and first of all those who have not been today.
 func _whom(b: Game.Bld) -> Agents.Unit:
 	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
-	var a := g.agents
+	var a = g.agents
 	var idle := 0
 	var out := 0
 	for u in a.folk:
@@ -246,7 +246,7 @@ func at_hand(u: Agents.Unit) -> bool:
 	if u.gone or u.home == null or u.ill > 0.0 or u.led or u.held or u.director != null or not u.node.visible or u.rite != "" or u.gr > 0.0 \
 			or u.pack != "" or u.cargo != "" or u.visit != null or u.tipsy > 0 or _of.has(u) or g.bonds.is_me(u) or g.court.minds(u):
 		return false
-	var a := g.agents
+	var a = g.agents
 	if u.role == "kin":
 		if u.state == "idle":
 			return a.kith._free(u)
@@ -290,7 +290,7 @@ func _send(u: Agents.Unit, b: Game.Bld) -> bool:
 
 ## A place at the counter that nobody has, with room to stand on this ground.
 func _stand(v: Visit) -> bool:
-	var a := g.agents
+	var a = g.agents
 	var taken := {}
 	for w in visits:
 		if w.b == v.b and w.k >= 0 and w.stage != "home":
@@ -299,7 +299,7 @@ func _stand(v: Visit) -> bool:
 	for k in l.size():
 		if taken.has(k):
 			continue
-		var p := a._world(v.b, l[k][0], l[k][1])
+		var p = a._world(v.b, l[k][0], l[k][1])
 		var in_plot := Rect2(Vector2.ZERO, v.b.plan()).has_point(Vector2(l[k][0], l[k][1]))
 		if not in_plot and not a._room_at(p, 2):
 			continue
@@ -311,8 +311,8 @@ func _stand(v: Visit) -> bool:
 
 ## A seat or a place before the stalls, of those kept for the evening's guests (see Agents._spots).
 func _sit(v: Visit) -> bool:
-	var a := g.agents
-	var k := a._free_spot(v.b)
+	var a = g.agents
+	var k = a._free_spot(v.b)
 	if k < 0:
 		return false
 	a._claim(v.u, v.b, k)
@@ -324,7 +324,7 @@ func _sit(v: Visit) -> bool:
 
 func _begin(v: Visit) -> void:
 	var u := v.u
-	var a := g.agents
+	var a = g.agents
 	if u.role == "kin":
 		a.kith._leave_scene(u)
 	u.mate = null
@@ -485,9 +485,9 @@ func keeper(b: Game.Bld, near: Vector2) -> Agents.Unit:
 
 ## The keeper turns to a customer: a beat put in between two of their own routine.
 func _answer(v: Visit, k: Agents.Unit, anim: String, secs: float, more := "") -> void:
-	var a := g.agents
-	var to := a._local(v.b, v.at)
-	var from := a._local(v.b, k.pos)
+	var a = g.agents
+	var to = a._local(v.b, v.at)
+	var from = a._local(v.b, k.pos)
 	var line := "%s %.1f" % [anim, secs]
 	if KEEP_AT.has(v.b.id):
 		var keep: Vector2 = KEEP_AT[v.b.id]
@@ -599,7 +599,7 @@ func _table(v: Visit, dt: float) -> void:
 
 func _go_home(v: Visit) -> void:
 	var u := v.u
-	var a := g.agents
+	var a = g.agents
 	if _deal.get(v.b) == v:
 		_deal.erase(v.b)
 	if v.b.id == ClothStall.ID:
@@ -612,12 +612,12 @@ func _go_home(v: Visit) -> void:
 	u.lift = 0.0
 	u.speed = _pace(u) if v.lead == null else _pace(v.lead.u)
 	_hold(v)
-	var here := a._local(v.b, u.pos)
+	var here = a._local(v.b, u.pos)
 	if u.home == null or not g.blds.has(u.home):
 		_done(v)
 		return
 	if v.b.id == "pasar" and g.blds.has(v.b) and Rect2(Vector2.ZERO, v.b.plan()).has_point(here):
-		var way := a._aisles(v.b, here, Agents.PASAR_GATE)
+		var way = a._aisles(v.b, here, Agents.PASAR_GATE)
 		var from := u.pos
 		u.pos = way[way.size() - 1]
 		a.go(u, a.apart(u, g.door(u.home)))
@@ -666,11 +666,11 @@ func _mind() -> void:
 	for b: Game.Bld in _keep.keys():
 		if not g.blds.has(b):
 			_keep.erase(b)
-	var f := g.fest
+	var f = g.fest
 	if f == null or f.today.is_empty() or g.pop < 8:
 		_keep.clear()
 		return
-	var h := f.hour()
+	var h = f.hour()
 	var hrs: Array = f.today["off"]
 	if h < float(hrs[0]) or h >= float(hrs[1]):
 		_keep.clear()
@@ -729,7 +729,7 @@ func _spare(q: Agents.Unit, u: Agents.Unit) -> bool:
 ## Somebody of another community, without work or with none to do, takes the place over: they change over as
 ## Agents._dedicate does it.
 func _stand_in(b: Game.Bld, u: Agents.Unit, feast := false) -> bool:
-	var a := g.agents
+	var a = g.agents
 	var best: Agents.Unit = null
 	for q in a.folk:
 		if (q.work != null and not (feast and _spare(q, u))) or q.ill > 0.0 or q.led or q.director != null or g.bonds.is_me(q) or g.fest.off_work(q) or not D.may_work(q.comm, b.id):

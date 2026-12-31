@@ -47,7 +47,7 @@ static func until(m: Node, t: float, each := Callable()) -> void:
 		was = now
 
 static func line(g: Game) -> String:
-	var d := g.day_life
+	var d = g.day_life
 	var by := {}
 	for sc: DayLife.Scene in d.scenes:
 		var n := 0
@@ -114,7 +114,7 @@ static func hours(m: Node, spec: String, shot: String) -> void:
 
 ## Where such a scene is on: the one with most of its people at it.
 static func find(g: Game, kind: String) -> Vector2:
-	var d := g.day_life
+	var d = g.day_life
 	if kind.begins_with("noon"):   # noon, or noon:<building>
 		var best := Vector2.INF
 		var most := 0
@@ -217,7 +217,7 @@ static func _outside(g: Game) -> int:
 	return n
 
 static func _note(g: Game, s: Seen) -> void:
-	var d := g.day_life
+	var d = g.day_life
 	var t := g.sky.t
 	var n := {}
 	for b in g.blds:
@@ -362,7 +362,7 @@ static func _two(m: Node, text: String) -> void:
 	# (Two evenings with other luck differ by ten people either way whatever is on, so what counts is whether those who
 	# sat by the fire or went round with a light are out later than everybody else.)
 	print("  out of doors late at night, two nights together: %d with the scenes, %d without" % [out_on, out_off])
-	var all_there := on.days * (g.agents.folk.size() + g.agents.kin.size())
+	var all_there = on.days * (g.agents.folk.size() + g.agents.kin.size())
 	_ok("whoever had a part in an evening is home as early as the rest (%d of %d still out, of everybody %d of %d)" % [on.late[1], on.late[0], out_on, all_there],
 		on.late[0] >= 20 and float(on.late[1]) / on.late[0] <= float(out_on) / all_there + 0.1)
 	print("  the crews of the open places, seconds in working hours, without: %s with: %s" % [_goods(off.crew), _goods(on.crew)])
@@ -430,8 +430,8 @@ const FROM := {"dawn": [0.94, 0.997], "noon": [0.12, 0.222], "lamps": [0.46, 0.5
 
 static func _clear(m: Node, text: String, only: PackedStringArray) -> void:
 	var g: Game = m.game
-	var d := g.day_life
-	var a := g.agents
+	var d = g.day_life
+	var a = g.agents
 	print("in the middle of each scene: what is bigger comes first, and a save")
 	for kind: String in FROM:
 		await _read(m, text)
@@ -467,7 +467,7 @@ static func _clear(m: Node, text: String, only: PackedStringArray) -> void:
 						g.fest.today = {"id": "check"}
 						g.fest.acts = [Festival.Act.new()] as Array[Festival.Act]
 					"run": g.run = Cabaran.make("pelabuhan")
-				var why := d.shut()
+				var why = d.shut()
 				for k in 8:   # (a second and a half: they are up and on their way)
 					d.tick(0.2)
 				var still := 0
@@ -488,7 +488,7 @@ static func _clear(m: Node, text: String, only: PackedStringArray) -> void:
 				calm(g)
 		# saved in the middle of it
 		await _read(m, kept)
-		var n_folk := a.folk.size() + a.kin.size()
+		var n_folk = a.folk.size() + a.kin.size()
 		var pop := g.pop
 		var lost := 0
 		for k in 100:   # twenty seconds
@@ -505,14 +505,14 @@ static func _late(m: Node, text: String) -> void:
 	print("on the way home before dawn")
 	await _read(m, text)
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	g.sky.t = 0.78
 	calm(g)
 	await until(m, 0.915)
 	var who: Array[Agents.Unit] = []
 	for u in a.folk:
 		if u.state == "sleep" and u.home != null and u.ill <= 0.0 and who.size() < 12:
-			var from := a.open_near(g.door(u.home), 12.0)
+			var from = a.open_near(g.door(u.home), 12.0)
 			if from == Vector2.INF:
 				continue
 			u.pos = from

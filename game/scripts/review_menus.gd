@@ -238,7 +238,7 @@ static func steps(m: Node, who: Agents.Unit, rec: Dictionary) -> PackedStringArr
 		bad.append("an order that has run out stays in the panel")
 	ui.close_sheet()
 	# ---- the hints of the first minutes wait under a card and the stores ----
-	var tutor_was := ui.tutor
+	var tutor_was = ui.tutor
 	var seen_was := Prefs.tutor
 	ui.tutor = Tutor.new(ui, true)
 	ui.tutor.step = Tutor.STEPS.find("speed")

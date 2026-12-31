@@ -369,7 +369,7 @@ func _scan() -> void:
 	for b in g.blds:
 		if g.works.is_site(b):
 			continue
-		find(UI.culture_of(b.id), "")
+		find(Later.of("ui").culture_of(b.id), "")
 		var mk := "b:" + b.id
 		if marks.has(mk):
 			continue
@@ -378,7 +378,7 @@ func _scan() -> void:
 			note("first_b", ["b:" + b.id])
 	if g.fest != null:
 		for id: String in g.fest.held:
-			var e := Festival.entry(id)
+			var e = Later.of("festival").entry(id)
 			if not e.is_empty():
 				find(str(e.get("card", "")))
 	var told := false   # one piece of news at a time; the rest waits for the next look
@@ -438,7 +438,7 @@ func _miles() -> void:
 func season(day := -1) -> String:
 	if g.fest == null:
 		return "calm"
-	var y := g.fest.yd(g.day if day < 0 else day)
+	var y = g.fest.yd(g.day if day < 0 else day)
 	if y >= 26 or y <= 8:
 		return "ne"
 	if y >= 12 and y <= 23:
@@ -448,7 +448,7 @@ func season(day := -1) -> String:
 func fruit(day := -1) -> bool:
 	if g.fest == null:
 		return false
-	var y := g.fest.yd(g.day if day < 0 else day)
+	var y = g.fest.yd(g.day if day < 0 else day)
 	return y >= int(FRUIT_DAYS[0]) and y <= int(FRUIT_DAYS[1])
 
 ## What the durian season adds to everybody's happiness.
@@ -524,7 +524,7 @@ func _single(c: String, fem: bool, home_key: String, to: Agents.Unit = null) -> 
 			continue
 		if u.comm != c or u.fem != fem or u.wed > 0 or u.gone or g.hayat.vowed(u):   # (the promised wait for their own)
 			continue
-		if best == null or (u.home != null and Events.key(u.home) == home_key):
+		if best == null or (u.home != null and Later.of("events").key(u.home) == home_key):
 			best = u
 	return best
 
@@ -533,7 +533,7 @@ func _single(c: String, fem: bool, home_key: String, to: Agents.Unit = null) -> 
 ## the two who were seen together by the river [man, woman, seen courting] (Threads.betrothed), if there are such.
 ## Returns the numbers of the two [man, woman], [] if nobody was free.
 func wedding(c: String, home_key: String, pair: Array = []) -> Array:
-	var vow := g.hayat.promised(c)
+	var vow = g.hayat.promised(c)
 	if not vow.is_empty():
 		pair = vow
 	var man: Agents.Unit = pair[0] if pair.size() >= 2 else _single(c, false, home_key)
@@ -556,15 +556,15 @@ func birth(c: String, home_key: String) -> Array:
 	for u in g.agents.folk:
 		if u.comm != c or not u.fem or u.gone or u.wed <= 0:
 			continue
-		if mother == null or (u.home != null and Events.key(u.home) == home_key):
+		if mother == null or (u.home != null and Later.of("events").key(u.home) == home_key):
 			mother = u
 	var girl := randi() % 2 == 0
-	var nm := g.agents.free_name(c, girl)
+	var nm = g.agents.free_name(c, girl)
 	var tok := "n:%s:%d:%d" % [c, 1 if girl else 0, nm]
 	if mother != null:
 		note("birth", [tok, who(mother)])
 		g.hayat.mile(mother, "child", [tok])
-		var father := g.agents.by_pid(mother.wed)
+		var father = g.agents.by_pid(mother.wed)
 		if father != null:
 			g.hayat.mile(father, "child", [tok])
 	else:

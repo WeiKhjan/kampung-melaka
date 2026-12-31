@@ -49,13 +49,13 @@ func _check_pentas(main: Node) -> void:
 	g.add_child(b.node)
 	b.node.rotation.y = PI
 	g.blds.push_front(b)
-	var last := g.fest.today
+	var last = g.fest.today
 	var hour := g.sky.t
 	g.sky.t = 0.32
 	for id: String in Pentas.CAST:
 		g.fest.today = Festival.entry(id)
 		g.fest._stage_call()
-		var act := g.fest.pentas
+		var act = g.fest.pentas
 		_check(is_instance_valid(act) and act.programme == id, "Wrong programme for " + id)
 		g.fest._stage_call()
 		_check(g.fest.pentas == act, "Festival restarted a duet mid-step")
@@ -66,7 +66,7 @@ func _check_pentas(main: Node) -> void:
 	g.sky.t = hour
 	var speed := ui.speed
 	var enabled := ui.rig.enabled
-	var visible := g.agents.visible
+	var visible = g.agents.visible
 	if ui.title != null:
 		ui._leave_title()
 	ui.open_info(b)

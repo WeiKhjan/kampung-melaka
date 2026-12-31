@@ -215,7 +215,7 @@ func _craft(k: int) -> void:
 			c.node.add_child(oar)
 			c.rowers.append([n, side, z, oar])
 	c.man = _hand(_figure("nelayan", 1 if k == 0 else 0), c.node, Vector3(0, 0.063, -0.82))
-	c.wake = BoatTrips.make_wake()
+	c.wake = Later.of("boat_trips").make_wake()
 	add_child(c.wake)
 	boats.append(c)
 	# out of the haze behind the ship: one to her side, one to the pier with the first of her goods
@@ -429,7 +429,7 @@ func _boat(c: Craft, dt: float) -> void:
 	var lasts := 1.7 if not Prefs.low else 1.1
 	while not c.trail.is_empty() and clock - float(c.trail[0][2]) > lasts:
 		c.trail.pop_front()
-	BoatTrips.draw_foam(c.wake.mesh as ImmediateMesh, c.trail, c.drops, clock, lasts, Terrain.WATER_Y + 0.018)
+	Later.of("boat_trips").draw_foam(c.wake.mesh as ImmediateMesh, c.trail, c.drops, clock, lasts, Terrain.WATER_Y + 0.018)
 
 ## The sampan the player steers has the right of way.
 func _in_way(c: Craft) -> bool:

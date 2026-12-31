@@ -61,7 +61,7 @@ static func _buttons(root: Node, out: Array) -> void:
 ## the Palace as there is one. INF: none. `street`: along a paved road only.
 static func _strip(m: Node, len_: float, clear := 0.0, street := false) -> Vector2:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var from := g.door(g.find("istana"))
 	var best := Vector2.INF
 	for j in Terrain.N:
@@ -137,7 +137,7 @@ static func _day(g: Game, on: bool, t: float) -> void:
 
 ## Puts him, and his people about him, at a place, looking along +x.
 static func _put(g: Game, at: Vector2) -> void:
-	var c := g.court
+	var c = g.court
 	c.sultan.pos = at
 	c.sultan.lift = 0.0
 	c.sultan.node.rotation.y = g.agents.yaw(Vector2(1, 0))
@@ -151,8 +151,8 @@ static func check(m: Node) -> void:
 	bad.clear()
 	pinned = []
 	var g: Game = m.game
-	var a := g.agents
-	var c := g.court
+	var a = g.agents
+	var c = g.court
 	g_court = c
 	var w: Walk = m.walk
 	Anim.ready()
@@ -206,12 +206,12 @@ static func check(m: Node) -> void:
 	if c.sultan == null:
 		print("bad: no Sultan")
 		return
-	var s := c.sultan
+	var s = c.sultan
 	_ok(s.pos.distance_to(c._fore()) < 0.05 and s.node.visible and s.kind == "sultan" and c.bearer.variant == 2 and c.heralds.size() == 2, "before the Palace door: he, the umbrella bearer and two heralds")
 	_ok(a._everyone.has(c.list) and not a.folk.has(s) and not a.kin.has(s), "they are nobody's villagers (seen and tapped like everybody, counted with none)")
 	var run_was := g.run
 	g.run = Cabaran.new()
-	var off := not c.here() and not c.marches() and c.joy() == 0.0
+	var off = not c.here() and not c.marches() and c.joy() == 0.0
 	g.run = run_was
 	_ok(off, "in a Cabaran run there is none of it")
 
@@ -228,7 +228,7 @@ static func check(m: Node) -> void:
 	_run(m, 0.2)
 	g.fest.snap_for = 0
 	_ok(c.state == "march" and s.pos.distance_to(act.slot(Court.BACK, 0.0)) < 0.05, "he is at his place in it (%.2f from it)" % s.pos.distance_to(act.slot(Court.BACK, 0.0)))
-	var from := s.pos
+	var from = s.pos
 	var st := {"over": 0.0, "far": false, "both": 0}   # (what the looks between two steps have seen)
 	var watch := func() -> void: st["over"] = maxf(st["over"], c.canopy().distance_to(c.sultan.pos))
 	for n in int(12.0 / STEP):   # (the procession is stepped by hand like everything here)
@@ -257,7 +257,7 @@ static func check(m: Node) -> void:
 	m.rig.zoom = 6.0
 	m.rig._has_goal = false
 	m.rig.refresh()
-	var hit := a.pick_person(m.rig.screen_of(s.node.position + Vector3(0, 0.3, 0)), m.rig)
+	var hit = a.pick_person(m.rig.screen_of(s.node.position + Vector3(0, 0.3, 0)), m.rig)
 	_ok(hit == s, "a tap on him finds him")
 	w.open(s)
 	w._draw_card()
@@ -272,10 +272,10 @@ static func check(m: Node) -> void:
 
 	# ---- he walks in state, and does no work ----
 	_put(g, where)
-	var p0 := s.pos
+	var p0 = s.pos
 	st["over"] = 0.0
 	_run(m, 4.0, _stick(Vector2(1, 0)), watch)
-	var v := s.pos.distance_to(p0) / 4.0
+	var v = s.pos.distance_to(p0) / 4.0
 	_ok(v > 0.3 and v < 0.75 and s.anim == "ry_walk" and s.pack == "", "the stick right out: he walks at %.2f tiles a second (a villager: up to %.1f), and carries nothing" % [v, Walk.TOP])
 	_ok(float(st["over"]) < 0.01 and c.bearer.pos.distance_to(s.pos) < Court.OVER + 0.01, "the umbrella stays over him (never more than %.3f off)" % st["over"])
 	var f := Vector2(sin(s.node.rotation.y), cos(s.node.rotation.y))
@@ -358,7 +358,7 @@ static func check(m: Node) -> void:
 		st["over"] = maxf(st["over"], c.canopy().distance_to(s.pos))
 		if far != null and c.bows.has(far):
 			st["far"] = true
-		for rec: Court.Bow in c.bows.values():
+		for rec: CourtBook.Bow in c.bows.values():
 			st["pill"] = int(st["pill"]) + int(not Doing.task(g, rec.u).is_empty())
 			st["talk"] = int(st["talk"]) + int(not c.minds(rec.u))
 			if not seen.has(rec.u):
@@ -487,7 +487,7 @@ static func check(m: Node) -> void:
 		w._acts_key = "-"
 		w._actions()
 		bt = _button(w.acts, Court.t("alms"))
-		var to := c.alms_to()   # (the nearest who has had none: this one, unless somebody of the kampung stands nearer still)
+		var to = c.alms_to()   # (the nearest who has had none: this one, unless somebody of the kampung stands nearer still)
 		if given == 3:
 			g.res["emas"] = 0.0   # an empty treasury does not stop him
 		if bt != null and to != null and not got.has(to):
@@ -514,7 +514,7 @@ static func check(m: Node) -> void:
 	if sixth != null:
 		sixth.pos = aside
 	g.day += 1
-	var next := c.joy()
+	var next = c.joy()
 	g.day -= 1
 	_ok(next == 0.0, "the day after, that happiness is gone")
 
@@ -535,7 +535,7 @@ static func check(m: Node) -> void:
 		var bowed := {}
 		var sit := func() -> void:
 			var n := 0
-			for gst: Court.Guest in c.guests:
+			for gst: CourtBook.Guest in c.guests:
 				n += int(gst.phase == 3)
 				if gst.d >= 1.0:
 					bowed[gst.u] = true
@@ -543,7 +543,7 @@ static func check(m: Node) -> void:
 			st["over"] = maxf(st["over"], c.canopy().distance_to(s.pos))
 		st["over"] = 0.0
 		_run(m, 8.0, Vector2.ZERO, sit)
-		var came := c.guests.size()
+		var came = c.guests.size()
 		_ok(c.deed == "seat" and c.seated and c.seat_node != null and s.anim == "ry_seat" and came >= mini(3, crowd.size()), "he sits in state on the seat; %d people are called before him" % came)
 		Chars.pose(s.node, "ry_seat", 1.0)
 		var low := (s.node.get_meta(&"rig") as Anim.Rig).p[Anim.J.HIPS].y
@@ -570,7 +570,7 @@ static func check(m: Node) -> void:
 	_ok(c.list.size() == 4 and c.state == "post" and c.sultan.pos.distance_to(c._fore()) < 0.05 and c.can_take(), "and he stands before the Palace again, to be taken again")
 	s = c.sultan
 	c.load_from(null)
-	var none := c.alms.is_empty() and not c.told and c.blessed.is_empty() and c.list.is_empty()
+	var none = c.alms.is_empty() and not c.told and c.blessed.is_empty() and c.list.is_empty()
 	c.load_from(kept)
 	_run(m, 0.2)
 	s = c.sultan
@@ -654,8 +654,8 @@ static func check(m: Node) -> void:
 ##   strip   nine moments of the wave in one picture, as he walks down a street (--every= seconds apart, --shot= the file)
 static func stage(m: Node, spec: String) -> void:
 	var g: Game = m.game
-	var a := g.agents
-	var c := g.court
+	var a = g.agents
+	var c = g.court
 	var w: Walk = m.walk
 	var what := spec.get_slice(":", 0)
 	var secs := float(spec.get_slice(":", 1)) if spec.contains(":") else -1.0
@@ -672,7 +672,7 @@ static func stage(m: Node, spec: String) -> void:
 	if c.sultan == null:
 		print("bad: no Sultan to show")
 		return
-	var s := c.sultan
+	var s = c.sultan
 	var ist := g.find("istana")
 	var zoom := float(m.arg("zoom")) if m.arg("zoom") != "" else 0.0
 	var walked := false

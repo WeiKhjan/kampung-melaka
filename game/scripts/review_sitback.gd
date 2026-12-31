@@ -345,7 +345,7 @@ func _evening() -> void:
 	if dark != "out" or show.now.kind != "event" or show._dim > 0.0:
 		bad.append("an event close by is lost to the picture that was to come next")
 	# ---- a scene of a feast is known for one, and comes before a chat at the well ----
-	var hall := g.fest.hall()
+	var hall = g.fest.hall()
 	var dance := FestActs.dance(g.fest, hall, "joget", Festival.ALL, 4) if hall != null else null
 	if dance != null:
 		g.fest.run(dance, "sitback")

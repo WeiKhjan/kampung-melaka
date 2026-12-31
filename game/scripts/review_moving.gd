@@ -127,7 +127,7 @@ static func _far_plot(g: Game, id: String, lo: float, hi: float) -> Array:
 ## Where a Log Landing would be worth most: on the river bank, a raft from there coming clearly nearer the stores,
 ## and (with `trees`) standing trees in reach of a Lumber Camp beside it. [the landing's tile, the camp's tile (or -1, -1), its plan].
 static func _raft_plot(g: Game, trees: bool) -> Array:
-	var mv := g.moving
+	var mv = g.moving
 	var best: Array = []
 	var bs := -1e9
 	for j in range(1, Terrain.N - 2):
@@ -146,7 +146,7 @@ static func _raft_plot(g: Game, trees: bool) -> Array:
 							camp = c
 			if trees and wood < 6:
 				continue
-			var pl := mv._plan(i, j, Vector2(i + 0.5, j + 0.5))
+			var pl = mv._plan(i, j, Vector2(i + 0.5, j + 0.5))
 			if not pl.get("ok", false):
 				continue
 			var gain := g.path_time(Vector2(i + 0.5, j + 0.5), g.door(g.drop_for(Vector2(i + 0.5, j + 0.5), "kayu"))) - float(pl["walk"])
@@ -167,7 +167,7 @@ static func _trunks(g: Game, i: int, j: int) -> int:
 
 ## The land as letters, and what Moving makes of it.
 static func chart(g: Game) -> void:
-	var mv := g.moving
+	var mv = g.moving
 	g.recompute()
 	mv._sync()
 	print("MOVING chart: site %d (%s), river %s, boats %s, lanes %d tiles, bridges %d" % [Terrain.site_id, Terrain.site().get("id", "?"), Moving.river_map(), Terrain.boats(), g.terrain.ferry.size(), g.terrain.bridge.size()])
@@ -220,7 +220,7 @@ static var _who: Array = []
 
 static func pose(m: Node, how: String) -> void:
 	var g: Game = m.game
-	var mv := g.moving
+	var mv = g.moving
 	_calm(g)
 	var scene := how.get_slice(":", 0)
 	var what := how.get_slice(":", 1) if how.contains(":") else ""
@@ -360,7 +360,7 @@ static func pose(m: Node, how: String) -> void:
 			_subject = func() -> Vector3:
 				if mv.pairs.is_empty():
 					return shed.center()
-				var c := (mv.pairs[0].lead.pos + mv.pairs[0].rear.pos) * 0.5
+				var c = (mv.pairs[0].lead.pos + mv.pairs[0].rear.pos) * 0.5
 				return Vector3(c.x, 0, c.y)
 			at = shed.center()
 			print("MOVING scene: the Carpenters' Shed at %d,%d, %.0f s from the stores" % [shed.i, shed.j, shed.trip])
@@ -400,7 +400,7 @@ static func pose(m: Node, how: String) -> void:
 				print("MOVING nothing here is carried across a lane (lanes: %d tiles)" % g.terrain.ferry.size())
 				return
 			_tend = func() -> void:   # (a full pile and room in the stores, so that its people set out with a load)
-				var r := g.piles.good(site)
+				var r = g.piles.good(site)
 				if r != "emas":
 					g.res[r] = minf(float(g.res[r]), g.cap * 0.3)
 				if g.stock_of(site, r) < g.piles.unit(site) * (SiteStock.PILE - 1.0):
@@ -429,7 +429,7 @@ static func pose(m: Node, how: String) -> void:
 ## goods lost, a vehicle long in one state, a raft going upstream, somebody drawn inside a sledge on the move.
 static func soak(m: Node, secs: float) -> void:
 	var g: Game = m.game
-	var mv := g.moving
+	var mv = g.moving
 	Sledge.ROOM_ALWAYS = true
 	g.sky.t = 0.99
 	var rp := _raft_plot(g, true) if Moving.river_map() else []
@@ -590,7 +590,7 @@ static func _brought(m: Node, site: Game.Bld, secs: float, each := Callable(), p
 			u.state = "idle"
 			u.timer = 0.0
 	var sum := {"all": 0.0, "last": 0.0, "t": 0.0}
-	var good := g.piles.good(site)
+	var good = g.piles.good(site)
 	var tally := func(dt: float) -> void:   # (what is brought in is counted from dawn: a new day begins at nought)
 		sum["t"] = float(sum["t"]) + dt
 		g.res[good] = minf(float(g.res[good]), g.cap * 0.5)   # (the stores have room all the while)
@@ -616,8 +616,8 @@ static func check(m: Node) -> void:
 	_frames = 0
 	_since = Time.get_ticks_msec()
 	var g: Game = m.game
-	var a := g.agents
-	var mv := g.moving
+	var a = g.agents
+	var mv = g.moving
 	var was_lang := L.lang
 	var was_off := Moving.off
 	Moving.off = false
@@ -723,7 +723,7 @@ static func check(m: Node) -> void:
 	ReviewWood.staff(g, shed)
 	g.recompute()
 	g.res["tarah"] = 0.0
-	var beam := g.piles.unit(shed)
+	var beam = g.piles.unit(shed)
 	shed.stock.erase("tarah")
 	for u in a.folk:
 		if u.work == shed:
@@ -737,7 +737,7 @@ static func check(m: Node) -> void:
 		return n >= 2
 	await _until(m, 60.0, both)
 	shed.stock["tarah"] = beam * SiteStock.PILE
-	var slings0 := mv.slings
+	var slings0 = mv.slings
 	var pair: Array = [null]
 	var seen := {"rear": false, "apart": 0.0, "n": 0, "lost": false}
 	var paired := await _until(m, 20.0, func() -> bool: return mv.slings > slings0, 3.0)
@@ -761,7 +761,7 @@ static func check(m: Node) -> void:
 	shed.stock.erase("tarah")
 	await _run(m, 3.0)
 	shed.stock["tarah"] = beam * SiteStock.PILE
-	var slings1 := mv.slings
+	var slings1 = mv.slings
 	var lone: Array = [null]
 	await _until(m, 120.0, func() -> bool:
 		for u in a.folk:
@@ -781,14 +781,14 @@ static func check(m: Node) -> void:
 		if g.terrain.ferry.is_empty():
 			g.terrain.ferry[Vector2i(-9, -9)] = 1   # (this place has no lanes: one far out at sea, so that the question is asked at all)
 		mv._lane[lane_site.uid] = true              # ... and the farm's way is taken to cross it
-		var unit := g.piles.unit(lane_site)
+		var unit = g.piles.unit(lane_site)
 		var keep: Dictionary = lane_site.stock.duplicate()
 		lane_site.stock["padi"] = unit * SiteStock.PILE
-		var big := g.piles.load_of(lane_site)
+		var big = g.piles.load_of(lane_site)
 		var u2: Agents.Unit = _carriers(g, [["melayu", false]])[0]
 		a.take(u2)
 		a._carry(u2, lane_site, "padi", big, g.find("istana"))
-		var boat := mv.sampan("ferry_boat", u2)
+		var boat = mv.sampan("ferry_boat", u2)
 		u2.afloat = true
 		a._dress(u2)
 		var rg: Anim.Rig = u2.node.get_meta(&"rig")
@@ -798,7 +798,7 @@ static func check(m: Node) -> void:
 		u2.loot = 0.0
 		u2.pack = ""
 		u2.state = "idle"
-		var empty := mv.sampan("ferry_boat", u2)
+		var empty = mv.sampan("ferry_boat", u2)
 		_ok(is_equal_approx(big, unit * Moving.LANE_BATCHES) and boat.begins_with("ferry_boat/") and in_boat and made != null and made.get_surface_count() > 0 and empty == "ferry_boat",
 			"a load that crosses a ferry lane is %d batches (%s rice) and lies in the sampan's bows (%s); who crosses with empty hands sits in the plain one" % [Moving.LANE_BATCHES, big, boat])
 		_ok(g.arrives(lane_site) > plain * 1.05 and g.haul_eff(lane_site) > eff0, "and the farm's card counts the bigger loads: %.0f a minute reach the stores instead of %.0f" % [g.arrives(lane_site), plain])
@@ -820,7 +820,7 @@ static func check(m: Node) -> void:
 	var farm := ReviewWood.built(g, "sawah", plot[0])
 	ReviewWood.staff(g, farm)
 	g.recompute()
-	var unit := g.piles.unit(farm)
+	var unit = g.piles.unit(farm)
 	Moving.off = true
 	var window := float(m.arg("mwindow", str(WINDOW)))   # (--mwindow=<seconds>: a shorter look, for whoever is finding a fault)
 	var foot := await _brought(m, farm, window, Callable(), 48.0)   # (nothing to look at: four steps of the game to a picture)
@@ -1055,8 +1055,8 @@ static func check(m: Node) -> void:
 		mv._share()
 		farm.stock["padi"] = unit * 3.0
 		s.rest = 0.0
-		var held := mv.holds(farm)
-		var asked := g.piles.ask(farm)
+		var held = mv.holds(farm)
+		var asked = g.piles.ask(farm)
 		var at_once: bool = held and asked and not mv.holds(farm) and g.load_of(farm) > 0.0
 		_ok(at_once, "three batches lie at the field and the sledge is free to come: the farmers leave them to it; a tap on \"bring it in\" and they carry at once%s" % ("" if at_once else " %s" % [[held, asked, mv.holds(farm), g.load_of(farm), s.why_not(farm), mv.served.get(farm.uid) == s, g.piles.wanted("padi")]]))
 		g.piles._asked.erase(farm.uid)
@@ -1064,11 +1064,11 @@ static func check(m: Node) -> void:
 		_ok(not mv.holds(farm) and g.load_of(farm) > 0.0, "with five batches on the pile they do not wait for it either")
 		farm.stock["padi"] = unit * 3.0
 		g.hungry = true
-		var when_hungry := mv.holds(farm)
+		var when_hungry = mv.holds(farm)
 		g.hungry = false
 		s.state = Sledge.HAUL   # (as if under way with another site's load)
 		s.src = g.find("istana")
-		var when_busy := mv.holds(farm)
+		var when_busy = mv.holds(farm)
 		s.state = Sledge.PARKED
 		s.src = null
 		_ok(not when_hungry and not when_busy, "nor when the kampung is hungry, nor while the sledge is busy elsewhere")
@@ -1113,7 +1113,7 @@ static func check(m: Node) -> void:
 				dry = Vector2i(i, j)
 	_ok(pond.x >= 0 and dry.x >= 0 and g.terrain.near_water(pond.x, pond.y, 1, 1) != Vector2i.ZERO, "it has to stand on the river's own bank: not by a pond or the sea (%s), not on dry land (%s)" % [pond, dry])
 	var camp: Game.Bld = g.find("balak")
-	var far_before := camp != null and mv.far_raw(camp)
+	var far_before = camp != null and mv.far_raw(camp)
 	var at: Vector2i = rp[0]
 	var landing := ReviewWood.built(g, Moving.LANDING, at)
 	g.recompute()
@@ -1124,7 +1124,7 @@ static func check(m: Node) -> void:
 		mv._sync()
 	ReviewWood.staff(g, camp)
 	g.recompute()
-	var pl := mv.plan(landing)
+	var pl = mv.plan(landing)
 	var route: PackedVector2Array = pl.get("route", PackedVector2Array())
 	var down := route.size() >= 2
 	var wet := true
@@ -1141,7 +1141,7 @@ static func check(m: Node) -> void:
 	g.firsts.seen.erase("raft")
 	notes.clear()
 	looks.clear()
-	var sent0 := mv.rafts_sent
+	var sent0 = mv.rafts_sent
 	var r := {"early": false, "most": 0.0}
 	var first_load := await _until(m, 400.0, func() -> bool: return g.stock_of(landing, "kayu") >= 10.0)
 	_ok(first_load and mv.rafts_sent == sent0, "the woodcutters lay their logs at the landing instead of walking to the stores (%.0f there)" % g.stock_of(landing, "kayu"))
@@ -1230,7 +1230,7 @@ static func check(m: Node) -> void:
 		for i in range(1, Terrain.N - 2):
 			if not mv.landing_ok(i, j) or g.can_place(Moving.LANDING, i, j) != "":
 				continue
-			var p2 := mv._plan(i, j, Vector2(i + 0.5, j + 0.5))
+			var p2 = mv._plan(i, j, Vector2(i + 0.5, j + 0.5))
 			if not p2.get("ok", false):
 				continue
 			var goes_under := false
@@ -1255,7 +1255,7 @@ static func check(m: Node) -> void:
 		for l: Game.Bld in [landing, l2, l3]:
 			l.stock["kayu"] = LogRaft.LOGS
 		var lim := {"most": 0, "ducked": false, "up": 0.0, "lost": 0.0, "brought": 0.0, "dry": 0, "stuck": 0.0, "third": -1}
-		var sent1 := mv.rafts_sent
+		var sent1 = mv.rafts_sent
 		was = mv.landed.duplicate()
 		var all_in := await _until(m, 1500.0, func() -> bool: return mv.rafts_sent >= sent1 + 3 and int(mv.landed["rafts"]) >= int(was["rafts"]) + 3 and mv.rafts.is_empty(), PACE, func(_dt: float) -> void:
 			lim["most"] = maxi(int(lim["most"]), mv.rafts.size())
@@ -1341,7 +1341,7 @@ static func check(m: Node) -> void:
 	# a short run: none of it
 	var site: Game.Bld = g.find("sawah")
 	var was_run := g.run
-	var far_plain := mv.far_raw(site)
+	var far_plain = mv.far_raw(site)
 	g.run = Cabaran.new()
 	mv._sync()
 	var kd := _carriers(g, [["kadazan", true]])
@@ -1356,7 +1356,7 @@ static func check(m: Node) -> void:
 		u3.state = "idle"
 	g.terrain.ferry[Vector2i(-9, -9)] = 1
 	mv._lane[site.uid] = true
-	var in_run := not mv.on() and mv.sledges.is_empty() and not g.offered(Moving.LANDING) and mv.batches(site, 2) == 2 and mv.haul_share(site) == 1.0 and g.is_far(site) == far_plain and not mv.holds(site) \
+	var in_run = not mv.on() and mv.sledges.is_empty() and not g.offered(Moving.LANDING) and mv.batches(site, 2) == 2 and mv.haul_share(site) == 1.0 and g.is_far(site) == far_plain and not mv.holds(site) \
 		and mv.sampan("ferry_boat", kd[0] if not kd.is_empty() else a.folk[0]) == "ferry_boat" and plain_way and mv.rows(site).is_empty() and mv.landing_for(site, "kayu", site.drop) == site.drop
 	g.terrain.ferry.erase(Vector2i(-9, -9))
 	mv._lane.clear()

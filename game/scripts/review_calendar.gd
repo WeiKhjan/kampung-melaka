@@ -70,7 +70,7 @@ static func _at(m: Node, day: int, hour: float) -> void:
 static func check(m: Node) -> void:
 	var g: Game = m.game
 	var ui: UI = m.ui
-	var f := g.fest
+	var f = g.fest
 	var was := [L.lang, m.get_window().size]
 	bad = []
 	ui.set_speed(0)
@@ -208,7 +208,7 @@ static func _fits(ui: UI, at: String) -> void:
 
 static func _days(m: Node) -> void:
 	var g: Game = m.game
-	var f := g.fest
+	var f = g.fest
 	var day := _plain(f)
 	var ui: UI = m.ui
 	L.lang = 1
@@ -244,7 +244,7 @@ static func _days(m: Node) -> void:
 
 static func _houses(m: Node) -> void:
 	var g: Game = m.game
-	var f := g.fest
+	var f = g.fest
 	var day := _plain(f)
 	var ui: UI = m.ui
 	for e: String in ["wedding:melayu", "wedding:iban", "birth:india", "funeral:cina", "funeral:kadazan"]:
@@ -269,7 +269,7 @@ static func _houses(m: Node) -> void:
 
 static func _unkept(m: Node) -> void:
 	var g: Game = m.game
-	var f := g.fest
+	var f = g.fest
 	var day := _plain(f)
 	var ui: UI = m.ui
 	await _at(m, day, 0.2)
@@ -298,13 +298,13 @@ static func _unkept(m: Node) -> void:
 ## scene while there is one. The evenings of the arts and the like are not the feast.
 static func _chip(m: Node) -> void:
 	var g: Game = m.game
-	var f := g.fest
+	var f = g.fest
 	var ui: UI = m.ui
 	var day := _plain(f)
 	ui.close_sheet()
 	await _at(m, day, 0.2)
 	var n := FestCard.days_to(f, "raya")
-	var box := ui.fui.box
+	var box = ui.fui.box
 	var pace := g.sky.speed
 	# the hours come from the day's own plan: one with a scene of the feast in it, and one between two scenes or after the last
 	await _at(m, day + n, 0.3)
@@ -369,7 +369,7 @@ static func _chip(m: Node) -> void:
 
 static func _see(m: Node) -> void:
 	var g: Game = m.game
-	var f := g.fest
+	var f = g.fest
 	var day := _plain(f)
 	var ui: UI = m.ui
 	await _at(m, day, 0.2)

@@ -374,7 +374,7 @@ func _do(t: Vector2i) -> void:
 			_say(why)
 		return
 	var had := g.res.duplicate()
-	var kept := id == "jalan" and g.repave.from_stock(t)   # (paving taken up and kept: it costs nothing, and Undo puts it back there)
+	var kept = id == "jalan" and g.repave.from_stock(t)   # (paving taken up and kept: it costs nothing, and Undo puts it back there)
 	if kept and not _cur.has("kept"):
 		_cur["kept"] = g.repave.remember()
 	var b := g.place(id, t.x, t.y, false, ui.placing["look"])

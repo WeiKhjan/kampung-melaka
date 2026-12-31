@@ -54,7 +54,7 @@ static func _size(m: Node) -> Vector2:
 
 static func _tasks(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var u: Agents.Unit = null
 	for v in a.folk:
 		if v.role == "villager" and ReviewCustoms._usable(v) and v.pack == "":
@@ -240,7 +240,7 @@ static func _kinds(st: Dictionary) -> String:
 
 static func _live(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var f: Festival = g.fest
 	var dg: Doing = m.walk.doing
 	var bub: Bubbles = m.walk.bubbles

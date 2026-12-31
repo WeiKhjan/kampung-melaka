@@ -82,7 +82,7 @@ func begin_closeup() -> void:
 	if watching:
 		return
 	watching = true
-	var shade := Agents.foot_shadows(3 * players.size())
+	var shade = Later.of("agents").foot_shadows(3 * players.size())
 	_contacts = shade.multimesh
 	add_child(shade)
 	advance(0.0)

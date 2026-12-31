@@ -47,7 +47,7 @@ static func _run(g: Game, secs: float, each := Callable()) -> void:
 ## People for a party, of the ages asked for ("kkae": two children, a grown-up, an old one), set down by the place.
 ## E: an old one with a walking stick; A: a grown-up who is given a good set of clothes (Outfits).
 static func _people(g: Game, pl: WaterPlay.Place, ages: String, skip: Array = [], bare := false) -> Array:
-	var a := g.agents
+	var a = g.agents
 	var out: Array = []
 	for k in ages.length():
 		var age := WaterPlay.AGE.find(ages[k].to_lower())
@@ -96,7 +96,7 @@ static func _ages(parts: Array) -> String:
 ## --water=...: a party set at its play before the picture is taken.
 static func pose(m: Node, spec: String) -> WaterPlay.Group:
 	var g: Game = m.game
-	var w := g.water
+	var w = g.water
 	var bits := spec.get_slice(";", 0).split(":")
 	_calm(g)
 	if m.arg("t") == "":
@@ -110,7 +110,7 @@ static func pose(m: Node, spec: String) -> WaterPlay.Group:
 				print("WATER cleared away for the picture: ", b.id)
 				g.demolish(b)
 	w.survey()
-	var pl := w.place_of(bits[0])
+	var pl = w.place_of(bits[0])
 	if pl == null:
 		print("WATER no place: ", bits[0])
 		return null
@@ -120,7 +120,7 @@ static func pose(m: Node, spec: String) -> WaterPlay.Group:
 	if ages != "-":
 		gr = w.spawn(bits[0], _people(g, pl, ages, [], parts.any(func(r: String) -> bool: return WaterPlay.BARE_HEAD.has(r))), parts, true)
 	if m.arg("at") == "":   # --wcam=mid (the usual), rock, fall, or how far along the bank
-		var c := pl.at + pl.into * 0.25
+		var c = pl.at + pl.into * 0.25
 		var cam: String = bits[3] if bits.size() > 3 and bits[3] != "" else m.arg("wcam", "mid")
 		match cam:
 			"mid": pass
@@ -207,8 +207,8 @@ static func _strip(m: Node, spec: String, path: String) -> void:
 
 static func check(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
-	var w := g.water
+	var a = g.agents
+	var w = g.water
 	_bad = []
 	_calm(g)
 	w.set_process(false)   # (the clock is in our hand)
@@ -242,9 +242,9 @@ static func check(m: Node) -> void:
 		want.append("beach")
 	if want.is_empty():
 		want.append("river")
-	var off := w._keep_off()
+	var off = w._keep_off()
 	for kind: String in want:
-		var pl := w.place_of(kind)
+		var pl = w.place_of(kind)
 		_ok("there is a %s to play at%s" % [kind, "" if pl == null else " (%.1f, %.1f), %d places along %.1f tiles of bank" % [pl.at.x, pl.at.y, pl.slots.size(), pl.half * 2.0]], pl != null)
 		if pl == null:
 			print("    (%d stretches of such bank; why none would do: %s)" % [(w._bank[kind] as Array).size(), w.why.get(kind, {})])
@@ -276,9 +276,9 @@ static func check(m: Node) -> void:
 		var clear := true
 		var beds: Array = [0.0, 0.0, 0.0]
 		for k in pl.slots.size():
-			var base := w.bank(pl, w.slot_a(pl, k))
-			var dry := w.land_at(pl, w.slot_a(pl, k))
-			var good := g.terrain.walkable(floori(dry.x), floori(dry.y)) and not g.occ.has(Vector2i(floori(dry.x), floori(dry.y))) and dry.distance_to(base) < 1.4 and WaterPlay._wd(WaterPlay._snap(base, -0.3)) < -0.25
+			var base = w.bank(pl, w.slot_a(pl, k))
+			var dry = w.land_at(pl, w.slot_a(pl, k))
+			var good = g.terrain.walkable(floori(dry.x), floori(dry.y)) and not g.occ.has(Vector2i(floori(dry.x), floori(dry.y))) and dry.distance_to(base) < 1.4 and WaterPlay._wd(WaterPlay._snap(base, -0.3)) < -0.25
 			if not good:
 				print("    place %d: bank %s (%.2f), dry %s (%.2f, walkable %s, built %s), wet %s (%.2f)" % [k, base, WaterPlay._wd(base), dry, WaterPlay._wd(dry), g.terrain.walkable(floori(dry.x), floori(dry.y)), g.occ.has(Vector2i(floori(dry.x), floori(dry.y))), WaterPlay._snap(base, -0.3), WaterPlay._wd(WaterPlay._snap(base, -0.3))])
 			firm = firm and good
@@ -300,7 +300,7 @@ static func check(m: Node) -> void:
 			_ok("a low rock to jump from at the pool's edge, and a place under the fall", pl.rock != Vector2.INF and absf(WaterPlay._wd(pl.rock)) < 0.25 and pl.under != Vector2.INF and WaterPlay._wd(pl.under) < -0.25)
 			var land := WaterPlay._snap(pl.rock + pl.rock_into * WaterPlay.ROCK_OUT, -0.32)
 			_ok("the leap from it comes down in water a child stands in", WaterPlay._wd(land) < -0.2 and WaterPlay._wd(land) >= -float(WaterPlay.DEPTH[0]) and land.distance_to(pl.rock) < 0.75)
-	var mid := w.place_of(want[0])
+	var mid = w.place_of(want[0])
 	if mid != null:
 		_ok("a place with a landing in the middle of it would not be taken", w._front(mid.kind, mid.at, [[mid.at + mid.into * 0.3, 2.5]]) == null and w._front(mid.kind, mid.at, off) != null)
 
@@ -314,7 +314,7 @@ static func check(m: Node) -> void:
 	var parties := {"pool": "kkae", "beach": "kkkaae", "river": "kkae"}
 	var all_roles := {}
 	for kind: String in want:
-		var pl := w.place_of(kind)
+		var pl = w.place_of(kind)
 		if pl == null:
 			continue
 		w.seen = {}
@@ -324,7 +324,7 @@ static func check(m: Node) -> void:
 		w.rings = 0
 		w._joy = 0.0
 		var who := _people(g, pl, parties[kind])
-		var gr := w.spawn(kind, who)
+		var gr = w.spawn(kind, who)
 		_ok("a party of %d sets out for the %s" % [who.size(), kind], gr != null and who.size() == (parties[kind] as String).length() and gr.mem.size() == who.size())
 		if gr == null:
 			continue
@@ -390,7 +390,7 @@ static func check(m: Node) -> void:
 	w.force = true
 	for k in 24:
 		w.tick(DaySky.DAY_LEN / 24.0 / 4.0)
-	var half := w.joy()
+	var half = w.joy()
 	for k in 80:
 		w.tick(DaySky.DAY_LEN / 24.0 / 4.0)
 	_ok("and it fades over a day (%.2f after a quarter of one, %.2f after one)" % [half, w.joy()], half < WaterPlay.JOY_MAX and half > 1.0 and w.joy() == 0.0)
@@ -466,7 +466,7 @@ static func check(m: Node) -> void:
 			"funeral": g.fest.events.now = {"kind": "funeral", "comm": "melayu", "home": "", "day": g.day}
 			"run": g.run = Cabaran.make("pelabuhan")
 		g.sky.apply(0.0)
-		var why := w.shut()
+		var why = w.shut()
 		for k in 30:
 			for pl: WaterPlay.Place in w.places:
 				pl.wait = 0.0
@@ -483,11 +483,11 @@ static func check(m: Node) -> void:
 	g.sky.apply(0.0)
 	_ok("and on a fair afternoon they may", w.shut() == "" and w.hour_ok())
 	g.sky.t = 0.3
-	var early := w.hour_ok()
+	var early = w.hour_ok()
 	g.sky.t = 0.1
-	var morning := w.hour_ok()
+	var morning = w.hour_ok()
 	g.fest.today = {"id": "check"}
-	var feast := w.hour_ok()
+	var feast = w.hour_ok()
 	g.fest.today = {}
 	_ok("not in the working morning, but on the morning of a feast day", not early and not morning and feast)
 	w.eager = false
@@ -498,7 +498,7 @@ static func check(m: Node) -> void:
 		g.sky.apply(0.0)
 		var pl: WaterPlay.Place = w.place_of(want[0]) if w.place_of(want[0]) != null else w.places[0]
 		var who := _people(g, pl, "kka")
-		var gr := w.spawn(pl.kind, who)
+		var gr = w.spawn(pl.kind, who)
 		_run(g, 26.0)
 		var wet := 0
 		for u: Agents.Unit in who:
@@ -523,7 +523,7 @@ static func check(m: Node) -> void:
 	print("the player's own villager")
 	var walk: Walk = m.walk
 	for kind: String in want:
-		var pl := w.place_of(kind)
+		var pl = w.place_of(kind)
 		if pl == null:
 			continue
 		var grown: Agents.Unit = null
@@ -536,7 +536,7 @@ static func check(m: Node) -> void:
 				child = u
 		# a child of the kampung is at play there already, with a little boat
 		var mates := _people(g, pl, "k", [child])
-		var gr := w.spawn(kind, mates, ["boat"], true)
+		var gr = w.spawn(kind, mates, ["boat"], true)
 		_run(g, 14.0)
 		var kid: WaterPlay.Mem = gr.mem[0] if gr != null and not gr.mem.is_empty() else null
 		for me: Agents.Unit in [grown, child]:
@@ -548,13 +548,13 @@ static func check(m: Node) -> void:
 				me.pos = g.door(me.home)
 				me.lift = 0.0
 				w._off_t = -9.0
-				var far := w.offer(walk)
+				var far = w.offer(walk)
 				me.pos = WaterPlay._snap(pl.rock - pl.rock_into * 0.5, 0.3) if what == "jump" else w.land_at(pl, kid.a + (0.7 if kid.a < 0.0 else -0.7))
 				w._off_t = -9.0
-				var here := w.offer(walk)
+				var here = w.offer(walk)
 				var from := me.pos
-				var back0 := w.backs
-				var rings0 := w.rings
+				var back0 = w.backs
+				var rings0 = w.rings
 				walk._do("water")
 				var began := walk.act == "water"
 				var anims := {}
@@ -590,7 +590,7 @@ static func check(m: Node) -> void:
 					w.led(walk, me, 0.05)
 					_run(g, 0.05)
 				var in_water := WaterPlay._wd(me.pos) < 0.1 or absf(me.lift) > 0.01
-				var free_at_once := w.let_go(walk)
+				var free_at_once = w.let_go(walk)
 				var t2 := 0.0
 				while t2 < 20.0 and walk.act == "water":
 					if w.let_go(walk):
@@ -645,14 +645,14 @@ static func check(m: Node) -> void:
 		w.force = true
 		var pl: WaterPlay.Place = w.place_of(want[0]) if w.place_of(want[0]) != null else w.places[0]
 		var who := _people(g, pl, "kka")
-		var gr := w.spawn(pl.kind, who)
+		var gr = w.spawn(pl.kind, who)
 		_ok("a party of three at the %s" % pl.kind, gr != null and who.size() == 3 and (who[0] as Agents.Unit).role == "kin")
 		if gr != null and who.size() == 3:
 			var t := 0.0
 			while t < 40.0 and not gr.mem.all(func(mm: WaterPlay.Mem) -> bool: return mm.here):   # all three down at the water
 				_run(g, 0.05)
 				t += 0.05
-			var whole := not gr.swapped and gr.mem.all(func(mm: WaterPlay.Mem) -> bool: return mm.here and not mm.gone)
+			var whole = not gr.swapped and gr.mem.all(func(mm: WaterPlay.Mem) -> bool: return mm.here and not mm.gone)
 			var lost: Agents.Unit = who[0]
 			a.kith._leave_scene(lost)
 			lost.gone = true

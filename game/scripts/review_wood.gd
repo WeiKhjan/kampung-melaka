@@ -145,7 +145,7 @@ static func _at(beat: Array, x: float, z: float, face := -1.0) -> bool:
 static func check(m: Node) -> void:
 	_bad = 0
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var was_lang := L.lang
 	g.sky.raining = false
 	g.sky.next_rain = 99999.0
@@ -316,7 +316,7 @@ static func check(m: Node) -> void:
 		g.ways.table = {"tukang": {"swap": {"kayu": ["arang", 2.0 / 3.0]}, "cycle": float(plain["cycle"]) * 0.75}, "lombong": {"needs": "relau_stand_in", "out": {"timah": 11}}}
 		smith.prog = 0.0
 		smith.stock.erase("arang")
-		_ok(is_same(g.recipe(smith), plain) and not g.ways.better(smith) and g.ways.lacking(smith) == (["arang"] as Array[String]), "a smithy without charcoal works as it always did, and says charcoal is what the better way lacks")
+		_ok(g.recipe(smith) == plain and not g.ways.better(smith) and g.ways.lacking(smith) == (["arang"] as Array[String]), "a smithy without charcoal works as it always did, and says charcoal is what the better way lacks")
 		_ok(g.wants(smith).has("arang") and g.wants(smith).has("kayu"), "the carriers are asked for charcoal as well as for logs")
 		# its card (Chain): charcoal may stand in for the timber, and a calm word while there is none
 		for r: String in plain["in"]:
@@ -335,11 +335,11 @@ static func check(m: Node) -> void:
 			and float(way["cycle"]) < float(plain["cycle"]) and g.ways.lacking(smith).is_empty() and Chain.lack(g, smith).is_empty(), "with charcoal at hand (the card says nothing more): %s charcoal in place of %s logs, a batch in %.1f s for %.1f s" % [str(way["in"]["arang"]), str(plain["in"]["kayu"]), float(way["cycle"]), float(plain["cycle"])])
 		smith.prog = 0.3
 		smith.better = false
-		_ok(is_same(g.recipe(smith), plain), "a batch begun the usual way is finished the usual way")
+		_ok(g.recipe(smith) == plain, "a batch begun the usual way is finished the usual way")
 		smith.prog = 0.0
 		var mine := g.find("lombong")
 		if mine != null:
-			_ok(is_same(g.recipe(mine), D.B["lombong"]) and g.ways.lacking(mine) == (["relau_stand_in"] as Array[String]), "a mine works as it always did while the building its better way needs does not stand")
+			_ok(g.recipe(mine) == D.B["lombong"] and g.ways.lacking(mine) == (["relau_stand_in"] as Array[String]), "a mine works as it always did while the building its better way needs does not stand")
 		smith.stock.erase("arang")
 		g.ways.table = D.BETTER
 		var now: Array = Chain.steps("tukang", g)[0]

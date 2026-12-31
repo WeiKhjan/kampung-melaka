@@ -32,8 +32,8 @@ var word: Label              # what they are doing
 var say: Label               # what they are saying (Talk)
 var shy := false             # a photograph is being taken: the card keeps out of it
 var talk_layer: Control      # a few words over the heads of people greeting or chatting, when the view is close
-var bubbles: Bubbles         # ...and who puts them there (what is said: Says)
-var doing: Doing             # small pictures over heads: what somebody has just begun to do
+var bubbles         # ...and who puts them there (what is said: Says)
+var doing             # small pictures over heads: what somebody has just begun to do
 var _key := ""
 var _acts_key := ""
 var _held := 0.0             # the player has moved the view: wait a little before going back
@@ -59,9 +59,9 @@ const HELP_NEAR := 1.0       # how near the door of a workplace counts as being 
 const HELP := 1.0            # how much of a worker somebody lending a hand is
 const HELP_THANKS := 12.0    # seconds of work between the little signs that it counts
 var _way := Vector2.ZERO
-var boat: Boating            # the sampan, and being out on the water in it
-var meet: Meet               # the panel of a talk, or of what there is to do at a building
-var view: WalkCam            # the nearer, lower view of a walk; view.closer(point) and view.back() are there for others
+var boat            # the sampan, and being out on the water in it
+var meet               # the panel of a talk, or of what there is to do at a building
+var view            # the nearer, lower view of a walk; view.closer(point) and view.back() are there for others
 var _deed := {}              # what is being done (Deeds) ...
 var _deed_b: Game.Bld        # ...and where
 var _begun := false          # it is under way: they are at the place for it, and what it takes has been taken
@@ -69,7 +69,7 @@ var _deed_to: Array = []     # the place for it: [where, height, facing, seat]
 var _crew: Agents.Unit       # the one of the building we are going over to, for a talk
 var _errand_here := false    # it is the errand's business, not a deed of the building
 var real := 0.016            # this frame in the player's own seconds, whatever the speed of the game
-var play: Play               # the deed in hand is one played with one's own hands (the kite, the congkak board)
+var play               # the deed in hand is one played with one's own hands (the kite, the congkak board)
 const PLACE_NEAR := 0.75     # how near the edge of a building counts as being there
 const DEED_WALK := 7.0       # seconds after which whoever has not got to the place for a deed does it where they stand
 var err_box: PanelContainer  # what the errand in hand asks for next
@@ -201,7 +201,7 @@ func become(u: Agents.Unit) -> void:
 
 ## Out for a walk as the player's own villager, from wherever the camera is.
 func as_me() -> void:
-	var u := g.bonds.my_unit()
+	var u = g.bonds.my_unit()
 	if u == null:
 		var best := 1e9
 		for m in a.folk:
@@ -339,7 +339,7 @@ func _process(dt_: float) -> void:
 		else:
 			rig.target = rig.target.lerp(goal, 1.0 - exp(-dt * (3.0 if _glide else 5.0)))
 			if _glide:
-				var z := view.zoom() if mode == "walk" else zoom_to
+				var z = view.zoom() if mode == "walk" else zoom_to
 				rig.zoom = lerpf(rig.zoom, z, 1.0 - exp(-dt * 2.4))
 				if absf(rig.zoom - z) < 0.05:
 					_glide = false
@@ -501,8 +501,8 @@ func _draw_card() -> void:
 ## On the card of whoever the player walks as: the crossroads they stand at, with the ways open to them, or the
 ## promise they are keeping, with what is still to do and how long there is. See Hayat.
 func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
-	var hy := g.hayat
-	var nw := hy.now(u)
+	var hy = g.hayat
+	var nw = hy.now(u)
 	if nw.is_empty():
 		return
 	var wide := minf(310.0, root.get_viewport_rect().size.x - 50.0)
@@ -521,7 +521,7 @@ func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.custom_minimum_size = Vector2(wide, UI.TOUCH)
 			col.add_child(b)
-			var ask := hy.asks(u, o)
+			var ask = hy.asks(u, o)
 			if ask != "":
 				col.add_child(ui.lbl(ask, 13, UI.TEAK, true))
 		col.add_child(ui.btn(L.t("hy_later"), func() -> void:
@@ -823,7 +823,7 @@ func _shut() -> void:
 ## carry: what the walker has in hand is seen as on anybody: the goods fetched for somebody (Bonds: a "fetch" errand
 ## on its way back), in the arms, on the head or on the shoulder, while they are on their feet.
 func _tote(u: Agents.Unit) -> void:
-	var e := g.bonds.errand
+	var e = g.bonds.errand
 	var pk := ""
 	if act == "" and not boat.on and not e.is_empty() and e["kind"] == "fetch" and int(e["step"]) == 1 and g.bonds.is_me(u) and Cargo.USUAL.has(e["r"]):
 		pk = Cargo.take(e["r"], "gudang", float(e["n"]), u.fem, u.serial)
@@ -1004,7 +1004,7 @@ func _acting(u: Agents.Unit, dt: float) -> void:
 			u.anim = "squat"
 			_pick_t += dt
 			if _pick_t > 0.8:
-				var got := g.finds.pick(u, _pick)
+				var got = g.finds.pick(u, _pick)
 				_rise()
 				if not got.is_empty():
 					_found(got)
@@ -1275,14 +1275,14 @@ func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 	var d := _deed
 	var errand := _errand_here
 	var sat := u.seat != ""
-	var told := play.end(u) if play != null else ""   # a game: its own last word
+	var told = play.end(u) if play != null else ""   # a game: its own last word
 	_rise()
 	if errand:
-		var ok := g.bonds.do_here(b)
+		var ok = g.bonds.do_here(b)
 		meet.open_place(b, L.t("err_ok") + " " + Parley.todo(g) if ok else L.t("cant_pay"))
 		main.sfx.play("good" if ok else "warn")
 		return
-	var r := g.bonds.did(b, d, u)
+	var r = g.bonds.did(b, d, u)
 	if r["short"]:
 		meet.open_place(b, L.t("cant_pay"))
 		return
@@ -1308,14 +1308,14 @@ func _deed_done(u: Agents.Unit, b: Game.Bld) -> void:
 
 ## What to do next, in a line at the top, and how far it is.
 func _errand_line() -> void:
-	var bo := g.bonds
+	var bo = g.bonds
 	if bo.lapse():
 		ui.notes.news(L.t("err_lost"), 0)
 	err_box.visible = bo.is_me(who) and not bo.errand.is_empty() and not ui.hidden and not shy
 	if not err_box.visible:
 		return
 	var far := int(round(bo.goal_at().distance_to(who.pos))) if bo.goal_at() != Vector2.INF else 0
-	var to := bo.goal_person()
+	var to = bo.goal_person()
 	var text := Parley.todo(g) + " · " + L.t("err_far", [far])
 	if to != null and not to.node.visible:
 		text += " · " + L.t("err_asleep")
@@ -1340,13 +1340,13 @@ func _errand_line() -> void:
 
 ## An arrow over the one the errand leads to, or at the edge of the screen, pointing their way.
 func _draw_goal() -> void:
-	var bo := g.bonds
-	var ours := boat.hint()   # where the boat lies
+	var bo = g.bonds
+	var ours = boat.hint()   # where the boat lies
 	if ours != Vector2.INF:
 		_arrow(ours, 0.7, Color(0.45, 0.8, 0.95))
 	if who == null or not bo.is_me(who) or bo.errand.is_empty():
 		return
-	var at := bo.goal_at()
+	var at = bo.goal_at()
 	if at == Vector2.INF:
 		return
 	_arrow(at, 0.95 if bo.goal_person() != null else 1.7, UI.GOLD)
@@ -1526,7 +1526,7 @@ func _do(what: String) -> void:
 			g.hayat.did(u, "join")
 			a._face(u, Vector2(0.7, 0.7), 0.3)
 		"cast":
-			var w := g.finds.water_at(u.pos, _way)
+			var w = g.finds.water_at(u.pos, _way)
 			if not w.is_empty():
 				g.finds.cast(w)
 				_seat = []
@@ -1539,7 +1539,7 @@ func _do(what: String) -> void:
 		"pull":
 			_pull(u)
 		"pick":
-			var i := g.finds.near(u.pos)
+			var i = g.finds.near(u.pos)
 			if i >= 0:
 				var p: Vector2 = g.finds.spots[i]["p"]
 				var d := p - u.pos
@@ -1614,7 +1614,7 @@ func _actions() -> void:
 			l.append(["boat", "boat"])
 		if g.boats.offer(self):   # the landing boat is in, or nearly: Ride
 			l.append(["ride", "sit"])
-		var cut := g.felling.offer(self)   # jungle at hand: Clear Land (a child gathers sticks)
+		var cut = g.felling.offer(self)   # jungle at hand: Clear Land (a child gathers sticks)
 		if cut != "":
 			l.append([cut, "kayu"])
 		if g.water.offer(self) != "":   # at the pool, on the beach: Play in the water
@@ -1665,7 +1665,7 @@ func _actions() -> void:
 
 ## The line is out: the wait, the bite, the pull.
 func _fish_on(u: Agents.Unit, dt: float) -> void:
-	var fi := g.finds
+	var fi = g.finds
 	if not fi.fishing():
 		_rise()
 		return
@@ -1717,7 +1717,7 @@ func _found(res: Dictionary) -> void:
 ## Over the head of whoever is walking: how the line is doing, or what has just been caught or found.
 func _find_line(dt: float) -> void:
 	_find_t = maxf(0.0, _find_t - dt)
-	var fi := g.finds
+	var fi = g.finds
 	var res := _find if _find_t > 0.0 else {}
 	var ph := str(fi.line.get("phase", "")) if act == "fish" else ""
 	var text := ""

@@ -77,7 +77,7 @@ static func _home_by(g: Game, id: String) -> Game.Bld:
 ## No feast today, and no wedding, birth or funeral: their scenes are closed and none is to come. (A feast day's
 ## scenes keep everybody from the Well: that is looked at by itself.)
 static func _no_feast(g: Game) -> void:
-	var f := g.fest
+	var f = g.fest
 	for p: Array in f._plan:
 		if p[4] != null:
 			f._close(p[4])
@@ -153,8 +153,8 @@ static func _staff(g: Game, n: int) -> void:
 
 static func check(m: Node, supply := false) -> void:
 	var g: Game = m.game
-	var a := g.agents
-	var w := g.homewater
+	var a = g.agents
+	var w = g.homewater
 	_bad = 0
 	Prefs.auto_cam = false
 	g.peace = true   # (peaceful, as the player may choose: no tiger at nightfall, which would send everybody indoors)
@@ -176,8 +176,8 @@ const STAGES := {HomeWater.HOME: "home for the vessel", HomeWater.OUT: "to the W
 
 static func _look(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.homewater
-	var a := g.agents
+	var w = g.homewater
+	var a = g.agents
 	HomeWater.hold = true
 	_all_in(g)
 	_calm(g, 0.4)
@@ -211,14 +211,14 @@ static func _look(m: Node) -> void:
 	var lang := L.lang
 	for u: Agents.Unit in [one, old]:
 		var rig: Anim.Rig = u.node.get_meta(&"rig")
-		var kind := w.kind_of(u)
+		var kind = w.kind_of(u)
 		var house: String = u.home.id
 		var want := {HomeWater.HOME: ["walk", "perigi"], HomeWater.OUT: ["walk", "perigi"], HomeWater.WAIT: [], HomeWater.DRAW: ["air"], HomeWater.BACK: ["air", "right", house], HomeWater.POUR: ["air", "right", house], HomeWater.FEET: []}
 		var lines := {HomeWater.HOME: "fetch_go", HomeWater.OUT: "fetch_go", HomeWater.WAIT: "fetch_wait", HomeWater.DRAW: "fetch_draw", HomeWater.BACK: "fetch_home", HomeWater.POUR: "fetch_pour", HomeWater.FEET: "fetch_pour"}
 		var wrong: PackedStringArray = []
 		var stick: PackedStringArray = []
 		for st: int in STAGES:
-			var tr := w.place(u, well, kind, st)
+			var tr = w.place(u, well, kind, st)
 			await Review._frame(m)
 			await Review._frame(m)
 			var t := Doing.task(g, u)
@@ -260,7 +260,7 @@ static func _look(m: Node) -> void:
 ## camera sees it, outside the plot, the jar inside it and before them, the face to be seen. (Where another plot, a tree
 ## or water comes right up to the house on that side it is by the steps as before.)
 static func _places(g: Game) -> void:
-	var w := g.homewater
+	var w = g.homewater
 	var bad: PackedStringArray = []
 	var before := 0
 	var shut := 0
@@ -269,10 +269,10 @@ static func _places(g: Game) -> void:
 		for k in 4:
 			b.turn = k
 			b.rot = k * PI * 0.5
-			var p := w.spot(b)
-			var at := w.pour_at(b)
-			var face := w.pour_dir(b)
-			var jar := g.agents._world(b, p[0].x, p[0].y)
+			var p = w.spot(b)
+			var at = w.pour_at(b)
+			var face = w.pour_dir(b)
+			var jar = g.agents._world(b, p[0].x, p[0].y)
 			var plot := Rect2(b.i, b.j, b.w(), b.d())
 			var who := "%s at %d,%d turned %d" % [b.id, b.i, b.j, k]
 			if (jar - at).normalized().dot(face) < 0.99 or absf(jar.distance_to(at) - AnimsHomeWater.POUR_Z) > 0.02:
@@ -297,8 +297,8 @@ static func _places(g: Game) -> void:
 
 static func _party(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.homewater
-	var wp := g.water
+	var w = g.homewater
+	var wp = g.water
 	HomeWater.hold = true
 	_all_in(g)
 	_calm(g, D.WORK_END - 0.005)
@@ -318,7 +318,7 @@ static func _party(m: Node) -> void:
 		for u: Agents.Unit in (g.agents.kin if kin else g.agents.folk):
 			if u.home != null and w.is_home(u.home) and wp.at_ease(u):
 				HomeWater.hold = false
-				var goes := w.send(u)
+				var goes = w.send(u)
 				HomeWater.hold = true
 				if goes:
 					w.stop(w.trips[u])
@@ -341,7 +341,7 @@ static func _party(m: Node) -> void:
 	var called: PackedStringArray = []
 	for u: Agents.Unit in [one, old]:
 		for st: int in STAGES:
-			var tr := w.place(u, well, w.kind_of(u), st)
+			var tr = w.place(u, well, w.kind_of(u), st)
 			if wp.at_ease(u):
 				called.append("%s, %s" % [u.role, STAGES[st]])
 			w.stop(tr)
@@ -351,12 +351,12 @@ static func _party(m: Node) -> void:
 	home.stock["air"] = 0.0
 	w.place(one, well, 0, HomeWater.BACK)
 	var bore := one.loot
-	var gr := wp.spawn(pl.kind, [one], [], true)   # (by force, with a full pot on the way home)
+	var gr = wp.spawn(pl.kind, [one], [], true)   # (by force, with a full pot on the way home)
 	_ok(gr != null and one.director == wp and one.wt == 0 and not w.trips.has(one) and one.pack == "" and one.loot <= 0.0 and bore > 0.0 and w.jar(home) >= bore - 1.0, "taken for a party by force with a full pot: the water (%.0f) is in the jar (%.1f), and nothing in the hands ('%s')" % [bore, w.jar(home), one.pack])
 	home.stock["air"] = 0.0
 	HomeWater.hold = false
-	var wanted := w.wants(home) and w.source(home) != null
-	var sent := w.send(one)
+	var wanted = w.wants(home) and w.source(home) != null
+	var sent = w.send(one)
 	HomeWater.hold = true
 	_ok(wanted and not sent and one.wt == 0 and one.director == wp, "at play in the water nobody is sent for water, though the jar at home is empty")
 	wp.clear()
@@ -400,7 +400,7 @@ static func _party(m: Node) -> void:
 
 static func _use(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.homewater
+	var w = g.homewater
 	HomeWater.hold = true
 	_all_in(g)   # (whoever was out already when the check began)
 	_calm(g, 0.1)
@@ -446,8 +446,8 @@ static func _short_loads(g: Game, uid: int) -> float:
 
 static func _fetch(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
-	var w := g.homewater
+	var a = g.agents
+	var w = g.homewater
 	# 1. from a Well, after work
 	_all_in(g)
 	_calm(g, D.WORK_END - 0.004)
@@ -473,11 +473,11 @@ static func _fetch(m: Node) -> void:
 			near = dw
 			store = ds
 	home.stock["air"] = 0.4 * w.use(home)
-	var src := w.source(home)
+	var src = w.source(home)
 	_ok(near < store and src != null and src.id == "perigi" and absf(g.door(home).distance_to(g.door(src)) - near) < 0.01, "the nearest water for the %s at %d,%d is the Well at %s, %.1f tiles off (the nearest store is %.1f off)" % [home.id, home.i, home.j, str(Vector2i(src.i, src.j)) if src != null else "?", near, store])
 	g.piles.log.clear()
-	var got0 := w.fetched
-	var jar0 := w.jar(home)
+	var got0 = w.fetched
+	var jar0 = w.jar(home)
 	var stages := {}
 	var who: Array = [null]
 	var wrong: Array = []
@@ -508,7 +508,7 @@ static func _fetch(m: Node) -> void:
 	var want := [HomeWater.HOME, HomeWater.OUT, HomeWater.STEP, HomeWater.DRAW, HomeWater.BACK, HomeWater.POUR]
 	_ok(want.all(func(s: int) -> bool: return stages.has(s)) and wrong.is_empty(), "home for the vessel, to the Well with it, to the rim, drawing, back, pouring: all seen in %.0f s, the vessel a load in hand on the way %s%s" % [t, str(wrong.slice(0, 3)), "" if stages.size() >= 6 else " (stages %s; %s)" % [str(stages.keys()), w.ended]])
 	var left := _short_loads(g, src.uid)
-	var gain := w.fetched - got0
+	var gain = w.fetched - got0
 	_ok(gain > 0.0 and absf(gain - left) < 0.01 and absf(gain - HomeWater.TRIP) < 0.01, "the Well gave %.1f (as \"short\" loads), the jar gained %.1f: one trip of %.0f%s" % [left, gain, HomeWater.TRIP, "" if absf(gain - left) < 0.01 else " (the Well is %d; loads %s)" % [src.uid, str(g.piles.log.slice(-6))]])
 	_ok(w.jar(home) > jar0 + gain - w.use(home) * 0.5 and u != null and u.loot <= 0.0 and u.pack == "", "the jar holds %.1f now (%.1f before), and their hands are empty" % [w.jar(home), jar0])
 	_ok(others[0] == 0, "nobody of a house with a full jar went")
@@ -573,7 +573,7 @@ static func _fetch(m: Node) -> void:
 ## A household whose grown people all begin work at first light, so that nobody of it is at leisure then. Most have an old
 ## one or somebody with other hours: those change homes for a while with people of other houses. [the home, who changed].
 static func _busy_house(g: Game) -> Array:
-	var a := g.agents
+	var a = g.agents
 	var fits := func(v: Agents.Unit) -> bool:
 		return v.role == "villager" and v.age == 1 and v.ill <= 0.0 and v.work != null and not (v.work.id in ["perigi", "pemburu"]) and is_equal_approx(float(D.shift(v.work.id)[0]), D.WAKE_AT) and not a.on_holiday(v)
 	var all: Array = a.folk + a.kin
@@ -612,7 +612,7 @@ static func _change_homes(p: Agents.Unit, q: Agents.Unit) -> void:
 
 static func _short(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.homewater
+	var w = g.homewater
 	HomeWater.hold = true
 	_all_in(g)
 	_calm(g, 0.2)
@@ -666,8 +666,8 @@ static func _short(m: Node) -> void:
 
 static func _festival(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
-	var w := g.homewater
+	var a = g.agents
+	var w = g.homewater
 	_all_in(g)
 	_calm(g, D.WORK_END - 0.004)
 	g.res["air"] = 150.0
@@ -709,7 +709,7 @@ static func _festival(m: Node) -> void:
 	_no_feast(g)
 	_still = true
 	g.tiger_cd = 4.0
-	var tiger := w.quiet()
+	var tiger = w.quiet()
 	g.tiger_cd = -1.0
 	_ok(tiger and not w.quiet(), "a tiger is heard near the kampung: nobody goes; it is gone: they may")
 	g.sky.t = D.WORK_END - 0.004   # (the end of the day's work once more: that is when most of them think of it)
@@ -724,7 +724,7 @@ static func _festival(m: Node) -> void:
 
 static func _save(m: Node) -> void:
 	var g: Game = m.game
-	var w := g.homewater
+	var w = g.homewater
 	var homes := _homes(g)
 	# today's save keeps the jars, the dry ones too
 	homes[0].stock["air"] = 0.0
@@ -775,7 +775,7 @@ static func _save(m: Node) -> void:
 	var jar0 := 5.0
 	homes[0].stock["air"] = jar0
 	w.tick(30.0)
-	var h1 := g.happy - w.dip()
+	var h1 = g.happy - w.dip()
 	var free: Agents.Unit = null
 	for u in g.agents.folk:
 		if u.home == homes[0]:
@@ -873,7 +873,7 @@ static func _hamlet(m: Node, people: int, home_lvl: int) -> Game.Bld:
 ## seconds workshops stood: those in which they were in want of water (none to fetch, or nobody bringing any), people at the beginning].
 static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 	var g: Game = m.game
-	var w := g.homewater
+	var w = g.homewater
 	var well := _hamlet(m, people, home_lvl)
 	await _run(m, 3.0)
 	_calm(g, D.WAKE_AT + 0.003)
@@ -886,7 +886,7 @@ static func _days(m: Node, people: int, home_lvl: int, days: int) -> Array:
 	var began := g.pop
 	var day0 := g.day
 	var made0 := float(g.piles.made.get("air", 0.0))
-	var got0 := w.fetched
+	var got0 = w.fetched
 	var most := [0]
 	var dry := [0.0]
 	var starved := [0.0]
@@ -970,17 +970,17 @@ static func _supply(m: Node) -> void:
 
 ## Who lives at this home and what each is at; whether it wants water and where from.
 static func _why_home(g: Game, home: Game.Bld) -> String:
-	var w := g.homewater
+	var w = g.homewater
 	var l: Array = []
 	for u: Agents.Unit in g.agents.folk + g.agents.kin:
 		if u.home == home:
 			l.append("%s %s age %d %s%s%s" % [u.role, u.state, u.age, "free" if w._free(u) else "not free", " at work at " + u.work.id if u.work != null else "", " led" if u.led else ""])
-	var src := w.source(home)
+	var src = w.source(home)
 	return "(t %.3f %s; hold %s, quiet %s, rain %s; the home wants %s, jar %.1f; source %s; out %d of %d; %s)" % [g.sky.t, g.phase(), str(HomeWater.hold), str(w.quiet()), str(g.sky.raining), str(w.wants(home)), w.jar(home), src.id if src != null else "none", w.trips.size(), w.cap(), "; ".join(l)]
 
 ## Why nobody goes (when a check finds too few on the road): how many of the people pass each gate.
 static func _why_not(g: Game) -> String:
-	var w := g.homewater
+	var w = g.homewater
 	var n := {"free": 0, "home wants": 0, "source": 0, "all": 0}
 	for u: Agents.Unit in g.agents.folk + g.agents.kin:
 		if u.home == null:
@@ -1002,8 +1002,8 @@ static func _why_not(g: Game) -> String:
 ##   out / back: three on the road, each with another vessel       pour / feet: at the house jar
 static func stage(m: Node, what: String) -> void:
 	var g: Game = m.game
-	var w := g.homewater
-	var a := g.agents
+	var w = g.homewater
+	var a = g.agents
 	g.peace = true
 	_no_feast(g)
 	HomeWater.hold = true
@@ -1060,7 +1060,7 @@ static func stage(m: Node, what: String) -> void:
 				var v: Agents.Unit = pick.call((kind + k) % 3, k == 0, taken)
 				if v != null:
 					taken.append(v)
-					var tr := w.place(v, well, (kind + k) % 3, HomeWater.OUT if st == "out" else HomeWater.BACK, k)
+					var tr = w.place(v, well, (kind + k) % 3, HomeWater.OUT if st == "out" else HomeWater.BACK, k)
 					# (one behind the other on the open ground by the Well, for the picture)
 					var way := (g.door(home) - g.door(well)).normalized()
 					v.pos = g.door(well) + way * (1.5 + 0.8 * k) + Vector2(way.y, -way.x) * 0.25 * (k - 1)

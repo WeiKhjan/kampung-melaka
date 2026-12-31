@@ -134,7 +134,7 @@ static func ribbon_piece(col: Color) -> ArrayMesh:   # one long, to be stretched
 
 # ---------- what all of them share ----------
 
-class Day extends GuestRow.Visits:
+class Day extends GuestRow.Visits:   # (Later: this class is built on elsewhere, see later.gd)
 	var c := ""                 # the community
 	var y := 0.0                # the floor of the square
 	var focus := Vector2.INF    # what the camera looks at, in a yard
@@ -150,9 +150,9 @@ class Day extends GuestRow.Visits:
 			Chars.redress(p.u.node, f.g.agents._own_kind(p.u), p.u.variant, str(k["garb"]))   # (not in the dress of a trade)
 			_worn.append(p.u)
 	func _ours() -> void:   # whoever is in it in person is not asked for anything else besides
-		var kept := Weddings.kept(f, todo.filter(func(k: Dictionary) -> bool: return k.has("u")).map(func(k: Dictionary) -> Agents.Unit: return k["u"]))
+		var kept: Array = Later.of("weddings").kept(f, todo.filter(func(k: Dictionary) -> bool: return k.has("u")).map(func(k: Dictionary) -> Agents.Unit: return k["u"]))
 		super._ours()
-		Weddings.set_free(kept)
+		Later.of("weddings").set_free(kept)
 	func closing() -> void:
 		for u: Agents.Unit in _worn:
 			if is_instance_valid(u.node):
@@ -169,7 +169,7 @@ class Day extends GuestRow.Visits:
 			var p := part(r)
 			if p == null or not score.has(r):
 				continue
-			if p.say != "" and not FestTalk.CALM.has(p.anim):   # (what they do next does not wait for the end of a talk)
+			if p.say != "" and not Later.of("fest_talk").CALM.has(p.anim):   # (what they do next does not wait for the end of a talk)
 				p.say = ""
 				p.turn = 99.0
 			var own := p.mode == Festival.AT and _said_lift(r)
@@ -184,8 +184,8 @@ class Day extends GuestRow.Visits:
 			return true
 		var b: Array = score[r][int(_beat[r][0])]
 		return b.size() > 2 and (b[2] as Dictionary).has("lift")
-	func a_shower(m: Mesh, list: Array, cols: Array, size := 1.0) -> Shower:   # its points are places of the yard, y above the ground
-		var s: Shower = put(Shower.new(m, list, cols, size), 0.0, 0.0)
+	func a_shower(m: Mesh, list: Array, cols: Array, size := 1.0) -> Node3D:   # its points are places of the yard, y above the ground
+		var s: Node3D = put(Later.of("weddings").Shower.new(m, list, cols, size), 0.0, 0.0)
 		s.position.y = world(2.0, 0.0, 2.8).y
 		return s
 	func hands_at(r: String, at: Vector3, w: float, z := 0.0) -> void:
@@ -238,7 +238,7 @@ static func party(f: Festival) -> Festival.Act:
 	var u: Agents.Unit = two(f)[0]
 	var his: Game.Bld = u.home if u != null else null
 	var bride: Agents.Unit = two(f)[1]
-	var hers := bride.home if bride != null and bride.home != null else f.events.house(str(f.events.now["home"]))
+	var hers = bride.home if bride != null and bride.home != null else f.events.house(str(f.events.now["home"]))
 	if his == null or his == hers or not f.g.blds.has(his):   # (they live under one roof: he sets out from a friend's)
 		his = null
 		for b in f.homes([c]):
@@ -315,7 +315,7 @@ const AGAIN := 46.0
 ## not known yet, or has no free hour, simply is not shown.
 static func new_day(f: Festival) -> void:
 	FirstDays.new_day(f)
-	var e := f.events
+	var e = f.events
 	if f.g.run != null or not f.today.is_empty() or not f.tomorrow.is_empty() or not f.threads.open_hours(HENNA_HOURS):
 		return
 	if e.forced != "" or f.g.pop < 10 or int(e.next["wedding"]) > f.g.day + 1 or not e.passed.is_empty() or (int(e.next["birth"]) <= f.g.day + 1 and int(e.next["birth"]) < int(e.next["wedding"])):
@@ -334,8 +334,8 @@ static func next_pair(f: Festival) -> Array:
 	var t: Array = f.threads.facts.get("court", [])
 	if t.size() < 4 or g.day + 1 - int(t[0]) > 12:
 		return []
-	var a := g.agents.by_pid(int(t[1]))
-	var b := g.agents.by_pid(int(t[2]))
+	var a = g.agents.by_pid(int(t[1]))
+	var b = g.agents.by_pid(int(t[2]))
 	return [a, b] if f.threads._free(a) and f.threads._free(b) and not Agents.family(a, b) and not a.fem and b.fem else []
 
 static func yard_of(f: Festival, bride: Agents.Unit) -> Festival.Venue:

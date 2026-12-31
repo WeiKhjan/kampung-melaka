@@ -59,7 +59,7 @@ static func tex(name: String, px: int = 32, col: Color = INK) -> Texture2D:
 	_cache[key] = t
 	return t
 
-class GlyphTex extends Texture2D:
+class GlyphTex extends Texture2D:   # (Later: this class is built on elsewhere, see later.gd)
 	var name := "none"
 	var px := 32
 	var col := Glyphs.INK
@@ -74,13 +74,13 @@ class GlyphTex extends Texture2D:
 		return true
 
 	func _draw(ci: RID, pos: Vector2, modulate: Color, _transpose: bool) -> void:
-		Glyphs.paint(ci, Rect2(pos, Vector2(px, px)), name, col, modulate)
+		Later.of("glyphs").paint(ci, Rect2(pos, Vector2(px, px)), name, col, modulate)
 
 	func _draw_rect(ci: RID, rect: Rect2, _tile: bool, modulate: Color, _transpose: bool) -> void:
-		Glyphs.paint(ci, rect, name, col, modulate)
+		Later.of("glyphs").paint(ci, rect, name, col, modulate)
 
 	func _draw_rect_region(ci: RID, rect: Rect2, _src: Rect2, modulate: Color, _transpose: bool, _clip_uv: bool) -> void:
-		Glyphs.paint(ci, rect, name, col, modulate)
+		Later.of("glyphs").paint(ci, rect, name, col, modulate)
 
 ## A finished drawing: one list of triangles, so that putting it on the screen is one draw call and not one for every stroke.
 class Shape:

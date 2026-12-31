@@ -76,7 +76,7 @@ var sel_lvl := 0
 var sel_work := false        # it was being built or raised when the panel was opened  # site
 var build_cat := "basic"
 var toasts: Control              # the message at the top is drawn in here...
-var notes := Notes.new(self)     # ...one at a time
+var notes = Later.of("notes").new(self)     # ...one at a time
 var notch := Vector2.ZERO        # (the review: a phone with a camera hole, room kept above and below)
 var floats: Control
 var overlay: Control
@@ -90,22 +90,22 @@ var place_ok: Button                   # "Build here" / "Move here", with the pr
 var place_no: Button                   # "Cancel" ("Done" once something has been put down)
 var place_go: Label                    # the words on place_ok
 var place_price: HBoxContainer
-var lay: Laying                        # what is marked or laid by a finger (trees, roads, fences), and its bar
+var lay                        # what is marked or laid by a finger (trees, roads, fences), and its bar
 var place_extra: HBoxContainer
 var place_line: HBoxContainer          # picture, name, line, turn
 var place_row: HBoxContainer           # the two choices (the same row on a wide screen)
 var place_opts: ScrollContainer        # the row of looks to choose from, above the placement bar's own row
 var turn_btn: Button
-var about: BuildCard                    # what a building is for, before it is built
+var about                    # what a building is for, before it is built
 var food_tab: Control                  # for the first-minutes hints: the tab of the paddy field, a panel's worker row
 var crew_row: Control
-var tutor: Tutor
-var news: UpdateNote                    # a newer version of the game
-var code_note: CodeNote                 # once: would the player like a code for this kampung?
+var tutor
+var news                    # a newer version of the game
+var code_note                 # once: would the player like a code for this kampung?
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
-var kui: KisahUI                       # the kampung's story: its chip below those, and its pages
+var kui                       # the kampung's story: its chip below those, and its pages
 var _me_key := ""
 var build_grp := "border"
 var last_look := {}                    # decoration -> the look chosen last, kept while the game runs
@@ -126,7 +126,7 @@ var _bubble_t := 0.0
 var eye_btn: Button                # while sitting back: back to playing
 var sit_btn: Button                # on the main screen: sit back and watch
 var watch_box: HBoxContainer   # what is left when the interface is hidden: photograph, sitting back, and the eye that brings it back
-var book: BookUI               # the kampung's book, life pages, name, welcome back, photograph
+var book               # the kampung's book, life pages, name, welcome back, photograph
 var book_btn: Button
 var hidden := false
 var _dirty := true
@@ -134,8 +134,8 @@ var _floaters: Array = []
 var _kp_armed := ""   # the kampung whose Delete was pressed once ("now": the one being played)
 var font: Font
 var _alert := false
-var fui: FestUI   # the calendar's chip, sheets and marks  # fest
-var rui: RunUI    # the short runs: their cards, clock and medals
+var fui   # the calendar's chip, sheets and marks  # fest
+var rui    # the short runs: their cards, clock and medals
 var _vp := Vector2.ZERO
 var _wide := true
 var _top_bottom := 60.0
@@ -898,7 +898,7 @@ func rebuild() -> void:
 	about = BuildCard.new(self)
 	about.hang(pb, ph)
 	place_row = pr
-	lay = Laying.new(self)
+	lay = Later.of("laying").new(self)
 	lay.make(pb)
 
 	# popovers (the stores), closed by a tap anywhere else
@@ -980,8 +980,8 @@ func rebuild() -> void:
 	_me_key = ""
 	kui = KisahUI.new(self)
 	pui = RepaveUI.new(self)
-	var guide_was := tutor
-	tutor = Tutor.new(self, tutor != null and tutor.on)
+	var guide_was = tutor
+	tutor = Later.of("tutor").new(self, tutor != null and tutor.on)
 	if guide_was != null:
 		tutor._offer_t = guide_was._offer_t   # (an offer still up is up again after a turn of the screen)
 	news = UpdateNote.new(self)
@@ -1389,7 +1389,7 @@ func _reflow() -> void:
 	var was_cab := cab_picking
 	var was_list := listing
 	var was_pop := pop_kind
-	var had_modal := rui.modal_open()
+	var had_modal = rui.modal_open()
 	var typed := _cloud_typed
 	var page := card_page.duplicate() if card_open() else []
 	var card: Control = null   # any other card goes over as it is, with the buttons that were put on it
@@ -1753,7 +1753,7 @@ func _draw_overlay() -> void:
 		return
 	fui.draw()  # fest
 	lay.draw(overlay)
-	var ag := g.agents
+	var ag = g.agents
 	var now := Luck.ms() * 0.001
 	# work sites that need the player's attention
 	for b in g.blds:
@@ -2067,7 +2067,7 @@ func _open(kind: String, title_text: String, glyph := "") -> void:
 	close_pop()
 	bubble("", null)
 	# the same page again (something on it was pressed) stays where it was scrolled to; another one begins at the top
-	var key := kind + (":" + book.tab if kind == "book" else (build_cat + build_grp if kind == "build" else (title_text if kind in ["life", "memorial"] else "")))
+	var key = kind + (":" + book.tab if kind == "book" else (build_cat + build_grp if kind == "build" else (title_text if kind in ["life", "memorial"] else "")))
 	_keep_at = _open_at if key == _open_key else Vector2i.ZERO
 	_keep_n = 3
 	_keep_sel = sel if kind == "info" else null
@@ -2717,7 +2717,7 @@ func _stage_frame(dim: ColorRect, act: Pentas) -> void:
 func _watch_duet(b: Game.Bld, id: String) -> void:
 	if not g.blds.has(b) or not card_open() or is_instance_valid(rig.front_row):
 		return
-	var act := g.fest.perform(b, id)
+	var act = g.fest.perform(b, id)
 	if act == null:
 		close_card()
 		return
@@ -2972,7 +2972,7 @@ func _me_chip() -> void:
 	me_box.visible = playing_now() and not (sheet.visible and _wide) and w != null and w.mode == "" and placing.is_empty()
 	if not me_box.visible:
 		return
-	var u := g.bonds.my_unit()
+	var u = g.bonds.my_unit()
 	var key := "%s|%s" % [Walk.face_key(u) if u != null else "", not g.bonds.errand.is_empty()]
 	if key != _me_key:
 		_me_key = key
@@ -2994,7 +2994,7 @@ func playing_now() -> bool:
 	return main.playing and title == null
 
 func _order_chip() -> void:
-	var n := g.orders.open.size()
+	var n = g.orders.open.size()
 	var at_side := sheet.visible and _wide
 	order_box.visible = n > 0 and not at_side and (main.get("walk") == null or main.walk.mode == "")
 	if not order_box.visible:
@@ -3017,7 +3017,7 @@ func _order_chip() -> void:
 ## Who asks, for what (have / wanted), and what they pay.
 func open_orders() -> void:
 	_open("orders", L.t("orders"), "order")
-	var shown := g.orders.open.duplicate()   # one has run out, or another has come, while this is read: made again
+	var shown = g.orders.open.duplicate()   # one has run out, or another has come, while this is read: made again
 	updaters.append(func() -> void:
 		if g.orders.open != shown:
 			(func() -> void:
@@ -3043,7 +3043,7 @@ func open_orders() -> void:
 		var r := hbox(5)
 		v.add_child(r)
 		r.add_child(chips_live(func() -> Array:
-			var ok := g.orders.can(o)
+			var ok = g.orders.can(o)
 			return [row(o["r"], "%s/%d" % [num(minf(g.res.get(o["r"], 0.0), 9999.0)), o["n"]], "good" if ok else "")]))
 		r.add_child(icon("right", 18))
 		var pay := hbox(3)
@@ -3397,7 +3397,7 @@ func open_board() -> void:
 		if post.disabled:
 			return
 		post.disabled = true
-		var name_ := book.title()
+		var name_ = book.title()
 		var mine := g.score_parts()
 		var jpg: PackedByteArray = await board_picture()
 		if is_instance_valid(state):
@@ -3511,7 +3511,7 @@ func open_board_entry(e: Dictionary, place: int) -> void:
 
 var plan_list: Array = []      # what the planner proposed when the sheet was opened
 var plan_sel := ""
-var pui: RepaveUI              # rearranging the town: its part of this sheet, and the chip while the roads are up
+var pui              # rearranging the town: its part of this sheet, and the chip while the roads are up
 var plan_node: MultiMeshInstance3D
 
 ## Draws a plan on the land (nothing: takes the drawing away).

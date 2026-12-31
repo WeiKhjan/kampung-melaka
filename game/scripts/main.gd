@@ -898,7 +898,7 @@ func _follow_now() -> void:
 	if want == "":
 		return
 	if want == "carrier":   # site: whoever is carrying or building just now (--nth=1: the second of them)
-		var c := game.works.crew()
+		var c = game.works.crew()
 		if not c.is_empty():
 			_followed = c[mini(int(arg("nth", "0")), c.size() - 1)]
 	elif want == "water":   # whoever is out for the household's water (--nth=1: the second of them)
@@ -1319,7 +1319,7 @@ func _on_tap(sp: Vector2) -> void:
 	if not ui.placing.is_empty():
 		ui.place_tap(sp)
 		return
-	var hit := game.agents.pick(sp, rig)
+	var hit = game.agents.pick(sp, rig)
 	if not hit.is_empty():
 		var u: Agents.Unit = hit[1]
 		match hit[0]:
@@ -1349,7 +1349,7 @@ func _on_tap(sp: Vector2) -> void:
 		var c: Array = game.boats.card(bt)
 		ui.show_card(c[0], c[1], c[2])
 		return
-	var man := game.agents.pick_person(sp, rig)
+	var man = game.agents.pick_person(sp, rig)
 	if small != null and not ui.sheet.visible and small.tap(sp, man):   # an animal (and nobody nearer to the finger): its name in a small line
 		sfx.play("tap")
 		return

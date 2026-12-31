@@ -954,7 +954,7 @@ static func _until(m: Node, secs: float, done: Callable) -> void:
 ## A child and its mother (or father) brought together on open ground by their door, greeting one another.
 static func _family(m: Node) -> Array:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var child: Agents.Unit = null
 	var parent: Agents.Unit = null
 	for c in a.kin:

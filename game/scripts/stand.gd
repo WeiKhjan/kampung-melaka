@@ -404,7 +404,7 @@ static func _stood(t: Tris, xf: Transform3D, p: Vector3) -> float:
 static func town(m: Node, days: float) -> void:
 	var deep := float(m.arg("deep", "0.03"))
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	var land := _land(m)
 	var every := float(m.arg("every", "1.5"))
 	if m.arg("t") != "":
@@ -464,7 +464,7 @@ static func town(m: Node, days: float) -> void:
 			var y := u.node.position.y
 			var mv := "walks" if u.vel > 0.05 or (u.pi < u.path.size() and u.anim in ["walk", "run", "carry", "carry_head", "carry_pole", "carry_log", "stroll", "tipsy_walk"]) else "stays"
 			var what := "%s (%s)" % [mv, ("site" if u.director == g.works else "fest") if u.director != null else (u.state if mv == "walks" else u.state + " " + u.anim)]
-			var c := a._tile(u.pos)
+			var c = a._tile(u.pos)
 			var floor_ := g.terrain._look_h(u.pos.x, u.pos.y)
 			var ex := "%s %s (%.2f, %.2f, %.2f) t%.2f%s" % [u.role, u.anim, u.pos.x, y, u.pos.y, g.sky.t, " at %s%d (%.2f, %.2f)" % [g.occ[c].id, g.occ[c].lvl, a._local(g.occ[c], u.pos).x, a._local(g.occ[c], u.pos).y] if g.occ.has(c) else ""]
 			# houses
@@ -489,8 +489,8 @@ static func town(m: Node, days: float) -> void:
 			# plants and stones
 			for dj in range(-1, 2):
 				for di in range(-1, 2):
-					var q := c + Vector2i(di, dj)
-					var key := q.y * Terrain.N + q.x
+					var q = c + Vector2i(di, dj)
+					var key = q.y * Terrain.N + q.x
 					if not g.terrain.tufts.has(key) or g.occ.has(q) or g.terrain.is_cleared(q.x, q.y):
 						continue
 					for e: Array in g.terrain.tufts[key]:

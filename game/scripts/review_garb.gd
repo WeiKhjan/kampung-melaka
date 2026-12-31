@@ -447,7 +447,7 @@ static func _sticks() -> void:
 
 ## Somebody for the part: of this community, a woman or a man, grown, free, with a house that has a door.
 static func _pick(g: Game, comm: String, fem: bool, taken: Array) -> Agents.Unit:
-	var a := g.agents
+	var a = g.agents
 	for housed: bool in [true, false]:
 		for u in a.folk:
 			if u.comm == comm and u.fem == fem and u.age == 1 and not taken.has(u) and u.ill <= 0.0 and u.director == null and not u.led and (not housed or a.has_door(u.home)):
@@ -456,7 +456,7 @@ static func _pick(g: Game, comm: String, fem: bool, taken: Array) -> Agents.Unit
 
 ## Gives them this work as the game does (Agents.sync dresses them for it).
 static func _work(g: Game, u: Agents.Unit, id: String) -> bool:
-	var a := g.agents
+	var a = g.agents
 	var b: Game.Bld = null
 	for q in g.blds:
 		if q.id == id and q.workers > 0:
@@ -477,7 +477,7 @@ static func _work(g: Game, u: Agents.Unit, id: String) -> bool:
 
 ## One more of them at the same work, beside whoever is there (for the pictures).
 static func _beside(g: Game, u: Agents.Unit, mate: Agents.Unit) -> void:
-	var a := g.agents
+	var a = g.agents
 	for o in a.folk:
 		if o.work == mate.work and o != mate and o != u:
 			a._quit(o)
@@ -522,7 +522,7 @@ static func _shoot(m: Node, name_: String) -> void:
 ##                            two stopped to talk (--t, --dx/--dz, --cols, --gap=<between them>, --zoom, --alone=1)
 static func _film(m: Node, what: String) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	RenderingServer.render_loop_enabled = false   # (drawn in software a frame takes seconds)
 	_calm(g)
 	g.sky.t = 0.22
@@ -575,7 +575,7 @@ static func _film(m: Node, what: String) -> void:
 		elif u.work != null and Agents.WORK_DRESS.has(u.work.id):
 			a._quit(u)
 		a.give_garb(u, Outfits.id(u.comm, u.fem, int(m.arg("n", "1"))), true)
-		var free := a.open_near(g.door(g.find("istana")) + Vector2(0, 1.5), 2.5)
+		var free = a.open_near(g.door(g.find("istana")) + Vector2(0, 1.5), 2.5)
 		u.pos = free if free != Vector2.INF else g.door(g.find("istana")) + Vector2(0.4, 1.2)
 		u.path = PackedVector2Array()
 		u.state = "idle"
@@ -710,7 +710,7 @@ static func _film(m: Node, what: String) -> void:
 		var centres: Array = []
 		for gi in ceili(order.size() / 3.0):
 			var c0 := o0 + rt * (2.0 * ((gi % cols) - (cols - 1) * 0.5) + (0.9 if (gi / cols) % 2 == 1 else 0.0)) + fw * (1.8 * ((gi / cols) - (rows - 1) * 0.5))
-			var free := a.open_near(c0, 1.4)
+			var free = a.open_near(c0, 1.4)
 			centres.append(free if free != Vector2.INF else c0)
 		for k in order.size():
 			var u: Agents.Unit = order[k]
@@ -810,7 +810,7 @@ static func _film(m: Node, what: String) -> void:
 
 static func check(m: Node) -> void:
 	var g: Game = m.game
-	var a := g.agents
+	var a = g.agents
 	_bad = []
 	if DisplayServer.get_name() != "headless" and m.arg("shot") != "" and m.arg("pick") != "":
 		await _film(m, m.arg("pick"))
@@ -838,7 +838,7 @@ static func check(m: Node) -> void:
 				continue
 			var was := u.work
 			var node := u.node
-			var own := a._own_kind(u)
+			var own = a._own_kind(u)
 			var skin: Color = Chars._meshes(own, u.variant, u.age)["skin"]
 			if not _work(g, u, id):
 				continue
@@ -969,7 +969,7 @@ static func check(m: Node) -> void:
 	_camera(m, x.pos, 5.0)
 	g.sky.t = 0.3
 	_run(g, 0.5)
-	var near0 := a.watched(x)
+	var near0 = a.watched(x)
 	g.sky.t = 0.51
 	var held := 0          # steps she was watched in working dress after the end of work
 	var states := {}
@@ -979,7 +979,7 @@ static func check(m: Node) -> void:
 	var was_togs := x.togs
 	while secs < 240.0 and not (x.togs == xs and x.state != "exit" and x.state != "enter"):
 		_camera(m, x.pos, 5.0)   # the camera goes with her
-		var w := a.watched(x)
+		var w = a.watched(x)
 		a.tick(0.05)
 		g.customs.tick(0.05)
 		g.sky.t = 0.51           # (the evening stands still for as long as she needs)
@@ -1032,7 +1032,7 @@ static func check(m: Node) -> void:
 	_run(g, 0.2)
 	_camera(m, y.pos, 5.0)
 	a._survey(0.0)
-	var y_watched := a.watched(y)
+	var y_watched = a.watched(y)
 	a.give_garb(y, "melayu_m_plain")
 	_ok("a new set given while the camera is on him (%s) is not on him yet (%s)" % [y_watched, y.togs], y_watched and y.togs == ys and y.garb == "melayu_m_plain" and not a.dressed(y) and a.garb_pops == 0)
 	a.give_garb(y, ys, true)

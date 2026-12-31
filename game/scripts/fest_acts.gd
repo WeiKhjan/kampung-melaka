@@ -1070,7 +1070,7 @@ static func plan(f: Festival, id: String, eve: bool) -> Array:
 		"sultan":
 			return [] if eve else [[-0.03, 0.14, func() -> Festival.Act: return royal(f), "main"]]
 		"sukan":
-			return SportDay.plan(f, eve)
+			return Later.of("sport_day").plan(f, eve)
 		"founding":
 			if eve:
 				return [[0.5, 0.61, func() -> Festival.Act: return lantern_walk(f, f.g.founder(), [gate(f, "istana"), f.hall_gate()], 8), "main"]]
@@ -1490,8 +1490,8 @@ static func royal(f: Festival) -> Festival.Act:
 	rows.append(r(1.65, 0.0, "stroll", "wave", {"who": "@laksamana"}))
 	# in a kampung of one's own the Sultan himself walks here with his people (Court), and room is left for them;
 	# in a Cabaran run it is the yellow parasol alone, as it always was
-	var court := f.g.court != null and f.g.court.marches()
-	var more := Court.ROOM if court else 0.0
+	var court = f.g.court != null and f.g.court.marches()
+	var more = Later.of("court").ROOM if court else 0.0
 	if not court:
 		rows.append(r(1.95, 0.05, "procession", "", {"who": "any", "fem": 0}))
 	rows.append(r(2.35 + more, -0.2, "procession", "", {"who": "any", "it": {"r": "panji"}}))

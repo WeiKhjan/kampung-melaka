@@ -22,8 +22,8 @@ var bye := "act_stop"        # what that button says (a key of lang.gd)
 
 static func make(kind: String) -> Play:
 	match kind:
-		"wau": return PlayWau.new()
-		"congkak": return PlayCongkak.new()
+		"wau": return Later.of("play_wau").new()
+		"congkak": return Later.of("play_congkak").new()
 	return null
 
 func begin(walk: Walk, at: Game.Bld) -> void:

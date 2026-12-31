@@ -30,8 +30,8 @@ var main: Node
 var g: Game
 var a: Agents
 var rig: CamRig
-var ui: UI
-var walk: Walk
+var ui
+var walk
 var eye: EventCam           # the camera beside the people of a scene
 var show: Programme         # the director of sitting back
 var touring := false        # sitting back is on (others may read this)
@@ -72,7 +72,7 @@ func setup(m: Node) -> void:
 		_moved = true)
 	rig.tapped.connect(func(_p: Vector2) -> void: _touch = 0.0)
 	g.spot.connect(func(_text: String, kind: int, where: Callable) -> void:
-		if kind % Notes.OWN == 1:   # a warning: trouble
+		if kind % Later.of("notes").OWN == 1:   # a warning: trouble
 			_want(where, FOE_ZOOM))
 	g.firsts.glance.connect(func(where: Callable) -> void: _want(where, EVENT_ZOOM))   # the first beam, the first charcoal
 	g.drama.connect(func(where: Callable, secs: float) -> void:
@@ -125,7 +125,7 @@ func _scenes() -> void:
 		if act.key == "main" or _todo.is_empty():
 			_want(func() -> Vector3: return act.where() if f.acts.has(act) and act.where() != Vector3.ZERO else Vector3.INF, EVENT_ZOOM)
 	if _todo.is_empty() and (touring or _still > REST) and g.outing.calls():   # the ruler sets out, or the elephant goes to bathe (it takes the camera from nothing else)
-		var st := g.outing.st
+		var st = g.outing.st
 		_want(func() -> Vector3: return g.outing.where() if g.outing.on_show() and (st == "wash") == (g.outing.st == "wash") else Vector3.INF, EVENT_ZOOM)
 	if _acts.size() > 40:
 		for k: Variant in _acts.keys():

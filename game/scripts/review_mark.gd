@@ -78,7 +78,7 @@ static func _marks(g: Game) -> Array:
 static func _passed(ui: UI, a: Vector2, b: Vector2) -> Dictionary:
 	var out := {}
 	for k in 61:
-		var t := ui.lay.pick(a.lerp(b, k / 60.0))
+		var t = ui.lay.pick(a.lerp(b, k / 60.0))
 		if ui.g.terrain.has_trunk(t.x, t.y) and ui.g.can_mark(t):
 			out[t] = true
 	return out
@@ -145,7 +145,7 @@ static func check(m: Node) -> int:
 		return bad
 	var a: Vector2 = way["at"]
 	var b: Vector2 = way["to"]
-	var first := ui.lay.pick(a)
+	var first = ui.lay.pick(a)
 	await Review._tap(m, a)
 	_ok("a tap marks the tree at once", _marks(g) == [first])
 	_ok("the line counts it", ui.lay._line.text == L.t("mark_n", [1]) and not ui.lay.undo_btn.disabled)
@@ -217,10 +217,10 @@ static func check(m: Node) -> int:
 	ui.start_place("tebang")
 	await _look(m, ist.center())
 	var open_ := Vector2.INF
-	var mid := ui.lay.land().get_center()
+	var mid = ui.lay.land().get_center()
 	for y in range(-160, 170, 16):
 		for x in range(-150, 60, 16):
-			var p := mid + Vector2(x, y)
+			var p = mid + Vector2(x, y)
 			if open_ == Vector2.INF and tr.buildable(ui.lay.pick(p).x, ui.lay.pick(p).y) and not ui.lay.takes(ui.lay.pick(p)):
 				open_ = p
 	var view := rig.target

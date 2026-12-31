@@ -428,7 +428,7 @@ static func _grill_pit(b: MB, lvl: int) -> void:
 	for z: float in ([1.94, 2.06, 2.47, 2.58] if lvl == 1 else ([2.12, 2.24, 2.47, 2.58] if lvl == 2 else [1.91, 2.01, 2.23, 2.33, 2.55, 2.65])):
 		var was := b.base
 		b.base = was * Transform3D(Basis(Vector3(0, 0, 1), -PI * 0.5) * Basis(Vector3.UP, PI * 0.5), Vector3(c.x - 0.13, y + 0.186, z))
-		AnimsGrill.clamp_(b)
+		Later.of("anims_grill").clamp_(b)
 		b.base = was
 
 

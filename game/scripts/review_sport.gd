@@ -64,7 +64,7 @@ static func _quiet(g: Game) -> void:
 
 ## No tiger and no pirates: a feast waits while they are about, as it should.
 static func _peace(g: Game) -> void:
-	var a := g.agents
+	var a = g.agents
 	g.tiger_cd = -1.0
 	g.raid_cd = 99999.0
 	for u: Agents.Unit in a.foes:
@@ -244,7 +244,7 @@ static func _places(m: Node) -> void:
 # ---------- an evening at them ----------
 
 static func _seat(g: Game, u: Agents.Unit, b: Game.Bld, k: int) -> void:
-	var a := g.agents
+	var a = g.agents
 	a._claim(u, b, k)
 	var s: Array = a._spots(b)[k]
 	u.pos = a._world(b, s[0], s[1])
@@ -334,7 +334,7 @@ static func _evening(m: Node) -> void:
 	var off := 0.0
 	if bow != null:
 		for n: Node3D in bow.stuck:
-			var l := g.fest._local(bow.v, Vector2(n.position.x, n.position.z))
+			var l = g.fest._local(bow.v, Vector2(n.position.x, n.position.z))
 			off = maxf(off, absf(l.x - ModelsSport.BUTT_X))
 	_ok(ok and off < 0.12, "the target ground: %d arrows in the straw, none further than %.2f from it" % [bow.stuck.size() if bow != null else 0, off])
 	# the rope: taken up by both sides, pulled, and one side takes it (whoever comes or goes meanwhile makes them begin again)
@@ -572,7 +572,7 @@ static func _day(m: Node, name: String, opts: Dictionary) -> Node:
 	if pr != null:
 		var hall := g.find("balai")
 		var mv := {"moved": false, "faint": 0}
-		var log0 := g.story.log.size()
+		var log0 = g.story.log.size()
 		var done := await _until(m, 90.0, func() -> bool:
 			if opts.get("move", "") != "" and hall != null and not mv["moved"] and pr.at >= 0:
 				var at := _elsewhere(g, hall)
@@ -677,7 +677,7 @@ static func _city_day(m: Node) -> void:
 	await _day(m, "city", {"walk": true, "join": ["tali", "panah"], "x3": "raga", "move": "lari"})
 	# an older save knows nothing of sports, and reads as before
 	var g: Game = m.game
-	var d := g.sports.save()
+	var d = g.sports.save()
 	g.sports.load_from({})
 	_ok(g.sports.res.is_empty() and g.sports.hist.is_empty() and g.sports.day == -1, "a kampung saved before there were sports reads with an empty book")
 	g.sports.load_from(JSON.parse_string(JSON.stringify(d)))

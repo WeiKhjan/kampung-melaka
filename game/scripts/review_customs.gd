@@ -256,8 +256,8 @@ static func _calm(g: Game) -> void:
 
 ## Brings two villagers to an open spot as the pair of a custom, begins it and plays it until `at` seconds into it.
 static func stage_pair(g: Game, id: String, where: Vector2, at: float, here := false) -> Customs.Rite:
-	var a := g.agents
-	var c := g.customs
+	var a = g.agents
+	var c = g.customs
 	var cs: Array = CAST[id]
 	var two := _two(g, where, cs[0], cs[1])
 	if two.is_empty():
@@ -342,7 +342,7 @@ static func stage_pair(g: Game, id: String, where: Vector2, at: float, here := f
 	if not c.start(id, x, y, "jumpa"):
 		print("   %s does not begin: %s; %s at %s, %s at %s" % [id, c.broke, a.name_of(x), x.pos, a.name_of(y), y.pos])
 		return null
-	var r := c.last
+	var r = c.last
 	run(g, 0.05)
 	var guard := 0
 	while not r.playing and c.rites.has(r) and guard < 200:
@@ -381,8 +381,8 @@ static func stage(m: Node, spec: String) -> void:
 static func check(m: Node) -> void:
 	bad.clear()
 	var g: Game = m.game
-	var a := g.agents
-	var c := g.customs
+	var a = g.agents
+	var c = g.customs
 	Anim.ready()
 	g.sky.speed = 0.0
 	g.sky.t = 0.3
@@ -422,7 +422,7 @@ static func _mock(g: Game, comm: String, fem: bool, age: int, pid: int, home: Ga
 ## Every pair of two people there can be, of one house or of two, at a door or away from it: what the rule book
 ## allows them is checked here against the customs as they are written down in docs/CUSTOMS.md.
 static func _rules(g: Game) -> void:
-	var c := g.customs
+	var c = g.customs
 	var homes: Array = []
 	for b in g.blds:
 		if b.id == "rumah":
@@ -507,7 +507,7 @@ static func _rules(g: Game) -> void:
 	# a Malay man and an unrelated Malay woman: the hand to the heart, never a hand taken
 	var man := _mock(g, "melayu", false, 1, 1, homes[0], far)
 	var woman := _mock(g, "melayu", true, 1, 2, homes[1], far + Vector2(0.4, 0))
-	var o := c.options(man, woman)
+	var o = c.options(man, woman)
 	_ok(o.size() == 1 and o[0][0] == "hormat", "an unrelated Malay man and woman greet with the hand on the heart")
 	var kid := _mock(g, "melayu", true, 0, 3, homes[0], far)
 	var nenek := _mock(g, "melayu", true, 2, 4, homes[0], far + Vector2(0.4, 0))
@@ -518,13 +518,13 @@ static func _rules(g: Game) -> void:
 
 ## Nothing forbidden is ever handed to anybody: every food from every kitchen to every neighbour, and the rice wine.
 static func _foods(g: Game) -> void:
-	var c := g.customs
+	var c = g.customs
 	var wrong := 0
 	var given := {}
 	for from: String in COMMS:
 		for to: String in COMMS:
 			for k in 60:
-				var id := c.food_for(from, to)
+				var id = c.food_for(from, to)
 				if id == "":
 					continue
 				var f := Customs.food(id)
@@ -599,7 +599,7 @@ static func _free(u: Agents.Unit) -> bool:
 
 ## Flat open ground with room all round, no further than `within` from p (INF: none).
 static func _clear(g: Game, p: Vector2, within: float) -> Vector2:
-	var a := g.agents
+	var a = g.agents
 	var best := Vector2.INF
 	for ix in range(-6, 7):
 		for iy in range(-6, 7):
@@ -650,7 +650,7 @@ static func _spot(g: Game) -> Vector2:
 
 ## Two doors close together: whoever is asked first, either may bring the plate or call the other in.
 static func _two_doors(g: Game) -> void:
-	var c := g.customs
+	var c = g.customs
 	var tried := 0
 	var wrong := 0
 	for x: Agents.Unit in g.agents.folk:
@@ -676,8 +676,8 @@ static func _two_doors(g: Game) -> void:
 ## Each custom in the kampung, by the two it belongs to: it begins, both play on one clock, the hands meet there too,
 ## it ends, and both are free and go on with their day.
 static func _played(g: Game) -> void:
-	var a := g.agents
-	var c := g.customs
+	var a = g.agents
+	var c = g.customs
 	var where := _spot(g)
 	_ok(where != Vector2.INF, "an open spot before a house")
 	if where == Vector2.INF:
@@ -743,8 +743,8 @@ static func _played(g: Game) -> void:
 
 ## One of the two is called away in the middle, dies, a storm breaks: the other is let go at once.
 static func _called_away(g: Game) -> void:
-	var a := g.agents
-	var c := g.customs
+	var a = g.agents
+	var c = g.customs
 	var where := _spot(g)
 	# a festival takes one of them
 	var r := stage_pair(g, "cium", where, 2.6)
@@ -782,7 +782,7 @@ static func _called_away(g: Game) -> void:
 	if r != null:
 		x = r.a
 		y = r.b
-		var died := g.hayat.die(y, "age") if g.hayat.knows(y) else false
+		var died = g.hayat.die(y, "age") if g.hayat.knows(y) else false
 		if not died:
 			y.gone = true
 		run(g, 0.2)
@@ -796,9 +796,9 @@ static func _called_away(g: Game) -> void:
 ## custom is played, but when it is over. And a figure that is made again in the middle of one all the same ends it
 ## for both: what was measured for the two as they stood is not theirs any more.
 static func _made_again(g: Game) -> void:
-	var a := g.agents
-	var c := g.customs
-	var hy := g.hayat
+	var a = g.agents
+	var c = g.customs
+	var hy = g.hayat
 	c.off = true
 	c.stop_all()
 	_calm(g)
@@ -847,7 +847,7 @@ static func _made_again(g: Game) -> void:
 			guard += 1
 		if at > 0.0:
 			run(g, at)
-		var began := c.rites.has(r) and r.playing == (at > 0.0)
+		var began = c.rites.has(r) and r.playing == (at > 0.0)
 		node = x.node
 		a.relook(x)
 		run(g, 0.2)
@@ -857,8 +857,8 @@ static func _made_again(g: Game) -> void:
 ## Children who are on their way to a game together, or waiting at the place for one another, are left to it: a custom
 ## that took one of them would end the game for all. Somebody alone at a thing of their own may be called.
 static func _at_a_game(g: Game) -> void:
-	var c := g.customs
-	var kith := g.agents.kith
+	var c = g.customs
+	var kith = g.agents.kith
 	c.stop_all()
 	_calm(g)
 	g.sky.t = 0.3
@@ -905,7 +905,7 @@ static func _at_a_game(g: Game) -> void:
 					if not (r.a in kids or r.b in kids):
 						c._end(r, false)
 			c._next = 0.0
-			var met := c.meet(grown, kids[0])
+			var met = c.meet(grown, kids[0])
 			c.off = true
 			_ok(not met and c.in_rite(kids[0]) == null and s in kith.scenes, "%s: two children %s are left to their game" % [comm, "on their way to a game" if state == "go" else "waiting for one another"])
 			c.stop_all()
@@ -922,7 +922,7 @@ static func _at_a_game(g: Game) -> void:
 
 ## Saved in the middle: nothing of a rite is in the save, it plays on to its end; a save from before loads.
 static func _saved(g: Game) -> void:
-	var c := g.customs
+	var c = g.customs
 	var where := _spot(g)
 	c.seen = {"cium": true}
 	var r := stage_pair(g, "cium", where, 2.6)
@@ -956,8 +956,8 @@ static func _saved(g: Game) -> void:
 
 ## The player's own villager greets: the custom of the two of them, turned to be seen; walking off ends it.
 static func _walked(m: Node, g: Game) -> void:
-	var a := g.agents
-	var c := g.customs
+	var a = g.agents
+	var c = g.customs
 	var w: Walk = m.walk
 	var where := _lane(g)   # (at nobody's door: there a greeting between grown people is the greeting, not a call to come in)
 	_ok(where != Vector2.INF, "open ground away from every door")
@@ -992,7 +992,7 @@ static func _walked(m: Node, g: Game) -> void:
 					o.pos += Vector2(2.0, 2.0)
 		c.broke = ""
 		w._do("greet")
-		var r := c.in_rite(u)
+		var r = c.in_rite(u)
 		var id: String = r.id if r != null else ""
 		var okay: bool = id == cs[0]
 		var what := "the walked %s %d greets %s %d: %s" % [u.comm, u.age, e.comm, e.age, id if id != "" else "the plain greeting"]
@@ -1045,8 +1045,8 @@ static func _walked(m: Node, g: Game) -> void:
 ## Left alone, with children and old people about: one begins within the first minute or two, by the right two,
 ## seldom enough to be a pleasure, never more than a few at a time (one with Saver on), and never in a short run.
 static func _by_themselves(g: Game) -> void:
-	var a := g.agents
-	var c := g.customs
+	var a = g.agents
+	var c = g.customs
 	_calm(g)
 	g.sky.t = 0.2
 	c.off = false

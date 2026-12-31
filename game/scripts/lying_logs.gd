@@ -117,7 +117,7 @@ func stand_by(t: Vector2i, u: Agents.Unit, b: Game.Bld) -> Vector2:
 			cost += 2.0
 		for v in g.agents.folk:
 			if v != u and v.tree == t and (v.state == "log" or v.state == "to_log" or v.state == "chop"):
-				var there := v.pos if v.pi >= v.path.size() else v.path[v.path.size() - 1]
+				var there = v.pos if v.pi >= v.path.size() else v.path[v.path.size() - 1]
 				if there.distance_to(p) < 0.45:
 					cost += 3.0
 		if cost < bc:
@@ -158,7 +158,7 @@ func _process(dt: float) -> void:
 		if g.occ.has(t):   # built over: what lay there goes to the stores
 			var n := int(lying[t][0])
 			lying.erase(t)
-			g.add("kayu", n * Felling.load_by_hand(), Vector3(t.x + 0.5, 0.6, t.y + 0.5))
+			g.add("kayu", n * Later.of("felling").load_by_hand(), Vector3(t.x + 0.5, 0.6, t.y + 0.5))
 		elif g.terrain.is_tree(t.x, t.y):
 			lying.erase(t)
 	_show()

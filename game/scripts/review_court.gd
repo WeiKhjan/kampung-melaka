@@ -131,7 +131,7 @@ static func stage(m: Node, spec: String) -> void:
 	if not _set_out(m, p[0], m.arg("feast", FEAST)):
 		print("bad: they stay at home: ", g.outing.why)
 		return
-	var o := g.outing
+	var o = g.outing
 	o.told = true
 	var want := p[1] if p.size() > 1 else "go"
 	var took := _run(m, 900.0, func() -> bool: return o.st == want or o.kind == "")
@@ -247,8 +247,8 @@ static func _left(o: Outing) -> int:
 static func check(m: Node) -> void:
 	bad.clear()
 	var g: Game = m.game
-	var a := g.agents
-	var o := g.outing
+	var a = g.agents
+	var o = g.outing
 	Anim.ready()
 	Outing.ALWAYS = true
 	ReviewCustoms._calm(g)
@@ -317,7 +317,7 @@ static func check(m: Node) -> void:
 	_day(g, FEAST, 0.1)
 	for k in 40:
 		o.tick(STEP)
-	var off := o.kind == "" and o.wave.list.is_empty() and _left(o) == 1
+	var off = o.kind == "" and o.wave.list.is_empty() and _left(o) == 1
 	g.run = null
 	_ok(off, "in a Cabaran run there is none of it")
 
@@ -366,11 +366,11 @@ static func check(m: Node) -> void:
 	if not set_out:
 		print("bad: no litter")
 		return
-	var spears := o.walkers.filter(func(w: Outing.Walker) -> bool: return w.part in ["spear", "betel"]).size()
+	var spears = o.walkers.filter(func(w: Outing.Walker) -> bool: return w.part in ["spear", "betel"]).size()
 	_ok(o.walkers.size() == 10 and spears == 2 and o.beast == null, "ten go with it: four bearers, the white umbrella, two heralds, the ruler, one of the family, the yellow umbrella (%d)" % o.walkers.size())
 	alone = true
 	var t1 := _run(m, 200.0, func() -> bool: return o.st == "mount" and o.part == 1)
-	var low := o._frame().origin.y - o._ground(o.P)
+	var low = o._frame().origin.y - o._ground(o.P)
 	_ok(o.up == 0.0 and low < 0.26 and low > 0.18, "set down before the Palace after %.0f s, the poles %.3f over the ground, its feet on it" % [t1, low])
 	var t2 := _run(m, 60.0, func() -> bool: return o.st == "go")
 	alone = false
@@ -421,8 +421,8 @@ static func check(m: Node) -> void:
 	t2 += _run(m, 200.0, func() -> bool: return o.st == "wash" or o.kind == "")
 	_ok(o.st == "wash" and not o.beast.howdah.visible and o.ruler == null and o.guide != null, "without its trappings it goes to the water, the keeper on its neck (%.0f s)" % t2)
 	if o.st == "wash":
-		var deep := o._ground(o.P) - Terrain.WATER_Y
-		var kids := o.kids.size()
+		var deep = o._ground(o.P) - Terrain.WATER_Y
+		var kids = o.kids.size()
 		var near := [99.0]
 		var spray := [0]
 		var knelt := [0.0]
@@ -470,7 +470,7 @@ static func check(m: Node) -> void:
 		var kind := str(e[0])
 		_set_out(m, kind)
 		_run(m, 300.0, func() -> bool: return o.st == e[1] and (o.s > 9.0 or e[1] == "stay") and o.clock > 6.0)
-		var was := o.s
+		var was = o.s
 		a.raid = {"n": 1, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": Vector2(30, 60), "spawned": false, "who": "lanun", "fired": false}
 		var n := 0
 		for k in int(160.0 / STEP):
@@ -487,14 +487,14 @@ static func check(m: Node) -> void:
 		_run(m, 300.0, func() -> bool: return o.st == "go" and o.s > 5.0)
 		var d1: Dictionary = JSON.parse_string(JSON.stringify(o.save()))
 		o.load_from(d1)
-		var away := o.kind == "" and o.wave.list.is_empty()
+		var away = o.kind == "" and o.wave.list.is_empty()
 		_run(m, 2.6)
-		var back1 := o.kind == kind and o.st == "mount" and o.P.distance_to(o.fore) < 0.1
+		var back1 = o.kind == kind and o.st == "mount" and o.P.distance_to(o.fore) < 0.1
 		_run(m, 300.0, func() -> bool: return o.st == "stay")
 		var d2: Dictionary = JSON.parse_string(JSON.stringify(o.save()))
 		o.load_from(d2)
 		_run(m, 2.6)
-		var back2 := o.kind == kind and o.st == "stay" and o.P.distance_to(o.goal) < 0.1 and o.ruler.node.visible
+		var back2 = o.kind == kind and o.st == "stay" and o.P.distance_to(o.goal) < 0.1 and o.ruler.node.visible
 		var t3 := _run(m, 100.0, func() -> bool: return o.st == "back")
 		_ok(away and back1 and back2 and o.st == "back", "the %s saved on the way: before the Palace again (%s); saved at the feast: there (%s), and from there home (%.0f s)" % [kind, back1, back2, t3])
 	var whole: Variant = JSON.parse_string(g.save_text())
@@ -510,7 +510,7 @@ static func check(m: Node) -> void:
 	# ---- the kampung's luck ----
 	_set_out(m, "gajah")
 	_run(m, 300.0, func() -> bool: return o.st == "go" and o.s > 3.0)
-	for rec: Court.Bow in o.wave.bows.values():
+	for rec: CourtBook.Bow in o.wave.bows.values():
 		o.wave._release(rec, false)
 	seed(77)
 	var dice := randi()
@@ -579,8 +579,8 @@ static func check(m: Node) -> void:
 ## From the Palace to the feast, with ten people standing in the middle of the way.
 static func _on_the_road(m: Node, kind: String) -> void:
 	var g: Game = m.game
-	var a := g.agents
-	var o := g.outing
+	var a = g.agents
+	var o = g.outing
 	var taken: Array = []
 	var stood := {}
 	for k in 10:
@@ -601,7 +601,7 @@ static func _on_the_road(m: Node, kind: String) -> void:
 		for u: Agents.Unit in stood:
 			if u.pos.distance_to(stood[u]) > 0.01:   # (called away by something of their own: they are looked at no more)
 				continue
-			if o.wave.bows.has(u) and (o.wave.bows[u] as Court.Bow).d > 0.9:
+			if o.wave.bows.has(u) and (o.wave.bows[u] as CourtBook.Bow).d > 0.9:
 				bowed[u] = true
 			var p := _seen_at(u)
 			body[0] = minf(body[0], _from_body(o, p))
@@ -615,12 +615,12 @@ static func _on_the_road(m: Node, kind: String) -> void:
 			body[3] = maxf(body[3], o.beast.off_floor)
 			body[6] = maxi(body[6], o.beast.in_air)
 		else:
-			var fr := o._frame()
+			var fr = o._frame()
 			body[7] = maxf(body[7], rad_to_deg(fr.basis.y.angle_to(Vector3.UP)))
 			var ph := (o.walkers[0].u.node.get_meta(&"rig") as Anim.Rig).ph
 			for k in 4:
-				var w := o.walkers[k]
-				var at := fr * Vector3(signf(w.side) * RoyalThings.POLE_X, 0, w.ahead)
+				var w = o.walkers[k]
+				var at = fr * Vector3(signf(w.side) * RoyalThings.POLE_X, 0, w.ahead)
 				body[4] = maxf(body[4], absf(w.u.pos.distance_to(Vector2(at.x, at.z)) - (RoyalThings.BEAR_X - RoyalThings.POLE_X)))
 				body[5] = maxf(body[5], absf(wrapf((w.u.node.get_meta(&"rig") as Anim.Rig).ph - ph, -0.5, 0.5)))
 				body[9] = minf(body[9], at.y - w.u.node.position.y)

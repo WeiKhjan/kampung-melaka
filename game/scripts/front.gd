@@ -26,7 +26,7 @@ static func turn(d: Vector2, most: float) -> Vector2:
 	return CAM.rotated(most if ang >= 0.0 else -most) * d.length()
 
 ## Asked by Agents._face for the one in the player's hand: which way they turn, when they want to turn to `d`.
-static func face(w: Walk, u: Agents.Unit, d: Vector2) -> Vector2:
+static func face(w, u: Agents.Unit, d: Vector2) -> Vector2:
 	if off or w.who != u or w.mode != "walk" or w.act == "" or u.walking or u.gr > 0.0:
 		return d
 	if w.get("play") != null:   # a game that is played chooses its own way to look
@@ -49,7 +49,7 @@ static func face(w: Walk, u: Agents.Unit, d: Vector2) -> Vector2:
 	return d
 
 ## Where a deed that has no place of its own is done: [where, height, which way to look, ""], or [] for "just here".
-static func place(w: Walk, b: Game.Bld, u: Agents.Unit, d: Dictionary) -> Array:
+static func place(w, b: Game.Bld, u: Agents.Unit, d: Dictionary) -> Array:
 	if off or d.get("anim", "") in KEEP or b.mesh == null:
 		return []
 	var r := Rect2(b.i, b.j, b.w(), b.d())
@@ -69,7 +69,7 @@ static func place(w: Walk, b: Game.Bld, u: Agents.Unit, d: Dictionary) -> Array:
 			var other: Game.Bld = w.g.occ.get(w.a._tile(q))
 			if other != null and other != b and other.id != "jalan":   # somebody else's ground
 				continue
-			var y := w.stand(q, u.lift)
+			var y = w.stand(q, u.lift)
 			if y < -0.5 or absf(y - u.lift) > 0.12 or w._room(q, e[1], u.lift) < -0.5:
 				continue
 			if not _clear(w, u.pos, q, u.lift):
@@ -79,7 +79,7 @@ static func place(w: Walk, b: Game.Bld, u: Agents.Unit, d: Dictionary) -> Array:
 	return out
 
 ## Can one walk straight from a to b?
-static func _clear(w: Walk, from: Vector2, to: Vector2, y: float) -> bool:
+static func _clear(w, from: Vector2, to: Vector2, y: float) -> bool:
 	var n := maxi(1, int(from.distance_to(to) / 0.12))
 	for k in range(1, n):
 		if w.stand(from.lerp(to, float(k) / n), y) < -0.5:

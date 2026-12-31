@@ -305,7 +305,7 @@ func meet(u: Agents.Unit, m: Agents.Unit) -> bool:
 ## Once a second: one child or elder is looked at for somebody of their own house near them, or one householder for a
 ## caller at the door. (That is one walk through the list of people a second, not one a frame.)
 func _seek() -> void:
-	var ag := g.agents
+	var ag = g.agents
 	if off or not calm() or ag.clock < _next or rites.size() >= _cap():
 		return
 	var t: float = g.sky.t
@@ -362,7 +362,7 @@ func _loose(u: Agents.Unit) -> bool:
 func start(id: String, x: Agents.Unit, y: Agents.Unit, why := "jumpa") -> bool:
 	if not KIND.has(id) or in_rite(x) != null or (y != null and in_rite(y) != null):
 		return false
-	var ag := g.agents
+	var ag = g.agents
 	var r := Rite.new()
 	r.id = id
 	r.a = x
@@ -406,7 +406,7 @@ func start(id: String, x: Agents.Unit, y: Agents.Unit, why := "jumpa") -> bool:
 ## Where the two are to stand, and which of them walks there. The one who stays is the elder or the host, unless the
 ## other is in the player's hand; the line between them lies across the camera's view where there is room for that.
 func _place(r: Rite) -> bool:
-	var ag := g.agents
+	var ag = g.agents
 	var x := r.a
 	var y := r.b
 	if y == null:
@@ -485,7 +485,7 @@ static func stepped(t: float) -> float:
 # ---------- playing ----------
 
 func _play(r: Rite) -> void:
-	var ag := g.agents
+	var ag = g.agents
 	r.playing = true
 	r.t = 0.0
 	r.mover = null
@@ -606,7 +606,7 @@ func _holds(r: Rite, u: Agents.Unit, other: Agents.Unit) -> bool:
 		and u.director == null and not u.held and u.ill <= 0.0 and not u.lying and not u.fighter and u.gr > 0.0 and u.gm == other and u.rite != ""
 
 func _step(r: Rite, dt: float) -> void:
-	var ag := g.agents
+	var ag = g.agents
 	if not _holds(r, r.a, r.b) or (r.b != null and not _holds(r, r.b, r.a)):
 		if OS.is_debug_build() and not _holds(r, r.a, r.b):
 			var u := r.a

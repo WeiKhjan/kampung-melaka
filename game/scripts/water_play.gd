@@ -1846,8 +1846,8 @@ func _fx_tick(dt: float) -> void:
 # ---------- the walker's own ----------
 
 ## "water" where the player's villager stands at a play place by day, in fair weather; "" anywhere else.
-func offer(w: Walk) -> String:
-	var u := w.who
+func offer(w) -> String:
+	var u = w.who
 	if u == null:
 		return ""
 	if _wt - _off_t < 0.5 and u.pos.distance_squared_to(_off_at) < 0.01:
@@ -1866,8 +1866,8 @@ func offer(w: Walk) -> String:
 	return _off
 
 ## The walker goes in: a leap off the rock where it is at hand, running from the wave on a beach, a splash anywhere.
-func begin(w: Walk) -> void:
-	var u := w.who
+func begin(w) -> void:
+	var u = w.who
 	if u == null or offer(w) == "":
 		return
 	for pl: Place in places:
@@ -1898,7 +1898,7 @@ func begin(w: Walk) -> void:
 		g.bonds.cheer(0.2)
 
 ## The player has moved the stick: out of the water first. True once they are on dry land and may walk off.
-func let_go(_w: Walk) -> bool:
+func let_go(_w) -> bool:
 	if _me == null:
 		return true
 	if _wd(_me.u.pos) > 0.1 and absf(_me.u.lift) < 0.01:
@@ -1910,7 +1910,7 @@ func let_go(_w: Walk) -> bool:
 	return false
 
 ## The walker is on their own feet again (Walk._rise), however that came about: never left standing in the water.
-func rose(w: Walk) -> void:
+func rose(w) -> void:
 	if _me != null and _me.u == w.who and (_wd(_me.u.pos) < 0.1 or absf(_me.u.lift) > 0.01):
 		_me.u.pos = _me_from
 	_me_end()
@@ -1926,7 +1926,7 @@ func _me_end() -> void:
 	_me = null
 
 ## Every step while the walker plays (Walk._acting).
-func led(w: Walk, u: Agents.Unit, dt: float) -> void:
+func led(w, u: Agents.Unit, dt: float) -> void:
 	var m := _me
 	var pl := _me_place
 	if m == null or m.u != u or pl == null or shut() != "":

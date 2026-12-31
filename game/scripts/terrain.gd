@@ -439,7 +439,7 @@ var tufts := {}                       # tile index -> Array of [MultiMesh, stabl
 var sun: DirectionalLight3D
 var _plants := preload("res://scripts/plant_batches.gd").new()
 var water_mat: ShaderMaterial        # the river, the ponds and the sea (Glimmer gives it the lights of the night)
-var still := StillWater.new()          # what is seen in it
+var still = Later.of("still_water").new()          # what is seen in it
 var _noise := FastNoiseLite.new()
 var soft_tex: GradientTexture2D
 var _noise_tex: ImageTexture           # shared by the ground, water and waterfall shaders
@@ -468,7 +468,7 @@ var _stump_mm: MultiMesh
 var _patch_mm: MultiMesh
 var _pal := {}                         # this site's ground colours
 var _mark: Node3D                      # the landmark's frame: its meshes hang here in their own coordinates
-var look: Look                         # roads, wear and lamplight on the ground
+var look                         # roads, wear and lamplight on the ground
 
 static func river_x(z: float) -> float:
 	if _riv.is_empty():
@@ -973,13 +973,13 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 			break
 	return Vector2(t.x + 0.5, t.y + 0.5)
 
-var turf: Turf          # the short grass of the lawns, seen from close by
+var turf          # the short grass of the lawns, seen from close by
 signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
 var whole := false
 
 func _ready() -> void:
 	_noise_tex = _make_noise()
-	look = Look.new()
+	look = Later.of("look").new()
 	add_child(look)
 	look.bind(MB.mat_solid)
 	look.bind(MB.mat_leaf)

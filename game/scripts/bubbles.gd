@@ -21,7 +21,7 @@ var quiet := {}              # serial -> the clock time until which they have no
 var last := {}               # serial -> what they said last
 var due: Array = []          # answers still to come: [who answers, whom, at what clock time]
 var said := 0                # how many bubbles have been shown (for the checks)
-var why: FestTalk            # the small conversations that explain a feast
+var why            # the small conversations that explain a feast
 var _t := 0.0
 
 func _init(walk: Walk) -> void:

@@ -54,7 +54,7 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	if D.GRAVES.has(id):   # its own look, and above it the turn: the trees stand where the camera does not look from (Pusara.variant)
 		variant = (variant & 1 if id == "kubur" else 0) | (variant & 12)
 		TURN = Pusara.turn_in(variant)
-	elif variant != 0 and id != "rumah" and id != "door_leaf" and not ModelsDecor.CATALOGUE.has(id):
+	elif variant != 0 and id != "rumah" and id != "door_leaf" and not Later.of("models_decor").CATALOGUE.has(id):
 		variant = 0
 	var key := "%s:%d:%d" % [id, lvl, variant]
 	var luck := hash(key)   # (the yard is planted alike with and without the jar)
@@ -65,17 +65,17 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 	var b := MB.new()
 	b.split_fire = true
 	var rng := RandomNumberGenerator.new()
-	rng.seed = luck if id == "rumah" or ModelsDecor.CATALOGUE.has(id) or variant == 0 else hash("%s:%d:0" % [id, lvl])   # stand: the bushes of a garden where its guests expect them
+	rng.seed = luck if id == "rumah" or Later.of("models_decor").CATALOGUE.has(id) or variant == 0 else hash("%s:%d:0" % [id, lvl])   # stand: the bushes of a garden where its guests expect them
 	LV = lvl if id != "istana" else (1 if lvl < 3 else (2 if lvl < 5 else 3))
 	match id:
 		"istana": _istana(b, lvl)
-		"ladang", "kubur_cina", "semaian", "tukar", "wakaf", "ikan_bakar", "akademi", "wayang", "rumah_pelawat": ModelsPlay.build(b, id, lvl)
-		"padang", "sepak_raga", "sasar", "tepian": ModelsSport.build(b, id, lvl)
-		"ladang_bare": ModelsPlay.build(b, "ladang", lvl)
+		"ladang", "kubur_cina", "semaian", "tukar", "wakaf", "ikan_bakar", "akademi", "wayang", "rumah_pelawat": Later.of("models_play").build(b, id, lvl)
+		"padang", "sepak_raga", "sasar", "tepian": Later.of("models_sport").build(b, id, lvl)
+		"ladang_bare": Later.of("models_play").build(b, "ladang", lvl)
 		"kebun_bare": _kebun(b, rng)
 		"fruit_chilli": b.cyl(0.013, 0.004, 0.065, 0, 0, 0, Color(1, 1, 1), MB.COL, 4)
 		"fruit_pepper": _w_bar(b, Vector3.ZERO, Vector3(0, -0.085, 0), 0.017, Color(1, 1, 1), 4, 0.006, MB.COL)
-		"kubur_india", "kubur_kadazan", "kubur_iban": ModelsRest.build(b, id, lvl)
+		"kubur_india", "kubur_kadazan", "kubur_iban": Later.of("models_rest").build(b, id, lvl)
 		"rumah": _rumah(b, lvl, variant, rng)
 		"door_leaf": _door_leaf(b, lvl, variant)
 		"sawah": _sawah(b)
@@ -98,8 +98,8 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"kelapa": _h_kelapa(b, lvl, rng)
 		"taman": _taman(b, rng)
 		"jalan": _h_jalan(b, lvl)
-		_ when ModelsDecor.CATALOGUE.has(id): ModelsDecor.build(b, id, lvl, variant)
-		"sisi_melayu", "sisi_cina", "sisi_india", "sisi_kadazan", "sisi_iban": ModelsShrine.yard(b, ModelsShrine.YARDS[id])   # what stands beside a house
+		_ when Later.of("models_decor").CATALOGUE.has(id): Later.of("models_decor").build(b, id, lvl, variant)
+		"sisi_melayu", "sisi_cina", "sisi_india", "sisi_kadazan", "sisi_iban": Later.of("models_shrine").yard(b, Later.of("models_shrine").YARDS[id])   # what stands beside a house
 		"balai": ModelsHall.balai(b, lvl)
 		"tabib": ModelsTown.tabib(b, lvl)
 		"hospital": ModelsTown.hospital(b, lvl)
@@ -121,13 +121,13 @@ static func mesh(id: String, lvl := 1, variant := 0) -> ArrayMesh:
 		"kaamatan": ModelsBorneo.kaamatan(b, lvl)
 		"lihing": ModelsBorneo.lihing(b, lvl)
 		"kedai_tuak": ModelsTavern.build(b, lvl)   # tavern
-		"bangsal", "busut", "wood_half", "wood_beam", "wood_wedge", "busut_billet", "busut_skirt", "busut_coal": ModelsWood.build(b, id, lvl)   # the wood chain
+		"bangsal", "busut", "wood_half", "wood_beam", "wood_wedge", "busut_billet", "busut_skirt", "busut_coal": Later.of("models_wood").build(b, id, lvl)   # the wood chain
 		"pondok_serat", "tenun", "celup", "cloth_loom", "cloth_web", "cloth_beam", "cloth_wheel", "cloth_hank0", "cloth_hank1", "cloth_hank2", "cloth_hank3", \
-		"cloth_hung0", "cloth_hung1", "cloth_hung2", "cloth_hung3", "cloth_hung4", "cloth_hung5", "cloth_hung6", "cloth_hung7": ModelsCloth.build(b, id, lvl)   # the cloth chain
-		"relau", "relau_hot", "relau_cold", "tukang_puputan", "tukang_arang": ModelsMetal.build(b, id, lvl)   # the metal chain
-		"zirah", "zirah_cuirass", "zirah_hide0", "zirah_hide1", "zirah_hide2", "zirah_hide3", "zirah_hide4": ModelsArmour.build(b, id, lvl)   # the Armourer's Shed
-		"pangkalan_balak": ModelsMoving.landing(b)   # the Log Landing (Moving)
-		"gerai_kain": ModelsStall.build(b, lvl)   # the cloth stall
+		"cloth_hung0", "cloth_hung1", "cloth_hung2", "cloth_hung3", "cloth_hung4", "cloth_hung5", "cloth_hung6", "cloth_hung7": Later.of("models_cloth").build(b, id, lvl)   # the cloth chain
+		"relau", "relau_hot", "relau_cold", "tukang_puputan", "tukang_arang": Later.of("models_metal").build(b, id, lvl)   # the metal chain
+		"zirah", "zirah_cuirass", "zirah_hide0", "zirah_hide1", "zirah_hide2", "zirah_hide3", "zirah_hide4": Later.of("models_armour").build(b, id, lvl)   # the Armourer's Shed
+		"pangkalan_balak": Later.of("models_moving").landing(b)   # the Log Landing (Moving)
+		"gerai_kain": Later.of("models_stall").build(b, lvl)   # the cloth stall
 		"gawai": ModelsBorneo.gawai(b, lvl)
 		"rumah_panjang": ModelsBorneo.rumah_panjang(b, lvl)
 		"rumah_panjang_feast": ModelsBorneo.rumah_panjang(b, lvl, true)   # its deck cleared for the long mat (LongMat)
