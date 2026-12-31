@@ -826,7 +826,7 @@ static func _sawah(b: MB) -> void:
 	b.box(0.38, 0.2, 0.03, 1.5, 0.08, 2.91, WL, MB.WOOD)
 	b.box(0.03, 0.28, 0.035, 1.5, 0.2, 2.935, WD, MB.WOOD)
 	b.torus(0.06, 0.012, 1.5, 0.5, 2.92, W_IRON, MB.IRON, 8, 3, Vector3(PI * 0.5, 0, 0))
-	b.quad(0.36, 0.12, 1.5, 0.095, 2.95, Color(0.6, 0.8, 0.85), MB.PADDY)
+	b.quad(0.36, 0.12, 1.5, 0.095, 2.95, Color(0.22, 0.37, 0.39), MB.PADDY)
 	# (the plough buffalo and the egret on its back are alive: see Kerbau)
 	for k in 5:   # sheaves stacked on the front bund
 		var x := 0.95 - (k % 3) * 0.14 + (0.07 if k > 2 else 0.0)

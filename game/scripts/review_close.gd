@@ -174,6 +174,8 @@ static func picture(m: Node, spec: String) -> void:
 	if st.is_empty():
 		print("CLOSE %s: cannot be played here" % s[0])
 		return
+	if s.size() > 3:
+		g.sky.t = float(s[3])
 	var zoom := float(s[2]) if s.size() > 2 and s[2] != "" else 3.4
 	_look(m, st[1], zoom)
 	run(m, float(s[1]) if s.size() > 1 and s[1] != "" else 4.0)
