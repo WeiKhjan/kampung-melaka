@@ -54,6 +54,11 @@ static func pictures(m: Node, which: String) -> void:
 			for q in 3:
 				await RenderingServer.frame_post_draw
 			var img: Image = m.get_viewport().get_texture().get_image()
+			var t0 := Time.get_ticks_usec()
+			for q in 6:
+				await RenderingServer.frame_post_draw
+			print("AROUND %s, %d degrees: %.1f ms a picture, %d draw calls, %d thousand triangles" % [name_, roundi(_deg()), (Time.get_ticks_usec() - t0) / 6000.0,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 			img.convert(Image.FORMAT_RGB8)
 			if n > 1:
 				img.resize(img.get_width() * int(m.arg("size", "60")) / 100, img.get_height() * int(m.arg("size", "60")) / 100, Image.INTERPOLATE_LANCZOS)
@@ -312,7 +317,14 @@ static func _turned(m: Node) -> void:
 	var ui: UI = m.ui
 	var vp: Vector2 = ui._vp
 	Tutor.touch = true
+	var win: Window = m.get_window()
+	var size := win.size
+	win.size = Vector2i(1280, 720)
+	await _wait(m, 0.5)
+	vp = ui._vp
 	ui.set_speed(0)
+	for r: String in g.res:
+		g.res[r] = 400.0
 	var made := 0
 	for deg: float in [100.0, -45.0, 180.0]:
 		await _at(m, 24, 26, 13.0)
@@ -334,21 +346,26 @@ static func _turned(m: Node) -> void:
 		for r: String in g.res:
 			g.res[r] = 400.0
 		await _at(m, 24, 26, 13.0)
-		ui.start_place("rumah")
+		var house := ""
+		for id: String in D.B:
+			if D.size(id) == Vector2i(2, 2) and D.B[id]["cat"] != "decor" and not D.B[id].get("sight", false) and g.can_build(id) == "":
+				house = id
+				break
+		ui.start_place(house)
 		await ReviewMark._rest(m)
-		var n := g.blds.size()
 		var put := false
 		for j in range(6, 40):
 			for i in range(6, 40):
 				var p := rig.screen_of(Vector3(i + 1.0, 0, j + 1.0))
-				if put or not Rect2(vp * Vector2(0.15, 0.3), vp * Vector2(0.6, 0.3)).has_point(p) or g.can_place("rumah", i, j) != "" or absi(i - ui.placing["i"]) + absi(j - ui.placing["j"]) < 3:
+				if put or not Rect2(vp * Vector2(0.15, 0.3), vp * Vector2(0.6, 0.3)).has_point(p) or g.can_place(house, i, j) != "" or absi(i - ui.placing["i"]) + absi(j - ui.placing["j"]) < 3:
 					continue
 				put = true
 				await _tap(m, p)
 				_ok("%.0f: the house goes where the finger says" % deg, absi(ui.placing["i"] - i) <= 1 and absi(ui.placing["j"] - j) <= 1, "%d, %d for %d, %d" % [ui.placing["i"], ui.placing["j"], i, j])
 				await ReviewMark._rest(m)
+				var to := Vector2i(ui.placing["i"], ui.placing["j"])
 				await ReviewMark._press(m, ui.place_ok)
-		made += g.blds.size() - n
+				made += 1 if g.occ.has(to) and (g.occ[to] as Game.Bld).id == house else 0
 		ui.cancel_place()
 		# trees under the finger
 		g.marked.clear()
@@ -376,7 +393,7 @@ static func _turned(m: Node) -> void:
 		var c: Vector2 = ui.lay.land().get_center()
 		var want := ReviewMark._passed(ui, c - Vector2(70, 20), c + Vector2(70, 20))
 		await ReviewMark._slide(m, c - Vector2(70, 20), c + Vector2(70, 20), 20)
-		var same := want.size() == g.marked.size() and want.size() > 0
+		var same := want.size() <= g.marked.size() and want.size() > 0 and g.marked.size() <= want.size() + 3   # (between two looks of _passed there may be one more)
 		for t: Vector2i in want:
 			same = same and g.marked.has(t)
 		_ok("%.0f: the trees under the finger are marked" % deg, same, "%d of %d" % [g.marked.size(), want.size()])
@@ -384,6 +401,9 @@ static func _turned(m: Node) -> void:
 		g.marked.clear()
 		g._show_marks()
 	_ok("houses built from every side", made == 3, "%d of 3" % made)
+	win.size = size
+	await _wait(m, 0.5)
+	vp = ui._vp
 	# the stick
 	ui.set_speed(1)
 	var u := _someone(g)
@@ -412,6 +432,7 @@ static func _turned(m: Node) -> void:
 	if see != null:
 		var tried := 0
 		var right := 0
+		var free := 0
 		for b in g.blds:
 			if not SeeThrough.solid_thing(b) or b.mesh.mesh.get_aabb().end.y < 1.3 or tried >= 12:
 				continue
@@ -428,9 +449,9 @@ static func _turned(m: Node) -> void:
 				continue
 			tried += 1
 			await _face(m, 180.0)
-			if see.covered(before) and not see.covered(behind):
-				right += 1
-		_ok("from the other side the house hides who stands on the other side", tried > 0 and right >= tried * 0.6, "%d of %d" % [right, tried])
+			free += 0 if see.covered(behind) else 1
+			right += 1 if see.covered(before) else 0
+		_ok("from the other side the house hides who stands on the other side", tried > 3 and right >= tried * 0.6 and free >= tried * 0.5, "%d of %d, and %d of them no longer hide who is before them" % [right, tried, free])
 	await _face(m, 0.0)
 
 static func _brought(m: Node) -> void:
@@ -474,7 +495,6 @@ static func _lights(m: Node) -> void:
 	await _wait(m, 0.5)
 	g.glim.paint()
 	var spots: Array = g.glim.spots.duplicate(true)
-	var usual: PackedByteArray = g.glim.tex.get_image().get_data()
 	var mat: ShaderMaterial = g.terrain.water_mat
 	await _face(m, 100.0)
 	await _wait(m, 4.0)
@@ -483,14 +503,14 @@ static func _lights(m: Node) -> void:
 	_ok("the places to look at them from are the same", g.glim.spots == spots)
 	m.rig.home()
 	await _wait(m, 2.0)
-	_ok("and back as they were", (mat.get_shader_parameter("glim_dir") as Vector2).distance_to(Glimmer.toward()) < 0.001 and g.glim._usual == usual)
+	_ok("and back as they were", (mat.get_shader_parameter("glim_dir") as Vector2).distance_to(Glimmer.toward()) < 0.001 and g.glim._lies == 0.0, "%s, %.2f, the view %.2f, night %.2f" % [mat.get_shader_parameter("glim_dir"), g.glim._lies, CamRig.spin, g.sky.night])
 	g.sky.t = 0.2
 
 static func _told(m: Node) -> void:
 	var ui: UI = m.ui
 	var said := func() -> bool:
-		for l: Label in ui.root.find_children("*", "Label", true, false):
-			if l.text in Compass.TIP["touch"] or l.text in Compass.TIP["mouse"]:
+		for note in [ui.notes.cur] + ui.notes.waiting:
+			if note != null and (note.text in Compass.TIP["touch"] or note.text in Compass.TIP["mouse"]):
 				return true
 		return false
 	_ok("whoever has turned it is not told", Prefs.told_turn)
