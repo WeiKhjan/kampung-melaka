@@ -11,7 +11,7 @@ extends RefCounted
 ##   * HOW LONG: it stays with them as they move, until it is over; then the window shuts and the view rests where it is.
 ##     A drag, a pinch, a tap on the map, Esc, a panel or another card, following somebody, or the camera being sent
 ##     elsewhere, and it lets go at once.
-##   * GONE IS GONE: whoever takes the view away by hand has done with this event. Its later scenes, the same people at
+##   * GONE IS GONE: whoever takes the view away by hand has done with this event. Its later scenes, the same event at
 ##     another place, do not call the camera back (left; asked by Moments). A note that is pressed always goes there.
 ## It never starts by itself: when the camera goes anywhere, and whether it may (Prefs.auto_cam), is up to Moments.
 
@@ -88,35 +88,38 @@ func go(where: Callable, zoom: float, least := 0.0, cast: Array = []) -> void:
 
 const LEFT := 240.0          # seconds for which an event that has been left is not gone back to
 const BESIDE := 6.0          # so near the place of it, what comes next belongs to it
-var _left: Array = []        # [where it was, who was in it, when]
+var _left: Array = []        # [where it was, which event ("": a mere place), when]
+
+## Which event a scene belongs to: the day's feast, wedding or funeral with all its scenes, or a story that is told ("": a scene for itself).
+func _event(act: Festival.Act) -> String:
+	if act == null:
+		return ""
+	var f: Festival = g.fest
+	if act.own:
+		return "%d/%s/%s" % [g.day, f.today.get("id", ""), "" if f.events.now.is_empty() else str(f.events.now["kind"]) + str(f.events.now["home"])]
+	return "%d/%s" % [g.day, act.topic] if act.topic != "" else ""
 
 ## The player has taken the view away.
 func by_hand() -> void:
 	if not on:
 		return
 	var p := _place()
-	var all: Array = who.duplicate()
-	if _act != null:
-		for q: Festival.Part in _act.parts:
-			if q.u not in all:
-				all.append(q.u)
-	_left.append([_flat(p if p != Vector3.INF else _p), all, _clock])
+	_left.append([_flat(p if p != Vector3.INF else _p), _event(_act), _clock])
 	if _left.size() > 6:
 		_left.pop_front()
 	let_go()
 
-## Has the player done with what is going on there? `act`: the scene it is about, if it is one.
+## Has the player done with what is going on there? `act`: the scene it is about, if it is one. The same event is known by its
+## name wherever it has gone; what has no name by its place. Another event at the same house is another event.
 func left(p: Vector3, act: Festival.Act = null, beside := BESIDE) -> bool:
 	_left = _left.filter(func(e: Array) -> bool: return _clock - float(e[2]) < LEFT)
+	var it := _event(act)
 	for e: Array in _left:
-		if (e[0] as Vector2).distance_to(_flat(p)) < beside:
-			return true
-		if act != null and act.parts.size() > 0:   # the same people have gone on to another place
-			var same := 0
-			for q: Festival.Part in act.parts:
-				same += int(q.u in (e[1] as Array))
-			if same * 2 >= act.parts.size():
+		if it != "" or e[1] != "":
+			if it == e[1]:
 				return true
+		elif (e[0] as Vector2).distance_to(_flat(p)) < beside:
+			return true
 	return false
 
 ## The view is the player's again: the camera stops where it is and the window shuts.

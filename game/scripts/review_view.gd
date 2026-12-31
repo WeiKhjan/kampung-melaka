@@ -399,20 +399,18 @@ static func _left(m: Node) -> void:
 	var mo: Moments = m.moments
 	var eye: EventCam = mo.eye
 	var rig: CamRig = m.rig
-	var folk: Array[Agents.Unit] = []
-	for u: Agents.Unit in g.agents.folk:
-		if u.node.visible and u.director == null and folk.size() < 8:
-			folk.append(u)
+	var f = g.fest
+	var had: Array = [f.today, f.events.now]
 	var acts: Array[Festival.Act] = []
-	for e: Array in [[Vector3(20, 0, 20), 0], [Vector3(40, 0, 40), 0], [Vector3(20, 0, 44), 4]]:   # a funeral at the house and its next scene at the graves; a wedding of others
+	for p: Vector3 in [Vector3(20, 0, 20), Vector3(40, 0, 40), Vector3(20.5, 0, 20)]:   # a funeral at the house, its next scene at the graves; and a story told beside the house
 		var act := Festival.Act.new()
-		act.mid = e[0]
+		act.mid = p
 		act.key = "main"
-		for k in 4:
-			var part := Festival.Part.new()
-			part.u = folk[int(e[1]) + k]
-			act.parts.append(part)
+		act.own = acts.size() < 2
+		act.topic = "" if act.own else "th_x"
 		acts.append(act)
+	f.today = {}
+	f.events.now = {"kind": "funeral", "comm": "cina", "home": "", "day": g.day}
 	mo.on = true
 	Prefs.auto_cam = true
 	eye._left.clear()
@@ -434,9 +432,13 @@ static func _left(m: Node) -> void:
 		for act in acts:
 			row.append(eye.left(act.mid, act))
 		got.append(row)
+	f.events.now = {"kind": "wedding", "comm": "cina", "home": "x", "day": g.day}
+	var next := eye.left(acts[0].mid, acts[0])   # the day after, a wedding at the same place
+	f.today = had[0]
+	f.events.now = had[1]
 	eye.let_go()
 	eye._left.clear()
 	mo.on = false
 	Prefs.auto_cam = false
-	print("SIGHT left by hand [how, was there, let go, back to: the same place, the same people elsewhere, another event]: ", got)
-	_ok("an event left by hand stays left, another one does call", got == [["drag", true, true, true, true, false], ["Esc", true, true, true, true, false]])
+	print("SIGHT left by hand [how, was there, let go, back to: the same scene, its next scene elsewhere, a story beside it]: ", got)
+	_ok("an event left by hand stays left, another one does call", got == [["drag", true, true, true, true, false], ["Esc", true, true, true, true, false]] and not next)

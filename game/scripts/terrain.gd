@@ -1022,8 +1022,9 @@ func _ready() -> void:
 		11: Bengoh.build(self)
 	_build_slab_dressing()
 	_build_clearings()
-	outland = Outland.new(self)
-	add_child(outland)
+	if not Stumble.all and not Stumble.plain.has("outland"):   # (a phone that has fallen over it keeps the cut sides and the stand)
+		outland = Outland.new(self)
+		add_child(outland)
 	whole = true
 	built.emit()
 
