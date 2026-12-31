@@ -3,6 +3,11 @@ extends SceneTree
 ## purpose at three places, and started again.
 ##   godot --headless --path game --script ../tools/test_start.gd
 
+## The most memory (MB, as the engine counts it) that reading the scripts may take. A phone closes the game a little above what
+## build 274 took (see boot.gd). Over it? Then something only the checks need is named in the game's own scripts, or it is time to
+## have large tables read from files instead of written out in scripts. Do not simply raise it: no computer here shows the fault.
+const READ_MOST := 1015   # what build 229 took, which ran on the phone that closed build 274 (1176)
+
 var failures := 0
 
 func _check(ok: bool, what: String) -> void:
@@ -54,6 +59,8 @@ func _go() -> void:
 	var r := _start([])
 	_check("fps limit 0" in r[1], "the brake of the loading screen is off again")
 	_check("in one go" in r[1], "a phone reads the scripts without a second thread")
+	var mb := int(str(r[1]).get_slice(" MB at the most", 0).get_slice(" ms, ", 1)) if " MB at the most" in r[1] else 0
+	_check(mb > 100 and mb <= READ_MOST, "reading them takes %d MB, no more than the %d a phone has room for" % [mb, READ_MOST])
 	_check("start whole" in r[1] and not "gently" in r[1] and Stumble._read().get("at") == "", "a good start (%.0f s): %s" % [r[2], Stumble._read()])
 	_check(not FileAccess.file_exists(Stumble.CACHE + "/Old/a.cache"), "the store of an older build is emptied")
 	# down in the middle of a shader: the next start does without it

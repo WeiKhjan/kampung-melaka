@@ -12,6 +12,15 @@ var updater: Updater
 var _cloud_t := 0.0
 var care: ScreenCare         # the picture after the phone was turned or folded, or comes back from another app
 static var _cloud_tested := false
+
+## A script of the checks (review*.gd, demo.gd, sheet.gd), read only when one is asked for. Never name their classes in the game's own
+## scripts: whatever is named there is read at every start, all in one go, and a phone's memory has room for so much
+## of it and no more (READ_MOST in tools/test_start.gd).
+static var _by := {}
+static func by(id: String):
+	if not _by.has(id):
+		_by[id] = load("res://scripts/%s.gd" % id)
+	return _by[id]
 var thumbs: Thumbs
 var sfx: Sfx
 var feel: Feel
@@ -194,7 +203,7 @@ func _ready() -> void:
 		sky.t = float(arg("t"))
 		sky.speed = 0.0
 	if arg("demo") != "":
-		Demo.run(self, arg("demo"))
+		by("demo").run(self, arg("demo"))
 	if game.run != null and (arg("bot") != "" or arg("shot") != ""):
 		game.run.briefed = true   # checks: nobody to read it to
 	if paced:
@@ -211,7 +220,7 @@ func _ready() -> void:
 	_stood()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
 		var id := placed.get_slice("@", 0)   # (review: --placed=rumah_pelawat@2: at that level)
-		var at := Demo.spot(game, id)
+		var at: Vector2i = by("demo").spot(game, id)
 		if arg("spot") != "" and game.can_place(id, int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1])) == "":   # review: --spot=i,j: there
 			at = Vector2i(int(arg("spot").split(",")[0]), int(arg("spot").split(",")[1]))
 		var b := game.place(id, at.x, at.y)
@@ -222,45 +231,45 @@ func _ready() -> void:
 			game._raise(b)
 		print("BUILT %s at %d,%d with %d hands, %d free" % [id, b.i, b.j, b.workers, game.free_pop])
 	if arg("repave").begins_with("chart"):   # review: --repave=chart[:up]: the planner's lanes for this town, as letters
-		ReviewRepave.show(self, arg("repave"))
+		by("review_repave").show(self, arg("repave"))
 		get_tree().quit()
 		return
 	if arg("stock") != "":   # review: --stock=<pieces>: that many batches lying at every maker
-		ReviewStock.pose(self, arg("stock"))
+		by("review_stock").pose(self, arg("stock"))
 	if arg("homewater") != "":   # review: --homewater=<days>[,<wells kept>]: so much water in every house jar
-		ReviewHomeWater.pose(self, arg("homewater"))
+		by("review_homewater").pose(self, arg("homewater"))
 	if arg("paddy") != "":   # review: --paddy=<point of the batch>[,<level>]: the paddy fields held so, for a picture
-		ReviewPaddy.pose(self, arg("paddy"))
+		by("review_paddy").pose(self, arg("paddy"))
 	if arg("pen") != "":   # review: --pen=<level>[,<what the buffalo does>]: the pens so, for a picture
-		ReviewPen.pose(self, arg("pen"))
+		by("review_pen").pose(self, arg("pen"))
 	if arg("wood") != "":   # review: --wood=<step>[,<pieces>]: the Carpenters' Shed and the Charcoal Mound staffed and kept at that step of a batch
-		ReviewWood.pose(self, arg("wood"))
+		by("review_wood").pose(self, arg("wood"))
 	if arg("cloth") != "":   # review: --cloth=<step>[,<pieces>]: the three houses of the cloth-makers side by side, staffed and kept at that step of a batch
-		ReviewCloth.pose(self, arg("cloth"))
+		by("review_cloth").pose(self, arg("cloth"))
 	if arg("boat") != "":   # review: --boat=<people>[,<state>[,<landing>]]: a party sent to a landing's boat, the camera on it
-		ReviewBoat.pose(self, arg("boat"))
+		by("review_boat").pose(self, arg("boat"))
 	if arg("stall") != "":   # review: --stall=<step>[,<plain>,<dyed>,<fine>]: the cloth stall with a customer held at that step (ReviewDress)
-		ReviewDress.pose(self, arg("stall"))
+		by("review_dress").pose(self, arg("stall"))
 	if arg("lighters") != "":   # review: --lighters=<from>[,<camera on>[,<merchant>]]: a trading ship at anchor and the boats that serve her
-		ReviewRivers.pose(self, arg("lighters"))
+		by("review_rivers").pose(self, arg("lighters"))
 	if arg("marketraft") != "":
-		ReviewRivers.pose_raft(self)
+		by("review_rivers").pose_raft(self)
 	if arg("metal") != "":   # review: --metal=<step>[,<pieces>]: the Smelting House staffed and kept at that step of a batch, the smithy with charcoal
-		ReviewMetal.pose(self, arg("metal"))
+		by("review_metal").pose(self, arg("metal"))
 	if arg("armour") != "":   # review: --armour=<scene>[,<sets>[,<coats>]]: the Armourer's Shed at work, a fitting, the watch, a fight in armour, for a picture
-		ReviewArmour.pose(self, arg("armour"))
+		by("review_armour").pose(self, arg("armour"))
 	if arg("album") != "" and arg("check") == "":   # review: --album=try|...: pictures for the album, taken and put into --out (ReviewAlbum)
-		ReviewAlbum.pose(self, arg("album"))
+		by("review_album").pose(self, arg("album"))
 	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)
-		ReviewMoving.pose(self, arg("moving"))
+		by("review_moving").pose(self, arg("moving"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture
-		ReviewGrill.pose(self, arg("grill"))
+		by("review_grill").pose(self, arg("grill"))
 	if arg("water") != "":   # review: --water=<place>:<parts>[:<ages>]: a party at play in the water, for a picture (ReviewWater)
-		ReviewWater.pose(self, arg("water"))
+		by("review_water").pose(self, arg("water"))
 	if arg("carry") != "":   # review: --carry=store,<level>,<carriers>[,<good>]: carriers on their way to the granary's hatch
-		ReviewCarry.pose(self, arg("carry"))
+		by("review_carry").pose(self, arg("carry"))
 	if arg("hall") != "":   # review: --hall=<palace level>[,<turns of the Great Hall>]: the halls so, for a picture of their flags
-		ReviewHall.pose(self, arg("hall"))
+		by("review_hall").pose(self, arg("hall"))
 	if arg("zoom") != "":
 		rig.zoom = float(arg("zoom"))
 	if arg("at") == "foe" and game.agents.foe_at() != Vector3.INF:   # review: the camera on a raid's landing place
@@ -303,7 +312,7 @@ func _ready() -> void:
 	if arg("smooth") != "":   # checks: --smooth=1 poses at the smooth rate whatever the device does, --smooth=0 never
 		Anim.force_smooth = int(arg("smooth"))
 	if arg("fw") != "":   # review: festival fireworks over the town
-		Sheet.fireworks(self, arg("fw"), rig.target)
+		by("sheet").fireworks(self, arg("fw"), rig.target)
 	if arg("speed") != "":
 		Engine.time_scale = float(arg("speed"))
 	if arg("bot") != "":
@@ -340,398 +349,398 @@ func _ready() -> void:
 		if arg("ui") == "cloud":
 			ui.open_cloud()
 		elif arg("ui") != "":
-			Demo.open(self, arg("ui"))
+			by("demo").open(self, arg("ui"))
 			await get_tree().create_timer(float(arg("after", "0.3")), true, false, true).timeout   # --after=20: so long after it began
 			if arg("scroll") != "":   # --scroll=9999: the panel scrolled so far
 				ui.sheet_scroll.scroll_vertical = int(arg("scroll"))
 		if arg("build") != "":   # site
-			await Review.build(self, arg("build"))
+			await by("review").build(self, arg("build"))
 		if arg("noui") != "":
 			ui.visible = false
 			walk.visible = false
 		if arg("audit") != "" or arg("plan") != "":
-			Review.audit(self)
+			by("review").audit(self)
 			get_tree().quit()
 			return
 		if arg("check") == "fields":
-			await Review.check_fields(self)
+			await by("review").check_fields(self)
 			get_tree().quit()
 			return
 		if arg("check") == "save":
-			await Review.check_save(self)
+			await by("review").check_save(self)
 			get_tree().quit()
 			return
 		if arg("check") == "staff":
-			await Review.check_staff(self)
+			await by("review").check_staff(self)
 			get_tree().quit()
 			return
 		if arg("check") == "site":   # site
-			await Review.check_site(self)
+			await by("review").check_site(self)
 			get_tree().quit()
 			return
 		if arg("check") == "director":
-			await Review.check_director(self)
+			await by("review").check_director(self)
 			get_tree().quit()
 			return
 		if arg("check") == "watch":
-			await Review.check_watch(self)
+			await by("review").check_watch(self)
 			get_tree().quit()
 			return
 		if arg("check") == "moments":
-			await Review.check_moments(self)
+			await by("review").check_moments(self)
 			get_tree().quit()
 			return
 		if arg("check") == "hazard":
-			await Review.check_hazard(self)
+			await by("review").check_hazard(self)
 			get_tree().quit()
 			return
 		if arg("check") == "board":
-			await Review.check_board(self)
+			await by("review").check_board(self)
 			get_tree().quit()
 			return
 		if arg("check") == "spirit":
-			await Review.check_spirit(self)
+			await by("review").check_spirit(self)
 			get_tree().quit()
 			return
 		if arg("check") == "guns":
-			await Review.check_guns(self)
+			await by("review").check_guns(self)
 			get_tree().quit()
 			return
 		if arg("check") == "hunt":
-			await Review.check_hunt(self)
+			await by("review").check_hunt(self)
 			get_tree().quit()
 			return
 		if arg("check") == "land":
-			await Review.check_land(self)
+			await by("review").check_land(self)
 			get_tree().quit()
 			return
 		if arg("check") == "planner":
-			await Review.check_planner(self)
+			await by("review").check_planner(self)
 			get_tree().quit()
 			return
 		if arg("check") == "academy":
-			await Review.check_academy(self)
+			await by("review").check_academy(self)
 			get_tree().quit()
 			return
 		if arg("check") == "variety":
-			await Review.check_variety(self)
+			await by("review").check_variety(self)
 			get_tree().quit()
 			return
 		if arg("check") == "fight":
-			await Review.check_fight(self)
+			await by("review").check_fight(self)
 			get_tree().quit()
 			return
 		if arg("check") == "wounded":
-			await ReviewWounded.check(self)
+			await by("review_wounded").check(self)
 			get_tree().quit()
 			return
 		if arg("wayang") != "":   # review: --wayang=near / usual with --shot=: a film strip of the shadow play
-			await ReviewWayang.strip(self, arg("wayang"), arg("shot"))
+			await by("review_wayang").strip(self, arg("wayang"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("check") == "wayang":
-			await Review.check_wayang(self)
+			await by("review").check_wayang(self)
 			get_tree().quit()
 			return
 		if arg("check") == "shore":
-			await Review.check_shore(self)
+			await by("review").check_shore(self)
 			get_tree().quit()
 			return
 		if arg("check") == "barter":
-			await Review.check_market(self)
+			await by("review").check_market(self)
 			get_tree().quit()
 			return
 		if arg("check") == "crops":
-			await Review.check_crops(self)
+			await by("review").check_crops(self)
 			get_tree().quit()
 			return
 		if arg("check") == "nursery":
-			await Review.check_nursery(self)
+			await by("review").check_nursery(self)
 			get_tree().quit()
 			return
 		if arg("check") == "when":
-			await Review.check_when(self)
+			await by("review").check_when(self)
 			get_tree().quit()
 			return
 		if arg("check") == "rest":
-			await Review.check_rest(self)
+			await by("review").check_rest(self)
 			get_tree().quit()
 			return
 		if arg("check") == "night":
-			await Review.check_night(self)
+			await by("review").check_night(self)
 			get_tree().quit()
 			return
 		if arg("check") == "crowd":
-			await Review.check_crowd(self)
+			await by("review").check_crowd(self)
 			get_tree().quit()
 			return
 		if arg("check") == "music":
-			await Review.check_music(self)
+			await by("review").check_music(self)
 			get_tree().quit()
 			return
 		if arg("check") == "school":
-			await Review.check_school(self)
+			await by("review").check_school(self)
 			get_tree().quit()
 			return
 		if arg("check") == "door":
-			await Review.check_door(self)
+			await by("review").check_door(self)
 			get_tree().quit()
 			return
 		if arg("check") == "deeds":
-			await Review.check_deeds(self)
+			await by("review").check_deeds(self)
 			get_tree().quit()
 			return
 		if arg("check") == "fell":
-			await Review.check_fell(self)
+			await by("review").check_fell(self)
 			get_tree().quit()
 			return
 		if arg("check") == "life":
-			await Review.check_life(self)
+			await by("review").check_life(self)
 			get_tree().quit()
 			return
 		if arg("check") == "fate":
-			await Review.check_fate(self)
+			await by("review").check_fate(self)
 			get_tree().quit()
 			return
 		if arg("check") == "eventcam":
-			await Review.check_eventcam(self)
+			await by("review").check_eventcam(self)
 			get_tree().quit()
 			return
 		if arg("check") == "kisah":
-			await Review.check_kisah(self)
+			await by("review").check_kisah(self)
 			get_tree().quit()
 			return
 		if arg("check") == "sail":
-			await Review.check_sail(self)
+			await by("review").check_sail(self)
 			get_tree().quit()
 			return
 		if arg("check") == "finds":
-			await Review.check_finds(self)
+			await by("review").check_finds(self)
 			get_tree().quit()
 			return
 		if arg("check") == "yards":
-			await Review.check_yards(self)
+			await by("review").check_yards(self)
 			get_tree().quit()
 			return
 		if arg("check") == "games":
-			await Review.check_games(self)
+			await by("review").check_games(self)
 			get_tree().quit()
 			return
 		if arg("check") == "update":
-			await ReviewUpdate.check(self)
+			await by("review_update").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "feel":
-			await Review.check_feel(self)
+			await by("review").check_feel(self)
 			get_tree().quit()
 			return
 		if arg("check") == "panels":
-			await Review.check_panels(self)
+			await by("review").check_panels(self)
 			get_tree().quit()
 			return
 		if arg("check") == "flags":
-			await Review.check_flags(self)
+			await by("review").check_flags(self)
 			get_tree().quit()
 			return
 		if arg("check") == "paddy":
-			await ReviewPaddy.check(self)
+			await by("review_paddy").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "pen":
-			await ReviewPen.check(self)
+			await by("review_pen").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "hallflag":
-			await ReviewHall.check(self)
+			await by("review_hall").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "carry":
-			await ReviewCarry.check(self)
+			await by("review_carry").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "stock":
-			await ReviewStock.check(self)
+			await by("review_stock").check(self)
 			get_tree().quit()
 			return
 		if arg("check") in ["homewater", "onewell"]:   # every household's water jar (HomeWater); how many people one Well serves
-			await ReviewHomeWater.check(self, arg("check") == "onewell")
+			await by("review_homewater").check(self, arg("check") == "onewell")
 			get_tree().quit()
 			return
 		if arg("check") == "wood":
-			await ReviewWood.check(self)
+			await by("review_wood").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "cloth":
-			await ReviewCloth.check(self)
+			await by("review_cloth").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "metal":
-			await ReviewMetal.check(self)
+			await by("review_metal").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "armour":
-			await ReviewArmour.check(self)
+			await by("review_armour").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "moving":
-			await ReviewMoving.check(self)
+			await by("review_moving").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "outline":
-			await ReviewOutline.check(self)
+			await by("review_outline").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "waves":
-			await Review.check_waves(self)
+			await by("review").check_waves(self)
 			get_tree().quit()
 			return
 		if arg("check") == "view":
-			await Review.check_view(self)
+			await by("review").check_view(self)
 			get_tree().quit()
 			return
 		if arg("check") == "front":
-			await Review.check_front(self)
+			await by("review").check_front(self)
 			get_tree().quit()
 			return
 		if arg("check") == "loading":
-			await Review.check_loading(self)
+			await by("review").check_loading(self)
 			get_tree().quit()
 			return
 		if arg("check") == "notes":
-			await Review.check_notes(self)
+			await by("review").check_notes(self)
 			get_tree().quit()
 			return
 		if arg("check") == "calendar":
-			await ReviewCalendar.check(self)
+			await by("review_calendar").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "year":
-			await ReviewYear.check(self)
+			await by("review_year").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "repave":
-			await ReviewRepave.check(self)
+			await by("review_repave").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "guide":
-			await ReviewGuide.check(self)
+			await by("review_guide").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "buildcard":
-			await ReviewCard.check(self)
+			await by("review_card").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "goodslist":
-			await ReviewGoods.check(self)
+			await by("review_goods").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "shops":
-			await ReviewShops.check(self)
+			await by("review_shops").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "talk":
-			await ReviewTalk.check(self)
+			await by("review_talk").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "help":
-			await Review.check_help(self)
+			await by("review").check_help(self)
 			get_tree().quit()
 			return
 		if arg("check") == "glimmer":
-			await Review.check_glimmer(self)
+			await by("review").check_glimmer(self)
 			get_tree().quit()
 			return
 		if arg("check") == "customs":
-			await ReviewCustoms.check(self)
+			await by("review_customs").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "market":
-			await ReviewMarket.check(self)
+			await by("review_market").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "sultan":
-			await ReviewSultan.check(self)
+			await by("review_sultan").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "boattrip":   # the boatman's boat at the landings (ReviewBoat)
-			await ReviewBoat.check(self)
+			await by("review_boat").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "rivers":   # longboats on the rivers of Borneo, lighters at the Harbour (ReviewRivers)
-			await ReviewRivers.check(self)
+			await by("review_rivers").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "raya":   # the last nights of Ramadan, the morning of Raya, the shares of Haji (ReviewRaya)
-			await ReviewRaya.check(self)
+			await by("review_raya").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "taboh":   # the day of Gawai: the four players, guests at the ladder, one dancer at a time (ReviewTaboh)
-			await ReviewTaboh.check(self)
+			await by("review_taboh").check(self)
 			get_tree().quit()
 			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
-			ReviewSultan.stage(self, arg("sultan"))
+			by("review_sultan").stage(self, arg("sultan"))
 		if arg("court") != "":   # review: --court=<gajah|litter>:<part of the outing>[:<seconds into it>[:<hour>]]: the court out on a feast day, for a picture
-			ReviewCourt.stage(self, arg("court"))
+			by("review_court").stage(self, arg("court"))
 		if arg("check") == "court":
-			await ReviewCourt.check(self)
+			await by("review_court").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "templeroad":   # Thaipusam and Theemithi (ReviewTemple)
-			await ReviewTemple.check(self)
+			await by("review_temple").check(self)
 			get_tree().quit()
 			return
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
-			ReviewCustoms.stage(self, arg("stage"))
+			by("review_customs").stage(self, arg("stage"))
 		if arg("check") == "hands":
-			await ReviewHands.check(self)
+			await by("review_hands").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "turn":   # the phone is turned or folded (ReviewTurn)
-			await ReviewTurn.check(self)
+			await by("review_turn").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "begin":
-			await ReviewBegin.check(self)
+			await by("review_begin").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "feast":
-			await ReviewFeast.check(self)
+			await by("review_feast").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "burial":
-			await ReviewBurial.check(self)
+			await by("review_burial").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "garb":
-			await ReviewGarb.check(self)
+			await by("review_garb").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "dress":   # the cloth stall (ClothStall)
-			await ReviewDress.check(self)
+			await by("review_dress").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "waterplay":
-			await ReviewWater.check(self)
+			await by("review_water").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "sport":
-			await ReviewSport.check(self)
+			await by("review_sport").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "rites":
-			await Review.check_rites(self)
+			await by("review").check_rites(self)
 			get_tree().quit()
 			return
 		if arg("check") == "threads":
 			if arg("days") != "":
-				await Review.watch_threads(self, int(arg("days")))
+				await by("review").watch_threads(self, int(arg("days")))
 			else:
-				await Review.check_threads(self)
+				await by("review").check_threads(self)
 			get_tree().quit()
 			return
 		if arg("check") == "tavern":
-			await Review.check_tavern(self)
+			await by("review").check_tavern(self)
 			get_tree().quit()
 			return
 		if arg("check") == "stand":   # stand
@@ -742,118 +751,118 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 		if arg("check") == "hands":
-			await Review.check_hands(self)
+			await by("review").check_hands(self)
 			get_tree().quit()
 			return
 		if arg("check") == "sound":
-			await Review.check_sound(self)
+			await by("review").check_sound(self)
 			get_tree().quit()
 			return
 		if arg("check") == "smalllife":
-			await ReviewSmall.check(self)
+			await by("review_small").check(self)
 			get_tree().quit()
 			return
 		if arg("small") != "":   # review: one kind of small animal out and under the camera, for a picture or a strip
-			await ReviewSmall.stage(self, arg("small"))
+			await by("review_small").stage(self, arg("small"))
 		if arg("check") == "dayrhythm":   # the hours of the day (ReviewDay)
-			await ReviewDay.check(self)
+			await by("review_day").check(self)
 			get_tree().quit()
 			return
 		if arg("dayhours") != "":   # review: the same place at several hours of the day (ReviewDay.hours)
-			await ReviewDay.hours(self, arg("dayhours"), arg("shot") if arg("shot") != "-" else "")
+			await by("review_day").hours(self, arg("dayhours"), arg("shot") if arg("shot") != "-" else "")
 			get_tree().quit()
 			return
 		if arg("check") in ["sitback", "sitnight"]:   # the first and the second half of it
-			await ReviewSitback.check(self, arg("check") == "sitnight")
+			await by("review_sitback").check(self, arg("check") == "sitnight")
 			get_tree().quit()
 			return
 		if arg("check") == "album":
-			await ReviewAlbum.check(self)
+			await by("review_album").check(self)
 			get_tree().quit()
 			return
 		if arg("sitback") != "":   # review: one frame of every picture of a programme of sitting back, side by side
-			await ReviewSitback.strip(self, arg("shot"))
+			await by("review_sitback").strip(self, arg("shot"))
 			get_tree().quit()
 			return
 		if arg("talk") != "":   # review: the words of the people in the picture held over their heads, in each language
-			await ReviewTalk.pose(self, arg("talk"))
+			await by("review_talk").pose(self, arg("talk"))
 			return
 		if arg("doing") != "":   # review: waits until so many of the small pictures over heads are up, then the picture
-			await ReviewDoing.pose(self, arg("doing"))
+			await by("review_doing").pose(self, arg("doing"))
 			return
 		if arg("bench") != "":
-			await Review.bench(self, float(arg("bench")))
+			await by("review").bench(self, float(arg("bench")))
 			if arg("weigh") != "":
-				Review.weigh(self)
+				by("review").weigh(self)
 			get_tree().quit()
 			return
 		if arg("repave") != "":   # review: --repave=sheet|ask|lift|up|lanes|plan|after[:moved]: rearranging the town, for a picture
-			await ReviewRepave.pose(self, arg("repave"))
+			await by("review_repave").pose(self, arg("repave"))
 		RenderingServer.render_loop_enabled = true
 		for k in 5:
 			await RenderingServer.frame_post_draw
 		if arg("layout") != "":
-			await Review.layout(self, arg("layout"))
+			await by("review").layout(self, arg("layout"))
 			get_tree().quit()
 			return
 		if arg("mfilm") != "":   # review: the sledge, the raft ... in a named state, as frames side by side (ReviewMoving.film)
-			await ReviewMoving.film(self, arg("mfilm"), arg("shot"))
+			await by("review_moving").film(self, arg("mfilm"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("wstrip") != "":   # review: frames of the play in the water side by side (ReviewWater.strip)
-			await ReviewWater.strip(self, arg("wstrip"), arg("shot"))
+			await by("review_water").strip(self, arg("wstrip"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("hallstrip") != "":   # review: three moments of a hall's flag side by side (ReviewHall.strip)
-			await ReviewHall.strip(self, arg("hallstrip"))
+			await by("review_hall").strip(self, arg("hallstrip"))
 			get_tree().quit()
 			return
 		if arg("sultan") == "strip":   # review: the wave of bows as he walks by, nine moments in one picture
-			await ReviewSultan.strip(self, arg("shot"))
+			await by("review_sultan").strip(self, arg("shot"))
 			get_tree().quit()
 			return
 		if arg("mat") != "":   # review: the night of the long mat, moment by moment (ReviewMat)
-			await ReviewMat.strip(self, arg("mat"), arg("shot"))
+			await by("review_mat").strip(self, arg("mat"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("courtstrip") != "":   # review: --courtstrip=<pictures>:<seconds between them>[:<turn of the view>]: a strip of what --court has set going
-			await ReviewCourt.strip(self, arg("courtstrip"), arg("shot"))
+			await by("review_court").strip(self, arg("courtstrip"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("tamil") != "":   # review: the stories of the Tamil mornings, moment by moment (ReviewTamil)
-			await ReviewTamil.strip(self, arg("tamil"), arg("shot"))
+			await by("review_tamil").strip(self, arg("tamil"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("hands") != "":   # review: the weddings and a child's first days, moment by moment (ReviewHands)
-			await ReviewHands.strip(self, arg("hands"), arg("shot"))
+			await by("review_hands").strip(self, arg("hands"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("begin") != "":   # review: the small beginnings, moment by moment (ReviewBegin)
-			await ReviewBegin.strip(self, arg("begin"), arg("shot"))
+			await by("review_begin").strip(self, arg("begin"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("rice") != "":   # review: Kaamatan, moment by moment (ReviewRice)
-			await ReviewRice.strip(self, arg("rice"), arg("shot"))
+			await by("review_rice").strip(self, arg("rice"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("raya") != "":   # review: the stories of the last nights, of Raya and Haji, moment by moment (ReviewRaya)
-			await ReviewRaya.strip(self, arg("raya"), arg("shot"))
+			await by("review_raya").strip(self, arg("raya"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("temple") != "":   # review: the road to the temple and the walk over the embers (ReviewTemple)
-			await ReviewTemple.strip(self, arg("temple"), arg("shot"))
+			await by("review_temple").strip(self, arg("temple"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("outline") != "":
-			await ReviewOutline.pictures(self, arg("outline"))
+			await by("review_outline").pictures(self, arg("outline"))
 			get_tree().quit()
 			return
 		if arg("film") != "":
-			await Review.film(self, arg("film"))
+			await by("review").film(self, arg("film"))
 			get_tree().quit()
 			return
 		if arg("survey") != "":
-			await Review.survey(self, arg("survey"))
+			await by("review").survey(self, arg("survey"))
 			get_tree().quit()
 			return
 		_follow_now()
@@ -867,7 +876,7 @@ func _ready() -> void:
 			for q in 3:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(arg("shot").replace(".png", "_%d.png" % (k + 1)))
-		print("STATE ", Demo.state(self))
+		print("STATE ", by("demo").state(self))
 		get_tree().quit()
 
 var walk: Walk
@@ -984,7 +993,7 @@ func _sheet() -> void:
 	sky.t = float(arg("t", "0.3"))
 	sky.speed = 0.0
 	var vs := get_viewport().get_visible_rect().size
-	var fit := ReviewCustoms.strip(self, arg("customs"), vs.x / vs.y) if arg("customs") != "" else Sheet.build(self, arg("sheet"), vs.x / vs.y)
+	var fit: Array = by("review_customs").strip(self, arg("customs"), vs.x / vs.y) if arg("customs") != "" else by("sheet").build(self, arg("sheet"), vs.x / vs.y)
 	rig.set_process(false)
 	rig.target = fit[0]
 	rig.zoom = float(arg("zoom")) if arg("zoom") != "" else float(fit[1])
@@ -1275,9 +1284,9 @@ func _process(dt: float) -> void:
 		_bot_end += dt
 		if _bot_t > _bot_every:
 			var us := Time.get_ticks_usec()
-			Demo.bot(self, _bot_t)   # (the time that has really passed, or its clock runs slow)
+			by("demo").bot(self, _bot_t)   # (the time that has really passed, or its clock runs slow)
 			_bot_t = 0.0
-			Demo.bot_us += Time.get_ticks_usec() - us
+			by("demo").bot_us += Time.get_ticks_usec() - us
 		if game.run != null and game.run.over != "" and arg("shot") == "":   # checks: a short run ends the auto-player's game
 			print("SITE ", game.piles.report())
 			print("RUN %s %s medal=%d t=%d day=%d tasks=%d/%d pop=%d" % [game.run.id, game.run.over, game.run.medal, int(game.run.t), game.day, game.quest, game.run.tasks.size(), game.pop])
@@ -1286,10 +1295,10 @@ func _process(dt: float) -> void:
 			return
 		if _bot_end > float(arg("bot")) and arg("shot") == "":
 			print("SITE ", game.piles.report())
-			print("STATE ", Demo.state(self))
+			print("STATE ", by("demo").state(self))
 			if game.homewater.on():
 				print("HOMES ", game.homewater.report())
-			print("STORY ", Demo.tale(self))
+			print("STORY ", by("demo").tale(self))
 			_bot = false
 			get_tree().quit()
 	if not playing and ui != null and ui.title != null:
