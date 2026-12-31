@@ -343,6 +343,7 @@ func _evening() -> void:
 	if not show.held or show.now != picture or show._dim > 0.0:
 		bad.append("'stay here' loses the picture during a fade")
 	ui._press(ui.tour_btn)
+	other.at = far if rig.target.distance_to(far) > rig.target.distance_to(home) else home   # (far off from where the view is by now)
 	show._go_to(other)
 	await _wait(0.2)
 	var dark := show._phase
