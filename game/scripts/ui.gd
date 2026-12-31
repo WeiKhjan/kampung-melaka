@@ -101,6 +101,7 @@ var food_tab: Control                  # for the first-minutes hints: the tab of
 var crew_row: Control
 var tutor: Tutor
 var news: UpdateNote                    # a newer version of the game
+var code_note: CodeNote                 # once: would the player like a code for this kampung?
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
@@ -984,6 +985,7 @@ func rebuild() -> void:
 	if guide_was != null:
 		tutor._offer_t = guide_was._offer_t   # (an offer still up is up again after a turn of the screen)
 	news = UpdateNote.new(self)
+	code_note = CodeNote.new(self)
 
 	_vp = Vector2.ZERO
 	_dirty = true
@@ -1520,6 +1522,7 @@ func _process(dt: float) -> void:
 		alert_frame.modulate.a = 0.45 + 0.4 * sin(Luck.ms() * 0.006)
 	overlay.queue_redraw()
 	news.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
+	code_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	lay.tick()
 	if not placing.is_empty() and ghost:
@@ -3973,7 +3976,8 @@ func open_log() -> void:
 var _cloud_typed := ""
 
 ## The kampung code, a Save button, and a letter pad to load another kampung by its code (no keyboard needed).
-func open_cloud(typed_ := "") -> void:
+## now: the player has asked for the code already, so it is fetched as if the button had been pressed.
+func open_cloud(typed_ := "", now := false) -> void:
 	var c: Cloud = main.cloud
 	_open("cloud", L.t("cloud"), "save")
 	var note := lbl(L.t("cloud_newer_tip" if c.newer else ("cloud_tip" if c.code != "" else "cloud_first")), F_S, MAROON if c.newer else TEAK, true)
@@ -4017,6 +4021,8 @@ func open_cloud(typed_ := "") -> void:
 			open_cloud()
 		else:
 			state.text = L.t("cloud_slow" if r[2] == "slow_down" else "cloud_fail"))
+	if now and c.code == "":
+		sb.pressed.emit()
 	# load by code
 	_cloud_typed = typed_
 	var typed := lbl("____-____-____", 26, INK)

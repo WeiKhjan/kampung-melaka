@@ -382,6 +382,11 @@ static func open(m: Node, what: String) -> void:
 			"settings": ui.open_settings()
 			"licences": About.open(ui)
 			"cloud": ui.open_cloud()   # (with --cloud=<server>)
+			"cloud_ask":   # the one question whether to keep the kampung safe (with --cloud=<server>)
+				Prefs.told_code = false
+				g.day = maxi(g.day, CodeNote.DAY)
+				CodeNote._played = CodeNote.SETTLE
+				CodeNote.posed = true
 			"cloud_code":   # as it looks once the server has handed out a code
 				m.cloud.code = "KMPG7H2QXR4T"
 				ui.open_cloud()
