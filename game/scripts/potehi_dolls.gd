@@ -65,7 +65,8 @@ static func make(id: String) -> Skeleton3D:
 	mi.custom_aabb = AABB(Vector3(-0.4, -0.4, -0.4), Vector3(0.8, 1.0, 0.8))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.add_child(mi)
-	mi.skeleton = NodePath("..")
+	if not Stumble.off.has("bones"):
+		mi.skeleton = NodePath("..")
 	return s
 
 static func _joint(s: Skeleton3D, parent: int, offset: Vector3) -> void:

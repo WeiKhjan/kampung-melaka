@@ -7,7 +7,7 @@ rm -rf site && mkdir site
 if [ -d "$src" ]; then cp -r "$src"/. site/; else unzip -q "$src" -d site; fi
 [ -f site/index.html ] || { inner=$(find site -name index.html | head -1); mv "$(dirname "$inner")"/* site/; }
 cp -r public/. site/   # what the page needs besides the game: the picture shown when the link is shared (og.jpg)
-python3 pages.py site   # pages that search engines can read (/ms/ /zh/ /en/), the sitemap, the full title of the game page
+python3 pages.py site   # the sitemap, the full title of the game page, and where the old pages /ms/ /zh/ /en/ lead
 # the engine is bigger than Cloudflare's 25 MiB per-file limit: keep only a gzip copy, which the Worker serves as /index.wasm
 # and a Brotli copy, a fifth smaller again, for the browsers that take it (all that can run the game do)
 node -e 'const z = require("zlib"), fs = require("fs"), b = fs.readFileSync("site/index.wasm");

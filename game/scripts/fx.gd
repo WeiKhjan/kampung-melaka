@@ -197,9 +197,12 @@ func _fire(b: Game.Bld) -> void:
 		return
 	var out := b.idle_reason in COLD
 	for k in b.mesh.mesh.get_surface_count():   # looked at every time: an upgrade or a look inside brings another mesh
-		var want: Material = MB.mat_cold if out and b.mesh.mesh.surface_get_material(k) == MB.mat_fire else null
+		var made := b.mesh.mesh.surface_get_material(k)
+		var want: Material = null
+		if out:
+			want = MB.mat_cold if made == MB.mat_fire else (Flames.cold() if made == Flames.lit() else null)
 		var has := b.mesh.get_surface_override_material(k)
-		if has != want and (has == null or has == MB.mat_cold):
+		if has != want and (has == null or has == MB.mat_cold or has == Flames.cold()):
 			b.mesh.set_surface_override_material(k, want)
 	if b.node.has_meta("smoke"):
 		var smoke: Variant = b.node.get_meta("smoke")

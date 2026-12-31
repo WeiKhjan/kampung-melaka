@@ -983,7 +983,7 @@ func rebuild() -> void:
 	var guide_was = tutor
 	tutor = Later.of("tutor").new(self, tutor != null and tutor.on)
 	if guide_was != null:
-		tutor._offer_t = guide_was._offer_t   # (an offer still up is up again after a turn of the screen)
+		tutor.take_over(guide_was)
 	news = UpdateNote.new(self)
 	code_note = CodeNote.new(self)
 
@@ -1480,7 +1480,9 @@ func _process(dt: float) -> void:
 			if pn == 0:
 				print("TIMING %d pictures drawn in %d ms over %d frames (longest frame %d ms), done at %d ms" % [_pend_n, Time.get_ticks_msec() - _pend_from, _pend_frames, int(_pend_worst), Time.get_ticks_msec()])
 				_pend_from = 0
-	_layout()
+	# (where the scripts are too slow, everything is only put in its place now and then: nothing moves but by a new text)
+	if Turns.now() < 2 or _dirty or sheet.visible or not placing.is_empty() or title != null or Engine.get_process_frames() % Turns.now() == 0 or root.get_viewport_rect().size != _vp:
+		_layout()
 	if rui != null:
 		rui.tick()
 	if _dirty:
@@ -3913,6 +3915,9 @@ func open_settings() -> void:
 		grid.add_child(_tile("quest", L.t("tut_offer"), "", 1, func() -> void:   # the first guide, once more
 			close_sheet()
 			tutor.again()))
+		grid.add_child(_tile("walk", L.t("res_offer"), "", 1, func() -> void:   # ...and the one to living here as a villager
+			close_sheet()
+			tutor.again_me()))
 		if main.get("cloud") != null and main.cloud.available():
 			grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
 		var won := 0

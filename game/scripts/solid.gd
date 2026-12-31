@@ -104,18 +104,20 @@ static func work(ms := 3.0) -> void:
 		var end := mini(tri + 900, ix.size())
 		var w := g.gw
 		var h := g.gh
+		var bits := g.bits   # (the same arrays, not copies: looked up once instead of at every corner)
+		var tops := g.tops
 		var marks := 0   # a few large triangles (a roof, a deck) can take longer than hundreds of small ones: look at the clock again
 		while tri < end and marks < 500:
 			var a := vs[ix[tri]]
 			var b := vs[ix[tri + 1]]
 			var c := vs[ix[tri + 2]]
 			tri += 3
-			if a.y > 1.8 and b.y > 1.8 and c.y > 1.8:
+			if (a.y > 1.8 and b.y > 1.8 and c.y > 1.8) or (a.y < 0.029 and b.y < 0.029 and c.y < 0.029):
 				continue
 			var ab := (b - a).abs()
 			var ac := (c - a).abs()
 			if ab.x + ab.y + ab.z > 0.11 or ac.x + ac.y + ac.z > 0.11:
-				marks += _fill(g, a, b, c)
+				marks += _fill(bits, tops, w, h, a, b, c)
 				continue
 			var p := (a + b + c) * 0.33333
 			if p.y < 0.03 or p.y >= 1.8:
@@ -125,31 +127,38 @@ static func work(ms := 3.0) -> void:
 			if x >= 0 and z >= 0 and x < w and z < h:
 				var q := z * w + x
 				var s := int(p.y / SLICE)
-				g.bits[q] |= 1 << s
-				if p.y > g.tops[q * TALL + s]:
-					g.tops[q * TALL + s] = p.y
+				bits[q] |= 1 << s
+				if p.y > tops[q * TALL + s]:
+					tops[q * TALL + s] = p.y
 		g.tri = tri
 
 ## Marks every cell a large triangle passes through. Returns how many points of it were looked at.
-static func _fill(g: Grid, a: Vector3, b: Vector3, c: Vector3) -> int:
+static func _fill(bits: PackedInt32Array, tops: PackedFloat32Array, w: int, h: int, a: Vector3, b: Vector3, c: Vector3) -> int:
 	var lo := minf(a.y, minf(b.y, c.y))
 	var hi := maxf(a.y, maxf(b.y, c.y))
 	if hi < 0.03 or lo > TALL * SLICE:
 		return 0
 	var n := clampi(int(ceil(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / 0.06)), 1, 80)
+	var ab := b - a
+	var ac := c - a
 	for i in n + 1:
+		var a1 := a + ab * (float(i) / n)
 		for j in n + 1 - i:
-			var p := a + (b - a) * (float(i) / n) + (c - a) * (float(j) / n)
+			var p := a1 + ac * (float(j) / n)
+			if p.y < 0.03:
+				continue
 			var s := int(p.y / SLICE)
-			if p.y < 0.03 or s >= TALL:
+			if s >= TALL:
 				continue
 			var x := floori(p.x / CELL) + ROUND
 			var z := floori(p.z / CELL) + ROUND
-			if x < 0 or z < 0 or x >= g.gw or z >= g.gh:
+			if x < 0 or z < 0 or x >= w or z >= h:
 				continue
-			var q := z * g.gw + x
-			g.bits[q] |= 1 << s
-			g.tops[q * TALL + s] = maxf(g.tops[q * TALL + s], p.y)
+			var q := z * w + x
+			var at := q * TALL + s
+			if p.y > tops[at]:   # (the slice is marked together with the first height in it)
+				bits[q] |= 1 << s
+				tops[at] = p.y
 	return (n + 1) * (n + 2) / 2
 
 ## The height of the floor at a point of the plot for someone whose feet are at `feet`; -1 where they cannot stand.

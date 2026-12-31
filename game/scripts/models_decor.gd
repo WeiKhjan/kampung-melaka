@@ -32,7 +32,7 @@ const CATALOGUE := {
 	"kolam_teratai": {"w": 2, "d": 2, "variants": 1, "group": "garden", "tris": 5864, "glow": 1.0},
 	"kebun_mini": {"w": 1, "d": 1, "variants": 4, "group": "garden", "tris": 2221},
 	"pasu": {"w": 1, "d": 1, "variants": 4, "group": "garden", "tris": 2493},
-	"lampu": {"w": 1, "d": 1, "variants": 5, "group": "street", "tris": 1976, "glow": 1.7},
+	"lampu": {"w": 1, "d": 1, "variants": 5, "group": "street", "tris": 1824, "glow": 1.7},
 	"bangku": {"w": 1, "d": 1, "variants": 4, "group": "street", "tris": 2551},
 	"tiang_panji": {"w": 1, "d": 1, "variants": 5, "group": "street", "tris": 1162},
 	"sangkar_merbok": {"w": 1, "d": 1, "variants": 2, "group": "street", "tris": 2081},
@@ -42,30 +42,30 @@ const CATALOGUE := {
 	"kereta_lembu": {"w": 2, "d": 1, "variants": 1, "group": "street", "tris": 3794},
 	"perahu": {"w": 2, "d": 1, "variants": 1, "group": "street", "tris": 2257},
 	"congkak": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1282},
-	"unggun": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1712, "glow": 1.8},
+	"unggun": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1514, "glow": 1.8},
 	"rumah_merpati": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1932},
 	"tugu_kancil": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2409},
-	"tugu_keris": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 1596},
+	"tugu_keris": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 1580},
 	"tugu_timah": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2362},
 	"tugu_enggang": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2209},
 	"singa_batu": {"w": 1, "d": 1, "variants": 2, "group": "monument", "tris": 4427},
-	"kolam_rangoli": {"w": 1, "d": 1, "variants": 3, "group": "monument", "tris": 826, "flat": true, "pass": true},
+	"kolam_rangoli": {"w": 1, "d": 1, "variants": 3, "group": "monument", "tris": 798, "flat": true, "pass": true},
 	"gong_besar": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2142},
 	"pintu_gerbang": {"w": 1, "d": 1, "variants": 4, "group": "monument", "tris": 2598, "pass": true, "glow": 1.3},
 	"tiang_matahari": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2719},
 	"taman_batu": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 4267, "glow": 1.0},
-	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 3911, "glow": 1.8},
+	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 3787, "glow": 1.8},
 	# a shrine, a drum, an altar or a memorial of each community (ModelsShrine)
-	"datuk_kong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 3413, "glow": 1.0},
+	"datuk_kong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 3387, "glow": 1.0},
 	"beduk": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2110},
-	"kuil_kecil": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2429, "glow": 1.0},
+	"kuil_kecil": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2395, "glow": 1.0},
 	"sininggazanak": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2073},
 	"pandong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2769},
 	# the trophies of the short runs (Cabaran): look 0 for a bronze medal, 1 for silver, 2 for gold (ModelsTrophyA, ModelsTrophyB)
-	"rumah_api": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4458, "glow": 2.2},
+	"rumah_api": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4110, "glow": 2.2},
 	"taman_rafflesia": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4854, "glow": 0.8},
 	"tugu_helang": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4477, "glow": 0.6},
-	"tugu_harimau": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 5134, "glow": 0.8},
+	"tugu_harimau": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4798, "glow": 0.8},
 	"tempayan_naga": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4683, "glow": 1.0},
 	"astaka_juara": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4569, "glow": 1.4},
 }
@@ -1242,7 +1242,7 @@ static func lampu(b: MB, variant := 0) -> void:
 				var n := 7 - k
 				for q in n:
 					var a := TAU * q / n + 0.35 * k + PI * 0.25
-					b.lathe(_pts([0.012, 0, 0.017, 0.02, 0.0, 0.07]), 0.5 + cos(a) * r * 0.92, y + 0.04, 0.5 + sin(a) * r * 0.92, Color(1.0, 0.56, 0.12), MB.FIRE, 3)
+					b.flame(0.5 + cos(a) * r * 0.92, y + 0.038, 0.5 + sin(a) * r * 0.92, 0.021, 0.085, 1, 0, 0.62 if k == 0 and q == 0 else 0.0)
 			for k in 4:
 				var a := PI * 0.25 + (k - 1.5) * PI * 0.5
 				var c := a + PI * 0.5
@@ -1264,7 +1264,7 @@ static func lampu(b: MB, variant := 0) -> void:
 					var p := foot.lerp(top, 0.2 + 0.22 * k)
 					b.cyl(0.039, 0.039, 0.014, p.x, p.y, p.z, Props._g("80763a"), MB.ROPE, 7, rot)
 				b.cyl(0.046, 0.036, 0.07, top.x, top.y - 0.03, top.z, Color(0.2, 0.15, 0.12), MB.ROPE, 7, rot)
-				Models._w_flame(b, top.x, h + 0.03, top.z, 0.85)
+				Models._w_flame(b, top.x, h + 0.02, top.z, 0.8)
 			b.cyl(0.075, 0.075, 0.09, 0.5, 0.36, 0.5, Color(0.13, 0.1, 0.1), MB.COTTON, 8)
 			b.cyl(0.078, 0.078, 0.02, 0.5, 0.37, 0.5, GOLD, MB.COTTON, 8)
 			b.cyl(0.078, 0.078, 0.02, 0.5, 0.415, 0.5, Color(0.74, 0.12, 0.08), MB.COTTON, 8)
@@ -1898,7 +1898,7 @@ static func tugu_keris(b: MB, _variant := 0) -> void:
 	for k in 4:   # small guardian lamps
 		var a := PI * 0.5 * k
 		b.lathe(_pts([0.045, 0, 0.03, 0.03, 0.05, 0.06, 0.045, 0.07]), 0.5 + cos(a) * 0.4, 0.065, 0.5 + sin(a) * 0.4, GOLD, MB.GOLD, 6)
-		b.cyl(0.0, 0.018, 0.06, 0.5 + cos(a) * 0.4, 0.13, 0.5 + sin(a) * 0.4, Color(1.0, 0.6, 0.15), MB.FIRE, 4)
+		b.flame(0.5 + cos(a) * 0.4, 0.128, 0.5 + sin(a) * 0.4, 0.024, 0.08, 1, 0, 0.3)
 
 ## Tin animal money of old Malaya, cast large: elephant, cockerel, tortoise and crocodile on a carved two-step stand.
 static func tugu_timah(b: MB, _variant := 0) -> void:
@@ -2100,7 +2100,7 @@ static func kolam_rangoli(b: MB, variant := 0) -> void:
 				var a := TAU * k / 8.0
 				var p := o + Vector3(cos(a), 0, sin(a)) * 0.385
 				b.lathe(_pts([0.016, 0, 0.034, 0.018, 0.028, 0.02]), p.x, 0.024, p.z, Color(0.66, 0.32, 0.2), MB.CLAY, 6)
-				b.cyl(0.0, 0.012, 0.045, p.x, 0.04, p.z, Color(1.0, 0.6, 0.15), MB.FIRE, 4)
+				b.flame(p.x, 0.04, p.z, 0.017, 0.06, 1, 0, 0.17)
 
 # ---------- showpieces ----------
 
@@ -2459,7 +2459,7 @@ static func pentas_kecil(b: MB, _variant := 0) -> void:
 	for x: float in [0.2, 0.9, 1.1, 1.8]:
 		b.lathe(_pts([0.025, 0, 0.04, 0.025, 0.034, 0.03]), x, st, 1.34, Color(0.66, 0.34, 0.2), MB.CLAY, 6)
 		b.cyl(0.034, 0.038, 0.005, x, st + 0.026, 1.34, GOLD, MB.GOLD, 8)
-		b.lathe(_pts([0.007, 0, 0.015, 0.014, 0.011, 0.029, 0, 0.053]), x, st + 0.03, 1.34, Color(1, 0.67, 0.16), MB.FIRE, 7, Vector3(0, 0, 0.13 * sin(x * 8)))
+		b.flame(x, st + 0.03, 1.34, 0.02, 0.068, 1, 0, 0.2, st + 0.004)
 	b.lathe(_pts([0.04, 0, 0.07, 0.04, 0.062, 0.042]), 1.42, 0, 1.68, Color(0.4, 0.24, 0.14), MB.WOOD, 8)
 	for k in 4:
 		b.cyl(0.016, 0.016, 0.006, 1.41 + 0.018 * (k % 2), 0.035 + 0.004 * k, 1.67 + 0.018 * (k >> 1), GOLD, MB.GOLD, 6)

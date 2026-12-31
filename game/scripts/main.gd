@@ -59,6 +59,10 @@ func _ready() -> void:
 	Prefs.load_all()
 	Desk.start()
 	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
+	_turns_ok = _measure_speed and arg("check") == "" and Luck.steady == 0.0
+	Turns.reset()
+	Ahead.reset()
+	Turns.force = int(arg("turns", "0"))   # checks: --turns=N: whoever is out of sight waits N pictures for their turn (Turns)
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
@@ -213,9 +217,13 @@ func _ready() -> void:
 	else:
 		ui.show_title()
 		ui.show_trouble()
+	if paced and Stumble.on:   # on a phone the land is drawn for the first time piece by piece, each written down
+		await FirstLight.draw(self)
 	Stumble.step("light")
 	if paced:
 		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
+		if Warm.wanted():   # in a browser: whatever is drawn later is drawn once now
+			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	_stood()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
@@ -626,6 +634,10 @@ func _ready() -> void:
 			await by("review_guide").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "resident":   # the guide to living here as a villager (ReviewResident)
+			await by("review_resident").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "buildcard":
 			await by("review_card").check(self)
 			get_tree().quit()
@@ -788,6 +800,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "album":
 			await by("review_album").check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "thrift":   # people taking turns where the scripts are too slow (ReviewThrift)
+			await by("review_thrift").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "photo":   # the soft background of photographs (ReviewPhoto)
@@ -988,7 +1004,7 @@ func _speed_check() -> void:
 		_fps_n = 0
 		_slow = 0
 		return
-	if _scale_step(gap * 0.000001, Anim.wanted_fps()):
+	if not Stumble.off.has("bloom") and _scale_step(gap * 0.000001, Anim.wanted_fps()):   # (off: this phone keeps its own size)
 		get_viewport().scaling_3d_scale = RENDER_SCALES[_auto_scale]
 	_fps_n += 1
 	var secs := (now - _fps_from) / 1000000.0
@@ -1003,6 +1019,22 @@ func _speed_check() -> void:
 	apply_quality()
 	ui.notes.news(L.t("auto_low"), 0)
 	Prefs.save_all()
+
+var _turns_ok := false
+var _pic_at := 0         # the picture before this one (usec)...
+var _pic_people := 0     # ...and what Agents.prof stood at
+
+## Whether those nobody sees are thought through less often (Turns): only in a player's own kampung on a screen.
+func _judge_turns() -> void:
+	var now := Time.get_ticks_usec()
+	var gap := now - _pic_at
+	_pic_at = now
+	var people := Agents.prof - _pic_people
+	_pic_people = Agents.prof
+	Turns.allowed = _turns_ok and playing and not _bot and game.run == null
+	Turns.judge(gap * 0.000001, people * 0.000001, Anim.wanted_fps(), Prefs.low)
+	if Ahead.wanted():
+		Ahead.tick(game, minf(gap * 0.000001, 0.2))
 
 ## Art review mode: models in rows under the real light, no world and no interface.
 func _sheet() -> void:
@@ -1030,6 +1062,10 @@ func _sheet() -> void:
 		await RenderingServer.frame_post_draw
 	if arg("shot") != "":
 		get_viewport().get_texture().get_image().save_png(arg("shot"))
+		for k in int(arg("frames", "0")):   # --frames=N --every=S: a film strip of it, as in the village
+			await get_tree().create_timer(float(arg("every", "0.5")), true, false, true).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(arg("shot").replace(".png", "_%d.png" % (k + 1)))
 	get_tree().quit()
 
 ## Settle a new kampung at place n: swap the land if it is another one, then start from nothing. The kampung that was
@@ -1073,6 +1109,8 @@ func found(n: int) -> bool:
 	if paced:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		get_viewport().disable_3d = false
+		if Warm.wanted():
+			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	if left != "":
 		ui.notes.news(L.t("cloud_left", [Cloud.pretty(left)]), 0)
@@ -1265,8 +1303,8 @@ func _stood() -> void:
 	for k in 20:
 		await get_tree().process_frame
 	Stumble.whole()
-	Diag.note("start whole, fps limit %d%s" % [Engine.max_fps, (", gently, without: %s" % [Stumble.plain] if Stumble.gentle or not Stumble.plain.is_empty() else "")])
-	if "--stumble" in OS.get_cmdline_user_args():
+	Diag.note("start whole, fps limit %d%s" % [Engine.max_fps, (", " + Stumble.ladder() if Stumble.ladder() != "" else "")])
+	if "--stumble" in OS.get_cmdline_user_args() and arg("shot") == "":
 		get_tree().quit()
 
 ## Back to the player's own kampung (a run that is not over waits where it was left).
@@ -1287,16 +1325,20 @@ func apply_quality() -> void:
 	_healthy = 0.0
 	_frame_cost = 0.0
 	_retry = 12.0
-	sky.sun.shadow_enabled = not low
-	sky.post_layer.visible = not low
+	var no := Stumble.off   # (what this phone falls over: empty everywhere else)
+	sky.sun.shadow_enabled = not low and not no.has("shadows")
+	sky.post_layer.visible = not low and not no.has("finish")
+	sky.env.fog_enabled = not no.has("fog")
 	fx.set_low(low)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else ScreenCare.edges(Viewport.MSAA_2X)
-	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low or no.has("bloom") else ScreenCare.edges(Viewport.MSAA_2X)
+	get_viewport().scaling_3d_scale = 0.5 if no.has("size") else (0.75 if low and not no.has("bloom") else 1.0)
 
 func _process(dt: float) -> void:
 	_cloud_tick(dt)
 	sky.apply(dt)
 	_speed_check()
+	if game != null:
+		_judge_turns()
 	if moments != null:
 		moments.tick(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if album != null:

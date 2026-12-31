@@ -15,7 +15,6 @@ const OCHRE := Color(0.97, 0.57, 0.14)
 const GILT := Color(1.0, 0.71, 0.2)       # gilding that must stay bright in the shade
 const LIME := Color(0.94, 0.92, 0.86)
 const BRASS := Color(0.9, 0.68, 0.24)
-const FLAME := Color(1.0, 0.62, 0.18)
 const GRANITE := Color(0.62, 0.6, 0.56)
 const BAMBOO := Color(0.79, 0.65, 0.36)
 const LEAFG := Color(0.27, 0.53, 0.2)
@@ -170,7 +169,7 @@ static func _joss(b: MB, x: float, y: float, z: float, h: float, n := 3) -> void
 ## Red candle with a small flame that lights the night.
 static func _candle(b: MB, x: float, y: float, z: float, h: float, r := 0.009) -> void:
 	b.cyl(r, r, h, x, y, z, Color(0.86, 0.12, 0.08), MB.COL, 5)
-	b.lathe(PackedVector2Array([Vector2(r * 0.4, 0), Vector2(r * 0.95, r * 1.2), Vector2(0, r * 4.0)]), x, y + h, z, FLAME, MB.GLOW, 5, Vector3.ZERO, 0.0, false)
+	b.flame(x, y + h - 0.001, z, r * 1.7, r * 6.0, 1, 0, 0.0, 0.012, 0.0, true)
 
 static func _cup(b: MB, x: float, y: float, z: float, r := 0.0135, tea := Color(0.62, 0.34, 0.12)) -> void:
 	b.cyl(r, r * 0.7, r * 1.7, x, y, z, Color(0.97, 0.96, 0.92), MB.COL, 6)
@@ -674,7 +673,7 @@ static func kuil_kecil(b: MB) -> void:
 	_turned(b, [0.05, 0, 0.044, 0.014, 0.018, 0.026, 0.014, 0.06, 0.024, 0.075, 0.012, 0.09, 0.012, 0.2, 0.026, 0.212, 0.014, 0.224, 0.058, 0.25, 0.062, 0.262, 0.016, 0.262, 0.022, 0.285, 0.0, 0.325], 0.31, 0, 0.25, BRASS, MB.GOLD, 8)
 	for k in 5:   # its five wicks
 		var a := TAU * k / 5.0 + PI * 0.25
-		b.lathe(PackedVector2Array([Vector2(0.007, 0), Vector2(0.0, 0.03)]), 0.31 + cos(a) * 0.05, 0.262, 0.25 + sin(a) * 0.05, FLAME, MB.GLOW if k == 0 else MB.FIRE, 4, Vector3.ZERO, 0.0, false)
+		b.flame(0.31 + cos(a) * 0.05, 0.261, 0.25 + sin(a) * 0.05, 0.014, 0.05, 1, 0, 0.26 if k == 0 else 0.0, 0.012, 0.0, true)
 	_flatleaf(b, -0.3, 0.012, 0.36, 0.3, 0.17, LEAFG, 0.35)
 	_ball(b, 0.042, -0.36, 0.014, 0.35, Color(0.48, 0.3, 0.17), MB.THATCH)
 	b.cyl(0.002, 0.014, 0.03, -0.36, 0.09, 0.35, Color(0.62, 0.44, 0.24), MB.PEEL, 4)
@@ -912,7 +911,7 @@ static func _yard_melayu(b: MB) -> void:
 	b.box(0.024, 0.5, 0.024, 0.19, 0, 0.1, Models.WD, MB.WOOD)
 	_turned(b, [0.012, 0, 0.036, 0.012, 0.036, 0.018, 0.0, 0.018], 0.19, 0.496, 0.1, Color(0.7, 0.5, 0.3), MB.WOOD, 7)
 	_turned(b, [0.022, 0, 0.034, 0.016, 0.026, 0.036, 0.0, 0.046], 0.19, 0.514, 0.1, BRASS, MB.GOLD, 6)
-	b.lathe(PackedVector2Array([Vector2(0.008, 0), Vector2(0.019, 0.022), Vector2(0.0, 0.075)]), 0.19, 0.556, 0.1, FLAME, MB.GLOW, 5, Vector3.ZERO, 0.0, false)
+	b.flame(0.19, 0.555, 0.1, 0.025, 0.09, 1, 0, 0.0, 0.012, 0.0, true)
 
 ## A household's own little red shrine to the Datuk Kong, on a concrete foot.
 static func _yard_cina(b: MB) -> void:
@@ -968,7 +967,7 @@ static func _yard_india(b: MB) -> void:
 	Models._c_arch(b, 0.1, 0.148, 0, 0.064, z + 0.121, Color(0.22, 0.08, 0.07), MB.COL, 6)
 	b.box(0.14, 0.016, 0.055, 0, 0.047, z + 0.137, yel, MB.LIMEWASH)
 	_turned(b, [0.018, 0, 0.012, 0.012, 0.034, 0.028, 0.0, 0.03], 0, 0.063, z + 0.14, BRASS, MB.GOLD, 7)
-	b.lathe(PackedVector2Array([Vector2(0.006, 0), Vector2(0.014, 0.018), Vector2(0.0, 0.055)]), 0, 0.09, z + 0.142, FLAME, MB.GLOW, 4, Vector3.ZERO, 0.0, false)
+	b.flame(0, 0.089, z + 0.142, 0.018, 0.065, 1, 0, 0.0, 0.012, 0.0, true)
 	# basil: small leaves about a few stems, purple flower spikes over them
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23

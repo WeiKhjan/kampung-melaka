@@ -141,7 +141,7 @@ static func henna_dab(b: MB) -> void:
 static func palm_candle(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.016, 0), Vector2(0.03, 0.008), Vector2(0.028, 0.012), Vector2(0.001, 0.006)]), 0, 0.012, 0, BRASS, MB.GOLD, 10)
 	b.cyl(0.0075, 0.0085, 0.036, 0, 0.018, 0, WHITE, MB.LIMEWASH, 8)
-	b.sph(0.0085, 0, 0.066, 0, Color(1.0, 0.7, 0.24), MB.FIRE, Vector3(0.9, 1.9, 0.9), 7, 5)
+	b.flame(0, 0.053, 0, 0.015, 0.052)
 
 ## A low screen of split bamboo beside the yard.
 static func screen(b: MB) -> void:

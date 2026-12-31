@@ -81,6 +81,9 @@ jobs:
         run: |
           echo "$NAME" | grep -qE '^[0-9]+(\.[0-9]+){1,2}$'
           CODE=$((GITHUB_RUN_NUMBER + 10))   # Google Play wants a higher number every time
+          # The game knows its number (Stumble tells an update from the version before it by that, and the report of a fall names it).
+          # This also writes a version name with the number in it: the name that players see is put back in the next line.
+          python3 tools/stamp_build.py stamp "$CODE" "${GITHUB_SHA::7}"
           sed -i "s/^version\/code=.*/version\/code=$CODE/; s/^version\/name=.*/version\/name=\"$NAME\"/" game/export_presets.cfg
           sed -i "s/^config\/version=.*/config\/version=\"$NAME\"/" game/project.godot
           echo "CODE=$CODE" >> $GITHUB_ENV
@@ -107,12 +110,18 @@ jobs:
           godot --headless --path game --install-android-build-template --export-release "Google Play" "$PWD/build/$OUT" 2>&1 | grep -v savepack | tail -60
           test "$(stat -c %s "build/$OUT")" -gt 20000000
       - name: Check the bundle
+        env:
+          NAME: ${{ inputs.version || '1.0.0' }}
         run: |
           cd build
           jarsigner -verify "$OUT" | grep "jar verified"
           unzip -l "$OUT" > list.txt
           grep -q "lib/arm64-v8a/libgodot_android.so" list.txt
           grep -q "baked/thumbs.json" list.txt
+          # (the engine puts the game's files into a part of the bundle of their own, assetPackInstallTime/assets; base/assets in case that changes)
+          STAMP=$(grep -oE '[^ ]+/assets/baked/build\.json$' list.txt)
+          unzip -p "$OUT" "$STAMP" | tee stamp.json; echo
+          grep -q "\"n\": $CODE," stamp.json   # and it knows its number
           curl -fsSL --retry 3 -o bt.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
           java -jar bt.jar validate --bundle="$OUT" > /dev/null
           java -jar bt.jar dump manifest --bundle="$OUT" > manifest.xml
@@ -120,6 +129,7 @@ jobs:
           grep -o '<uses-permission[^>]*' manifest.xml || true
           grep -q 'package="my.kampung.malaysia"' manifest.xml
           grep -q "android:versionCode=\"$CODE\"" manifest.xml
+          grep -qF "android:versionName=\"$NAME\"" manifest.xml   # what players see: without the number
           test "$(grep -oE 'targetSdkVersion="[0-9]+' manifest.xml | grep -oE '[0-9]+$')" -ge 36
           python3 ../tools/android/check_pages.py "$OUT"   # phones with memory pages of 16 KB
           java -jar bt.jar dump config --bundle="$OUT" | grep -o 'PAGE_ALIGNMENT_[0-9A-Z]*' || echo "::warning::The bundle does not say how its libraries are laid out; see what Google Play says about 16 KB pages."

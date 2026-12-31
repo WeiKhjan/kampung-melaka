@@ -86,8 +86,7 @@ static func _item(id: String) -> ArrayMesh:
 				b.sph(0.022, cos(a) * 0.07, 0.008, 0.3 + sin(a) * 0.07, Color(0.5, 0.48, 0.44).darkened(0.1 * (k % 2)), MB.STONE, Vector3(1, 0.7, 1), 6, 3)
 			for k in 3:
 				b.cyl(0.008, 0.01, 0.12, 0, 0.012, 0.3, wood.darkened(0.3), MB.WOOD, 4, Vector3(PI * 0.5 - 0.2, k * 2.1, 0))
-			b.cyl(0.0, 0.03, 0.09, 0, 0.02, 0.3, Color(1.0, 0.62, 0.2), MB.GLOW, 6)
-			b.cyl(0.0, 0.016, 0.06, 0.012, 0.02, 0.292, Color(1.0, 0.86, 0.5), MB.GLOW, 5)
+			b.flame(0, 0.015, 0.3, 0.05, 0.15, 4, 1, 0.4, 0.004)
 	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 

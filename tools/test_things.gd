@@ -17,6 +17,8 @@ const NO_STUFF := ["padi", "padi_cut", "rice_bowl", "fly", "leaf_rice", "dough",
 	"comb_leaf0", "comb_leaf1", "comb_leaf2", "dye_swirl"]   # (a green leaf, its fibre combed out as far as it has been drawn; froth on the dye)
 # held things built by the files of the figures (chars.gd, court_figs.gd, models_sport.gd), not gone through yet
 const LENT_HELD := ["spear", "rod", "rod_cast", "fan", "lamp", "sabre", "load_wood", "load_meat", "load_ore", "sash_0_g", "sash_1_g", "sash_2_g", "ry_payung"]
+# these must have one
+const BURNS := ["feast fire_pit", "feast oil_lamp_hand", "held camp_fire", "held hand_torch", "held taper", "held stove_fire", "decor rumah_api"]
 const PLAY := ["ladang", "semaian", "tukar", "wayang", "ikan_bakar", "akademi", "wakaf", "rumah_pelawat"]
 const SHRINES := ["datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]      # (looked at by test_buildings.gd)
 const YARD := ["basket", "empty", "sack", "jar", "crate", "barrel", "tempayan", "pelita", "serkap", "lesung", "sheaf", "cloth_bolts", "plant_pot",
@@ -28,6 +30,7 @@ var n := 0
 var most := 0.0
 var which := ""
 var list := false
+var fires := {}                # what burns with a real flame (Flames), of the things looked at
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -104,6 +107,13 @@ func _run() -> void:
 	for id: String in wares:
 		_look("boats", id, ModelsBoats.piece(id), "in hands")
 	print("%d things looked at; the most plain paint: %s, %.1f %%" % [n, which, most * 100.0])
+	for id: String in BURNS:
+		if not fires.has(id):
+			print("bad: %s has no flame" % id)
+			failures += 1
+	print("%d kinds of them burn with a living flame, none with one built as a thing" % fires.size())
+	if list:
+		print("burning: ", ", ".join(fires.keys()))
 	print("Things checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -111,6 +121,7 @@ func _look(part: String, id: String, m: Mesh, more := "") -> void:
 	var share := _painted(m)
 	var limit: float = STAYS.get(part + " " + id, PAINTED)
 	n += 1
+	_burns(part, id, m, more)
 	if list:
 		print("%5.1f %s %s %s" % [share * 100.0, part, id, more])
 	if limit == PAINTED and share > most:
@@ -118,6 +129,16 @@ func _look(part: String, id: String, m: Mesh, more := "") -> void:
 		which = "%s %s %s" % [part, id, more]
 	if share > limit:
 		print("bad: %s %s %s: %.0f %% of it is plain paint (MB.COL)" % [part, id, more, share * 100.0])
+		failures += 1
+
+## No flame is a cone or a lump any more: they are all drawn by shaders/blaze.gdshader.
+func _burns(part: String, id: String, m: Mesh, more: String) -> void:
+	for i in m.get_surface_count():
+		if Flames.is_fire(m.surface_get_material(i)):
+			fires[part + " " + id] = true
+	var solid := Flames.solid_tongues(m)
+	if not solid.is_empty():
+		print("bad: %s %s %s: a flame built as a thing, %d of them, the first at %s" % [part, id, more, solid.size(), solid[0]])
 		failures += 1
 
 func _painted(m: Mesh) -> float:

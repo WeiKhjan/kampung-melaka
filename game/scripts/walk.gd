@@ -704,7 +704,7 @@ func _wear(b: Game.Bld, yes: bool) -> void:
 			continue
 		for k in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(k)
-			if m == MB.mat_fire:
+			if m == MB.mat_fire or m == Flames.lit():
 				continue   # Fx looks after this one: lit or out
 			var over: Material = null
 			if yes and m == MB.mat_solid:
@@ -1886,14 +1886,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 
+## Where the stick waits for a thumb.
+func stick_home() -> Vector2:
+	var s := root.get_viewport_rect().size
+	return Vector2(R + 34.0 + ui._side.x, s.y - R - 40.0 - ui._inset_b)
+
 func _draw_stick() -> void:
 	if mode != "walk" or ui.hidden:
 		return
 	_draw_goal()
 	if meet.on() or (play != null and not play.stick):
 		return
-	var s := root.get_viewport_rect().size
-	var at := _joy_at if _joy != -1 else Vector2(R + 34.0 + ui._side.x, s.y - R - 40.0 - ui._inset_b)
+	var at := _joy_at if _joy != -1 else stick_home()
 	var k := 1.0 if _joy != -1 else 0.55
 	stick.draw_circle(at, R, Color(0.2, 0.12, 0.06, 0.28 * k), true, -1.0, true)
 	stick.draw_arc(at, R, 0.0, TAU, 48, Color(1.0, 0.95, 0.84, 0.7 * k), 3.0, true)

@@ -745,7 +745,7 @@ static func shrine_stone(b: MB, rng: RandomNumberGenerator) -> void:
 	b.box(0.07, 0.17, 0.012, 0.08, 0.14, 0.045, _g("f0c030"), MB.COTTON)
 	for s: float in [-0.16, 0.16]:
 		b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.045, 0.025), Vector2(0.04, 0.035)]), s, 0.12, 0.13, _g("b0643c"), MB.CLAY, 6)
-		b.sph(0.02, s, 0.17, 0.13, _g("ffc860"), MB.FLAME, Vector3(1, 1.7, 1), 4, 3)
+		b.flame(s, 0.148, 0.13, 0.024, 0.08)
 	b.sway = 0.1
 	for k in 3:
 		_flower(b, Vector3(-0.06 + 0.06 * k, 0.135, 0.12), Vector3(0.2, 1, 0.3).normalized(), 0.035, _g("fff4e8"))
