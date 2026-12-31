@@ -121,6 +121,7 @@ class Critter:
 	var gz := -99.0
 	var gy := 0.0
 	var gwet := false
+	var tilt := 0.0      # how far it leans to one side (the height of its right side)
 	var over := 0.0        # in the air: how far it climbs on this flight, or the height it keeps now
 	var off := false       # no room for it where the others have gone: it is away until they move again
 
@@ -630,6 +631,7 @@ func _show(band: Band, c: Critter, pose: int, xf := Transform3D.IDENTITY) -> voi
 		c.pose = pose
 	if pose >= 0:
 		band.mms[pose].multimesh.set_instance_transform(c.k, xf)
+		c.tilt = xf.basis.x.normalized().y
 
 ## Along the way it flies: a bird's frame at p, looking where it goes.
 func _flying(p: Vector3, ahead: Vector3, s := 1.0, bank := 0.0) -> Transform3D:

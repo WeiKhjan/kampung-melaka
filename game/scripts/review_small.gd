@@ -386,8 +386,7 @@ static func _aloft(life: SmallLife, band: SmallLife.Band) -> void:
 	for c in band.all:
 		if c.pose < 0 or not c.pose in band.def["fly"] or c.state == "flit" or c.state == "hop" or (c.state == "skim" and c.t >= c.wait):
 			continue
-		var b := band.mms[c.pose].multimesh.get_instance_transform(c.k).basis
-		a[2] = maxf(a[2], absf(rad_to_deg(asin(clampf(b.x.normalized().y, -1.0, 1.0)))))
+		a[2] = maxf(a[2], absf(rad_to_deg(asin(clampf(c.tilt, -1.0, 1.0)))))
 		if not band.id in ["kelawar", "enggang"]:
 			var to := c.to if c.state != "skim" else c.pos
 			if _flat(c.from).distance_to(_flat(c.pos)) < 0.9 or _flat(to).distance_to(_flat(c.pos)) < 0.9:

@@ -2677,7 +2677,72 @@ static func check_fight(m: Node) -> void:
 	if tiger == null or not a.foes.is_empty():
 		bad += 1
 	Engine.time_scale = 1.0
+	bad += _held_up(m)
 	print("FIGHT all well" if bad == 0 else "FIGHT %d wrong" % bad)
+
+## Whoever is held up stands: the one the player walks as, pushed against the walls and fences of the kampung from all sides,
+## either comes along them or stands still; and anybody whose feet get nowhere is drawn standing, not stepping on the spot.
+static func _held_up(m: Node) -> int:
+	var g: Game = m.game
+	var a = g.agents
+	var bad := 0
+	var u: Agents.Unit = null
+	for v: Agents.Unit in a.folk:
+		if v.age == 1 and v.role == "villager" and u == null:
+			u = v
+	m.walk.open(u)
+	m.walk.walk()
+	var stood := 0
+	var along := 0
+	var on_spot := 0
+	for b: Game.Bld in g.blds:
+		if stood + along + on_spot >= 60 or D.flat(b.id):
+			continue
+		for k in 4:
+			var d := Vector2.from_angle(k * PI * 0.5 + 0.2)
+			var at := Vector2(b.center().x, b.center().z) - d * 2.6
+			if m.walk.stand(at, 0.0) < -0.5:
+				continue
+			u.pos = at
+			u.lift = 0.0
+			u.vel = 0.0
+			u.state = "led"
+			m.walk._joy_v = Vector2(d.x - d.y, d.x + d.y) * 0.70711
+			for q in 150:   # five seconds against it
+				m.walk._drive(u, 1.0 / 30.0)
+			var was := u.pos
+			var steps := 0
+			for q in 45:
+				m.walk._drive(u, 1.0 / 30.0)
+				steps += int(u.anim != "idle")
+			if steps == 0:
+				stood += 1
+			elif u.pos.distance_to(was) > 0.12:
+				along += 1
+			else:
+				on_spot += 1
+	m.walk.leave()
+	m.walk.close()
+	# the figure itself: a second of walking, then a second held fast
+	var n := Chars.make("petani", 1, 1)
+	m.add_child(n)
+	Chars.set_person(n, 7)
+	var rg: Anim.Rig = n.get_meta(&"rig")
+	var moved := [0.0, 0.0]
+	for part in 2:
+		for q in 60:
+			var foot := rg.p[Anim.J.FOOT_L]
+			if part == 0:
+				n.position.x += 0.6 / 60.0
+			Chars.pose(n, "walk", (part * 60 + q) / 60.0)
+			if q > 30:
+				moved[part] += rg.p[Anim.J.FOOT_L].distance_to(foot)
+	n.queue_free()
+	print("FIGHT held up: walked against %d walls: stood %d, went along %d, stepped on the spot %d; the foot of a walker goes %.2f in half a second, of one who is held %.3f" % [stood + along + on_spot, stood, along, on_spot, moved[0], moved[1]])
+	if stood + along < 12 or stood < 1 or on_spot > 0 or moved[0] < 0.05 or moved[1] > 0.004:
+		print("bad: somebody who is held up goes on stepping on the spot")
+		bad += 1
+	return bad
 
 ## --check=wounded: warriors struck down go to a sick-bed for days, share the beds with the sick, sit it out far
 ## longer when there is none, and are not counted among the defenders meanwhile.
