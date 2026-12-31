@@ -113,7 +113,7 @@ func _process(dt: float) -> void:
 	if g == null or g.loading or main == null or not main.playing:
 		return
 	if main.arg("sportpic") != "":   # review pictures (see ReviewSport.picture)
-		ReviewSport.picture(main)
+		main.by("review_sport").picture(main)
 	dt = minf(dt, 0.25)
 	_slow -= dt
 	if _slow <= 0.0:
