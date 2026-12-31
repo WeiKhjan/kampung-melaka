@@ -28,7 +28,7 @@ const PAINT := {
 	"ground": ["ground", "patch", "turf"],
 	"water": ["water", "fall"],
 	"trees": ["diorama"],
-	"houses": ["diorama", "contact", "flag_cloth", "pool", "smoke", "blaze"],
+	"houses": ["diorama", "contact", "flag_cloth", "pool", "smoke", "blaze", "diorama_grave"],
 	"people": ["diorama", "blaze"],
 	"small things": ["fx_smoke", "fx_splash", "fx_sunbeams", "fx_wing", "fx_rain", "smoke", "pool", "contact", "blaze", "splash"],
 	"sky": ["backdrop"],

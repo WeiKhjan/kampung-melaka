@@ -2734,7 +2734,7 @@ static func _held_up(m: Node) -> int:
 			var foot := rg.p[Anim.J.FOOT_L]
 			if part == 0:
 				n.position.x += 0.6 / 60.0
-			Chars.pose(n, "walk", (part * 60 + q) / 60.0)
+			Chars.pose_lod(n, "walk", (part * 60 + q) / 60.0, 0)
 			if q > 30:
 				moved[part] += rg.p[Anim.J.FOOT_L].distance_to(foot)
 	n.queue_free()
