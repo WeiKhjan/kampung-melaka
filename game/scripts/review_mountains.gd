@@ -25,6 +25,7 @@ class Over extends Node:   # keeps people coming over one bridge
 			u.anim = "walk"
 			if m.game.agents.step(u, dt):
 				ReviewMountains.send(m.game, u, d, who.find(u) % 2 == 0)
+			m.game.agents._animate(u, dt)
 
 static func pose(m: Node, a: String) -> void:
 	var p := a.split(",")
@@ -262,6 +263,10 @@ static func _cross(m: Node) -> void:
 		var worst := 0.0
 		var side := 0.0
 		var stir := 0.0
+		m.rig.target = Vector3(middle(d).x, 0, middle(d).y)   # (from near: far off, feet are set down again only now and then)
+		m.rig._has_goal = false
+		m.rig.zoom = 9.0
+		m.rig.refresh()
 		for u: Agents.Unit in who:
 			u.director = m   # (led by hand: the kampung has nothing else in mind for them meanwhile)
 		await ReviewBoat._frames(m, 2)
@@ -285,7 +290,9 @@ static func _cross(m: Node) -> void:
 					continue
 				got = false
 				u.anim = "walk"
-				if a.step(u, dt):
+				var came := a.step(u, dt)
+				a._animate(u, dt)
+				if came:
 					there[u] = true
 					continue
 				var over := Gorge.deck_at(u.pos.x, u.pos.y)
