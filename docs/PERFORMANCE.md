@@ -22,6 +22,32 @@ Representative frames from the merged cinematic build (`ec6e89a`) and this revis
 
 At island scale almost every plant is visible. The savings there come from fewer draw calls. The close views also skip substantial geometry. In a separate check, the renderer drew the same frozen instant twice, first with culling enabled and then with all standing plants submitted. All nine pairs matched pixel for pixel on this renderer.
 
+## The browser: people take turns, and nothing is made ready during play
+
+In a browser everything runs on one thread, and the scripts take one and a half times to twice as long as in the app. Chromium with a software renderer, 896 × 504, full quality, the drawing itself left out (it says nothing about a real graphics chip): milliseconds of the main thread for one picture. Both builds were measured in turn, three runs of 20 seconds each, the middle one of the three. **Other programs were running on the machine: the same graphics calls took between 4 and 8 ms. Differences under a fifth mean nothing:** so Saver is not proven to be faster on average, and the small kampung is not faster, perhaps a millisecond slower. (In its six runs the visitors' figures were still made every 1.6 seconds, not every six.)
+
+| | Before | After |
+|---|---:|---:|
+| Big town, average (three runs) | 60.0 (51–66) | 38.3 (35–48) |
+| Big town, 95th percentile | 95 | 62 |
+| Big town, of it the people | 24.0 | 12.7 |
+| Big town on Saver, average | 42.5 (41–45) | 38.3 (36–40) |
+| Big town on Saver, of it the people | 23.2 | 14.3 |
+| Small kampung, average (six runs) | 15.7 (12–19) | 16.8 (13–20) |
+| Small kampung, average over two minutes (one run) | 14.1 | 15.3 |
+| Small kampung, stops over 100 ms in the first two minutes, dusk among them (one run) | 12, the longest 527 ms | 4, the longest 175 ms |
+| Small kampung, programs linked after the start (the same run) | 37 | 0 |
+| **From opening to playing (the same run)** | **24 s** | **35 s** |
+
+- **Turns** (`turns.gd`): only when the pictures come too slowly and it is the people who take the time. Then those out of the picture, or only a few pixels tall, are thought through every second to fourth picture, with the time in between saved up. Never in checks, in the automatic player's game or in a Cabaran run. `--turns=N` forces it; the check `thrift` compares the same town with and without.
+- **Paths, piles, floor maps and figures** do the same work with less: seeded games end the same to the letter.
+- **Behind the loading screen** (`warm.gd`, browsers only) everything that would be drawn for the first time later is drawn once, by day and by lamplight. That is what makes the start longer. How much longer on a real graphics chip is not known.
+- **The next visitors' figures** (`ahead.gd`, browsers only) are made one at a time, one every six seconds; each is one picture of some 60 ms.
+- **Tried and left out:** what people carry gathered into common draws. Of 70 to 80 things in view most were the only one of their kind, and the draw calls hardly fell.
+- **Still there:** music and the sounds of a place are unpacked when first heard (80 to 150 ms); figures dressed for a festival (80 to 160 ms).
+
+The aims were 28 ms for the big town and 11 ms for the small one. Neither was reached. No phone and no real graphics chip was measured.
+
 ## Light on water, glaze and wet stone
 
 What the mirror in the water (`still_water.gd`), the clear coat, the film of water after rain and the lamps in damp air cost, and what pays for them. The big demo town, seed 835, 896 × 504, llvmpipe; work of the processor for one picture, the best of three. Other programs were running: differences under a tenth mean nothing.

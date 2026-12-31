@@ -1,12 +1,12 @@
 class_name Ahead
 extends RefCounted
-## The figure of somebody the kampung has not seen yet takes a while to be made (some 50 ms in a browser), and a party of
+## The figure of somebody the kampung has not seen yet takes a while to be made (some 60 ms in a browser), and a party of
 ## visitors came ashore five at a time: the picture stood still for a third of a second. Chars keeps every figure it has
 ## made. So in a browser those who will come next are made beforehand, one now and then, while nobody waits for them.
 ## Nothing of the game is touched here and no dice are thrown: only shapes are made that would have been made anyway.
 
-const EVERY := 1.6      # seconds between two of them...
-const EVERY_SLOW := 5.0 # ...and where the scripts are too slow already (Turns)
+const EVERY := 6.0      # seconds between two of them (each is one picture that takes 60 ms: seldom, so that nobody sees a rhythm)...
+const EVERY_SLOW := 12.0 # ...and where the scripts are too slow already (Turns)
 const MOST := 40         # of them in one go of the game: each stays in the memory
 const LOOK := 12.0      # seconds until it is asked again who may come
 

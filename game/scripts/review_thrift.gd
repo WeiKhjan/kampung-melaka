@@ -34,7 +34,7 @@ class Seen:
 static func check(m: Node) -> void:
 	_bad = 0
 	_dead.clear()
-	m.game.dying.connect(func(u: Agents.Unit) -> void: _dead[u.pid] = "%s, %.0f years" % [u.state, u.age])
+	m.game.dying.connect(func(u: Agents.Unit) -> void: _dead[u.pid] = u.state)
 	Prefs.sound = false
 	var g: Game = m.game
 	_judges()
