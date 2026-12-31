@@ -22,15 +22,12 @@ If you do buy a certificate that comes as a `.p12`/`.pfx` file: secrets `WINDOWS
 Most dealers now keep the key on a USB stick or on their own server instead. Then `tools/windows/sign.sh` has to be changed for that dealer: ask before you buy.
 
 ## Microsoft Store
-1. Register at [partner.microsoft.com](https://partner.microsoft.com/dashboard/registration): individual, free. It asks for an identity document and a photo of you.
-   Microsoft writes "nearly 200 markets"; I did not see Malaysia named, so look for it in the list of countries first.
-2. Apps and games > New product > Game (or MSIX app). Reserve the name `Kampung Malaysia`.
-3. Product identity shows three texts. On GitHub: Settings > Secrets and variables > Actions > tab **Variables** (these are not secret):
-   `MSSTORE_NAME` = Package/Identity/Name · `MSSTORE_PUBLISHER` = Package/Identity/Publisher (begins with `CN=`) · `MSSTORE_PUBLISHER_NAME` = PublisherDisplayName.
-4. GitHub > Actions > **Steam and Microsoft Store** > Run workflow. Download `microsoft-store-package`, unzip, and upload `KampungMalaysia-MicrosoftStore.msix`.
-   (`TEST-ONLY…` means that step 3 is missing.)
-5. It asks why the package wants `runFullTrust`. Answer: *A desktop game made with the Godot engine; it runs as an ordinary Windows program.*
-6. Age questions: as in [../apple/README.md](../apple/README.md). Texts: the ones in `../google-play` without the word Android; pictures: `../pictures/wide`.
+1. Done: the account is registered, the name `Kampung Malaysia` reserved, and its product identity stands in `.github/workflows/desktop-stores.yml`.
+   已完成：帐号已注册，名字已保留。
+2. GitHub > Actions > **Steam and Microsoft Store** > Run workflow, with a version higher than the last one. The run also installs the package on a Windows computer and starts it.
+3. Open the finished run, download `microsoft-store-package` under Artifacts, unzip, and upload `KampungMalaysia-MicrosoftStore.msix` in Partner Center > Packages.
+4. It asks why the package wants `runFullTrust`. Answer: *A desktop game made with the Godot engine; it runs as an ordinary Windows program.*
+5. Age questions: as in [../apple/README.md](../apple/README.md). Texts: the ones in `../google-play` without the word Android; pictures: `../pictures/wide`.
 
 One difference to tell players: when a copy from the Microsoft Store is removed, Windows removes its saved kampungs too. A cloud save code (Settings > Cloud save) keeps them.
 从 Microsoft Store 安装的版本，卸载时存档会一起删除；先到「设置 → 云存档」拿一个码。

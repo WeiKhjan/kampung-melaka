@@ -10,6 +10,7 @@ something to do. The list behind it is **data**, not code. So a new building can
 | `game/scripts/parley.gd` | what people say in a talk |
 | `game/scripts/meet.gd` | the panel |
 | `game/scripts/walk.gd` | walking there and playing it |
+| `game/scripts/tutor_walk.gd` | the guide that shows all this once the Palace is at level 2: a second course of steps for the hand of the first guide (`tutor.gd`), and when it comes |
 | `game/scripts/hayat.gd` | the crossroads and promises in every villager's life |
 | `game/scripts/boating.gd` | the boat: getting in, poling and sailing, stepping ashore (see "Out on the water" below) |
 | `game/scripts/finds.gd` | what can be caught on a line and picked up off the ground (see "Catching and finding" below) |
