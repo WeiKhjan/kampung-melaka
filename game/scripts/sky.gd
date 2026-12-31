@@ -432,15 +432,16 @@ func apply(dt: float) -> void:
 	var key := sun.global_basis.z
 	var strength := (1.0 - gloom) * swap * (1.0 - night) if day else 0.0
 	RenderingServer.global_shader_parameter_set("sun_key", Vector4(key.x, key.y, key.z, strength))
-	env.glow_enabled = not Prefs.low or night > 0.2   # Saver: bloom only when there are lamps to bloom
+	env.glow_enabled = (not Prefs.low or night > 0.2) and not Stumble.off.has("bloom")   # Saver: bloom only when there are lamps to bloom
 	env.glow_hdr_threshold = lerpf(0.97 - 0.05 * low_sun, 0.84, night)   # flames and lamps, not white walls and pale roofs
 	env.glow_intensity = lerpf(lerpf(0.36, 0.5, low_sun), 1.05, night)
 	# grade (post.gdshader). The Saver setting has no post pass: the environment carries a plain version of it.
+	var bare := Prefs.low or Stumble.off.has("finish")
 	var fresh := smoothstep(0.0, 0.5, wet) * (1.0 - gloom)   # washed and glowing after a shower
 	fresh = maxf(fresh, 0.5 * months.x * (1.0 - gloom))       # the wet months keep some of that all day
-	env.adjustment_saturation = lerpf(0.9, 1.04, fresh) if Prefs.low else 1.0
-	env.adjustment_contrast = 1.05 if Prefs.low else 1.0
-	env.adjustment_brightness = 1.04 if Prefs.low else 1.0
+	env.adjustment_saturation = lerpf(0.9, 1.04, fresh) if bare else 1.0
+	env.adjustment_contrast = 1.05 if bare else 1.0
+	env.adjustment_brightness = 1.04 if bare else 1.0
 	post_mat.set_shader_parameter("night", night)
 	post_mat.set_shader_parameter("gloom", gloom)
 	post_mat.set_shader_parameter("fresh", fresh)
