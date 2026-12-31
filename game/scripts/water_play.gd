@@ -595,6 +595,7 @@ func along_of(pl: Place, p: Vector2, within := 1.2) -> float:
 	return best
 
 func _fit_out(pl: Place) -> void:
+	Splash.of(g)   # (there before the first leap)
 	if pl.kind == "beach":
 		return
 	# the stage to jump from: at the end of the bank that is nearer the fall
@@ -1038,6 +1039,8 @@ func _take_slot(pl: Place, m: Mem, n: int) -> void:
 		var d := absf(slot_a(pl, k) + 0.3 * (n - 1)) * (-1.0 if aside else 1.0)
 		for q in n:
 			d += 3.0 if k + q < pl.veil.size() and pl.veil[k + q] else 0.0
+			if pl.rock != Vector2.INF:   # (not where the leapers come down: that is for the leapers themselves)
+				d += maxf(0.0, 0.7 - pl.pts[k + q].distance_to(pl.rock)) * (-9.0 if m.role == "jump" else 9.0)
 		if ok and d < bd:
 			bd = d
 			best = k

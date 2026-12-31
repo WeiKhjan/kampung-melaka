@@ -161,6 +161,8 @@ class Scan:
 			return
 		n /= big
 		var m := (a + b + c) / 3.0
+		if m.y < 0.22:   # (a lamp by the door, not a window)
+			return
 		for w: Array in windows:
 			if (w[0] as Vector3).distance_to(m) < 0.2:
 				return
@@ -235,6 +237,13 @@ class Scan:
 		_pick(out, thatch, most, 0.3 * size, THATCH, size, rng)
 		if out.size() < most:
 			_pick(out, thatch, most, 0.19 * size, THATCH, size * 0.9, rng)
+		if out.size() < 8:   # hardly a roof at all (a felling place, a ring of mats): whatever stands highest burns
+			var any: Array = []
+			for y in _d:
+				for x in _w:
+					if _high(x, y) > maxf(_top * 0.4, 0.1):
+						any.append(Vector3(_at.x + (x + 0.5) * CELL, _high(x, y) - 0.02, _at.y + (y + 0.5) * CELL))
+			_pick(out, _apart(any, rng), 14, 0.13, THATCH, 0.62, rng)
 		return out
 
 	func _apart(l: Array, rng: RandomNumberGenerator) -> Array:

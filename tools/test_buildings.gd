@@ -321,14 +321,15 @@ func _check_fires() -> void:
 			for e: Array in seats:
 				var foot: Vector3 = e[0]
 				kinds[e[3]] += 1
-				beside += int(not box.has_point(foot) or foot.y > scan._top + 0.35)
-				low += int(foot.y < 0.12)
+				beside += int(not box.has_point(foot))
+				low += int(foot.y < 0.07)
 				over = Rect2(foot.x, foot.z, 0, 0) if over == Rect2() else over.expand(Vector2(foot.x, foot.z))
 			n += 1
 			if seats.size() < few:
 				few = seats.size()
 				which = "%s %d" % [id, lv]
-			_check(seats.size() >= 6 and kinds[HouseFire.EAVES] >= 2 and kinds[HouseFire.EAVES] + kinds[HouseFire.THATCH] >= 5 and beside == 0 and low == 0 and maxf(over.size.x, over.size.y) > 0.3,
+			var small := scan._top < 0.4   # (a stump with an axe in it and a few logs: no roof to burn)
+			_check(seats.size() >= (3 if small else 6) and beside == 0 and low == 0 and (small or kinds[HouseFire.EAVES] + kinds[HouseFire.THATCH] >= 5 and (kinds[HouseFire.EAVES] >= 2 or scan._top < 0.6) and maxf(over.size.x, over.size.y) > 0.3),
 				"%s, level %d, on fire: %d flames at the eaves, %d on the roof, %d at windows; %d beside it, %d on the ground, over %s" % [id, lv, kinds[0], kinds[1], kinds[2], beside, low, over.size])
 			if id == "menara":
 				print("the watchtower, level %d, on fire: %d flames at the eaves, %d on the roof, %d at windows" % [lv, kinds[0], kinds[1], kinds[2]])

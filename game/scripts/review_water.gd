@@ -640,8 +640,12 @@ static func check(m: Node) -> void:
 				me.lift = 0.0
 				w._off_t = -9.0
 				var far = w.offer(walk)
-				me.pos = WaterPlay._snap(pl.rock - pl.rock_into * 0.5, 0.3) if what == "jump" else w.land_at(pl, kid.a + (0.7 if kid.a < 0.0 else -0.7))
+				var beside: float = kid.a + (0.7 if kid.a < 0.0 else -0.7)   # (on the other side of the child, where the stage stands on this one)
+				if pl.rock != Vector2.INF and w._by_stage(pl, w.land_at(pl, beside), 0.0):
+					beside = 2.0 * kid.a - beside
+				me.pos = WaterPlay._snap(pl.rock - pl.rock_into * 0.5, 0.3) if what == "jump" else w.land_at(pl, beside)
 				w._off_t = -9.0
+				w._my_leaps = 6 - me.serial % 3   # (both with their knees up, so that their splashes can be compared)
 				var here = w.offer(walk)
 				var from := me.pos
 				var back0 = w.backs
@@ -666,8 +670,6 @@ static func check(m: Node) -> void:
 					if kid.role == "back":
 						var d := me.pos - kid.u.pos
 						turned = turned or (kid.u.anim == "splash_at" and absf(angle_difference(kid.u.node.rotation.y, atan2(d.x, d.y))) < 0.3)
-				if what == "splash" and w._me_what == "jump":
-					print("    (by the stage: %.2f from its end, the child at %.2f, %s)" % [from.distance_to(pl.rock), kid.a, from - pl.rock])
 				var label := "%s %s at the %s" % ["a child" if me.age == 0 else "a grown-up", "leaps from the stage" if what == "jump" else ("runs from the wave" if w._me_what == "wave" else "splashes"), kind]
 				var did := WaterPlay.LEAPS.any(func(an: String) -> bool: return anims.has(an)) and anims.has("come_up") and high > 0.1 if what == "jump" else (anims.has("splash_at") or anims.has("wave_flee"))
 				_ok("%s: offered at the water and not away from it, done in %.0f seconds, and out again on dry land" % [label, t], far == "" and here == "water" and began and did and t < 39.0 and WaterPlay._wd(me.pos) > 0.1 and absf(me.lift) < 0.001 and me.pos.distance_to(from) < 0.2)
@@ -681,7 +683,7 @@ static func check(m: Node) -> void:
 					_ok("  the child there turns and splashes back", w.backs == back0 + 1 and turned)
 				_ok("  it reads as playing in the water on their card", true if me == null else L.t("do_splash") != "do_splash" and L.t("act_water") != "act_water")
 				# the stick is moved in the middle of it: out of the water first
-				me.pos = w.land_at(pl, kid.a + (0.7 if kid.a < 0.0 else -0.7))
+				me.pos = w.land_at(pl, beside)
 				w._off_t = -9.0
 				walk._do("water")
 				for k in 70:

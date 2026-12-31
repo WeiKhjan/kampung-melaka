@@ -26,6 +26,7 @@ var _mat: ShaderMaterial
 var _till := PackedFloat32Array()
 var _next := 0
 var _slots := SLOTS
+var _warm := 4               # frames in which it is drawn with nothing in it: its shader is made ready then, not in the middle of the first leap
 
 static func of(g: Node) -> Splash:
 	if not is_instance_valid(_one) or _one.get_parent() != g:
@@ -39,7 +40,6 @@ func _init() -> void:
 	_till.resize(_slots)
 	_till.fill(-1.0)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	visible = false
 	if Agents.HEADLESS:
 		return
 	_mat = ShaderMaterial.new()
@@ -65,7 +65,8 @@ func tick(dt: float) -> void:
 		if t > clock:
 			any = true
 			break
-	visible = any
+	visible = any or _warm > 0
+	_warm -= int(_warm > 0)
 	if any and _mat != null:
 		_mat.set_shader_parameter("clock", clock)
 	elif not any and clock > 600.0:   # (begins again, so that it stays exact)
