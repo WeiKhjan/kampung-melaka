@@ -265,10 +265,10 @@ func _squares(f: PhotoLens.Focus, size: Vector2i) -> Array:
 			if bx.size.y > 0.45:   # (not the roads)
 				boxes.append(bx)
 	for key: int in g.terrain.tufts:   # and the trees
-		if m.walk._grown(key % Terrain.N, key / Terrain.N):
+		if m.walk.through._grown(key % Terrain.N, key / Terrain.N):
 			for e: Array in g.terrain.tufts[key]:
 				if (e[0] as MultiMesh).mesh != null:
-					var bx: AABB = (e[2] as Transform3D) * m.walk._box((e[0] as MultiMesh).mesh)
+					var bx: AABB = (e[2] as Transform3D) * m.walk.through._box((e[0] as MultiMesh).mesh)
 					if bx.end.y > 1.0 and _off(f, bx.get_center()) < f.clear + f.far * 1.1 + 2.0:
 						boxes.append(AABB(bx.position + bx.size * Vector3(0.25, 0, 0.25), bx.size * Vector3(0.5, 1, 0.5)))   # (a crown does not fill its box)
 	var by := rig.vp_size() / Vector2(size)

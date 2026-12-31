@@ -79,11 +79,9 @@ varying float wave_ph;   // the clock of the waves here (it changes slowly from 
 // Trace the reflected view back up through Look's tree and roof heights.
 // Soft silhouettes need only the existing tile map, even on a wide river.
 vec2 bank(vec2 p, vec2 slope, float height) {
-	vec2 q = p - slope * height;
-	vec2 edge = min(q, vec2(map_size) - q);
+	vec2 q = map_size - abs(map_size - abs(p - slope * height));   // (beyond the edge stand the trees of this side, as in a mirror: Outland)
 	vec2 heights = texture(land_map, q / map_size).ba * 5.0;
-	return smoothstep(vec2(height * 0.52), vec2(height + 0.24), heights)
-		* smoothstep(-0.1, 0.4, min(edge.x, edge.y));
+	return smoothstep(vec2(height * 0.52), vec2(height + 0.24), heights);
 }
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

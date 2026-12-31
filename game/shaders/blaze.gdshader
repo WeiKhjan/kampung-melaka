@@ -13,6 +13,10 @@ uniform float flare = 0.0;     // more for a moment: a sheet has caught, a stick
 uniform float thin = 0.0;      // how much the rain beats it down: narrower, redder tongues
 uniform float wild = 0.0;      // a house on fire: as strong by day as by night, and more red in it
 uniform float loose = 1.0;     // how much flies up from it (0: nothing, for a lamp or under a roof)
+#ifdef SEE_HOLE
+global uniform vec3 see_dir;
+uniform float see_fade[64];    // it hangs on a part of a building that steps aside (as in diorama_inc.gdshaderinc)
+#endif
 varying float kind;
 varying float seed;
 varying float age;
@@ -79,6 +83,9 @@ void vertex() {
 		p += (right * k.x * half_size.x + cam_up * k.y * half_size.y) * some * (spark ? 1.0 - age * 0.6 : smoothstep(0.0, 0.08, age));
 		look = some * (1.0 - smoothstep(0.75, 1.0, age));
 	}
+#ifdef SEE_HOLE
+	if (PROJECTION_MATRIX[3][3] > 0.5 && dot(INV_VIEW_MATRIX[2].xyz, see_dir) > 0.9995) look *= 1.0 - see_fade[int(CUSTOM0.r * 255.0 + 0.5)];
+#endif
 	VERTEX = p;
 }
 void fragment() {

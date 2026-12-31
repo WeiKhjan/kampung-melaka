@@ -9,8 +9,10 @@ extends RefCounted
 ##     Follow, a crowd as far off as it takes. Where nobody is (yet), as far as whoever sent the camera says.
 ##     A note about a place, not about people, shows the place, and whoever stands about it.
 ##   * HOW LONG: it stays with them as they move, until it is over; then the window shuts and the view rests where it is.
-##     A drag, a pinch, a tap on the map, a panel or another card, following somebody, or the camera being sent
+##     A drag, a pinch, a tap on the map, Esc, a panel or another card, following somebody, or the camera being sent
 ##     elsewhere, and it lets go at once.
+##   * GONE IS GONE: whoever takes the view away by hand has done with this event. Its later scenes, the same event at
+##     another place, do not call the camera back (left; asked by Moments). A note that is pressed always goes there.
 ## It never starts by itself: when the camera goes anywhere, and whether it may (Prefs.auto_cam), is up to Moments.
 
 const NEAREST := 3.6         # one person, as Follow...
@@ -46,6 +48,7 @@ var _aim := Vector3.INF            # where the camera is sent, and how near
 var _zoom := 0.0
 var _seen := false                 # the window has been set for these people
 var _least := 0.0                  # never nearer than this (the director's groups and journeys: Programme)
+var _clock := 0.0                  # the player's own seconds
 var _cast: Array = []              # these people and nobody else (the director knows whom it shows)
 
 func _init(m: Node) -> void:
@@ -53,9 +56,9 @@ func _init(m: Node) -> void:
 	g = m.game
 	rig = m.rig
 	ui = m.ui
-	rig.dragged.connect(let_go)
-	rig.touched.connect(let_go)
-	rig.tapped.connect(func(_at: Vector2) -> void: let_go())
+	rig.dragged.connect(by_hand)
+	rig.touched.connect(by_hand)
+	rig.tapped.connect(func(_at: Vector2) -> void: by_hand())
 
 ## Off to an event: `where` is the place now, at any time it is asked (Vector3.INF: it is over).
 func go(where: Callable, zoom: float, least := 0.0, cast: Array = []) -> void:
@@ -82,6 +85,42 @@ func go(where: Callable, zoom: float, least := 0.0, cast: Array = []) -> void:
 	_seen = false
 	_had = _panel()
 	tick(0.0)
+
+const LEFT := 240.0          # seconds for which an event that has been left is not gone back to
+const BESIDE := 6.0          # so near the place of it, what comes next belongs to it
+var _left: Array = []        # [where it was, which event ("": a mere place), when]
+
+## Which event a scene belongs to: the day's feast, wedding or funeral with all its scenes, a story that is told, or itself alone.
+func _event(act: Festival.Act) -> String:
+	if act == null:
+		return ""
+	var f: Festival = g.fest
+	if act.own:
+		return "%d/%s/%s" % [g.day, f.today.get("id", ""), "" if f.events.now.is_empty() else "%s %s %s" % [f.events.now["kind"], f.events.now["comm"], f.events.now["home"]]]
+	return "%d/%s" % [g.day, act.topic] if act.topic != "" else "scene %d" % act.get_instance_id()
+
+## The player has taken the view away.
+func by_hand() -> void:
+	if not on:
+		return
+	var p := _place()
+	_left.append([_flat(p if p != Vector3.INF else _p), _event(_act), _clock])
+	if _left.size() > 6:
+		_left.pop_front()
+	let_go()
+
+## Has the player done with what is going on there? `act`: the scene it is about, if it is one. The same event is known by its
+## name wherever it has gone; what has no name by its place. Another event at the same house is another event.
+func left(p: Vector3, act: Festival.Act = null, beside := BESIDE) -> bool:
+	_left = _left.filter(func(e: Array) -> bool: return _clock - float(e[2]) < LEFT)
+	var it := _event(act)
+	for e: Array in _left:
+		if it != "" or e[1] != "":
+			if it == e[1]:
+				return true
+		elif (e[0] as Vector2).distance_to(_flat(p)) < beside:
+			return true
+	return false
 
 ## The view is the player's again: the camera stops where it is and the window shuts.
 func let_go() -> void:
@@ -110,6 +149,7 @@ func _panel() -> String:
 	return ""
 
 func tick(dt: float) -> void:
+	_clock += dt
 	if not on:
 		return
 	var open := _panel()
