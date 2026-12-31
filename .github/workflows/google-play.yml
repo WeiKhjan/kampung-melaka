@@ -6,9 +6,19 @@ name: Google Play bundle
 #   ANDROID_KEYSTORE_USER       the key's alias
 #   ANDROID_KEYSTORE_PASSWORD   its password (the same for the file and the key)
 # Without them a throwaway key is used: the bundle proves that the build works, but it must not be uploaded.
+# It can send the bundle to the closed test as well (part 7 of that page): the variable GOOGLE_PLAY_LOGIN says as whom. There is
+# no key for that: Google lets in this workflow, on main, and nobody else. It never goes to the public by itself.
 on:
   workflow_dispatch:
     inputs:
+      do:
+        description: "What to do"
+        type: choice
+        options: ["only make the file", "make it and send it to the closed test", "only test the login"]
+        default: "only make the file"
+      track:
+        description: "Name of the test track (alpha = Google's name for the first closed test)"
+        default: "alpha"
       version:
         description: "Version shown to players"
         default: "1.0.0"
@@ -20,7 +30,10 @@ env:
   GODOT_VERSION: "4.6.3"
 jobs:
   bundle:
+    if: inputs.do != 'only test the login'
     runs-on: ubuntu-latest
+    outputs:
+      file: ${{ steps.made.outputs.file }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -124,3 +137,32 @@ jobs:
           name: google-play-bundle
           path: build/*.aab
           if-no-files-found: error
+      - id: made
+        run: echo "file=$OUT" >> $GITHUB_OUTPUT
+  play:
+    needs: bundle
+    if: ${{ !cancelled() && inputs.do != 'only make the file' && (needs.bundle.result == 'success' || inputs.do == 'only test the login') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # the card that this run shows to Google
+    env:
+      GOOGLE_PLAY_LOGIN: ${{ vars.GOOGLE_PLAY_LOGIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B tools/android/test_send_play.py
+      - if: inputs.do == 'only test the login'
+        run: python3 tools/android/send_play.py look
+      - if: inputs.do != 'only test the login'
+        uses: actions/download-artifact@v4
+        with:
+          name: google-play-bundle
+          path: got
+      - if: inputs.do != 'only test the login'
+        env:
+          FILE: ${{ needs.bundle.outputs.file }}
+          NAME: ${{ inputs.version }}
+          TRACK: ${{ inputs.track }}
+        run: |
+          case "$FILE" in KampungMalaysia-*.aab) ;; *) echo "Without the signing key there is nothing to send."; exit 1;; esac
+          python3 tools/android/send_play.py send "got/$FILE" "--track=$TRACK" "--name=$NAME"
