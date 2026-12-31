@@ -287,8 +287,7 @@ func _show() -> void:
 		_sheet = MeshInstance3D.new()
 		_sheet.mesh = _sheet_mesh()
 		_sheet_mat = ShaderMaterial.new()
-		var sh := Shader.new()
-		sh.code = SHEET
+		var sh := _shader(SHEET)
 		_sheet_mat.shader = sh
 		_sheet.material_override = _sheet_mat
 		_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -296,6 +295,15 @@ func _show() -> void:
 	_sheet.visible = level > 0.0
 	_sheet.position.y = lerpf(0.004, 0.07, clampf(level, 0.0, 1.0))
 	_sheet_mat.set_shader_parameter("reach", level * REACH)
+
+## The shaders written here, each made once: the graphics driver takes its time over a new one, and the picture waits.
+static var _made := {}
+static func _shader(code: String) -> Shader:
+	if not _made.has(code):
+		var sh := Shader.new()
+		sh.code = code
+		_made[code] = sh
+	return _made[code]
 
 const SHEET := "shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;

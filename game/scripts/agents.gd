@@ -176,6 +176,14 @@ class Unit:
 	var cups := 0             # poured for them at this visit
 	var worn_t := 0
 	var ride: Object = null       # boats: waiting for the landing boat or in it, on the way across with their errand (BoatTrips)
+	var owe := 0.0            # turns: seconds saved up until they are thought through again (Turns)
+	var ago := 0              # ...pictures since
+	var turn := 1             # ...how many there are between two turns of theirs
+	var post_b: Game.Bld      # ...where they were at their post when last thought through, and what that counted
+	var post_n := 0
+	var post_e := 0.0
+	var from := Vector3.ZERO  # ...the way they are drawn along meanwhile
+	var to := Vector3.ZERO
 
 var g: Game
 var folk: Array[Unit] = []       # villagers (workers, hunters, idlers)
@@ -924,22 +932,30 @@ func clear_spot(p: Vector2, wide := 5, far := 26) -> Vector2:   # stand
 ## Room for a person at this point of open ground: no trunk, stone, post, step or eave of any building round about.
 func _room_at(p: Vector2, wide := 5) -> bool:   # stand
 	var t := _tile(p)
-	if g.grid.is_point_solid(t) or not g.terrain.bars(p, 0.15).is_empty() or (Terrain.water_dist(p.x, p.y) < 0.12 and not g.terrain.bridge.has(t) and not g.terrain.ferry.has(t)):
+	if g.grid.is_point_solid(t) or not g.terrain.clear_at(p, 0.15) or (Terrain.by_water(p.x, p.y, 0.12) and not g.terrain.bridge.has(t) and not g.terrain.ferry.has(t)):
 		return false
+	return _room_beside(p, t, wide)
+
+## The same as far as the buildings go.
+func _room_beside(p: Vector2, t: Vector2i, wide := 5) -> bool:
 	var on: Game.Bld = g.occ.get(t)
 	if on != null and on.id != "jalan" and on.id != "sawah" and not D.flat(on.id):
 		return on.id in Solid.ON_WATER
-	var done := {}
-	for d: Vector2 in NEAR8:
-		var b: Game.Bld = g.occ.get(_tile(p + d))
-		if b == null or b.id == "jalan" or D.flat(b.id) or b.mesh == null or done.has(b):
-			continue
-		done[b] = true
-		var gr := Solid.of(b)
-		if gr.ready:
-			var l := _local(b, p)
-			if not Solid.roomy(gr, Vector2i(floori(l.x / Solid.CELL), floori(l.y / Solid.CELL)), 0.0, wide):
-				return false
+	# the tiles that lie within 0.4 to all sides: this one, and one more along each side it is near to
+	var a := _tile(p - Vector2(0.4, 0.4))
+	var z := _tile(p + Vector2(0.4, 0.4))
+	var last: Game.Bld = null
+	for j in range(a.y, z.y + 1):
+		for i in range(a.x, z.x + 1):
+			var b: Game.Bld = g.occ.get(Vector2i(i, j))
+			if b == null or b == last or b.id == "jalan" or D.flat(b.id) or b.mesh == null:
+				continue
+			last = b
+			var gr := Solid.of(b)
+			if gr.ready:
+				var l := _local(b, p)
+				if not Solid.roomy(gr, Vector2i(floori(l.x / Solid.CELL), floori(l.y / Solid.CELL)), 0.0, wide):
+					return false
 	return true
 
 const NEAR8 := [Vector2(0.4, 0), Vector2(-0.4, 0), Vector2(0, 0.4), Vector2(0, -0.4), Vector2(0.4, 0.4), Vector2(-0.4, -0.4), Vector2(0.4, -0.4), Vector2(-0.4, 0.4)]
@@ -999,7 +1015,8 @@ func go(u: Unit, dest: Vector2, exact := false) -> void:
 			u.path.append(pts[k] + Vector2(-d.y, d.x) * ((0.15 if not u.animal else 0.0) + (0.0 if u.tipsy <= 0 else (0.15 if k % 2 == 0 else -0.24))) +   # (the tipsy weave a little)
 				Vector2(_sway(), _sway()))
 	for k in (0 if u.animal else u.path.size()):   # stand: past the steps and eaves of the houses along the lane
-		u.path[k] = clear_spot(clear_spot(u.path[k], 5, 4), 2, 7)
+		if not _room_at(u.path[k]):   # (where there is room for the whole body there is room for the feet)
+			u.path[k] = clear_spot(clear_spot(u.path[k], 5, 4), 2, 7)
 	u.path.append(dest)
 	if u.animal:
 		return
@@ -1036,12 +1053,16 @@ func _straighter(from: Vector2, path: PackedVector2Array) -> PackedVector2Array:
 	while k < path.size():
 		var to := k
 		var ln := at.distance_to(path[k])
-		for q in range(k + 1, mini(k + 12, path.size())):
+		var most := mini(k + 12, path.size()) - 1
+		for q in range(k + 1, most + 1):
 			ln += path[q].distance_to(path[q - 1])
+		for q in range(most, k, -1):   # the farthest that can be reached: from the far end, and the first that will do
 			var d := at.distance_to(path[q])
 			# winding: anywhere one gets through; a corner at either end: over open ground only
 			if d < 3.6 and ((ln > d * 1.2 and _open_way(at, path[q], 0.08)) or (d < 2.6 and (k == 0 or q == path.size() - 1) and _open_way(at, path[q], 0.15))):
 				to = q
+				break
+			ln -= path[q].distance_to(path[q - 1])
 		out.append(path[to])
 		at = path[to]
 		k = to + 1
@@ -1052,9 +1073,9 @@ func _open_way(a: Vector2, b: Vector2, body: float) -> bool:   # stand
 	for k in range(1, ceili(ln / 0.15)):
 		var p := a.lerp(b, k * 0.15 / ln)
 		var t := _tile(p)
-		if g.grid.is_point_solid(t) or g.terrain.bridge.has(t) or Terrain.water_dist(p.x, p.y) < 0.12 or not g.terrain.bars(p, body).is_empty():
+		if g.grid.is_point_solid(t) or g.terrain.bridge.has(t) or Terrain.by_water(p.x, p.y, 0.12) or not g.terrain.clear_at(p, body):
 			return false
-		if body > 0.1 and not _room_at(p):
+		if body > 0.1 and not (_room_beside(p, t) if body == 0.15 else _room_at(p)):   # (all but the buildings has just been looked at)
 			return false
 	return true
 
@@ -1122,6 +1143,8 @@ func step(u: Unit, dt: float) -> bool:
 		u.pi += 1
 		if u.pi >= u.path.size():
 			u.vel = 0.0
+		elif _catching and mv > dist + 0.004:   # turns: a long step does not end at every bend
+			return step(u, dt * (1.0 - dist / mv))
 	else:
 		u.pos += d / dist * mv
 		_face(u, d, dt)
@@ -1263,34 +1286,43 @@ func _tick(dt: float) -> void:
 		StoreDoor.before(self, dt)   # carry
 	if not resting.is_empty() or not Wounded._cloths.is_empty():
 		Wounded.before(self)
-	Solid.work(1.2)   # stand: the floors and posts of the houses, a little at a time
+	Solid.work(1.2 if Turns.now() < 3 else 0.7)   # stand: the floors and posts of the houses, a little at a time
 	_survey(dt)
 	_rice(dt)
+	var share := Turns.now() if g.run == null else 1
+	var sharing := share > 1
+	if sharing:
+		_eye()
+	elif _share > 1:   # everybody has every picture again: what was saved up is let go
+		for l: Array[Unit] in [folk, kin]:
+			for u in l:
+				u.owe = 0.0
+	var all_now := _share <= 1   # (the first time round everybody has a turn: what they count for at their posts is noted)
+	_share = share
 	var ill := 0
 	for u in folk:
 		if u.ill > 0.0:
 			ill += 1
 		if _held(u):
+			u.owe = 0.0
 			continue
 		if u.ride != null and g.boats.carries(u):   # boats: on the way across in the landing boat
+			u.owe = 0.0
 			continue
 		if u.ill > 0.0:
 			pass
 		elif asleep and u.state == "sleep" and u.home != null and not u.led and not _early(u):
 			continue   # indoors and asleep
 		if u.led:
+			u.owe = 0.0
 			lead.call(u, dt)
 			_animate(u, dt)
 			continue
-		if u.garb != "":
-			u.garb_t -= dt
-			if u.garb_t <= 0.0:
-				u.garb_t = WARDROBE_EVERY
-				_wardrobe(u)
-		_villager(u, dt, asleep)
-		if u.pack != "" or u.dw > 0.0 or u.state == "pickup":
-			StoreDoor.after(self, u, dt)   # carry: the hatch of the store
-		_animate(u, dt)
+		if sharing:
+			if all_now or not _later(u, dt):
+				_turn(u, dt, asleep)
+			continue
+		_think(u, dt, asleep)
 	g.sick = ill
 	crowd.tick(dt)
 	kith.tick(dt)
@@ -1303,7 +1335,11 @@ func _tick(dt: float) -> void:
 		if u.led:
 			lead.call(u, dt)
 		if u.node.visible:
-			_animate(u, dt)
+			if sharing and not u.led and _turns_of(u) == share and u.owe + dt <= Turns.OWED and (Engine.get_process_frames() - u.serial) % share != 0:
+				u.owe += dt   # turns: out of the picture nobody has to be drawn where they stand
+				continue
+			_animate(u, dt + u.owe)
+			u.owe = 0.0
 	for u in clergy:
 		if _held(u):
 			continue
@@ -1337,6 +1373,109 @@ func _tick(dt: float) -> void:
 		_ground_people()
 	elif _foot_shade != null:
 		_foot_shade.hide()
+
+func _think(u: Unit, dt: float, asleep: bool) -> void:
+	if u.garb != "":
+		u.garb_t -= dt
+		if u.garb_t <= 0.0:
+			u.garb_t = WARDROBE_EVERY
+			_wardrobe(u)
+	_villager(u, dt, asleep)
+	if u.pack != "" or u.dw > 0.0 or u.state == "pickup":
+		StoreDoor.after(self, u, dt)   # carry: the hatch of the store
+	_animate(u, dt)
+
+# ---------- taking turns (Turns) ----------
+
+var _share := 1                  # pictures between two turns of those out of sight, as at the last step
+var _catching := false           # whoever is thought through just now has time saved up (step)
+var _eye_at := Vector3.ZERO      # what the camera sees, as in Anim._survey
+var _eye_x := Vector3.RIGHT
+var _eye_y := Vector3.UP
+var _eye_w := -1.0
+var _eye_h := -1.0
+var _eye_px := 0.0               # how tall a person is in the picture, in pixels
+var _inside := false             # the one last asked about (_turns_of) is in the picture
+
+func _eye() -> void:
+	_eye_w = -1.0
+	if rig == null or rig.cam == null or not rig.cam.is_inside_tree():
+		return
+	var cam := rig.cam
+	var sz := rig.vp_size()
+	var xf := cam.global_transform
+	_eye_at = xf.origin
+	_eye_x = xf.basis.x
+	_eye_y = xf.basis.y
+	_eye_h = cam.size * 0.5 + 1.2   # (a margin: for shadows, tall loads, and the way the view moves until the next turn)
+	_eye_w = cam.size * 0.5 * sz.x / maxf(1.0, sz.y) + 1.2
+	_eye_px = 0.55 * float(cam.get_window().size.y) / cam.size
+
+## How many pictures lie between two turns of this one: 1 for whoever is seen well, and for whoever does something
+## together with somebody else step by step.
+func _turns_of(u: Unit) -> int:
+	if u.swing >= 0.0 or u.gr > 0.0 or u.dw > 0.0 or u.tip_t > 0.0 or u == starred or u.rite != "" or u.chat != "" or u.state == "pair" or (u.state == "haul" and u.bear == "carry_pair") or Anim.photo.w > 0.0:
+		return 1
+	_inside = false
+	if not u.node.visible or _eye_w < 0.0:
+		return _share
+	var d := u.node.position - _eye_at
+	if absf(d.dot(_eye_x)) > _eye_w or absf(d.dot(_eye_y)) > _eye_h:
+		return _share
+	_inside = true
+	if _eye_px > 36.0:   # (of middling size only when all else was not enough: they glide on and move their limbs in between all the same)
+		return 1 if _share < 3 or _eye_px > Anim.TALL else 2
+	return mini(_share, 2 if _eye_px > 20.0 else 3)
+
+## Not their turn yet: the time is saved up for them, and they count where they counted. Those in the picture are drawn
+## on along the way they went last time.
+func _later(u: Unit, dt: float) -> bool:
+	var n := _turns_of(u)
+	u.turn = n
+	if n <= 1 or u.owe + dt > Turns.OWED or (Engine.get_process_frames() - u.serial) % n == 0:   # (Agents._idler looks at the pictures in the same way)
+		return false
+	u.owe += dt
+	u.at += dt
+	u.ago += 1
+	if u.post_b != null and u.post_b == u.work:
+		u.post_b.active += u.post_n
+		u.post_b.eff += u.post_e
+	if not _inside:
+		return true
+	if u.from != u.to:
+		u.node.position = u.from.lerp(u.to, minf(1.0, (u.ago + 1.0) / n))
+		if u.ago + 1 >= n:
+			u.from = u.to
+	if not HEADLESS and u.seen:
+		Chars.pose(u.node, u.anim if u.pack == "" and not u.dstep else StoreDoor.anim(u), clock if u.clocked else u.at)
+	return true
+
+func _turn(u: Unit, dt: float, asleep: bool) -> void:
+	var b := u.work
+	var n := b.active if b != null else 0
+	var e := b.eff if b != null else 0.0
+	var state := u.state
+	var was := u.node.position
+	_catching = u.owe > 0.0
+	u.at -= u.owe
+	var h := dt + u.owe
+	u.owe = 0.0
+	u.ago = 0
+	_think(u, h, asleep)
+	_catching = false
+	u.post_b = null
+	if b != null and b.active > n and u.state == state:
+		u.post_b = b
+		u.post_n = b.active - n
+		u.post_e = b.eff - e
+	u.from = Vector3.ZERO
+	u.to = Vector3.ZERO
+	if u.turn > 1 and _inside and u.node.visible:
+		var p := u.node.position
+		if p != was and p.distance_squared_to(was) < 0.25:
+			u.from = was
+			u.to = p
+			u.node.position = was.lerp(p, 1.0 / u.turn)
 
 ## A single draw for the crowd, or for the dancers' steps in the close-up.
 static func foot_shadows(count: int) -> MultiMeshInstance3D:

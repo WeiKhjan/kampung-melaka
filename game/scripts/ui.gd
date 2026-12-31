@@ -1480,7 +1480,9 @@ func _process(dt: float) -> void:
 			if pn == 0:
 				print("TIMING %d pictures drawn in %d ms over %d frames (longest frame %d ms), done at %d ms" % [_pend_n, Time.get_ticks_msec() - _pend_from, _pend_frames, int(_pend_worst), Time.get_ticks_msec()])
 				_pend_from = 0
-	_layout()
+	# (where the scripts are too slow, everything is only put in its place now and then: nothing moves but by a new text)
+	if Turns.now() < 2 or _dirty or sheet.visible or not placing.is_empty() or title != null or Engine.get_process_frames() % Turns.now() == 0 or root.get_viewport_rect().size != _vp:
+		_layout()
 	if rui != null:
 		rui.tick()
 	if _dirty:
