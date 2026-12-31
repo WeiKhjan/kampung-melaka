@@ -59,6 +59,9 @@ func _ready() -> void:
 	Prefs.load_all()
 	Desk.start()
 	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
+	_turns_ok = _measure_speed and arg("check") == "" and Luck.steady == 0.0
+	Turns.reset()
+	Turns.force = int(arg("turns", "0"))   # checks: --turns=N: whoever is out of sight waits N pictures for their turn (Turns)
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
@@ -996,6 +999,20 @@ func _speed_check() -> void:
 	ui.notes.news(L.t("auto_low"), 0)
 	Prefs.save_all()
 
+var _turns_ok := false
+var _pic_at := 0         # the picture before this one (usec)...
+var _pic_people := 0     # ...and what Agents.prof stood at
+
+## Whether those nobody sees are thought through less often (Turns): only in a player's own kampung on a screen.
+func _judge_turns() -> void:
+	var now := Time.get_ticks_usec()
+	var gap := now - _pic_at
+	_pic_at = now
+	var people := Agents.prof - _pic_people
+	_pic_people = Agents.prof
+	Turns.allowed = _turns_ok and playing and not _bot and game.run == null
+	Turns.judge(gap * 0.000001, people * 0.000001, Anim.wanted_fps(), Prefs.low)
+
 ## Art review mode: models in rows under the real light, no world and no interface.
 func _sheet() -> void:
 	rig = CamRig.new()
@@ -1289,6 +1306,8 @@ func _process(dt: float) -> void:
 	_cloud_tick(dt)
 	sky.apply(dt)
 	_speed_check()
+	if game != null:
+		_judge_turns()
 	if moments != null:
 		moments.tick(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if album != null:

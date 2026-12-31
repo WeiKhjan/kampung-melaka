@@ -279,6 +279,7 @@ static var _mo := Vector2(2.0, 2.0)    # origin and scale of the landmark's own 
 static var _ms := 1.25
 
 static func use_site(n: int) -> void:
+	_inland.fill(0)
 	site_id = clampi(n, 0, SITES.size() - 1)
 	_s = _scaled(SITES[site_id])
 	_riv = _s.get("river", [])
@@ -655,6 +656,27 @@ static func water_dist(x: float, z: float) -> float:
 	if Gorge.on:   # a stream ends where it falls over the edge
 		d = maxf(d, -Gorge.LIP - Gorge.dist(x, z))
 	return d
+
+## Is a point nearer to the water than `d` (at most 0.5)? The same as water_dist(x, z) < d, which has a dozen sines in it: a
+## tile whose middle is far from all water is known by that, once and for all (walkers ask at every step of their way).
+static func by_water(x: float, z: float, d: float) -> bool:
+	if x < 0.0 or z < 0.0 or x >= N or z >= N:
+		return water_dist(x, z) < d
+	var k := int(z) * N + int(x)
+	var far := _inland[k]
+	if far == 0:
+		far = 2 if water_dist(int(x) + 0.5, int(z) + 0.5) > 2.4 else 1
+		for end: float in [_s["z0"] if not _riv.is_empty() else -9.0, _brook[2] if not _brook.is_empty() else -9.0]:   # (where a river begins or ends, that jumps)
+			if absf(z - end) < 1.6:
+				far = 1
+		_inland[k] = far
+	return far == 1 and water_dist(x, z) < d
+
+static var _inland := _new_inland()   # tile by tile: 0 not known yet, 1 by the water, 2 far from it
+static func _new_inland() -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(N * N)
+	return out
 
 ## How deep inside the forest a point is (negative = open country). wild: the great forest alone, without the
 ## groves that stand in the meadow (those are `grove`).
@@ -3269,6 +3291,29 @@ func over_laid(from: Vector2, to: Vector2) -> bool:
 
 ## Trunks, stones and bushes that stand within `r` of a point: [[place, radius, entry], ...].
 func bars(p: Vector2, r: float) -> Array:
+	if clear_at(p, r):
+		return []
+	return _bars_at(p, r)
+
+## Nothing there: the same as bars(p, r).is_empty(), without making a list of it.
+func clear_at(p: Vector2, r: float) -> bool:
+	for e: Array in laid:
+		if (e[0] as Vector2).distance_to(p) < r + float(e[1]):
+			return false
+	var i0 := maxi(0, floori(p.x - r - 0.5))
+	var i1 := mini(N - 1, floori(p.x + r + 0.5))
+	for j in range(floori(p.y - r - 0.5), floori(p.y + r + 0.5) + 1):
+		for key in range(j * N + i0, j * N + i1 + 1):
+			if _cleared.has(key):
+				if not _paved.has(key) and _stump(key).distance_to(p) < r + 0.24:
+					return false
+			elif _bars.has(key) and not _hidden.has(key) and not _opened.has(key):
+				for e: Array in _bars[key]:
+					if (e[0] as Vector2).distance_to(p) < r + float(e[1]) and not _aside.has(e[2]):
+						return false
+	return true
+
+func _bars_at(p: Vector2, r: float) -> Array:
 	var out: Array = []
 	for e: Array in laid:
 		if (e[0] as Vector2).distance_to(p) < r + float(e[1]):
@@ -3302,6 +3347,8 @@ const STUMP := Vector3(-0.12, 0, -0.14)   # the big stump within the stumps' mes
 
 ## The nearest place to `p` where nobody stands in a stone, a bush, a trunk or the water.
 func clear_of(p: Vector2, body := 0.13) -> Vector2:
+	if clear_at(p, body):
+		return p
 	var q := p
 	for k in 5:
 		var on := bars(q, body)
@@ -3328,7 +3375,7 @@ func bend(from: Vector2, path: PackedVector2Array, body := 0.15) -> PackedVector
 		var b := path[n]
 		if n < path.size() - 1 and not _on_deck(b):
 			b = clear_of(b, body)
-			if water_dist(b.x, b.y) < 0.2:   # along the shore: the dry side of the lane
+			if by_water(b.x, b.y, 0.2):   # along the shore: the dry side of the lane
 				b = b.lerp(Vector2(floorf(b.x) + 0.5, floorf(b.y) + 0.5), 0.8)
 		was.append(b)
 	for turn in 3:
@@ -3341,9 +3388,9 @@ func bend(from: Vector2, path: PackedVector2Array, body := 0.15) -> PackedVector
 				var side := Vector2(-d.y, d.x)
 				var off: float = ((e[0] as Vector2) - a).dot(side)
 				var w: Vector2 = e[0] - side * (1.0 if off >= 0.0 else -1.0) * (float(e[1]) + body + 0.03)
-				if not bars(w, body - 0.02).is_empty() or not _dry(w):   # no room on this side: the other one
+				if not clear_at(w, body - 0.02) or not _dry(w):   # no room on this side: the other one
 					var o: Vector2 = e[0] + side * (1.0 if off >= 0.0 else -1.0) * (float(e[1]) + body + 0.03)
-					w = o if bars(o, body - 0.02).is_empty() and _dry(o) else clear_of(w, body)
+					w = o if clear_at(o, body - 0.02) and _dry(o) else clear_of(w, body)
 				if _dry(w):
 					out.append(w)
 			out.append(b)
