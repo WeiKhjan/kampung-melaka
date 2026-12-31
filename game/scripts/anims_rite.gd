@@ -21,7 +21,7 @@ static func install() -> void:
 		Anim.register_item(id, ModelsRite.mesh.bind(id), "r")
 	Anim.register_item("bunga_basket", ModelsRite.mesh.bind("bunga_basket"), "l")
 	Anim.register_item("payung_putih", ModelsRite.mesh.bind("payung_putih"), "r")
-	Anim.register("strew", {"fn": _strew, "len": Strew.PERIOD, "face": "calm"})
+	Anim.register("strew", {"fn": _strew, "len": Later.of("strew").PERIOD, "face": "calm"})
 	Anim.register("strew_w", {"fn": _strew_w, "len": 1.3, "stride": 0.19, "rate_max": 1.4, "pace": 0.18, "face": "calm"})
 
 ## What is held in the left hand and what is taken from it, for each kind of Strew.KINDS.
@@ -32,13 +32,13 @@ const PINCH := ["paper_pinch", "petals", "paper_pinch", "bunga_pinch"]
 ## the side. Strew.lead() gives the beat (cue.x), says that it does (cue.y) and what is scattered (cue.z).
 static func _strew(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var led := r.cue.y > 0.5
-	var c := r.cue.x if led else fposmod(t, Strew.PERIOD) / Strew.PERIOD
+	var c: float = r.cue.x if led else fposmod(t, Later.of("strew").PERIOD) / Later.of("strew").PERIOD
 	var kind := clampi(int(r.cue.z), 0, HOLD.size() - 1) if led else 1
 	var dip := Anim.hill(c, 0.03, 0.17, 0.24, 0.36)
 	var back := Anim.hill(c, 0.28, 0.44, 0.5, 0.6)
 	var out := smoothstep(0.5, 0.63, c) * (1.0 - smoothstep(0.74, 0.97, c))
 	r.show("l", HOLD[kind])
-	r.show("r", PINCH[kind] if c > 0.17 and c < Strew.RELEASE else "")
+	r.show("r", PINCH[kind] if c > 0.17 and c < Later.of("strew").RELEASE else "")
 	p[J.HIPS] = Vector3(0, -0.004 - dip * 0.004, 0)
 	Anim.hand(p, L, Vector3(0.06, 0.225, 0.125), CHEST, 0.4)
 	var at := Vector3(-0.07, 0.2, 0.13)

@@ -72,7 +72,7 @@ static func size_of(lk: String, n: float) -> int:
 ## How somebody bears it, as one is used to: timber on the shoulder, the fisherman's catch on his rod and the hunter's kill on his spear, water
 ## on the head, market goods on the head (women) or a pole (men), heavy and precious things in both arms.
 static func way(lk: String, fem: bool, serial: int, own := false, comm := "") -> int:
-	if BACK_WAY.has(comm) and Moving.rides(good(lk), "back"):
+	if BACK_WAY.has(comm) and Later.of("moving").rides(good(lk), "back"):
 		return BACK_WAY[comm]
 	match lk:
 		"kayu", "tarah":

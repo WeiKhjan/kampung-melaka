@@ -219,7 +219,7 @@ static func steep(id: String) -> Array[Rect2]:
 ## The direction toward the camera when it has come close, in the frame of a ground turned so.
 static func cam(turn: int) -> Vector3:
 	var s := near(turn)
-	return Vector3(CamRig.DIR.x * s.x, CamRig.LOW_Y, CamRig.DIR.z * s.y).normalized()
+	return Vector3(Later.of("cam").DIR.x * s.x, Later.of("cam").LOW_Y, Later.of("cam").DIR.z * s.y).normalized()
 
 ## Is a grave at this place of a ground seen from the camera, far off and as near as it comes for an event: does
 ## nothing of the model stand before it (a rail of the fence or the bar of a gate is not counted, a shelter, a tree
@@ -229,9 +229,9 @@ static func seen(grid: Solid.Grid, id: String, turn: int, p: Vector2) -> bool:
 		return true
 	var s := near(turn)
 	var sz: Array = SIZE[id]
-	for zoom: float in [CamRig.FAR, EventCam.BUILDING]:   # (from far off, and as the camera comes for the rite)
+	for zoom: float in [Later.of("cam").FAR, Later.of("event_cam").BUILDING]:   # (from far off, and as the camera comes for the rite)
 		var hid := 0
-		var e := EventCam._dir(zoom)
+		var e: Vector3 = Later.of("event_cam")._dir(zoom)
 		var dir := Vector3(e.x * s.x, e.y, e.z * s.y)
 		for o: Vector2 in [Vector2.ZERO, Vector2(float(sz[0]) * 0.6, 0), Vector2(-float(sz[0]) * 0.6, 0), Vector2(0, float(sz[2]) * 0.6), Vector2(0, -float(sz[1]) * 0.6)]:
 			for h: float in [0.09, 0.26]:
@@ -572,25 +572,25 @@ static func way(id: String, a: Vector2, b: Vector2, bl: Array[Rect2]) -> PackedV
 ## Sets somebody on the way to a place inside a burial ground (Festival.send): from outside, along the kampung's
 ## paths to the gate and in through it; then along the strips of grass, never across a grave. `graves`: the ground
 ## the graves take. False: there is no coming in by the gate (something stands before it), and nothing was done.
-static func send(f: Festival, p: Festival.Part, v: Festival.Venue, from: Vector2, graves: Array[Rect2]) -> bool:
-	var g := f.g
-	var u := p.u
-	var id := v.b.id
-	var here := f._local(v, from)
-	var to := f._local(v, p.goal)
+static func send(f, p, v, from: Vector2, graves: Array[Rect2]) -> bool:
+	var g = f.g
+	var u = p.u
+	var id = v.b.id
+	var here = f._local(v, from)
+	var to = f._local(v, p.goal)
 	if not Rect2(0.1, 0.1, 2.8, 2.8).has_point(here):
-		var gate := v.at(1.5, 3.42)
+		var gate = v.at(1.5, 3.42)
 		if not f.free_at(gate):
 			return false
 		var a := Vector2i(floori(from.x), floori(from.y))
 		var b := Vector2i(floori(gate.x), floori(gate.y))
-		var land := Rect2i(0, 0, Terrain.N, Terrain.N)
+		var land := Rect2i(0, 0, Later.of("terrain").N, Later.of("terrain").N)
 		if a != b and land.has_point(a) and land.has_point(b) and not g.grid.is_point_solid(b) and not g.grid.is_point_solid(a):
-			var pts := g.grid.get_point_path(a, b)
+			var pts = g.grid.get_point_path(a, b)
 			for k in range(1, pts.size() - 1):
 				u.path.append(pts[k] + Vector2(randf_range(-0.2, 0.2), randf_range(-0.2, 0.2)))
-			if Gorge.on and pts.is_empty() and Gorge.between(from, gate):   # (over the bridges all the same)
-				pts = Gorge.way(g.terrain, g.grid, a, b)
+			if Later.of("gorge").on and pts.is_empty() and Later.of("gorge").between(from, gate):   # (over the bridges all the same)
+				pts = Later.of("gorge").way(g.terrain, g.grid, a, b)
 				for k in range(1, pts.size() - 1):
 					u.path.append(pts[k])
 		var jx := randf_range(-0.15, 0.15)
@@ -607,16 +607,16 @@ static func send(f: Festival, p: Festival.Part, v: Festival.Venue, from: Vector2
 ## The way out for somebody who is inside a burial ground: along the strips of grass to the path and out by the gate,
 ## never across a grave or over the wall. Empty: they are not in one, there is no going out by the gate (something
 ## stands before it), or `dest` is in the same ground. The last point is the place outside the gate.
-static func leave(g: Game, from: Vector2, dest: Vector2) -> PackedVector2Array:
+static func leave(g, from: Vector2, dest: Vector2) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	var b: Game.Bld = g.occ.get(Vector2i(floori(from.x), floori(from.y)))
+	var b = g.occ.get(Vector2i(floori(from.x), floori(from.y)))
 	if b == null or not D.GRAVES.has(b.id) or g.fest == null or g.occ.get(Vector2i(floori(dest.x), floori(dest.y))) == b:
 		return out
-	var v := g.fest.of(b)
-	var gate := v.at(1.5, 3.42)
+	var v = g.fest.of(b)
+	var gate = v.at(1.5, 3.42)
 	if not g.fest.free_at(gate):
 		return out
-	var here := g.fest._local(v, from)
+	var here = g.fest._local(v, from)
 	var bl := blocks(b.id, b.lvl, turn_of(v.rot))
 	bl.append_array(g.fest.events.in_ground(v))
 	for q in way(b.id, here, Vector2(1.5, 2.7), bl):

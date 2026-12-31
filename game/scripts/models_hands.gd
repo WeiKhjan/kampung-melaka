@@ -405,7 +405,7 @@ static func hair_lock(b: MB) -> void:
 ## The mats of those who sit round a cradle.
 static func ring_mat(b: MB) -> void:
 	for k in 7:
-		var at := FirstDays.ring(k, FirstDays.FAR) - FirstDays.RING
+		var at: Vector2 = Later.of("first_days").ring(k, Later.of("first_days").FAR) - Later.of("first_days").RING
 		b.box(0.44, 0.008, 0.4, at.x, 0.0, at.y, [Color(0.86, 0.72, 0.44), Color(0.78, 0.58, 0.36)][k % 2], MB.PANDAN, Vector3(0, atan2(-at.x, -at.y), 0))
 	b.cyl(0.46, 0.46, 0.006, 0, 0, 0, Color(0.6, 0.18, 0.22), MB.PANDAN, 28)
 	b.cyl(0.4, 0.4, 0.004, 0, 0.005, 0, Color(0.88, 0.76, 0.5), MB.PANDAN, 28)

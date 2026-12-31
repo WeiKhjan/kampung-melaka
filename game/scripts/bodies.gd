@@ -14,7 +14,7 @@ const FIRM := ["rain", "rain2", "tall", "canopy", "palm", "nipah", "mangrove", "
 static var on := false      # Props._mass and Props._feather give their plain forms (below)
 
 ## The body of a plant, or null for one that is in nobody's way. `rng` goes on as it always did.
-static func of(land: Terrain, kname: String, variant: int, rng: RandomNumberGenerator) -> ArrayMesh:
+static func of(land, kname: String, variant: int, rng: RandomNumberGenerator) -> ArrayMesh:
 	if kname in GRASS:
 		_throw(kname, rng)
 		return null

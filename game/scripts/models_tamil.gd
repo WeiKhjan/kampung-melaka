@@ -236,7 +236,7 @@ static func torch(b: MB) -> void:   # a bundle of dry palm leaf, its head alight
 	for k in 3:
 		b.torus(0.0145 + 0.001 * k, 0.003, 0, 0.0 + 0.045 * k, 0, Color(0.5, 0.36, 0.2), MB.ROPE, 8, 3)
 	b.sph(0.02, 0, 0.152, 0, Color(1.0, 0.45, 0.08), MB.GLOW, Vector3(1, 0.8, 1), 7, 4)
-	b.cyl(0.0, 0.022, 0.085, 0, 0.15, 0, Staged.FLAME, MB.FIRE, 6)
+	b.cyl(0.0, 0.022, 0.085, 0, 0.15, 0, Later.of("staged").FLAME, MB.FIRE, 6)
 
 static func hand_drum(b: MB) -> void:   # the flat drum of Bhogi, held upright by its rim; the skin faces +z
 	b.cyl(0.072, 0.072, 0.03, 0, 0, 0.0, TIMBER, MB.WOOD, 16, Vector3(PI * 0.5, 0, 0))
@@ -314,7 +314,7 @@ const WICK := Vector3(0.032, 0.038, 0.032)
 
 static func lamp_hand(b: MB) -> void:   # the same in the hand, alight
 	lamp(b)
-	b.cyl(0.0, 0.015, 0.07, WICK.x * 0.9, WICK.y, WICK.z * 0.9, Staged.FLAME, MB.FIRE, 5)
+	b.cyl(0.0, 0.015, 0.07, WICK.x * 0.9, WICK.y, WICK.z * 0.9, Later.of("staged").FLAME, MB.FIRE, 5)
 
 static func lamp_cold(b: MB) -> void:
 	lamp(b)
@@ -374,11 +374,11 @@ static func pot_kolam(b: MB, x: float, y: float, z: float, r: float) -> void:
 	b.base = was * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
 	var ln := PackedVector2Array()
 	for k in 97:
-		ln.append(TamilMornings.loop_at(k / 96.0) * r)
+		ln.append(Later.of("tamil_mornings").loop_at(k / 96.0) * r)
 	ModelsFest._stroke(b, ln, r * 0.05, 0.004, WHITE)
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
 		ModelsFest._disc(b, cos(a) * r * 0.83, 0.003, sin(a) * r * 0.83, r * 0.05, [Color(0.95, 0.2, 0.3), TURMERIC][k % 2], MB.EARTH, 7)
-	for e: Array in TamilMornings.POT_SIGN:
+	for e: Array in Later.of("tamil_mornings").POT_SIGN:
 		ModelsFest._disc(b, (e[0] as Vector2).x * r, 0.005, (e[0] as Vector2).y * r, float(e[1]) * r, e[2], MB.EARTH, 9)
 	b.base = was

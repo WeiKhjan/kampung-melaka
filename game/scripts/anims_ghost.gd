@@ -19,7 +19,7 @@ static func install() -> void:
 	Anim.register("ph_shade", {"fn": _shade, "len": 5.0, "items": {"r": "paper_umbrella"}, "face": "happy"})
 
 	for id: String in ["sheet", "sheet_s", "wad", "flat", "half", "ship", "poker"]:
-		Anim.register_item("joss_" + id, JossFire.thing.bind(id), "prop" if id in ["flat", "half", "ship"] else ("l" if id == "wad" else "r"))
+		Anim.register_item("joss_" + id, Later.of("joss_fire").thing.bind(id), "prop" if id in ["flat", "half", "ship"] else ("l" if id == "wad" else "r"))
 	Anim.register("joss_feed", {"fn": _feed, "len": 4.0, "items": {"l": "joss_wad"}, "face": "calm"})
 	Anim.register("joss_fold", {"fn": _fold, "len": 6.5, "seated": true, "items": {"prop": "joss_flat"}, "face": "calm"})
 	Anim.register("joss_stir", {"fn": _stir, "len": 9.0, "items": {"r": "joss_poker"}, "face": "calm"})

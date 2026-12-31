@@ -137,10 +137,10 @@ static func over(hand: int, u: float, at: Vector2) -> float:
 
 ## Where in the piece the feast is, in half beats: as far as the music that is heard has got; when none is heard (the
 ## music is off, another one plays, a check goes at its own pace) as far as the story's own clock says.
-static func moment(sfx: Sfx, clock: float) -> float:
+static func moment(sfx, clock: float) -> float:
 	var s := clock
 	if sfx != null and Luck.steady <= 0.0:
-		var q := sfx.at_second("fest_gawai")
+		var q = sfx.at_second("fest_gawai")
 		if q >= 0.0:
 			s = q
 	return fposmod(s, LOOP) / UNIT

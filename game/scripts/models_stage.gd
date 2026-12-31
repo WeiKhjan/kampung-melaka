@@ -24,7 +24,7 @@ static func mesh(id: String) -> ArrayMesh:
 			Callable(ModelsStage, p[0]).call(b, int(p[1]))
 		else:
 			Callable(ModelsStage, id).call(b)
-		_cache[id] = JossFire.lit(id, b.build())
+		_cache[id] = Later.of("joss_fire").lit(id, b.build())
 	return _cache[id]
 
 ## Decorations by festival key: the kit's six, and the two made here ("founding", "lantern").
