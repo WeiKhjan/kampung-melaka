@@ -86,20 +86,34 @@ func wait(dt: float) -> void:
 ## Nothing is going on: the level's own celebration is over, nothing is open or asked, no feast has the screen, it is
 ## a dry day, and there is somebody about to walk as.
 func calm() -> bool:
+	return what_is_on() == ""
+
+## What it waits for ("": nothing).
+func what_is_on() -> String:
 	var m := ui.main
 	var w = walk()
-	if away_now() or ui.covered() or not ui.placing.is_empty() or ui.lay.on or ui.speed <= 0:
-		return false
-	if g.sky.night > 0.3 or g.sky.raining or ui.rig._has_goal or ui.notes.cur != null and ui.notes.cur.big:
-		return false
-	if m.moments != null and (m.moments.eye.on or not m.moments._todo.is_empty() or m.moments._touch < 2.0):
-		return false
+	if away_now():
+		return "something has the screen"
+	if ui.covered() or not ui.placing.is_empty() or ui.lay.on:
+		return "something is open"
+	if g.sky.night > 0.3 or g.sky.raining:
+		return "night or rain"
+	if ui.rig._has_goal:
+		return "the view is moving"
+	if ui.notes.cur != null and ui.notes.cur.big:
+		return "a great piece of news"
+	if m.moments != null and (m.moments.eye.on or not m.moments._todo.is_empty()):
+		return "the camera is at an event"
+	if m.moments != null and m.moments._touch < 2.0:
+		return "the player looks about"
 	for act: Festival.Act in g.fest.acts:
 		if act.key == "main" or act.key == "show":
-			return false
+			return "a feast"
 	if w.mode == "walk":
-		return w.act == "" and not w.meet.on() and not w.boat.on
-	return w.mode == "" and g.agents.folk.any(func(u: Agents.Unit) -> bool: return _fit(u))
+		return "" if w.act == "" and not w.meet.on() and not w.boat.on else "the walker is at something"
+	if w.mode != "":
+		return "somebody is followed"
+	return "" if g.agents.folk.any(func(u: Agents.Unit) -> bool: return _fit(u)) else "nobody is about"
 
 ## Something else has the screen.
 func away_now() -> bool:
@@ -111,7 +125,7 @@ func away_now() -> bool:
 ## ...in walk mode: a game in hand, the boat, a photograph; or it is the Sultan who walks.
 func away() -> bool:
 	var w = walk()
-	return w == null or w.play != null or w.boat.on or w.shy or (w.who != null and g.court.is_sultan(w.who))
+	return w == null or ui.speed <= 0 or w.play != null or w.boat.on or w.shy or (w.who != null and g.court.is_sultan(w.who))
 
 ## Somebody who can be walked as, awake and to be seen.
 func _fit(u: Agents.Unit) -> bool:

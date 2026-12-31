@@ -680,7 +680,7 @@ func tick(dt: float) -> void:
 
 ## A button that is pointed at must still be there.
 static func _there(h: Dictionary) -> bool:
-	return h.is_empty() or not h["at"] is Object or (is_instance_valid(h["at"]) and (h["at"] as Control).is_visible_in_tree() and (h["at"] as Control).size.x > 1.0)
+	return h.is_empty() or typeof(h["at"]) != TYPE_OBJECT or (is_instance_valid(h["at"]) and (h["at"] as Control).is_visible_in_tree() and (h["at"] as Control).size.x > 1.0)
 
 ## Shows a hint (or nothing): the words, the hand, what is ringed.
 func _put(h: Dictionary, dt: float) -> void:

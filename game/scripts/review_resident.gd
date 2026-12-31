@@ -83,7 +83,7 @@ static func _look(m: Node) -> void:
 	var ui: UI = m.ui
 	var t: Tutor = ui.tutor
 	var h := t.hint
-	if t._box == null or h.is_empty() or (h["at"] is Object and (not is_instance_valid(h["at"]) or not (h["at"] as Control).is_inside_tree())):
+	if t._box == null or h.is_empty() or (typeof(h["at"]) == TYPE_OBJECT and (not is_instance_valid(h["at"]) or not (h["at"] as Control).is_inside_tree())):
 		return
 	var s := t.name_now()
 	var meant: Control = h["at"] if h["at"] is Control else null
@@ -143,6 +143,11 @@ static func _drive(m: Node, till := "", turn := false) -> Dictionary:
 		if OS.get_cmdline_user_args().has("--tell") and (not seen["steps"].has(s) or Luck.ms() > told + 4000):
 			told = Luck.ms()
 			print("  %5.1f s  %s  '%s' t %.1f idle %.1f away %s mode '%s' act '%s' meet '%s'" % [(told - t0) / 1000.0, s, t._key, t._t, t._idle, t.away(), w.mode, w.act, w.meet.kind])
+		if not seen["steps"].has(s) and s in ["me_greet", "me_place"] and s != till and w.mode == "walk":
+			await _let_go(m)
+			if s == "me_place":   # (the talk is ended by walking on)
+				w.meet.shut()
+			_apart(m, s)
 		seen["steps"][s] = true
 		if s == till:
 			break
@@ -172,7 +177,8 @@ static func _drive(m: Node, till := "", turn := false) -> Dictionary:
 			continue
 		if Luck.ms() - since < 700:   # the player looks first
 			continue
-		if turn and s == "me_greet" and kind == "way":
+		if turn and kind == "way":
+			seen["turned"] = true
 			turn = false
 			await _let_go(m)
 			await _turned(m)
@@ -213,6 +219,41 @@ static func _turned(m: Node) -> void:
 		if not up or m.ui.tutor.name_now() != at or m.walk.mode != "walk":
 			_fail("after a turn of the screen the guide is at '%s' (on %s, shown %s, walking '%s'), not at '%s'" % [m.ui.tutor.name_now(), m.ui.tutor.on, up, m.walk.mode, at])
 	print("RESIDENT the screen turned and turned back at '%s'" % at)
+
+## Whoever walks is set down where nobody (or no house with something to do) is at hand, but somebody (or one) is to be
+## seen a few steps off: there is a way to be shown, however the day has gone.
+static func _apart(m: Node, s: String) -> void:
+	var g: Game = m.game
+	var w: Walk = m.walk
+	var me: TutorWalk = m.ui.tutor.me
+	var home := w.who.pos
+	var best := Vector2.INF
+	var least := 1e9
+	for j in range(-12, 13):
+		for i in range(-12, 13):
+			var p := Vector2(floorf(home.x) + i + 0.5, floorf(home.y) + j + 0.5)
+			if w.stand(p, 0.0) < -0.5 or g.occ.has(Vector2i(int(p.x), int(p.y))):
+				continue
+			var near := 99.0
+			if s == "me_greet":
+				for l: Array in g.agents._everyone:
+					for u: Agents.Unit in l:
+						if u != w.who and u.node.visible and not u.gone:
+							near = minf(near, u.pos.distance_to(p) if me._company(u) or u.pos.distance_to(p) < 3.0 else 99.0)
+			else:
+				for b in g.blds:
+					if Deeds.any(b.id):
+						near = minf(near, p.distance_to(Vector2(clampf(p.x, b.i, b.i + b.w()), clampf(p.y, b.j, b.j + b.d()))))
+			var far := absf(near - (4.5 if s == "me_greet" else 2.5)) + home.distance_to(p) * 0.05
+			if near > 1.8 and far < least and me._next_step(p).size() > 0:
+				least = far
+				best = p
+	if best == Vector2.INF:
+		print("RESIDENT note: no place apart was found at '%s'" % s)
+		return
+	w.who.pos = best
+	w.who.lift = 0.0
+	w._place_t = 0.0
 
 # ---------- the scenes ----------
 
@@ -334,12 +375,14 @@ static func check(m: Node) -> void:
 		_fail("the save does not say that the guide is due")
 	m.ui.close_pop()
 	if not await _till(m, func() -> bool: return m.ui.tutor.on and m.ui.tutor.second and m.ui.tutor._box != null):
-		_fail("the Palace is at level 2 and the guide does not come: due '%s', calm %s" % [g.guide_me, m.ui.tutor.me.calm()])
+		_fail("the Palace is at level 2 and the guide does not come: due '%s', %s" % [g.guide_me, m.ui.tutor.me.what_is_on()])
 	elif m.ui.tutor.name_now() != "me_tap" or g.guide_me != "me_tap":
 		_fail("the guide begins at '%s'" % m.ui.tutor.name_now())
 	await _aside(m)
 	var seen: Dictionary = await _drive(m, "", true)
 	_whole(m, seen, "upright, 中文", TutorWalk.STEPS, ["tap", "stick", "way"])
+	if not seen.has("turned"):
+		_fail("the turn of the screen was not tried")
 	if seen["kinds"].has("keys"):
 		_fail("on a phone the guide shows keys")
 	# ---- 2. once only: the next level, and the next time the kampung is opened ----
@@ -371,7 +414,7 @@ static func check(m: Node) -> void:
 	# ---- 4. an older kampung: only an offer, which goes by itself; taken, and then its cross ----
 	await _fresh(m, Vector2i(390, 844), 1, true)
 	if not await _till(m, func() -> bool: return m.ui.tutor._offer != null and m.ui.tutor._offer.is_visible_in_tree()):
-		_fail("a kampung whose Palace had grown before has no offer")
+		_fail("a kampung whose Palace had grown before has no offer: %s" % m.ui.tutor.me.what_is_on())
 	elif m.ui.tutor.on:
 		_fail("a kampung whose Palace had grown before gets the guide unasked")
 	else:
@@ -413,19 +456,20 @@ static func check(m: Node) -> void:
 	m.walk.open(u)
 	m.walk.walk()
 	if not await _till(m, func() -> bool: return m.ui.tutor.on and m.ui.tutor.second and m.ui.tutor._box != null):
-		_fail("the guide does not come to somebody who is out walking")
+		_fail("the guide does not come to somebody who is out walking: %s" % m.ui.tutor.me.what_is_on())
 	seen = await _drive(m)
 	_whole(m, seen, "on its side, Bahasa Melayu, already walking", ["me_move", "me_greet", "me_place", "me_back", "me_mine"], ["stick", "way", "tap"])
 	if seen["keys"].has("res_tap") or seen["keys"].has(L.t("res_walk", [L.t("walk_as")])):
 		_fail("somebody who walks already is shown how to begin")
 	# ...and one who has walked, talked and lent a hand before: nothing is left to show
 	m.walk.close()
+	m.ui.close_sheet()
 	g.guide_me = "wait"
 	Prefs.tutor_me = 0
 	g.bonds.places["sawah"] = 1
 	m.ui.tutor.me = TutorWalk.new(m.ui.tutor)
 	if not await _till(m, func() -> bool: return g.guide_me == "done") or m.ui.tutor.on:
-		_fail("somebody who lives here already gets the guide (at '%s')" % m.ui.tutor.name_now())
+		_fail("somebody who lives here already gets the guide (at '%s', '%s', %s)" % [m.ui.tutor.name_now(), g.guide_me, m.ui.tutor.me.what_is_on()])
 	# ---- 6. nobody follows it: it withdraws, and does not press ----
 	await _fresh(m, Vector2i(390, 844), 1, true)
 	g.guide_me = "wait"
