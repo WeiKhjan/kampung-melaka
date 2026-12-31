@@ -3,7 +3,8 @@ extends RefCounted
 ## What stands in the way of the view. (Command line only.)
 ## --sight=<scene>,<scene>... with --shot: pictures of each: marks (trees marked for clearing: the tool open, shut, the scenic
 ##   view, walking), grill (a guest of the Seaside Grill followed), behind[:<building id>] (somebody behind it, followed),
-##   in:<building id> (inside it), woods (close over the forest), edge (the ends of the land from all sides).
+##   in:<building id> (inside it), parts[:<building id>] (what each building standing here is made of for the eye, in numbers;
+##   and every part of that one gone), woods (close over the forest), edge (the ends of the land from all sides).
 
 static var _n := 0
 
@@ -12,12 +13,33 @@ static func _wait(m: Node, secs: float) -> void:
 
 static func _pic(m: Node, name_: String, secs := 1.2) -> void:
 	RenderingServer.render_loop_enabled = false
+	await _wait(m, 0.3)
+	for k in 400:
+		if SeeParts.idle():
+			break
+		await m.get_tree().process_frame
 	await _wait(m, secs)
 	RenderingServer.render_loop_enabled = true
 	for k in 3:
 		await RenderingServer.frame_post_draw
 	m.get_viewport().get_texture().get_image().save_png(m.arg("shot").replace(".png", "_%s.png" % name_))
 	print("SIGHT picture ", name_)
+
+static func _extent(x: SeeParts.Map, k: int) -> Array:
+	var r := Rect2()
+	var lo := 99.0
+	var hi := 0.0
+	var first := true
+	for c in x.w * x.h:
+		var up := x.up[c] == k
+		if up or x.wall[c] == k:
+			@warning_ignore("integer_division")
+			var p := Vector2(c % x.w, c / x.w) * 0.1
+			r = Rect2(p, Vector2.ZERO) if first else r.expand(p)
+			first = false
+			lo = minf(lo, x.up_lo[c] if up else x.wall_lo[c])
+			hi = maxf(hi, x.up_hi[c] if up else x.wall_hi[c])
+	return [r.size.x, r.size.y, lo, hi]
 
 static func _look(m: Node, p: Vector3, zoom: float) -> void:
 	m.rig._has_goal = false
@@ -133,6 +155,40 @@ static func pictures(m: Node, list: String) -> void:
 						await _pic(m, "%s_%s_%.0f" % [id, of, z])
 				m.walk.close()
 				u.director = null
+			"parts":
+				var seen := {}
+				for b in g.blds:
+					var key := "%s%d" % [b.id, b.lvl]
+					if seen.has(key) or not SeeThrough.solid_thing(b) or (of != "" and b.id != of):
+						continue
+					seen[key] = true
+					var fresh := not SeeParts._all.has(b.mesh.mesh)
+					var x := SeeParts.of(b.mesh.mesh, m.walk.through._posts.bind(b))
+					var most := 0
+					var all := 0
+					var steps := {}
+					while not x.ready:
+						var t0 := Time.get_ticks_usec()
+						var was := "%d.%d" % [x._stage, x._step]
+						SeeParts.work(0.0)
+						var t := Time.get_ticks_usec() - t0
+						if t > int(steps.get(was, 0)):
+							steps[was] = t
+						most = maxi(most, t)
+						all += t
+					if fresh:
+						var line := ""
+						for k in range(1, x.n):
+							line += " %s%.1fx%.1f@%.1f-%.1f" % (["o" if x._over[k] == 1 else "w"] + _extent(x, k))
+						print("SIGHT parts %-16s %2d parts, %.0f ms, longest %.1f ms %s |%s" % [key, x.n - 1, all / 1000.0, most / 1000.0, steps, line])
+					if of != "":
+						_look(m, b.center(), 5.0)
+						await _pic(m, "parts_%s" % of)
+						var w: SeeThrough.Wear = m.walk.through._dress(b, x)
+						for k in range(1, x.n):
+							w.held[k] = 9.0
+						await _pic(m, "parts_%s_gone" % of)
+						m.walk.through._undress(b)
 			"woods":
 				var far := Vector2i(-1, -1)
 				var top := -1

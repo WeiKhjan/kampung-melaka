@@ -1860,7 +1860,7 @@ var _woods := {}          # MultiMesh -> [full mesh, mesh for the far view or nu
 var _names := {}          # MultiMesh -> kind of plant (for --weigh)
 var _far := false
 var _near := false
-var _see := {}         # mesh -> its copy in the windowed materials (MB.mat_*_see)
+var _see := {}         # mesh -> its copy in the materials that let a whole tree go (SeeThrough)
 
 func _dress(mm: MultiMesh) -> void:
 	var e: Array = _woods[mm]
@@ -1879,15 +1879,23 @@ func high(mm: MultiMesh) -> float:
 
 func see_mesh(m: ArrayMesh) -> ArrayMesh:
 	if not _see.has(m):
-		if _see.size() > 40:
-			_see.clear()
 		var c: ArrayMesh = m.duplicate()
+		var box := m.get_aabb()
+		var low := box.end.y * 0.4
+		for k in m.get_surface_count():   # where its leaves begin
+			if m.surface_get_material(k) == MB.mat_leaf:
+				low = maxf(low, (RenderingServer.mesh_get_surface(m.get_rid(), k).get("aabb", AABB()) as AABB).position.y)
+		var crown := Vector4(maxf(box.size.x, box.size.z) * 0.42, low, box.end.y, 1.0)
 		for k in c.get_surface_count():
-			c.surface_set_material(k, MB.mat_leaf_see if c.surface_get_material(k) == MB.mat_leaf else MB.mat_solid_see)
+			var mat := ShaderMaterial.new()
+			mat.shader = (MB.mat_leaf_see if c.surface_get_material(k) == MB.mat_leaf else MB.mat_solid_see).shader
+			mat.set_shader_parameter("see_crown", crown)
+			look.bind(mat)
+			c.surface_set_material(k, mat)
 		_see[m] = c
 	return _see[m]
 
-## The plants that get a window to see somebody through (scripts/walk.gd); all others lose theirs.
+## The kinds of plants of which one stands in the way of somebody (SeeThrough); all others are drawn plainly again.
 func open_woods(want: Dictionary) -> void:
 	for mm: MultiMesh in _woods:
 		if _woods[mm][2] != want.has(mm):
