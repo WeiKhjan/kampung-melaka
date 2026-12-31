@@ -861,9 +861,9 @@ static func _sawah(b: MB) -> void:
 		_w_bar(b, Vector3(3.0, 0.0, wz + sz), Vector3(3.0, wy, wz), 0.022, WD)
 		_w_bar(b, Vector3(2.76, 0.0, wz + sz), Vector3(2.76, wy, wz), 0.022, WD)
 	b.box(0.13, 0.05, 0.7, 2.72, 0.84, wz + 0.2, WM, MB.WOOD, Vector3(0.1, 0, 0))
-	b.box(0.08, 0.012, 0.66, 2.72, 0.89, wz + 0.2, Color(0.6, 0.82, 0.88), MB.PADDY, Vector3(0.1, 0, 0))
+	b.box(0.08, 0.012, 0.66, 2.72, 0.89, wz + 0.2, Color(0.2, 0.35, 0.37), MB.PADDY, Vector3(0.1, 0, 0))
 	_w_bar(b, Vector3(2.72, 0, wz + 0.45), Vector3(2.72, 0.82, wz + 0.45), 0.02, WD)
-	_w_bar(b, Vector3(2.72, 0.84, wz + 0.56), Vector3(2.66, 0.05, wz + 0.66), 0.018, Color(0.75, 0.9, 0.95), 4, 0.03, MB.COL)
+	b.tube(PackedVector3Array([Vector3(2.72, 0.872, wz + 0.53), Vector3(2.715, 0.85, wz + 0.585), Vector3(2.7, 0.74, wz + 0.635), Vector3(2.68, 0.45, wz + 0.665), Vector3(2.67, 0.05, wz + 0.675)]), 0.019, Color(0.62, 0.78, 0.82), MB.PADDY, 5)   # it bends over the lip and falls
 	# little shrine to the rice spirit Semangat Padi
 	b.box(0.16, 0.34, 0.16, 0.1, 0.23, 2.9, RED.darkened(0.05), MB.WOOD)
 	b.box(0.09, 0.13, 0.02, 0.1, 0.33, 2.985, GLOWC, MB.GLOW, Vector3.ZERO, 0.0)

@@ -72,7 +72,11 @@ static func stage(m: Node, id: String) -> Array:
 			var a: Festival.Act = null
 			match id.get_slice("-", 1):
 				"pardon": a = RayaDay.pardon(f)
-				"embraces": a = FestActs.embraces(f, "melayu", 5)
+				"embraces":   # (before the first house of prayer that has open ground before its door)
+					for comm: String in Festival.ALL:
+						a = FestActs.embraces(f, comm)
+						if not (a as FestActs.Scene).marks.is_empty():
+							break
 				"rounds": a = RayaNights.rounds(f)
 				"house": a = FestActs.open_houses(f, c, "feast_raya", 1, 7, FestActs.elder_pairs(c, 2))
 				"table": a = FestActs.spill(f, Festival.ALL)
@@ -107,6 +111,11 @@ static func stage(m: Node, id: String) -> Array:
 				if e != null and not us.has(e):
 					us.append(e)
 			return [us, Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)]
+		"ore":   # (for a picture: the first lode of tin in the open)
+			for d: Vector2i in g.terrain.deposits:
+				if g.terrain.deposit_at(d.x, d.y) and g.fest.hidden(d.x, d.y) < 0.1:
+					return [[], Vector2(d.x + 1.0, d.y + 1.0)]
+			return []
 		"jetty", "stand", "wakaf":
 			var b := _bld(g, "wakaf" if what == "wakaf" else "jeti")
 			var free: Array = ag.folk.filter(func(u: Agents.Unit) -> bool: return u.role == "villager" and u.director == null and u.ill <= 0.0 and u.pack == "" and not u.gone and u.ride == null)
@@ -338,8 +347,8 @@ static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 		else:
 			us = st[0]
 		us = us.filter(func(u: Agents.Unit) -> bool: return is_instance_valid(u.node))
-		most = maxi(most, us.size())
 		us = us.filter(func(u: Agents.Unit) -> bool: return u.sep_on)   # (whoever is still on the way is not in the picture)
+		most = maxi(most, us.size())
 		if us.is_empty():
 			break
 		if id.begins_with("walk-"):   # (the camera goes along)

@@ -635,14 +635,14 @@ void fragment() {
 		float runoff = vnoise(v_wp.xz * 3.2 + v_wp.y * vec2(0.24, -0.17));
 		d = 0.78 + 0.24 * band + 0.15 * runoff;
 		if (fine_detail > 0.5) {
-			vec3 grain = dnoise((v_wp.xz + v_wp.y * vec2(0.57, -0.83)) * 12.0);
-			float micro = seen(12.0, grit_px);
+			vec3 grain = dnoise((v_wp.xz - v_wp.y * vec2(0.66, 0.75)) * 26.0);   // (laid so that it is not drawn out on the sides one sees)
+			float micro = seen(26.0, grit_px);
 			float grit = (grain.x - 0.5) * micro;
 			float seam = abs(fract(strata.y * 1.85 + band * 0.46 + grit * 0.16) - 0.5);
-			d *= 1.0 + grit * 0.7 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
-			float moss = smoothstep(0.46, 0.62, (runoff + grit * 0.9 + band * 0.2) * smoothstep(-0.3, 0.7, up));   // in tufts with an edge, not a green haze
+			d *= 1.0 + grit * 0.62 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
+			float moss = smoothstep(0.46, 0.62, (runoff + grit * 0.7 + band * 0.2) * smoothstep(-0.3, 0.7, up));   // in tufts with an edge, not a green haze
 			c *= mix(vec3(1.0), vec3(0.53, 0.74, 0.35), moss * UV2.y);
-			g = -grain.yz * 0.3 * micro;
+			g = -grain.yz * 0.17 * micro;
 		}
 		float tidemark = 1.0 - smoothstep(-0.06, 0.12, v_wp.y + 0.07 * (runoff - 0.5));
 		c *= mix(vec3(1.0), vec3(0.52, 0.58, 0.61), tidemark);
