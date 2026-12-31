@@ -124,13 +124,14 @@ func _ready() -> void:
 		await thumbs.render_icon(arg("icon"))
 		get_tree().quit()
 		return
-	if arg("bake") == "thumbs":   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
+	if arg("bake") in ["thumbs", "cards"]:   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
 		# The land in the window is not drawn meanwhile: every page waits four pictures of it, and without a graphics
 		# card each of those took seconds. And the day stands still: every picture in the same afternoon light, however
 		# long the drawing takes (the windows of a picture drawn after dusk were lit, and the wind was that of its hour).
 		get_viewport().disable_3d = true
 		set_process(false)
-		var good: bool = await thumbs.bake()
+		var good: bool = arg("bake") == "cards" or await thumbs.bake()
+		good = await Later.of("card_pics").bake(thumbs, arg("only")) and good   # and the large ones of the book (CardPics)
 		get_tree().quit(0 if good else 1)
 		return
 	await thumbs.build()
