@@ -164,7 +164,17 @@ static func grid(ui: UI, list: VBoxContainer, w: float, tiles: Array, shades: Ar
 	few = mini(mini(few, most), shades.size())
 	for k in few:
 		g.add_child(_tile(ui, shades[k], side, true))
-	if shades.size() > few:
+	if shades.size() > few and shades[few].has("cb"):   # each of these answers (where to look for it): the number brings them all
+		var rest := GridContainer.new()
+		rest.columns = cols
+		for k: String in ["h_separation", "v_separation"]:
+			rest.add_theme_constant_override(k, 8)
+		rest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for k in range(few, shades.size()):
+			rest.add_child(_tile(ui, shades[k], side, true))
+		list.add_child(rest)
+		CardView.fold(ui, list, [], [rest], "+%d" % (shades.size() - few))
+	elif shades.size() > few:
 		var more := ui.lbl("+%d" % (shades.size() - few), FestCard.pt(ui, 16), Color(UI.TEAK, 0.75))
 		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL

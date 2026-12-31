@@ -32,7 +32,6 @@ func _exit_tree() -> void:
 	_drop()
 
 ## Can it be seen: on the screen, and not slid out of the lists it lies in?
-
 func seen() -> bool:
 	if not is_visible_in_tree() or size.x < 2.0:
 		return false

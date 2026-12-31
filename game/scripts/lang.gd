@@ -1810,8 +1810,8 @@ const T := {
 ## of the name with half the line left empty. Between Chinese signs this puts the mark of no width that says "here too",
 ## not before a full stop or a closing bracket and not after an opening one. The editor has the tables: there nothing is done.
 static var soften := OS.has_feature("template")   # (checks set it)
-const NOT_BEFORE := "，。、；：！？）》」』”’…—·%,.;:!?)]"
-const NOT_AFTER := "（《「『“‘—·([$"
+const NOT_BEFORE := "，。、；：！？）》」”’…—·%,.;:!?)]"
+const NOT_AFTER := "（《「“‘—·([$"
 
 static func soft(text: String) -> String:
 	if not soften:

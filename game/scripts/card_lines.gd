@@ -62,7 +62,7 @@ const LINE := {
 	"theemithi": ["斋戒祈祷后，信徒赤脚走过炭火，踏进牛奶。", "After fasting and prayer, devotees cross glowing embers and step into milk.", "Selepas berpuasa dan berdoa, penganut melintasi bara lalu memijak susu."],
 	"deepavali": ["一排排小油灯亮起，庆祝光明胜过黑暗。", "Rows of small lamps celebrate the victory of light over darkness.", "Deretan pelita kecil meraikan kemenangan cahaya ke atas kegelapan."],
 	"kaamatan_fest": ["锣声里，人们张开双臂，像飞鸟一样跳舞。", "To the gongs, people dance with arms spread like soaring birds.", "Diiringi gong, orang menari dengan tangan terbuka seperti burung terbang."],
-	"gawai_fest": ["节日的问候是：长寿、健康、安乐。", "The greeting of the day: long life, health and comfort.", "Ucapan hari itu: panjang umur, sihat dan senang hati."],
+	"gawai_fest": ["感谢稻米丰收，各家的席子在长廊上接成一条。", "Thanks for the harvest, on mats joined into one along the gallery.", "Tanda syukur selepas menuai: semua tikar disambung menjadi satu di sepanjang ruai."],
 	"open_house": ["过节时大门敞开，不论信什么，都请进来吃。", "At festival time every door is open: come in, sit down, eat.", "Pada musim perayaan pintu terbuka: masuklah, duduk dan makan."],
 	"wedding": ["新郎新娘，就是当天的国王和王后。", "Bride and groom are king and queen for a day.", "Pengantin menjadi raja sehari."],
 	"national": ["这一天全村歇工，同坐一张长席吃饭。", "Work stops, and the whole village eats from one long mat.", "Kerja berhenti, dan seluruh kampung makan di atas satu tikar panjang."],
@@ -88,7 +88,7 @@ const LINE := {
 	# food
 	"ketupat": ["米在椰叶编的小篮里煮，越胀越紧。", "Rice boiled in a little basket woven from coconut leaf.", "Nasi yang direbus di dalam sarung kecil daripada daun kelapa."],
 	"lemang": ["糯米和椰浆灌进竹筒，在慢火边转上几小时。", "Rice and coconut milk in green bamboo, turned for hours beside the fire.", "Pulut dan santan di dalam buluh, dipusing berjam-jam di tepi api."],
-	"rendang": ["炖上几小时，做好了能在路上放几个星期。", "Simmered for hours, it keeps for weeks on a journey.", "Direneh berjam-jam, rendang tahan berminggu-minggu dalam perjalanan."],
+	"rendang": ["小火煮上几小时，做好了能在路上放几个星期。", "Simmered for hours, it keeps for weeks on a journey.", "Direneh berjam-jam, rendang tahan berminggu-minggu dalam perjalanan."],
 	"nasi_lemak": ["椰浆煮的饭，用蕉叶一包，就是农夫的早餐。", "Coconut rice in a banana leaf: a farmer's breakfast.", "Nasi santan berbungkus daun pisang: sarapan orang ke sawah."],
 	"satay": ["小肉串在炭火上烤，厨师在旁边不停扇风。", "Small skewers over charcoal, while the cook fans the flames.", "Daging bercucuk di atas arang, sementara tukang masak mengipas api."],
 	"roti_canai": ["师傅把面团在半空中甩得像布一样薄。", "The cook spins the dough in the air until it is thin as cloth.", "Doh diuli dan ditebar di udara hingga nipis seperti kain."],
@@ -137,7 +137,7 @@ const LINE := {
 	"petani": ["稻子快熟时，孩子们拉响稻草人赶鸟。", "While the grain ripens, children rattle scarecrows to keep the birds off.", "Ketika padi masak, kanak-kanak menarik orang-orang untuk menghalau burung."],
 	# history
 	"monsoon": ["马来之地，水手叫它「风下之地」。", "Sailors called the Malay lands 'the lands below the wind'.", "Pelaut menggelar Alam Melayu 'negeri di bawah angin'."],
-	"zheng_he": ["七支大船队下西洋，满剌加是中途的驿站。", "Seven great fleets, and Melaka was their staging post.", "Tujuh armada besar, dan Melaka tempat persinggahannya."],
+	"zheng_he": ["七支大船队下西洋，满剌加是中途的落脚地。", "Seven great fleets, and Melaka was their staging post.", "Tujuh armada besar, dan Melaka tempat persinggahannya."],
 	"tin_money": ["有的锡钱铸成鳄鱼、乌龟、大象和公鸡。", "Some tin money was cast as crocodiles, tortoises, elephants and cockerels.", "Ada wang timah berbentuk buaya, kura-kura, gajah dan ayam jantan."],
 	"languages": ["在满剌加的港口，能听到八十四种语言。", "Eighty-four languages could be heard in Melaka's port.", "Lapan puluh empat bahasa kedengaran di pelabuhan Melaka."],
 	"shahbandar": ["四位港务官，各管一方来的商人。", "Four harbour masters, each for traders from one part of the world.", "Empat syahbandar, masing-masing untuk pedagang dari satu rantau."],

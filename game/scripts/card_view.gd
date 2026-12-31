@@ -264,10 +264,12 @@ static func _unfold(ui: UI) -> void:
 			b.pressed.emit()
 
 ## In a panel: `short` stands there, and a quiet "more" puts `all` in its place. (All of it is made at once, only not shown.)
-static func fold(ui: UI, to: Container, short: Array, all: Array) -> void:
+static func fold(ui: UI, to: Container, short: Array, all: Array, word := "") -> void:
 	for c: Control in short + all:
 		if c.get_parent() == null:
 			to.add_child(c)
 	var b := _more(ui, short, all)
+	if word != "":
+		b.text = word
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	to.add_child(b)
