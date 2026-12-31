@@ -26,7 +26,7 @@ var act := ""                # while walking: "" on foot, sit, eat, join, pet
 var act_t := 0.0
 var root: Control
 var card: PanelContainer
-var acts: HBoxContainer
+var acts: GridContainer      # what one can do here: one row if there is room, else more
 var stick: Control
 var word: Label              # what they are doing
 var say: Label               # what they are saying (Talk)
@@ -115,7 +115,9 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	doing = Doing.new(self)
 	card = PanelContainer.new()
 	root.add_child(card)
-	acts = ui.hbox(10)
+	acts = GridContainer.new()
+	acts.add_theme_constant_override("h_separation", 10)
+	acts.add_theme_constant_override("v_separation", 10)
 	root.add_child(acts)
 	card.visible = false
 	meet = Meet.new(self)
@@ -311,6 +313,9 @@ func _process(dt_: float) -> void:
 			close()
 	if mode == "walk" and who.director != null:   # a festival has asked for them
 		leave()
+	rig.with_one = mode == "walk" or (mode == "follow" and _held <= 0.0)
+	if _glide:
+		rig._wheel = -1.0
 	_duck(dt)
 	_chatter(dt)
 	boat.frame(dt)
@@ -383,6 +388,14 @@ func _tour_move(goal: Vector3, dt: float) -> void:
 func _place() -> void:
 	var s := root.get_viewport_rect().size
 	card.reset_size()
+	var left := stick_home().x + R + 14.0   # (the thumb's place)
+	if acts.get_child_count() > 0:
+		var one := 0.0
+		for c in acts.get_children():
+			one = maxf(one, (c as Control).get_combined_minimum_size().x + 10.0)
+		acts.columns = clampi(int((s.x - left - 14.0 - ui._side.y + 10.0) / one), 2, maxi(2, acts.get_child_count()))
+	acts.reset_size()
+	acts.position = Vector2(s.x - acts.size.x - 14.0 - ui._side.y, s.y - acts.size.y - 16.0 - ui._inset_b)
 	var y := s.y - card.size.y - 10.0 - ui._inset_b
 	if mode != "walk" and ui.bar.visible:
 		y = ui.bar.position.y - card.size.y - 8.0
@@ -393,8 +406,11 @@ func _place() -> void:
 		card.position.x = clampf(meet.box.position.x - card.size.x - 8.0, 8.0, card.position.x)
 	elif mode == "walk" and not g.hayat.now(who).is_empty():   # their crossroads or their promise is on it: to the side, not in front of whoever is walking
 		card.position = Vector2(s.x - card.size.x - 14.0 - ui._side.y, ui._top_bottom + 8.0)
-	acts.reset_size()
-	acts.position = Vector2(s.x - acts.size.x - 14.0 - ui._side.y, s.y - acts.size.y - 16.0 - ui._inset_b)
+	elif mode == "walk" and s.x >= s.y * 1.2 and acts.visible and acts.get_child_count() > 0:   # between the thumb's place and what one can do, or if it is too wide for that, out of the way at the top
+		if card.size.x <= acts.position.x - 10.0 - left:
+			card.position.x = clampf(card.position.x, left, acts.position.x - 10.0 - card.size.x)
+		else:
+			card.position = Vector2(s.x - card.size.x - 14.0 - ui._side.y, ui._top_bottom + 8.0)
 	card.visible = not ui.hidden and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
 
 ## Portrait, name, community and what they are doing; on the card also where they work and live, with whom, and what

@@ -192,6 +192,7 @@ func _ready() -> void:
 	album = AlbumWatch.new(self)   # pictures of what is special, taken by itself (--album: on in checks and for pictures all the same)
 	album.on = arg("album") != "" or (arg("bot") == "" and arg("shot") == "" and arg("speed") == "" and arg("check") == "")
 	rig.tapped.connect(_on_tap)
+	rig.land = func(x: float, z: float) -> float: return terrain._look_h(x, z)
 	feel = Feel.new()   # what is built or gathered gives a little: a bounce, dust, a sound, a buzz
 	add_child(feel)
 	feel.setup(self)

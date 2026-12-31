@@ -3,8 +3,9 @@ extends RefCounted
 ## What a building is made of, for the eye: which parts of it may fade when they stand between the camera and somebody one
 ## watches (SeeThrough), and which never. Read off the model, for any building at any level, without a word of extra data:
 ##   0        never: floors, decks, steps, platforms, furniture, whatever is lower than the waist of those who stand there, and
-##            thin posts, which hide nobody
-##   1, 2 ..  a whole roof with the beams, lamps and flames under it; a whole wall with its shutters; the crown of a tree
+##            thin posts that carry nothing
+##   1, 2 ..  a whole roof with the beams, lamps and flames under it and the posts it rests on; a whole wall with its shutters;
+##            a tree
 ## The number of the part goes into the mesh itself (CUSTOM0, one byte a corner), so that the shader can let a part go as a
 ## whole (diorama_inc.gdshaderinc). Beside it a small map is kept: which part stands over each spot, from what height to what
 ## height. Rays of sight are followed through that map (hit).
@@ -254,13 +255,23 @@ static func _sort(m: Map) -> void:
 					for c in _spots(m, k):
 						var p: int = m._stand.get(c, -1)
 						if p >= 0 and m._hi[p].y >= m._lo[k].y - 0.06 and m._hi[p].y <= m._hi[k].y + 0.02:
-							m._role[k] = NEVER
+							m._role[k] = POST
+							m._up[k] = _root(m._up, p)
 							m._stand[c] = k
 							break
 		4:
 			for k in range(m._k, end):
 				if m._role[k] == OVER:
 					_join(m, k, m._own)
+			if end >= n:   # the posts that carry a roof go with it
+				for k in n:
+					if m._role[k] != POST or m._hi[k].y - m._lo[k].y < 0.3:
+						continue
+					for c in _spots(m, k):
+						var r: int = m._own.get(c, -1)
+						if r >= 0 and m._lo[r].y < m._hi[k].y + 0.15 and m._hi[r].y > m._hi[k].y - 0.1:
+							m._up[_root(m._up, k)] = _root(m._up, r)
+							break
 		5:   # a wall: what stands in one plane and touches
 			for q in range(m._k, end):
 				if m._role[q] != HOST:
@@ -288,6 +299,12 @@ static func _sort(m: Map) -> void:
 								to = p
 								break
 						if to >= 0:
+							break
+				if to < 0:   # (what hangs on a post, a shield or a cloth, goes with the post)
+					for c in _spots(m, k):
+						var p: int = m._stand.get(c, -1)
+						if p >= 0 and _touch(m, p, k, 0.03) and m._lo[k].y > m._lo[p].y + 0.12:
+							to = p
 							break
 				if to >= 0:
 					m._up[_root(m._up, k)] = _root(m._up, to)
@@ -340,14 +357,15 @@ static func _number(m: Map) -> void:
 	var box := {}
 	for k in m._lo.size():
 		var role := m._role[k]
-		if role == NEVER or role == POST:
-			continue
 		var r := _root(m._up, k)
+		if role == NEVER or (role == POST and r == k):
+			continue
 		if not box.has(r):
 			box[r] = [m._lo[k], m._hi[k], role == OVER, 0, 0]
 		box[r][0] = (box[r][0] as Vector3).min(m._lo[k])
 		box[r][1] = (box[r][1] as Vector3).max(m._hi[k])
 		box[r][3 + int(m._kind[k] == 1)] += 1
+		box[r][2] = box[r][2] or role == OVER
 	var number := {}
 	m._over = PackedByteArray([0])
 	for r: int in box:
@@ -359,7 +377,9 @@ static func _number(m: Map) -> void:
 		m._over.append(1 if box[r][2] else 0)
 		m.n += 1
 	for k in m._lo.size():
-		if m._role[k] == POST:   # the trunk goes with its crown
+		if m._role[k] != NEVER:
+			m._part[k] = number.get(_root(m._up, k), 0)
+		if m._role[k] == POST and m._part[k] == 0:   # the trunk goes with its crown
 			for r: int in box:
 				if number[r] > 0 and box[r][2] and box[r][4] > box[r][3]:
 					var lo: Vector3 = box[r][0]
@@ -367,8 +387,6 @@ static func _number(m: Map) -> void:
 					var mid := (m._lo[k] + m._hi[k]) * 0.5
 					if mid.x > lo.x and mid.x < hi.x and mid.z > lo.z and mid.z < hi.z and m._hi[k].y > lo.y - 0.1:
 						m._part[k] = number[r]
-		elif m._role[k] != NEVER:
-			m._part[k] = number.get(_root(m._up, k), 0)
 
 static func _touch(m: Map, a: int, b: int, by: float) -> bool:
 	var g := Vector3(by, by, by)
@@ -392,7 +410,8 @@ static func _draw(m: Map) -> void:
 		var a := v[ix[t]]
 		var b := v[ix[t + 1]]
 		var c := v[ix[t + 2]]
-		var part := m._part[parts[ix[t]]]
+		var piece := parts[ix[t]]
+		var part := m._part[piece] if m._role[piece] != POST else 0   # (a post hides nobody, whatever it goes with)
 		t += 3
 		var long := maxf(a.distance_squared_to(b), maxf(b.distance_squared_to(c), c.distance_squared_to(a)))
 		if long < 0.012:
