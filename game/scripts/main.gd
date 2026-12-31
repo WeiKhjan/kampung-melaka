@@ -634,6 +634,10 @@ func _ready() -> void:
 			await by("review_guide").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "resident":   # the guide to living here as a villager (ReviewResident)
+			await by("review_resident").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "buildcard":
 			await by("review_card").check(self)
 			get_tree().quit()

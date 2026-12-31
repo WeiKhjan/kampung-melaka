@@ -151,6 +151,7 @@ var heroes := {}
 var quest := 0
 var quest_ok := false
 var guide := ""               # the step of the first guide this kampung is at (Tutor); "": none
+var guide_me := ""            # ...and of the one to living here as a villager (TutorWalk): "" not spoken of yet, "wait" due, a step, "done"
 var stats := {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0, "meals": 0, "keris": 0, "served": 0, "cured": 0}
 var comm := {}                # villagers by community: {community id: count}; the counts add up to pop
 var tcomm := {}               # how many of each community are warriors
@@ -1055,6 +1056,8 @@ func _raise(b: Bld) -> void:
 	if b.id == "istana":
 		HallFlag.hoist(b)   # the flag goes up its new staff
 		story.note("era", ["e:%d" % b.lvl])
+		if b.lvl == 2 and guide_me == "" and run == null:   # time to be shown how to live here as one of the villagers (TutorWalk)
+			guide_me = "wait"
 	if b.id == "istana" and b.lvl == 5 and not won:
 		won = true
 		celebrate.emit()
@@ -3238,6 +3241,8 @@ func save_text() -> String:
 		d["better"] = mid
 	if guide != "":
 		d["guide"] = guide
+	if guide_me != "":
+		d["guide_me"] = guide_me
 	if run == null and not stall.days.is_empty():   # (nobody has bought a set of clothes: the save is as it always was)
 		d["dress"] = stall.to_save()
 	if not logs.lying.is_empty():
@@ -3364,6 +3369,7 @@ func _load_from(d: Dictionary) -> bool:
 			heroes[h] = int(d["heroes"][h])
 	quest = _quest_from(d)
 	guide = str(d.get("guide", ""))
+	guide_me = str(d.get("guide_me", ""))
 	for s: String in d["stats"]:
 		stats[s] = int(d["stats"][s])
 	day = int(d.get("day", 1))
