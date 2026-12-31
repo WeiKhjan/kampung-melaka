@@ -235,7 +235,7 @@ func _text(t: String, size: int, col: Color, wd: float) -> Label:
 	return l
 
 func _button(icon: String, text: String, cb: Callable, kind_: int, wd: float) -> Button:
-	var btn := ui.btn(text, cb, kind_, 16)
+	var btn := ui.btn(L.soft(text), cb, kind_, 16)
 	btn.icon = ui.tex_of(icon, 26, true)
 	btn.expand_icon = false
 	btn.add_theme_constant_override("icon_max_width", 26)
@@ -256,7 +256,7 @@ static func hearts(u: UI, level: int) -> HBoxContainer:
 	return h
 
 func show_page(id: String) -> void:
-	ui.show_card(Cards.title(id, L.lang), Cards.body(id, L.lang), Cards.era(id, L.lang))
+	Later.of("card_view").show_cards(ui, PackedStringArray([id]))
 
 # ---------- at a building ----------
 

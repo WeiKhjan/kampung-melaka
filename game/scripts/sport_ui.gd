@@ -88,6 +88,7 @@ func tick(dt: float) -> void:
 		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.set_anchors_preset(Control.PRESET_FULL_RECT)
 		ui.hud.add_child(root)
+		ui.hud.move_child(root, ui.sheet.get_index())   # under the panels
 		if feast and not s.res.is_empty() or c != null:
 			_score(ui, c, bout)
 		if want == "ask":

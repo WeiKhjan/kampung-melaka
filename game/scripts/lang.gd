@@ -1334,9 +1334,9 @@ const T := {
 	"book_goods": ["珍宝", "Treasures", "Khazanah"],
 	"book_miles": ["里程", "Milestones", "Pencapaian"],
 	"book_finds": ["渔获", "Catches", "Tangkapan"],
-	"book_finds_d": ["以村民的身份走动时：在水边可以钓鱼，地上的东西可以捡起来。每一种都有自己的地方、时辰和季节。", "While walking as a villager: fish wherever there is water, and pick up what lies on the ground. Each kind has its place, its hour and its season.", "Semasa berjalan sebagai penduduk: memancing di mana-mana ada air, dan kutip apa yang ada di tanah. Setiap jenis ada tempat, waktu dan musimnya."],
+	"book_finds_d": ["以村民的身份走走：水边可以钓鱼，地上的东西可以捡起来。", "Walk as a villager: fish by the water, pick up what lies on the ground.", "Berjalan sebagai penduduk: memancing di tepi air, kutip apa yang ada di tanah."],
 	"book_empty": ["这里还什么都没写。", "Nothing written here yet.", "Belum ada apa-apa tercatat."],
-	"book_cards_d": ["建房子、过节、迎来新族群、听老人讲故事，都会添上新的一页。点一下就能读。", "Building, keeping feasts, welcoming new communities and the elders' evening tales each add a page. Tap one to read it.", "Membina, menyambut perayaan, menerima kaum baru dan cerita orang tua menambah halaman baru. Sentuh untuk membaca."],
+	"book_cards_d": ["建房子、过节、迎来新族群、听老人讲故事，都会添上新的一页。", "Building, feasts, new communities and the elders' tales each add a page.", "Membina, perayaan, kaum baru dan cerita orang tua menambah halaman baru."],
 	"book_goods_d": ["和来港的商船做买卖，船长有时会留下一件远方的礼物。", "Trade with the ships that call, and now and then a captain leaves a gift from far away.", "Berdaganglah dengan kapal yang singgah; sesekali nakhoda meninggalkan hadiah dari jauh."],
 	"book_miles_d": ["不用赶，甘榜慢慢长大，自然会走到。", "No hurry. The kampung reaches these in its own time.", "Tak perlu tergesa-gesa. Kampung akan sampai juga pada waktunya."],
 	"cg_building": ["建筑", "Buildings", "Bangunan"],
@@ -1808,4 +1808,34 @@ const T := {
 	"tv_flood": ["%s泡在水里", "High water at the %s", "Air naik di %s"],
 	"tv_evac": ["舢板去接被水困住的人", "Sampans fetch people from the high water", "Sampan menjemput orang yang terkepung air"],
 	"fire_rained": ["大雨浇灭了%s的火，毫发无损", "The heavy rain put out the fire at the %s, and no harm done", "Hujan lebat memadamkan api di %s, tiada kerosakan"],
+	# the cards of the book of culture
+	"card_more": ["多读一点", "Read more", "Baca lagi"],
+	"card_see": ["去看看", "Show me", "Tunjukkan"],
 }
+
+# ---------- where a line of Chinese may be broken ----------
+
+## An app that is given out has no tables of where words end (4 MB more, for the engine): there a line is broken only at
+## a space, and Chinese has none. So a sentence with a foreign name in it, "印度煎饼（roti canai）是用……", was broken in the middle
+## of the name with half the line left empty. Between Chinese signs this puts the mark of no width that says "here too",
+## not before a full stop or a closing bracket and not after an opening one. The editor has the tables: there nothing is done.
+static var soften := OS.has_feature("template")   # (checks set it)
+const NOT_BEFORE := "，。、；：！？）》」”’…—·%,.;:!?)]"
+const NOT_AFTER := "（《「“‘—·([$"
+
+static func soft(text: String) -> String:
+	if not soften:
+		return text
+	var out := ""
+	var n := text.length()
+	var from := 0
+	for k in range(1, n):
+		var a := text.unicode_at(k - 1)
+		var b := text.unicode_at(k)
+		if (a < 0x2e80 and b < 0x2e80) or a <= 0x20 or b <= 0x20 or a == 0x200b or b == 0x200b or (a >= 0x30 and a <= 0x39):
+			continue
+		if NOT_BEFORE.contains(text[k]) or NOT_AFTER.contains(text[k - 1]):
+			continue
+		out += text.substr(from, k - from) + char(0x200b)
+		from = k
+	return text if from == 0 else out + text.substr(from)

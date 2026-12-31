@@ -160,7 +160,7 @@ func sbox(bg: Color, radius := 14, border := Color(0, 0, 0, 0), bw := 0, pad := 
 	return s
 
 func lbl(text: String, size := 22, col := INK, wrap := false) -> Label:
-	var l := Label.new()
+	var l: Label = SoftLabel.new() if wrap and L.soften else Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
@@ -1186,6 +1186,7 @@ func _layout() -> void:
 	bar.reset_size()
 	bar.position = Vector2((s.x - bar.size.x) * 0.5, s.y - bar.size.y - m - ins.y)
 	_place_sheet()
+	_clear_edge()
 	if place_bar.visible:
 		place_bar.reset_size()
 		place_bar.position = Vector2((s.x - place_bar.size.x) * 0.5, s.y - place_bar.size.y - m - ins.y)
@@ -1203,6 +1204,16 @@ func _layout() -> void:
 			_draw_sites()
 		elif cab_picking and (s.x > s.y) != _pick_wide:
 			rui.show_picker(_pick_back)
+
+## What lies at the edge of the screen (the quest, the day's feast, the orders) lies under an open sheet, and one that
+## is half covered by it is not seen at all: a cut word above a panel is only unrest.
+func _clear_edge() -> void:
+	var at := sheet.get_global_rect() if sheet.visible else Rect2()
+	for c: Control in [quest_box, order_box, me_box, kui.chip, fui.box if fui != null else null]:
+		if c != null:
+			var off := at.has_area() and c.visible and at.intersects(c.get_global_rect())
+			c.modulate.a = 0.0 if off else 1.0
+			c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if off else Control.MOUSE_BEHAVIOR_INHERITED   # (what is not seen is not pressed)
 
 ## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
 ## heads keeps out from under them.)
@@ -1224,6 +1235,8 @@ func _sheet_w() -> float:
 		return minf(full, 1060.0)
 	if sheet_kind == "book" and BookUI.tab == "album" and _wide and not g.album.pics.is_empty():   # an open book: a picture on either side
 		return minf(full, 820.0)
+	if sheet_kind == "book" and BookUI.tab in ["cards", "goods", "finds"] and _wide:   # pictures side by side
+		return minf(full, 660.0)
 	return minf(full, 440.0 if _wide else 720.0)
 
 func _sheet_max_h() -> float:
@@ -1408,7 +1421,10 @@ func _reflow() -> void:
 		root.add_child(card)
 		root.move_child(card, bubble_layer.get_index())
 	if not page.is_empty():
-		kui.again(page)
+		if page[0] == "book":
+			Later.of("card_view").again(self)
+		else:
+			kui.again(page)
 
 func _back_up(kind: String, b: Game.Bld, had_title: bool, was_pick: bool, was_cab: bool, was_list: bool, was_pop: String, had_modal: bool, typed: String) -> void:
 	if had_title:
@@ -2650,7 +2666,18 @@ func _info_card(b: Game.Bld) -> void:
 		for k: String in cost:
 			parts.append("%s %d" % [L.t(k) if L.T.has(k) else k, int(cost[k])])
 		extra += "\n\n%s → %s  (%s)\n%s" % [L.t("upgrade"), L.t("lv", [b.lvl + 1]), ", ".join(parts), stat_lines(b.id, b.lvl + 1)]
-	show_card(L.t("b_" + b.id), L.t("d_" + b.id) if L.T.has("d_" + b.id) else "", extra)
+	show_card(L.t("b_" + b.id), "", extra)
+	var d := L.t("d_" + b.id) if L.T.has("d_" + b.id) else ""
+	if d == "":
+		return
+	var v := vbox(8)   # what it is in one sentence, the rest behind "more", and the figures below
+	_card_box.add_child(v)
+	_card_box.move_child(v, 0)
+	var line: String = Later.of("card_lines").first(d)
+	if line == d:
+		v.add_child(lbl(d, 19, INK, true))
+	else:
+		Later.of("card_view").fold(self, v, [lbl(line, 19, INK, true)], [lbl(d, 19, INK, true)])
 
 # the card that tells of a piece whose own name has none
 const CARD_OF := {"ladang": "cili", "kubur_cina": "kubur", "kubur_india": "kubur", "kubur_kadazan": "kubur", "kubur_iban": "kubur", "tugu_kancil": "kancil", "tugu_keris": "keris", "tugu_timah": "tin_money", "tugu_enggang": "enggang",
@@ -2666,16 +2693,7 @@ func open_culture(b: Game.Bld) -> void:
 	if k == "":
 		_info_card(b)
 		return
-	show_card(Cards.title(k, L.lang), Cards.body(k, L.lang), Cards.era(k, L.lang))
-	if D.is_decor(b.id):
-		return
-	var v := _card_box
-	var dim := _card_dim
-	var fb := ibtn("info", func() -> void:
-		dim.queue_free()
-		_info_card(b), 1, L.t("card_facts"), 22)
-	fb.size_flags_horizontal = Control.SIZE_SHRINK_END
-	v.add_child(fb)
+	Later.of("card_view").show_cards(self, PackedStringArray([k]), 0, [] if D.is_decor(b.id) else ["info", L.t("card_facts"), func() -> void: _info_card(b)])
 
 func _playbill(b: Game.Bld) -> void:
 	show_card(L.t("pentas_bill"), L.t("pentas_invite"))
