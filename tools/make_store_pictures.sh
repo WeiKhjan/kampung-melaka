@@ -1,15 +1,16 @@
 #!/bin/bash
-# Takes the shops' pictures from the running game: tools/make_store_pictures.sh [phone] [tablet] [wide] [hero] (all without a name)
+# Takes the shops' pictures from the running game: tools/make_store_pictures.sh [phone] [play] [tablet] [wide] [hero] (all without a name)
 # Needs godot (or GODOT=...), xvfb-run and Pillow. Slow without a graphics card: a minute or two for each.
-#   store/pictures/phone/<language>   1206 x 2622: iPhone, and Google Play
-#   store/pictures/tablet             2064 x 2752: iPad 13", and Android tablets
+#   store/pictures/phone/<language>   1206 x 2622: iPhone
+#   store/pictures/tablet             2064 x 2752: iPad 13"
+#   build/play/phone-<language>       1080 x 1920 and build/play/tablet 1440 x 2560: Google Play takes 9:16 only (not in the repository)
 #   store/pictures/wide               1920 x 1080: Steam, Microsoft Store
 #   hero                              3840 x 1240 without the interface, for tools/make_store_art.py: written to /tmp/hero.png
 set -e
 cd "$(dirname "$0")/.."
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 job() { echo "$*" >> "$T/jobs"; }   # where to, size, what
-what=${*:-phone tablet wide hero}
+what=${*:-phone play tablet wide hero}
 P=store/pictures
 CITY="--demo=city --t=0.12 --speed=3 --wait=40"
 LIFE="--demo=city --t=0.4 --speed=2 --wait=30 --ui=life"
@@ -23,6 +24,12 @@ case " $what " in *" phone "*)
     set -- $l
     k=1; for s in "$CITY" "$FEAST" "$LIFE" "$KITE" "$BUILD"; do job "$P/phone/$2/$k.jpg" 1206x2622 --lang=$1 $s; k=$((k + 1)); done
   done;; esac
+case " $what " in *" play "*)
+  for l in "0 zh-Hans" "1 en" "2 ms"; do
+    set -- $l
+    k=1; for s in "$CITY" "$FEAST" "$LIFE" "$KITE" "$BUILD"; do job "build/play/phone-$2/$k.jpg" 1080x1920 --lang=$1 $s; k=$((k + 1)); done
+  done
+  k=1; for s in "$CITY" "$FEAST" "$SEA" "$BUILD"; do job "build/play/tablet/$k.jpg" 1440x2560 --lang=1 $s; k=$((k + 1)); done;; esac
 case " $what " in *" tablet "*)
   k=1; for s in "$CITY" "$FEAST" "$SEA" "$BUILD"; do job "$P/tablet/$k.jpg" 2064x2752 --lang=1 $s; k=$((k + 1)); done;; esac
 case " $what " in *" wide "*)

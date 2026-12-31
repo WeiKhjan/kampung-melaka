@@ -529,7 +529,7 @@ func _open() -> void:
 	_vp.size = size()
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.positional_shadow_atlas_size = 0
-	_vp.msaa_3d = Viewport.MSAA_DISABLED if Prefs.low else Viewport.MSAA_4X
+	_vp.msaa_3d = Viewport.MSAA_DISABLED if Prefs.low else ScreenCare.edges(Viewport.MSAA_4X)
 	_vp.gui_disable_input = true
 	_vp.handle_input_locally = false
 	_cam = Camera3D.new()

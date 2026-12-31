@@ -1,6 +1,7 @@
 class_name FestUI
 extends RefCounted
-## The little that the interface shows of the calendar: a chip under the quest while a feast is on or near, its sheet,
+## The little that the interface shows of the calendar: the name of the day's feast under the quest (a quiet label, and a button
+## that goes to the scene for as long as there is one), its sheet,
 ## the year as a page of days, and the button that gives a feast from the great hall. Made anew with every UI.rebuild().
 
 var ui: UI
@@ -8,6 +9,12 @@ var g: Game
 var f: Festival
 var box: PanelContainer
 var _sig := ""
+var live := false              # a scene is under way: the name of the feast is a button that goes there
+var _pop: Tween
+static var _since := 0         # when a scene was last seen (kept over a rebuild: a turned phone is no new scene)
+static var _was := false
+
+const GAP := 1500              # ms: one scene hands over to the next within this
 
 func _init(u: UI) -> void:
 	ui = u
@@ -16,7 +23,7 @@ func _init(u: UI) -> void:
 	box = PanelContainer.new()
 	box.visible = false
 	ui.hud.add_child(box)
-	ui.tappable(box, open_feast)
+	ui.tappable(box, go)
 
 # ---------- what is on ----------
 
@@ -41,33 +48,76 @@ func layout() -> void:
 	if on and not f.today.is_empty():
 		id = f.today["id"]
 		word = L.t("fest_" + id)
-	elif on and _event() != "" and (f.hour() < 0.65):
+	elif on and _event() != "" and (f.hour() < 0.65 or f.day_scene() != null):
 		id = _event()
 		word = L.t("ev_" + id)
 	elif on and not f.eve_of().is_empty():
 		id = f.tomorrow["id"]
 		word = L.t("fest_" + id)
-	var sig := "%s|%s|%d" % [id, word, f._day]
+	var eve := f.today.is_empty() and _event() == ""
+	var now := Luck.ms()
+	var scene: bool = id != "" and not eve and f.day_scene() != null
+	if scene:
+		_since = now
+	elif _was and now - _since < GAP and now >= _since and id != "" and not eve:
+		scene = true
+	var begun: bool = scene and not _was
+	_was = scene
+	live = scene and ui.main.walk.mode != "walk"   # (who walks as somebody goes there on their own feet)
+	var sig := "%s|%s|%d|%s" % [id, word, f._day, live]
 	if sig != _sig:
 		_sig = sig
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
-		if id != "":
+		if _pop != null:
+			_pop.kill()
+		box.scale = Vector2.ONE
+		# only what can be tapped looks and behaves like it: a label lets the finger through to the kampung
+		box.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
+		if live:
+			box.set_meta("tap", true)
+		else:
+			box.remove_meta("tap")
+		if live:
 			box.add_theme_stylebox_override("panel", ui.sbox(Color(UI.MAROON, 0.92), UI.R_BTN, UI.GOLD, 2, 7))
 			box.custom_minimum_size = Vector2(0, UI.TOUCH)
 			var h := ui.hbox(6)
 			box.add_child(h)
 			h.add_child(ui.icon("f_" + id, 28, true))
-			if f.today.is_empty() and _event() == "":
-				h.add_child(ui.icon("moon", 18, true))
-			h.add_child(ui.lbl_clip(word, 18, UI.CREAM, 210.0))
+			h.add_child(ui.lbl_clip(word, 18, UI.CREAM, 190.0))
+			h.add_child(ui.icon("target", 22, true))
+		elif id != "":
+			box.add_theme_stylebox_override("panel", ui.sbox(Color(UI.INK, 0.5), UI.R_CHIP, Color(0, 0, 0, 0), 0, 4))
+			box.custom_minimum_size = Vector2.ZERO
+			var h := ui.hbox(5)
+			box.add_child(h)
+			h.add_child(ui.icon("f_" + id, 20, true))
+			if eve:
+				h.add_child(ui.icon("moon", 15, true))
+			h.add_child(ui.lbl_clip(word, UI.F_S, UI.CREAM, 190.0))
 	box.visible = id != ""
 	if not box.visible:
 		return
 	box.reset_size()
 	var q := ui.quest_box
 	box.position = Vector2(q.position.x, q.position.y + q.size.y + 6.0)
+	if begun and live:   # it has begun: the button springs up from its left edge, where the name stood
+		box.pivot_offset = Vector2(0, box.size.y * 0.5)
+		box.scale = Vector2(0.55, 0.55)
+		_pop = box.create_tween()
+		_pop.tween_property(box, "scale", Vector2(1.12, 1.12), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_pop.tween_property(box, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_SINE)
+
+## The button: the camera goes to the scene, close, and stays with it. No panel in the way; what the feast is about stands
+## in the calendar.
+func go() -> void:
+	var a := f.day_scene()
+	if a == null:
+		return
+	ui.go_see(a.where(), Moments.EVENT_ZOOM, func() -> Vector3:
+		var s := f.day_scene()
+		return s.where() if s != null else Vector3.INF)
 
 func open(what: String) -> void:
 	if what == "feast":
@@ -155,6 +205,12 @@ func _foot(_year: bool) -> void:
 	ui.sheet_body.add_child(h)
 	for e: Array in [["target", func() -> void: _look(4.5), "fest_watch"], ["f_year", open_year, "fest_year"]]:
 		var b := ui.ibtn("target", e[1], 2 if e[0] == "target" else 1, L.t(e[2]), 24)
+		if e[0] == "target":   # (only while there is something to watch)
+			var upd := func() -> void:
+				if is_instance_valid(b):
+					b.visible = f.day_scene() != null
+			ui.updaters.append(upd)
+			upd.call()
 		b.icon = ui.tex_of(e[0], 24, true)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)

@@ -856,12 +856,14 @@ class Road extends ActMarch.Way:
 		var ff := f
 		var kk := key
 		var till := until
+		var ow := own
 		var there := Vector2(chariot.position.x, chariot.position.z)
 		(func() -> void:
 			if not ff.acts.is_empty():
 				var n := TamilMornings.milk(ff, who)
 				if n != null:
 					n.until = till
+					n.own = ow
 					var l := n as Staged.Tale
 					l.solid.append([(there - l.v.at(0.0, 0.0)).rotated(l.v.rot), 0.46])   # round the chariot, not through it
 					ff.run(n, kk)).call_deferred()

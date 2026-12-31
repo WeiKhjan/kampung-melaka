@@ -16,6 +16,8 @@ static func report(runs := 3, per_run := 40) -> PackedStringArray:
 	var out := PackedStringArray()
 	out.append("%s · %s · %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), OS.get_model_name()])
 	out.append("%s %s · Godot %s · v%s" % [OS.get_name(), OS.get_version(), Engine.get_version_info()["string"], Updater.version()])
+	if Stumble.fell > 0 or not Stumble.plain.is_empty():
+		out.append("fell %d at %s, plain: %s" % [Stumble.fell, Stumble.at, Stumble.plain])
 	var dir := DirAccess.open("user://logs")
 	if dir == null:
 		out.append("(no log folder)")

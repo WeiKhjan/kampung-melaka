@@ -53,7 +53,7 @@ jobs:
       # the same pace, so that the same code gives the same result; a failure says how to play it again at home.
       # In the browser a character that is not in the font shows as an empty box: it must be added (tools/make_font.py).
       - name: Sound, font, models, motion and weather - every place and building asks for its sounds, every character is in the font, every mesh, animation and sky is sound, every surface kind is rich close by and calm from afar
-        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" sound font models motion weather surfaces buildings things nature
+        run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" sound font models motion weather surfaces buildings things nature start
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -103,7 +103,7 @@ jobs:
       # (A run of Cabaran that the auto-player loses is a warning to look at, not a failed build.)
       - name: The auto-player - 40 game-minutes of a new kampung, and all five challenges of Cabaran
         run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" play cabaran-runs
-      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the flag at the Palace and the Great Hall, the line round what is chosen, what a building is for before it is built and what it lacks after, the goods of the workshops in the stores, the goods people carry, each seen for what it is from the taking up to the setting down, the goods lying at the work sites and what asks for them, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, the two places on the shore with the cook at the grill in plain view, land cleared by hand, updates, the loading screen, the waves on the beach, the messages one by one, the land turning with the year, what the app shops ask for, and feasts that the player builds, moves and closes the game in the middle of, and what people have on - the women at work, the outfit sets, and clothes that never change before the eyes, words over heads that fit the moment, and the wounded warriors seen waiting at the Silat Arena, on the way to a bed and back fit, and the one buffalo of the Livestock Pen, alive in its yard and at work with its herders, and play in the water at the pool and on the beach, every road taken up, the town rearranged and paved anew with nothing lost, and walking as the Sultan on his birthday, and the small animals, each where it may be, doing its things and minding people, and water fetched home from the Well for every household, and the cloth chain from the bark to the dyed cloth on the line, and the metal chain from the ore to the tied blocks of tin, and sitting back to a programme of pictures that a touch ends, and the boatman's boat at the landings, and the album that fills itself, and the court on feast days, in the litter and on the royal elephant, and the warriors' armour from the hide on its frame to the blow it takes, and weddings and a child's first days, where the guests come one at a time, and the last nights of Ramadan with the pan, the moon, the drum and the lamps, the pardon before the food at Raya and the even shares at Haji, and the day of Gawai with its four players, guests met at the ladder and one dancer at a time, and small beginnings of the Iban - the first bath at the river, the rice that is cut last, a bird that is listened to, the sowing and the yarn, and the road to the temple with its stops and the walk over the embers
+      - name: Role play - something to do at every building, a road through every life, its end, things to catch and find, the boat, how it feels under the finger, every panel fitting every screen, the state flags, the flag at the Palace and the Great Hall, the line round what is chosen, what a building is for before it is built and what it lacks after, the goods of the workshops in the stores, the goods people carry, each seen for what it is from the taking up to the setting down, the goods lying at the work sites and what asks for them, the kampung's story to its end, the walker's view and that what they do can be seen, the games played by hand, the camera at every event, the two places on the shore with the cook at the grill in plain view, land cleared by hand, updates, the loading screen, the waves on the beach, the messages one by one, the land turning with the year, what the app shops ask for, and feasts that the player builds, moves and closes the game in the middle of, and what people have on - the women at work, the outfit sets, and clothes that never change before the eyes, words over heads that fit the moment, and the wounded warriors seen waiting at the Silat Arena, on the way to a bed and back fit, and the one buffalo of the Livestock Pen, alive in its yard and at work with its herders, and play in the water at the pool and on the beach, every road taken up, the town rearranged and paved anew with nothing lost, and walking as the Sultan on his birthday, and the small animals, each where it may be, doing its things and minding people, and water fetched home from the Well for every household, and the cloth chain from the bark to the dyed cloth on the line, and the metal chain from the ore to the tied blocks of tin, and sitting back to a programme of pictures that a touch ends, and the boatman's boat at the landings, and the album that fills itself, and the court on feast days, in the litter and on the royal elephant, and the warriors' armour from the hide on its frame to the blow it takes, and weddings and a child's first days, where the guests come one at a time, and the last nights of Ramadan with the pan, the moon, the drum and the lamps, the pardon before the food at Raya and the even shares at Haji, and the day of Gawai with its four players, guests met at the ladder and one dancer at a time, and small beginnings of the Iban - the first bath at the river, the rice that is cut last, a bird that is listened to, the sowing and the yarn, and the road to the temple with its stops and the walk over the embers, and the picture on a phone that is turned or folded
         run: tools/check.sh --no-import --seed="$SEED" --logs="$LOGS" roleplay
       - uses: actions/upload-artifact@v4
         if: always()   # (what this machine played and how it ended, and the whole logs of what failed, for the job "check")
@@ -454,14 +454,30 @@ jobs:
           # comes back last, when everything it speaks of is there. In between, or if this job is stopped half way, a
           # game that asks finds no list and says nothing; one that was already fetching a file gets a wrong sum or
           # nothing at all, throws it away and is told to try again in a few minutes.
-          if gh release view latest > /dev/null 2>&1; then
-            if gh release view latest --json assets --jq '.assets[].name' | grep -qx version.json; then
-              gh release delete-asset latest version.json --yes
-            fi
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release edit latest --notes "$NOTES" --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版"
-            gh release upload latest $FILES --clobber
+          # GitHub now and then answers with an error of its own. Each step is then tried again, and the files go up one
+          # by one: a single such answer once left the page without its downloads.
+          again() {
+            local n
+            for n in 10 30 60 120; do
+              "$@" && return 0
+              echo "that did not go through; again in $n seconds: $1 $2 $3"
+              sleep "$n"
+            done
+            "$@"
+          }
+          drop_list() {   # (gone already is as good)
+            local names
+            names=$(gh release view latest --json assets --jq '.assets[].name') || return 1
+            if grep -qx version.json <<< "$names"; then gh release delete-asset latest version.json --yes; fi
+          }
+          if again gh release view latest > /dev/null 2>&1; then
+            again drop_list
+            again gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            again gh release edit latest --notes "$NOTES" --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版"
+            for file in $FILES; do
+              again gh release upload latest "$file" --clobber
+            done
           else
             gh release create latest $FILES --prerelease --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
-          gh release upload latest version.json --clobber
+          again gh release upload latest version.json --clobber
