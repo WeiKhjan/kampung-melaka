@@ -3038,7 +3038,7 @@ func _process(dt: float) -> void:
 		for i in _moorings.size():
 			_moorings[i].transform = moored_pose(_swell, _berths[i])
 	if Gorge.on:
-		Gorge.swing(dt)
+		Gorge.swing(dt, get_viewport().get_camera_3d())
 	for w: Array in _wheels:
 		var pivot := w[0] as Node3D
 		pivot.rotation.y += float(w[1]) * dt

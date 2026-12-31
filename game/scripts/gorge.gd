@@ -221,6 +221,7 @@ class Deck:
 	var stir := 0.0       # how much that moves it (0..1, slowly up and down),
 	var dip := 0.0        # and how far its middle is down or up just now
 	var skin: ShaderMaterial
+	var body: MeshInstance3D
 
 static var decks: Array[Deck] = []
 
@@ -332,13 +333,20 @@ static func build(t: Terrain) -> void:
 		t.look.bind(d.skin)
 		d.skin.set_shader_parameter("hang", Vector3(0, 0, length))
 		mi.set_surface_override_material(0, d.skin)
+		d.body = mi
 		t.add_child(mi)
+
+const SHADE := 15.0   # the widest picture (Camera3D.size) in which the bridges throw a shadow
 
 ## Lets the bridges move under those who cross them, and come to rest (Terrain._process).
 static var _clock := 0.0
-static func swing(dt: float) -> void:
+static func swing(dt: float, cam: Camera3D) -> void:
 	_clock += dt
+	# (from far off nobody sees a bridge's shadow down in the mist: it is not drawn there)
+	var shade := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cam == null or cam.size < SHADE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for d in decks:
+		if is_instance_valid(d.body) and d.body.cast_shadow != shade:
+			d.body.cast_shadow = shade
 		var want := clampf(d.load / FULL, 0.0, 1.0)
 		d.load = 0.0
 		if want > 0.0:
