@@ -15,7 +15,9 @@ extends RefCounted
 ## anyway, because the camera has gone to it or the player is sitting back: the part of the screen that nothing lies over
 ## is read back, and nothing more is drawn for it than what is there.
 ##
-## In Saver mode the picture is smaller. Nothing here throws the kampung's dice or changes anything in it.
+## Either way what lies behind the people of the picture is soft, as in a portrait (PhotoLens).
+##
+## In Saver mode the picture is smaller, and sharp all over. Nothing here throws the kampung's dice or changes anything in it.
 
 const SIZE := Vector2i(640, 400)
 const SIZE_LOW := Vector2i(480, 300)
@@ -70,6 +72,7 @@ var _own: Array = []               # the buildings the people are in, or that th
 var _best: Array = []              # [score, yaw, pitch, seen, how much stands before it]
 var _vp: SubViewport
 var _cam: Camera3D
+var _glass: SubViewport            # what it is looked through, for a soft background (PhotoLens); null: none
 var _back: MeshInstance3D
 var _img: Image
 var _jpg := PackedByteArray()
@@ -82,7 +85,7 @@ func _init(main: Node) -> void:
 	g = main.game
 	rig = main.rig
 	screen = OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
-	rig.cam.cull_mask &= ~LAYER
+	rig.cam.cull_mask &= ~(LAYER | PhotoLens.LAYER)
 
 static func size() -> Vector2i:
 	return SIZE_LOW if Prefs.low else SIZE
@@ -125,8 +128,11 @@ func _end(jpg: PackedByteArray) -> void:
 func _let_go() -> void:
 	Anim.photo = Vector4.ZERO
 	g.terrain.also([])
-	if _vp != null and is_instance_valid(_vp):
+	if _glass != null and is_instance_valid(_glass):   # (it holds the other)
+		_glass.queue_free()
+	elif _vp != null and is_instance_valid(_vp):
 		_vp.queue_free()
+	_glass = null
 	_vp = null
 	_cam = null
 	_back = null
@@ -175,6 +181,8 @@ func tick(dt: float) -> void:
 				_end(PackedByteArray())
 				return
 			_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			if _glass != null:
+				PhotoLens.look(_glass, _cam, _round())
 			_step = "drawn"
 			_wait = 0
 			_cost("aim", t0)
@@ -186,6 +194,11 @@ func tick(dt: float) -> void:
 			if _wait < 2:
 				return
 			_img = _vp.get_texture().get_image()
+			if _glass != null and _img != null and not _img.is_empty():
+				var soft := _glass.get_texture().get_image()
+				last["soft"] = PhotoLens.same(_img, soft)
+				if last["soft"]:
+					_img = soft
 			_cost("read", t0)
 			_let_go()
 			_step = "pack"
@@ -533,7 +546,7 @@ func _open() -> void:
 	_vp.gui_disable_input = true
 	_vp.handle_input_locally = false
 	_cam = Camera3D.new()
-	_cam.cull_mask = (0xFFFFF | LAYER) & ~DaySky.LAYER
+	_cam.cull_mask = (0xFFFFF | LAYER) & ~(DaySky.LAYER | PhotoLens.LAYER)
 	_vp.add_child(_cam)
 	_back = MeshInstance3D.new()   # the sky behind the land hangs on a camera: this one has its own
 	_back.mesh = sky.backdrop.mesh
@@ -564,7 +577,9 @@ func _open() -> void:
 		rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rain.layers = LAYER
 		_vp.add_child(rain)
-	m.add_child(_vp)
+	if PhotoLens.on(m) and _s.wide <= 0.0:
+		_glass = PhotoLens.glass(_vp)
+	m.add_child(_glass if _glass != null else _vp)
 	_cam.current = true
 	_aim()
 	g.terrain.also([_cam.position, -_cam.basis.z, tan(deg_to_rad(FOV) * 0.5) * 1.9, 46.0] if _s.wide <= 0.0 else [])
@@ -604,6 +619,11 @@ func _aim() -> void:
 	_back.scale = Vector3(high * ASPECT, high, 1.0) * 1.02
 	(_back.material_override as ShaderMaterial).set_shader_parameter("span", 12.0)
 	sky.sun.directional_shadow_max_distance = maxf(rig.cam.far, _cam.far)   # (DaySky sets it again at every frame)
+
+## What stays sharp in it: the people, the building it is of.
+func _round() -> PhotoLens.Focus:
+	var st := _stand(way(_best[1], _best[2]))
+	return PhotoLens.round_(_points(), 2.0 * tan(deg_to_rad(FOV) * 0.5) * (st[0] as Vector3).distance_to(st[1]))
 
 ## The last look before it is taken: they may have moved. False: there is nothing left to see.
 func _frame() -> bool:
@@ -674,7 +694,16 @@ func _off_screen() -> void:
 	if _step != "reading":
 		return
 	var t0 := Time.get_ticks_usec()
-	var img := m.get_viewport().get_texture().get_image()
+	var img: Image
+	if PhotoLens.on(m) and PhotoLens.quick() and _s.wide <= 0.0:   # (made between two frames: nothing of it is on the screen)
+		await m.get_tree().process_frame
+		if _step != "reading":
+			return
+		t0 = Time.get_ticks_usec()
+		img = PhotoLens.take(m, PhotoLens.round_(_points(), rig.cam.size * r.size.y / rig.vp_size().y), r.size.y / minf(rig.vp_size().x, rig.vp_size().y))
+		last["soft"] = img != null
+	if img == null:
+		img = m.get_viewport().get_texture().get_image()
 	if img == null or img.is_empty():
 		_end(PackedByteArray())
 		return

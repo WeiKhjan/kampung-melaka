@@ -1779,4 +1779,5 @@ const T := {
 	"al_drop": ["删除", "Delete", "Padam"],
 	"al_sure": ["确定删除？", "Delete it?", "Padam?"],
 	"al_self": ["相册自己拍", "Album keeps itself", "Album isi sendiri"],
+	"soft_back": ["背景虚化", "Soft background", "Latar kabur lembut"],
 }

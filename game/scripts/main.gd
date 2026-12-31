@@ -786,6 +786,14 @@ func _ready() -> void:
 			await by("review_album").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "photo":   # the soft background of photographs (ReviewPhoto)
+			await by("review_photo").check(self)
+			get_tree().quit()
+			return
+		if arg("photo") != "":   # review: --photo=person|place|feast|album-...: a photograph sharp and with its soft background
+			await by("review_photo").pair(self, arg("photo"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("sitback") != "":   # review: one frame of every picture of a programme of sitting back, side by side
 			await by("review_sitback").strip(self, arg("shot"))
 			get_tree().quit()

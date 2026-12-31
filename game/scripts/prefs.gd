@@ -18,6 +18,7 @@ static var buzz := true         # phones: a short buzz when something is built o
 static var doing := true        # small pictures over people's heads tell what they are doing (Doing)
 static var sit_back := true     # after a few minutes without a touch the interface fades and a programme of pictures begins (Moments)
 static var album := true          # the kampung's album takes small pictures of its special moments by itself (AlbumWatch)
+static var soft := true          # photographs: the background is soft, who or what they are of is sharp (PhotoLens)
 static var told_sit := false    # the note about that has been shown
 static var told_glim := false   # the note about the lights on the water has been shown
 static var told_night := false  # the note about the quick night has been shown
@@ -58,6 +59,7 @@ static func load_all() -> void:
 	sit_back = bool(d.get("sb", true))
 	told_sit = bool(d.get("tsb", false))
 	album = bool(d.get("al", true))
+	soft = bool(d.get("sf", true))
 	told_night = bool(d.get("tn", false))
 	told_glim = bool(d.get("tg", false))
 	told_malam = bool(d.get("tm", false))
@@ -71,5 +73,5 @@ static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor,
-			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "ts": told_trees, "tl": told_lay, "wz": walk_zoom, "full": full, "sb": sit_back, "tsb": told_sit, "al": album}))
+			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "ts": told_trees, "tl": told_lay, "wz": walk_zoom, "full": full, "sb": sit_back, "tsb": told_sit, "al": album, "sf": soft}))
 		f.close()
