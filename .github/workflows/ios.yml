@@ -110,25 +110,6 @@ jobs:
           codesign -dv --verbose=2 ipa/Payload/*.app 2>&1 | grep -E "Identifier|Authority|TeamIdentifier"
           options upload
           echo "Sent. It shows in App Store Connect > TestFlight after Apple has looked it over, usually within the hour."
-      # A look at it on a simulated iPhone and iPad: whether it starts at all, and pictures of the title. Never in the way.
-      - name: Start it in the simulator
-        continue-on-error: true
-        timeout-minutes: 25
-        run: |
-          mkdir -p shots
-          xcodebuild build -project ios/KampungMalaysia.xcodeproj -scheme KampungMalaysia -configuration Release -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath sim ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > sim.log 2>&1 || { grep -E "error:|Undefined symbols|referenced from|^ld: |building for|not found" sim.log | cut -c1-300 | tail -40; exit 1; }
-          APP=$(ls -d sim/Build/Products/Release-iphonesimulator/*.app)
-          for kind in "iPhone 17 Pro" "iPad Pro 13-inch"; do
-            id=$(xcrun simctl list devices available | grep -m1 "$kind" | grep -oE '[0-9A-F-]{36}') || continue
-            xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
-            xcrun simctl install "$id" "$APP"
-            xcrun simctl launch "$id" my.kampung.malaysia
-            sleep 90
-            xcrun simctl io "$id" screenshot "shots/${kind// /-}.png"
-            xcrun simctl spawn "$id" launchctl list | grep my.kampung.malaysia   # still running
-            xcrun simctl shutdown "$id"
-          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -136,6 +117,51 @@ jobs:
           if-no-files-found: ignore
           path: |
             export/*.ipa
-            shots
             xcode.log
+
+  # Does it start at all? On a simulated iPhone and iPad, with pictures. Never in the way of the app itself.
+  # On an Intel Mac: Godot's library for the simulator is made for Intel only, whatever its folder says.
+  look:
+    needs: project
+    runs-on: macos-26-intel
+    timeout-minutes: 50
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: xcode-project
+      - name: Compile for the simulator
+        run: |
+          mkdir -p ios shots && tar xzf ios.tgz -C ios
+          xcodebuild build -project ios/KampungMalaysia.xcodeproj -scheme KampungMalaysia -configuration Release -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath sim ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > sim.log 2>&1 || { grep -E "error:|Undefined symbols|referenced from|^ld: |building for|not found" sim.log | cut -c1-300 | tail -40; exit 1; }
+          xcrun simctl list devices available | grep -E "^--|iPhone 1|iPad Pro 13" | head -30
+      - name: Start it
+        run: |
+          APP=$(ls -d sim/Build/Products/Release-iphonesimulator/*.app)
+          seen=0; bad=0
+          for kind in "iPhone 17 Pro" "iPad Pro 13-inch"; do
+            id=$(xcrun simctl list devices available | grep -m1 "$kind" | grep -oE '[0-9A-F-]{36}') || continue
+            n=shots/${kind// /-}
+            xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
+            xcrun simctl install "$id" "$APP"
+            xcrun simctl launch --stdout="$PWD/$n.log" --stderr="$PWD/$n.err" "$id" my.kampung.malaysia
+            for s in 30 90 180 300; do
+              sleep $((s - ${last:-0})); last=$s
+              xcrun simctl io "$id" screenshot "$n-$s.png" 2> /dev/null
+              if xcrun simctl spawn "$id" launchctl list | grep -q my.kampung.malaysia; then echo "$kind: running after $s s"; else echo "$kind: NOT running after $s s"; bad=1; break; fi
+            done
+            last=0; seen=$((seen + 1))
+            tail -n 40 "$n.log" "$n.err" || true
+            xcrun simctl shutdown "$id"
+          done
+          cp ~/Library/Logs/DiagnosticReports/KampungMalaysia* shots/ 2> /dev/null && head -c 6000 shots/KampungMalaysia* || true
+          test $seen -gt 0 && test $bad = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-look
+          if-no-files-found: ignore
+          path: |
+            shots
             sim.log
