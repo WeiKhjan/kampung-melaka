@@ -454,14 +454,30 @@ jobs:
           # comes back last, when everything it speaks of is there. In between, or if this job is stopped half way, a
           # game that asks finds no list and says nothing; one that was already fetching a file gets a wrong sum or
           # nothing at all, throws it away and is told to try again in a few minutes.
-          if gh release view latest > /dev/null 2>&1; then
-            if gh release view latest --json assets --jq '.assets[].name' | grep -qx version.json; then
-              gh release delete-asset latest version.json --yes
-            fi
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release edit latest --notes "$NOTES" --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版"
-            gh release upload latest $FILES --clobber
+          # GitHub now and then answers with an error of its own. Each step is then tried again, and the files go up one
+          # by one: a single such answer once left the page without its downloads.
+          again() {
+            local n
+            for n in 10 30 60 120; do
+              "$@" && return 0
+              echo "that did not go through; again in $n seconds: $1 $2 $3"
+              sleep "$n"
+            done
+            "$@"
+          }
+          drop_list() {   # (gone already is as good)
+            local names
+            names=$(gh release view latest --json assets --jq '.assets[].name') || return 1
+            if grep -qx version.json <<< "$names"; then gh release delete-asset latest version.json --yes; fi
+          }
+          if again gh release view latest > /dev/null 2>&1; then
+            again drop_list
+            again gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            again gh release edit latest --notes "$NOTES" --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版"
+            for file in $FILES; do
+              again gh release upload latest "$file" --clobber
+            done
           else
             gh release create latest $FILES --prerelease --title "甘榜马来西亚 Kampung Malaysia - 最新试玩版" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
-          gh release upload latest version.json --clobber
+          again gh release upload latest version.json --clobber

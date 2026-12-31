@@ -79,6 +79,7 @@ class Act extends RefCounted:
 	var props: Array[Node3D] = []
 	var key := ""              # what the camera and the closed scenes know it by
 	var topic := ""            # what the people in it talk about, where the day's feast does not say it (Says)
+	var own := false          # of the feast or the family event that the day is named after (not an evening's story, a bath in the river)
 	var over := false
 	var tick_cb := Callable()  # called every step with (act, dt)
 	var mid := Vector3.ZERO
@@ -546,6 +547,7 @@ func _direct() -> void:
 					end("host")
 					end("host2")
 				p[4] = a
+				a.own = p.size() > 6
 				run(a, p[3])
 		elif p[4] != null and (h >= float(p[1]) or h < float(p[0]) - 0.02):
 			var a: Act = p[4]
@@ -574,14 +576,18 @@ func _new_day() -> void:
 	_hint = ""
 	if not today.is_empty():
 		for p: Array in FestActs.plan(self, today["id"], false):
-			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
+			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false, true])   # (a seventh: Act.own)
 	if not tomorrow.is_empty():
 		for p: Array in FestActs.plan(self, tomorrow["id"], true):
 			_plan.append([p[0], p[1], p[2], p[3] if p.size() > 3 else "", null, false])
 	LongMat.new_day(self)   # the mat of Gawai lies till the morning after
 	for p: Array in RayaNights.before(self):   # the lamps of the last nights begin two evenings before the eve
 		_plan.append([p[0], p[1], p[2], p[3], null, false])
+	var n := _plan.size()
 	events.new_day()
+	if today.is_empty() and not events.now.is_empty():
+		for p: Array in _plan.slice(n):
+			p.append(true)
 	g.kisah.plan_evening()   # the last evening of the kampung's own story has the evening before any show
 	threads.new_day()
 	nights.new_day()
@@ -683,6 +689,9 @@ func stop_all(now := false) -> void:
 
 ## What the camera should look at when the chip is tapped.
 func scene_at() -> Vector3:
+	var a := day_scene()
+	if a != null:
+		return a.where()
 	for want: String in ["main", "show", ""]:
 		for k in range(acts.size() - 1, -1, -1):
 			if (acts[k].key == want or want == "") and acts[k].where() != Vector3.ZERO:
@@ -693,19 +702,28 @@ func scene_at() -> Vector3:
 			return b.center()
 	return hall().mid3()
 
+## The scene under way that belongs to today's feast or family event; null if there is none at this moment.
+func day_scene() -> Act:
+	for want: String in ["main", "show", ""]:
+		for k in range(acts.size() - 1, -1, -1):
+			var a := acts[k]
+			if a.own and not a.over and (a.key == want or want == "") and a.where() != Vector3.ZERO:
+				return a
+	return null
+
 ## What to tell and show a player who asks after today's feast or family event: [state, seconds, where].
 ##   "on"    a scene is under way at `where`
 ##   "soon"  the next one begins in `seconds` of the player's own time, at `where` if that is known already
 ##   "over"  it is all done for today
 ## where is Vector3.INF when there is nothing to look at yet: the camera should then stay where it is.
 func status() -> Array:
-	for a: Act in acts:
-		if not a.over and a.where() != Vector3.ZERO:
-			return ["on", 0.0, scene_at()]
+	var on := day_scene()
+	if on != null:
+		return ["on", 0.0, on.where()]
 	var h := hour()
 	var first := 9.0
 	for p: Array in _plan:
-		if p[4] == null and not p[5] and float(p[0]) > h:
+		if p.size() > 6 and p[4] == null and not p[5] and float(p[0]) > h:
 			first = minf(first, float(p[0]))
 	var where := Vector3.INF
 	var hb := events.house(str(events.now.get("home", ""))) if not events.now.is_empty() else null

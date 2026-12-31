@@ -151,6 +151,7 @@ class Many extends Festival.Act:
 		for a: Festival.Act in list:
 			if a.topic == "":
 				a.topic = topic
+			a.own = own
 			f.run(a, key + "_")
 			if mid == Vector3.ZERO:
 				mid = a.mid
@@ -301,10 +302,12 @@ class March extends Festival.Act:
 						var ff := f
 						var kk := then_key
 						var un := until
+						var ow := own
 						(func() -> void:
 							var n: Festival.Act = th.call()
 							if n != null:
 								n.until = minf(n.until, un)
+								n.own = ow
 								ff.run(n, kk)).call_deferred()
 		for p in parts:
 			_follow(p, dt, moving)
