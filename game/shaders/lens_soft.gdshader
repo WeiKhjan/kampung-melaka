@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// A photograph's soft background, the second half (PhotoLens): the picture as it was, softened by the grey that lens_far
+// A photograph's soft background, the second half (PhotoLens): the picture as it was, softened by the violet that lens_far
 // has just drawn. A spot that is black there keeps its own colour exactly, and what is sharp does not run out into what is
 // soft: no pale rim round the people. The light is mixed as light, so that lamps in the dark become small round spots.
 uniform sampler2D pic : filter_linear, repeat_disable;
@@ -10,7 +10,7 @@ const int MANY = 44;
 
 float soft_at(vec2 uv) {
 	vec3 c = textureLod(far_tex, uv, 0.0).rgb;
-	return max(c.r, c.b) - min(c.r, c.b) > 0.06 ? 0.0 : min(c.g / 0.7, 1.0);   // (a colour: that is not our grey)
+	return c.g > 0.03 || abs(c.r - c.b) > 0.03 ? 0.0 : min(c.r / 0.7, 1.0);   // (another colour: that is not from there)
 }
 
 void fragment() {

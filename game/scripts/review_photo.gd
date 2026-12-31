@@ -56,6 +56,14 @@ func _day(id: String) -> void:
 
 ## Sitting back shows one of this kind, and holds it.
 func _show(what: String) -> bool:
+	for k in 4:   # (something special may take the picture from it: then once more)
+		if not await _put(what):
+			return false
+		if what == "walk" or m.moments.touring and m.moments.show.now.kind == ("group" if what.begins_with("feast") else what):
+			return true
+	return false
+
+func _put(what: String) -> bool:
 	RenderingServer.render_loop_enabled = false
 	var kind := what.get_slice(":", 0)
 	if kind == "feast":
@@ -72,6 +80,7 @@ func _show(what: String) -> bool:
 		return m.walk.who != null
 	m.moments.on = true
 	if not m.moments.touring:
+		ui.set_hidden(false)
 		ui.set_hidden(true)
 		m.moments.start_tour()
 		await _wait(0.5)
@@ -95,11 +104,15 @@ func _show(what: String) -> bool:
 	await _wait(6.0)
 	return true
 
+## Nothing moves, not even the camera, which has its own time; and it is drawn.
+func _freeze(yes: bool) -> void:
+	m.process_mode = Node.PROCESS_MODE_DISABLED if yes else Node.PROCESS_MODE_INHERIT
+	Engine.time_scale = 0.0 if yes else 1.0
+	RenderingServer.render_loop_enabled = yes
+
 ## The same moment twice: with the switch off, and on.
 func _both() -> Array:
-	var pace := Engine.time_scale
-	Engine.time_scale = 0.0
-	RenderingServer.render_loop_enabled = true
+	_freeze(true)
 	for k in 3:
 		await RenderingServer.frame_post_draw
 	var was := Prefs.soft
@@ -108,12 +121,13 @@ func _both() -> Array:
 	Prefs.soft = true
 	var soft := await ui.book.view()
 	Prefs.soft = was
-	Engine.time_scale = pace
+	_freeze(false)
 	return [sharp, soft]
 
 ## The album's own eye, or (--screen=1) as on a phone.
 func _eye(what: String, of: String) -> void:
 	w.eye.screen = m.arg("screen") != ""
+	RenderingServer.render_loop_enabled = false
 	var s: AlbumEye.Subject
 	if what.begins_with("feast"):
 		_day(what.get_slice(":", 1))
@@ -124,11 +138,14 @@ func _eye(what: String, of: String) -> void:
 	elif what.begins_with("place"):
 		s = w.building(g.find(what.get_slice(":", 1) if ":" in what else "istana"))
 	else:
-		s = AlbumEye.Subject.new()
-		for u: Agents.Unit in g.agents.folk:
-			if s.who.is_empty() and Shots.seen(u) and g.occ.get(Vector2i(u.pos.floor())) == null:
+		await _wait(3.0)
+		for u: Agents.Unit in g.agents.folk:   # the first of whom there is a good view
+			if Shots.seen(u) and g.occ.get(Vector2i(u.pos.floor())) == null:
+				s = AlbumEye.Subject.new()
 				s.who = [u]
 				s.at = u.node.global_position
+				if await _taken(s) != null:
+					break
 	if s == null:
 		print("PHOTO nothing for the album's eye: ", what)
 		return
@@ -142,9 +159,12 @@ func _eye(what: String, of: String) -> void:
 		var out := [null]
 		w.eye.look(s, func(jpg: PackedByteArray) -> void: out[0] = jpg, true)
 		RenderingServer.render_loop_enabled = true
+		m.get_viewport().disable_3d = not w.eye.screen   # (the player's view need not be drawn for it: much faster)
 		while out[0] == null:
 			await m.get_tree().process_frame
 			w.eye.tick(0.016)
+		m.get_viewport().disable_3d = false
+		RenderingServer.render_loop_enabled = false
 		print("PHOTO album %s, soft %s: %d KB, %s" % [what, soft, (out[0] as PackedByteArray).size() / 1024, w.eye.last])
 		if not (out[0] as PackedByteArray).is_empty():
 			var im := Image.new()
@@ -220,19 +240,25 @@ func _squares(f: PhotoLens.Focus, img: Image) -> Array:
 		for x in range(0, img.get_width() - N, N):
 			var p := rig.ground_at(Vector2(x + N * 0.5, y + N * 0.5) * by)
 			var d := ((Vector2(p.x, p.z) - f.mid).abs() - f.half).max(Vector2.ZERO).length()
-			if d < f.clear * 0.4:
+			if d < f.clear * 0.8:
 				out[0].append(Rect2i(x, y, N, N))
 			elif d > f.clear + f.far * 1.1 and not (x < img.get_width() * 0.45 and y > img.get_height() * 0.78):   # (the name in the corner)
 				out[1].append(Rect2i(x, y, N, N))
 	return out
 
 func _all() -> void:
-	var was := [Prefs.soft, Prefs.low, L.lang]
+	var was := [Prefs.soft, Prefs.low, L.lang, Prefs.auto_cam]
 	Prefs.low = false
+	Prefs.auto_cam = false   # (no event is to take the picture from what is looked at)
 	m.apply_quality()
 	_ok(Prefs.soft, "the soft background is not on by itself")
+	if m.arg("part") == "album":   # (by hand: this alone)
+		await _album()
+		return
 	# a villager, a building, a scene; by day and in the evening
 	for e: Array in [["person", 0.2], ["place", 0.2], ["group", 0.58]]:
+		if m.arg("part", e[0]) != e[0]:   # (by hand: that one alone)
+			continue
 		g.sky.t = e[1]
 		g.sky.speed = 0.0
 		if not await _show(e[0]):
@@ -240,12 +266,15 @@ func _all() -> void:
 			continue
 		await _one(e[0])
 	# the whole kampung from afar: nothing to soften
-	if await _show("wide"):
+	g.sky.t = 0.2
+	if m.arg("part", "wide") == "wide" and not await _show("wide"):
+		_ok(false, "no view from afar to be had: %s, %s" % [m.moments.touring, m.moments.show.now.key if m.moments.show.now != null else "none"])
+	else:
 		var f := PhotoLens.of_view(m)
 		PhotoLens.last = {}
 		var two := await _both()
 		var d := _differ(two[0], two[1], Rect2i(Vector2i.ZERO, two[0].get_size()))
-		print("PHOTO the kampung from afar: nothing softened %s, the two differ by %.4f" % [f == null, d.x])
+		print("PHOTO the kampung from afar (%s): nothing softened %s, the two differ by %.4f" % [m.moments.show.now.key, f == null, d.x])
 		_ok(f == null and PhotoLens.last.is_empty() and d.x < 0.002, "a view of the whole kampung is softened")
 	await _show("person")
 	# off in Saver mode
@@ -259,11 +288,11 @@ func _all() -> void:
 	Prefs.soft = was[0]
 	Prefs.low = was[1]
 	L.lang = was[2]
+	Prefs.auto_cam = was[3]
 
 func _one(what: String) -> void:
 	var f := PhotoLens.of_view(m)
-	Engine.time_scale = 0.0
-	RenderingServer.render_loop_enabled = true
+	_freeze(true)
 	var held := _view()
 	var before := await _screen()
 	_ok(held[15] == "res://shaders/post.gdshader", "the usual view has another finish than its own")
@@ -277,8 +306,7 @@ func _one(what: String) -> void:
 	var cost := PhotoLens.last.duplicate()
 	_ok(_view() == held, "after a photograph the view or the interface is not what it was: %s, then %s" % [held, _view()])
 	var after := await _screen()
-	Engine.time_scale = 1.0
-	RenderingServer.render_loop_enabled = false
+	_freeze(false)
 	var all := Rect2i(Vector2i.ZERO, sharp.get_size())
 	var off := _differ(sharp, again, all)
 	var play := _differ(before, after, all)
@@ -312,7 +340,7 @@ func _one(what: String) -> void:
 	_ok(sq[1].size() > 10 and far < 0.65, "%s: far off it is not soft (%.2f)" % [what, far])
 	_ok(maxf(absf(light.x), maxf(absf(light.y), absf(light.z))) < 0.012, "%s: the light or the colours change" % what)
 	var name_ := Rect2i(20, sharp.get_height() - 30, 60, 16)
-	_ok(_differ(sharp, soft, name_).y < 0.012, "the kampung's name is not sharp")
+	_ok(_differ(sharp, soft, name_).y < 0.06, "the kampung's name is not sharp")   # (its paper lets a tenth of the land through)
 	print("PHOTO TIMING %s, %dx%d, drawn by a processor: the picture %.0f ms, the soft one %.0f ms" % [what, all.size.x, all.size.y, cost.get("first", 0.0), cost.get("second", 0.0)])
 
 ## A phone that cannot do it (a plain shader stands in for one of the two): the picture is the sharp one, and it is not tried again.
@@ -332,23 +360,29 @@ func _cannot() -> void:
 func _album() -> void:
 	ui.set_hidden(false)
 	m.moments.on = false
-	var b := g.find("istana")
 	for way: bool in [false, true]:
 		w.eye.screen = way
+		var b := g.find("rumah" if way else "istana")   # (the Palace is too large for this small screen)
 		if way:
 			ui.set_hidden(true)
 			rig.target = b.center()
-			rig.zoom = 9.0
+			rig.zoom = 10.0
 			rig._has_goal = false
 			await _wait(1.0)
+			for k in 60:   # (somebody may just be saying something in the middle of it)
+				if w.eye.on_screen(w.building(b)) != Rect2():
+					break
+				await _wait(0.5)
+			_ok(w.eye.on_screen(w.building(b)) != Rect2(), "the house is not free on the screen: zoom %.1f x %.2f, a goal %s, its middle at %s of %s" % [rig.zoom, rig.tight, rig._has_goal, rig.screen_of(b.center()), rig.vp_size()])
 		var held := _view()
 		var got: Array[Image] = []
 		for soft: bool in [false, true]:
 			Prefs.soft = soft
+			PhotoLens.last = {}
 			got.append(await _taken(w.building(b)))
 		_ok(_view() == held, "the album's picture changes the view")
 		if got[0] == null or got[1] == null:
-			_ok(false, "the album has no picture of the Palace (off the screen %s): %s" % [way, w.eye.last])
+			_ok(false, "the album has no picture (off the screen %s): %s" % [way, w.eye.last])
 			continue
 		var im := got[0].get_size()
 		# its upper edge is far off, its middle is the building
@@ -358,21 +392,28 @@ func _album() -> void:
 		var near := _fine(got[1], mid) / maxf(_fine(got[0], mid), 0.0001)
 		print("PHOTO the album, %s: %.0f%% of what is fine is left in the building, %.0f%% at the far edge; %s" % ["off the screen" if way else "its own eye", near * 100.0, far * 100.0, w.eye.last])
 		_ok(w.eye.last.get("soft", false) and near > 0.9 and far < 0.8, "the album's pictures have no soft background (off the screen %s)" % way)
+	# a device that is held for long by one of them makes no more by itself
+	PhotoLens.last = {"first": 200.0, "second": 200.0}
+	Prefs.soft = true
+	await _taken(w.building(g.find("rumah")))
+	print("PHOTO the album, off the screen of a slow device: soft %s" % w.eye.last.get("soft", false))
+	_ok(not w.eye.last.get("soft", false) and not PhotoLens.quick(), "the album holds a slow device again and again")
+	PhotoLens.last = {}
 	w.eye.screen = false
 	ui.set_hidden(false)
 
 func _taken(s: AlbumEye.Subject) -> Image:
 	var out := [null]
-	Engine.time_scale = 0.0
-	RenderingServer.render_loop_enabled = true
+	_freeze(true)
 	w.eye.look(s, func(jpg: PackedByteArray) -> void: out[0] = jpg, true)
-	for k in 600:
+	m.get_viewport().disable_3d = not w.eye.screen
+	for k in 300:
 		if out[0] != null:
 			break
 		await m.get_tree().process_frame
 		w.eye.tick(0.03)
-	RenderingServer.render_loop_enabled = false
-	Engine.time_scale = 1.0
+	m.get_viewport().disable_3d = false
+	_freeze(false)
 	var im := Image.new()
 	return im if out[0] != null and not (out[0] as PackedByteArray).is_empty() and im.load_jpg_from_buffer(out[0]) == OK else null
 

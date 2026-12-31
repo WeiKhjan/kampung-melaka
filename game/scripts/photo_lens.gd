@@ -5,9 +5,9 @@ extends RefCounted
 ## own, BookUI.photo; the album's, AlbumEye): the game itself is sharp from edge to edge, always, and nothing of this is ever
 ## on the screen (the owner had the blurred bands of the usual view taken out).
 ##
-## How: the picture is drawn as it always is and read. Then the same moment is drawn once more, but as greys that say how
-## far everything is from what the picture is of (lens_far.gdshader), and over that the picture itself, softened by those
-## greys (lens_soft.gdshader); that is read, and everything is as before.
+## How: the picture is drawn as it always is and read. Then the same moment is drawn once more, but in a violet that says how
+## far everything is from what the picture is of (lens_far.gdshader), and over that the picture itself, softened by that
+## (lens_soft.gdshader); that is read, and everything is as before.
 ##   take    the player's screen: both drawings are made at once, between two frames and without being shown
 ##   glass   the album's own eye (computers): a second small picture that is drawn in the same frame as the first
 ## The colours stay. Whoever cannot do it (a phone that does not tell how far things are, a shader that is stood in for)
@@ -19,6 +19,8 @@ const WIDE := 0.0135          # how far a point is spread at the most, as a part
 const NEAR := 9.0             # up to so many tiles across the picture it has its full strength...
 const FAR := 17.0             # ...and from here on none: a view of the kampung, not of somebody
 const LAYER := 1 << 17        # what only the glass of the album's eye sees
+
+const HOLD := 180.0           # ms: a device that was held longer by the last one makes no more of them by itself (the album's)
 
 static var last := {}         # what the last one took, in ms (review)
 static var _quad: QuadMesh
@@ -34,6 +36,10 @@ class Focus:
 
 static func on(m: Node) -> bool:
 	return Prefs.soft and not Prefs.low and not _cannot and DisplayServer.get_name() != "headless" and (m.care == null or not m.care.busy)
+
+## May the album do it on the player's screen, while they watch? Not where that made the picture stand still for long.
+static func quick() -> bool:
+	return float(last.get("first", 0.0)) + float(last.get("second", 0.0)) <= HOLD
 
 ## Round these points of the world, in a picture that shows `span` tiles of it across its shorter side. Null: nothing to soften.
 static func round_(pts: Array[Vector3], span: float, sure := true) -> Focus:
@@ -92,8 +98,9 @@ static func of_view(m: Node) -> Focus:
 
 ## The player's screen as a photograph, with whatever lies over it (the kampung's name in the corner) sharp. Asked for
 ## between two frames (after SceneTree.process_frame): nothing has moved since the last one then, and nothing moves
-## meanwhile. Null: there is nothing to soften, and nothing was done.
-static func take(m: Node, f: Focus) -> Image:
+## meanwhile. `part`: only so much of the screen's shorter side will be kept, and is to look as soft as a whole picture would.
+## Null: there is nothing to soften, and nothing was done.
+static func take(m: Node, f: Focus, part := 1.0) -> Image:
 	if f == null or not on(m) or not m.sky.post_layer.visible:
 		return null
 	var t0 := Time.get_ticks_usec()
@@ -117,7 +124,7 @@ static func take(m: Node, f: Focus) -> Image:
 	var t1 := Time.get_ticks_usec()
 	var tex := ImageTexture.create_from_image(plain)
 	var far := _far(f, cam)
-	var soft := _soft(tex)
+	var soft := _soft(tex, part)
 	var sheet := RenderingServer.instance_create2(_sheet().get_rid(), cam.get_world_3d().scenario)
 	RenderingServer.instance_geometry_set_material_override(sheet, far.get_rid())
 	RenderingServer.instance_geometry_set_cast_shadows_setting(sheet, RenderingServer.SHADOW_CASTING_SETTING_OFF)
@@ -206,11 +213,11 @@ static func _far(f: Focus, cam: Camera3D) -> ShaderMaterial:
 	mat.set_shader_parameter("power", f.power)
 	return mat
 
-static func _soft(tex: Texture2D) -> ShaderMaterial:
+static func _soft(tex: Texture2D, part := 1.0) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/lens_soft.gdshader")
 	mat.set_shader_parameter("pic", tex)
-	mat.set_shader_parameter("wide", minf(tex.get_width(), tex.get_height()) * WIDE)
+	mat.set_shader_parameter("wide", minf(tex.get_width(), tex.get_height()) * WIDE * part)
 	return mat
 
 ## Is this still the same picture, only softer? Its light and colours, all in all, are what they were, and most spots look

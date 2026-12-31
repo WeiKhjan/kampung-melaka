@@ -693,14 +693,15 @@ func _off_screen() -> void:
 	await RenderingServer.frame_post_draw
 	if _step != "reading":
 		return
+	var t0 := Time.get_ticks_usec()
 	var img: Image
-	if PhotoLens.on(m) and _s.wide <= 0.0:   # (made between two frames: nothing of it is on the screen)
+	if PhotoLens.on(m) and PhotoLens.quick() and _s.wide <= 0.0:   # (made between two frames: nothing of it is on the screen)
 		await m.get_tree().process_frame
 		if _step != "reading":
 			return
-		img = PhotoLens.take(m, PhotoLens.round_(_points(), rig.cam.size * minf(1.0, rig.vp_size().x / maxf(1.0, rig.vp_size().y))))
+		t0 = Time.get_ticks_usec()
+		img = PhotoLens.take(m, PhotoLens.round_(_points(), rig.cam.size * r.size.y / rig.vp_size().y), r.size.y / minf(rig.vp_size().x, rig.vp_size().y))
 		last["soft"] = img != null
-	var t0 := Time.get_ticks_usec()
 	if img == null:
 		img = m.get_viewport().get_texture().get_image()
 	if img == null or img.is_empty():
