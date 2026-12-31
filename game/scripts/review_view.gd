@@ -8,6 +8,7 @@ extends RefCounted
 ##             else, and it is all back afterwards; a word is not shown over a roof
 ##   wheel     the point of the land under the pointer stays there; nine notches or so for the whole range; a fast turn goes
 ##             farther; with somebody watched the view stays with them
+##   woods     close over the forest the crowns before the land in the middle of the picture go, on a hill as on the plain
 ##   buttons   walking, the card, the buttons and the thumb's place lie side by side on every screen in three languages
 ##   left      an event the player has left by hand does not call the camera back with its next scene; another event does
 ##   edge      the land goes on beyond its edge on all sides, without a step, and by itself
@@ -43,6 +44,7 @@ static func check(m: Node) -> void:
 	await _floors(m)
 	await _hidden(m)
 	await _wheel(m)
+	await _woods(m)
 	await _buttons(m)
 	await _left(m)
 	print("SIGHT all well" if _bad == 0 else "SIGHT %d things wrong" % _bad)
@@ -327,13 +329,19 @@ static func _wheel(m: Node) -> void:
 	var s := rig.vp_size()
 	var worst := 0.0
 	var mid := Terrain.N * 0.5
-	for at: Vector2 in [Vector2(0.25, 0.3), Vector2(0.8, 0.35), Vector2(0.7, 0.75), Vector2(0.5, 0.5)]:
-		ReviewSight._look(m, Vector3(mid, 0, mid), 18.0)
+	var top := Vector3(mid, 0, mid)   # the highest land
+	for j in range(8, Terrain.N - 8):
+		for i in range(8, Terrain.N - 8):
+			var h := t._look_h(i, j)
+			if h > top.y:
+				top = Vector3(i, h, j)
+	var off_land := 0.0
+	for at: Vector3 in [Vector3(0.25, 0.3, 0), Vector3(0.8, 0.35, 0), Vector3(0.7, 0.75, 0), Vector3(0.5, 0.5, 0), Vector3(0.5, 0.5, 1), Vector3(0.4, 0.62, 1)]:   # (z 1: over that height)
+		ReviewSight._look(m, Vector3(mid, 0, mid) if at.z < 0.5 else Vector3(top.x, 0, top.z), 18.0)
 		rig.refresh()
-		var sp := at * s
-		var p := rig.ground_at(sp)
-		for k in 4:
-			p = rig._at_height(sp, t._look_h(p.x, p.z))
+		var sp := Vector2(at.x, at.y) * s
+		var p := rig.land_at(sp)
+		off_land = maxf(off_land, absf(p.y - t._look_h(clampf(p.x, 0.0, Terrain.N), clampf(p.z, 0.0, Terrain.N))))
 		for k in 3:
 			_notch(m, true, sp)
 			await m.get_tree().process_frame
@@ -342,7 +350,7 @@ static func _wheel(m: Node) -> void:
 		_notch(m, false, sp, 2.0)
 		await _still(m)
 		worst = maxf(worst, rig.screen_of(p).distance_to(sp))
-	_ok("the land under the pointer stays there", worst < 4.0, "%.1f points off at the most" % worst)
+	_ok("the land under the pointer stays there", worst < 4.0 and off_land < 0.1, "%.1f points off at the most, the highest place %.1f high, %.2f off the land" % [worst, top.y, off_land])
 	ReviewSight._look(m, Vector3(mid, 0, mid), rig.far_end())
 	var n := 0
 	while rig.zoom > CamRig.ZOOM_MIN + 0.01 and n < 40:
@@ -378,6 +386,91 @@ static func _wheel(m: Node) -> void:
 	u.director = null
 
 # ---------- the buttons while walking ----------
+
+## The thickest forest on the plain, the highest there is, and by the edges the camera looks in over (trees beyond the edge stand
+## before it there): is the opening where the land in the middle of the picture is, and does every crown before that land go?
+static func _woods(m: Node) -> void:
+	var t: Terrain = m.game.terrain
+	var rig: CamRig = m.rig
+	var spots := {}
+	for j in range(5, Terrain.N - 5):
+		for i in range(5, Terrain.N - 5):
+			var n := 0
+			for y in range(-2, 3):
+				for x in range(-2, 3):
+					n += int(t.can_open(i + x, j + y))
+			var h := t._look_h(i + 0.5, j + 0.5)
+			for e: Array in [["plain", n - absf(h) * 20.0], ["hill", h * 10.0 + n if n >= 15 else -99.0], ["by the edge", float(n if maxi(i, j) >= Terrain.N - 7 else -99)]]:
+				if not spots.has(e[0]) or e[1] > spots[e[0]][0]:
+					spots[e[0]] = [e[1], Vector2(i + 0.5, j + 0.5), h, n]
+	var good := 0
+	var before := 0
+	var said := PackedStringArray()
+	for name_: String in spots:
+		var q: Vector2 = spots[name_][1]
+		ReviewSight._look(m, Vector3(q.x, 0, q.y), 3.0)
+		rig.refresh()
+		var off: Vector3 = Vector3(q.x, spots[name_][2], q.y) - rig.land_at(rig.vp_size() * 0.5)   # (bring that very spot into the middle)
+		ReviewSight._look(m, Vector3(q.x + off.x, 0, q.y + off.z), 3.0)
+		await _wait(m, 2.0)
+		var si: Sight = m.walk.sight
+		var p := si.woods_at + Vector3(0, 0.5, 0)
+		var deep := absf(p.y - t._look_h(p.x, p.z))
+		var aside := rig.screen_of(p).distance_to(rig.vp_size() * 0.5) / rig.vp_size().y
+		var open := 0
+		for mm: MultiMesh in t._woods:
+			open += int(t._woods[mm][2])
+		var bar := _barred(m, p)
+		said.append("%s (%d of 25 wooded, %.1f high): %.2f off the land, %.3f of the picture aside, %.1f wide, %d kinds open, %d crowns before it, %d of them beyond the edge, %d stay" % [name_, spots[name_][3], spots[name_][2], deep, aside, si.woods_r, open, bar[0], bar[1], bar[2]])
+		good += int(si.woods and deep < 0.15 and aside < 0.03 and si.woods_r > 1.0 and open > 0 and bar[2] == 0)
+		before += bar[0]
+	_ok("close over the forest the crowns before the middle go", good == spots.size() and before > 0, "; ".join(said))
+	var deaf := 0
+	for e: Array in t.outland.stand:
+		var told: Variant = ((e[0] as ArrayMesh).surface_get_material(0) as ShaderMaterial).get_shader_parameter("see_crown")
+		deaf += int(not told is Vector4 or (told as Vector4).w != 1.0)
+	_ok("the trees beyond the edge step aside as well", deaf == 0 and not t.outland.stand.is_empty(), "%d of %d kinds do not" % [deaf, t.outland.stand.size()])
+	ReviewSight._look(m, Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5), 18.0)
+	await _wait(m, 1.0)
+
+## The crowns between the land at p and the eye: [how many, those beyond the edge, those that stay although the shader is told all it
+## needs (diorama_inc.gdshaderinc) of the others].
+static func _barred(m: Node, p: Vector3) -> Array:
+	var out := [0, 0, 0]
+	var d: Vector3 = m.walk.through._way()
+	var at: Vector3 = m.walk.sight.woods_at
+	var clear: float = m.walk.sight.woods_r * 0.8
+	var t: Terrain = m.game.terrain
+	var all: Array = t.outland.stand.duplicate() if t.outland != null else []
+	for mm: MultiMesh in t._woods:
+		all.append([mm.mesh, t._plants._batches[mm].transforms])
+	for e: Array in all:
+		var mesh: ArrayMesh = e[0]
+		if mesh == null or mesh.get_surface_count() == 0 or mesh.get_aabb().end.y < 1.6:
+			continue
+		var mat := mesh.surface_get_material(0) as ShaderMaterial
+		var told: Variant = mat.get_shader_parameter("see_crown") if mat != null else null
+		var box := mesh.get_aabb()
+		for xf: Transform3D in e[1]:
+			var size := xf.basis.get_scale().y
+			var wide := maxf(box.size.x, box.size.z) * 0.3 * size
+			var v := Vector2(xf.origin.x - p.x, xf.origin.z - p.z)
+			var s := v.x * d.x + v.y * d.z
+			var side := absf(v.x * d.z - v.y * d.x)
+			var y := p.y + s * d.y   # (how high the ray passes over its foot)
+			if size < 0.1 or s < wide or s > 14.0 or side > wide or y > xf.origin.y + box.end.y * size * 0.9 or y < xf.origin.y + box.end.y * size * 0.6:
+				continue
+			out[0] += 1
+			out[1] += int(maxf(xf.origin.x, xf.origin.z) > Terrain.N)
+			if not told is Vector4 or (told as Vector4).w != 1.0:
+				out[2] += 1
+				continue
+			var c: Vector4 = told * size
+			var high := 0.35 + 0.35 * clear
+			var foot := xf.origin.y - at.y
+			if minf(minf(clear + c.x - side, s + c.x - 0.25), minf(foot + c.z + high - maxf(0.0, s - c.x) * d.y, high + (s + c.x) * d.y - foot - c.y)) < 0.25:
+				out[2] += 1
+	return out
 
 static func _buttons(m: Node) -> void:
 	var w: Walk = m.walk

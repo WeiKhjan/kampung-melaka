@@ -42,6 +42,9 @@ const NOTCH := 1.46            # one notch of a wheel: nine of them from the clo
 var _wheel := -1.0             # the zoom the wheel is making for (-1: none): each notch adds to it, however fast they come
 var with_one := false          # the view is with somebody (Walk): it zooms toward them, not toward the pointer
 var land := Callable()         # how high the land is at (x, z) (set by Main)
+var _held := Vector3.ZERO      # ...that point of the land, found for this place of the screen and this view
+var _held_at := Vector2(-1, -1)
+var _held_view := Vector3.INF
 var _hold := Vector2(-1, -1)   # the point of the screen under which the land stays put meanwhile
 
 func _ready() -> void:
@@ -194,15 +197,47 @@ func _zoom_to(z: float, at: Vector2) -> void:
 		zoom = z
 		return
 	refresh()
-	var was := ground_at(at)
-	if land.is_valid():   # (on a hill: the slope under the pointer)
-		for k in 4:
-			was = _at_height(at, land.call(clampf(was.x, 0.0, Terrain.N), clampf(was.z, 0.0, Terrain.N)))
+	var was := _held if at == _held_at and _held_view == Vector3(target.x, zoom, target.z) else land_at(at)   # (once for a whole turn of the wheel)
 	zoom = z
 	refresh()   # (the view tips a little as it comes down: only the picture itself tells where the point has gone)
 	var now := _at_height(at, was.y)
 	target += Vector3(was.x - now.x, 0, was.z - now.z)
 	refresh()
+	_held = was
+	_held_at = at
+	_held_view = Vector3(target.x, zoom, target.z)
+
+const TOPS := 16.0   # no hill is higher (14.5 in the mountains of Bengoh)...
+const DEEP := -9.0   # ...and no gorge deeper
+
+## The point of the land seen at a point of the screen: on a hill the slope there, not the plain beneath it.
+func land_at(sp: Vector2) -> Vector3:
+	if not land.is_valid():
+		return ground_at(sp)
+	# down the ray of sight to the first land it meets (a guess that is bettered never settles on a steep slope)
+	var over := TOPS
+	var under := DEEP
+	var y := TOPS
+	var gap := 0.0
+	while y > DEEP:
+		y -= maxf(0.15, gap * 0.2)   # (high over the land in longer steps)
+		gap = y - _land_under(_at_height(sp, y))
+		if gap <= 0.0:
+			under = y
+			break
+		over = y
+	if under <= DEEP:
+		return ground_at(sp)
+	for k in 7:
+		y = (over + under) * 0.5
+		if _land_under(_at_height(sp, y)) >= y:
+			under = y
+		else:
+			over = y
+	return _at_height(sp, under)
+
+func _land_under(p: Vector3) -> float:
+	return land.call(clampf(p.x, 0.0, Terrain.N), clampf(p.z, 0.0, Terrain.N))
 
 func _at_height(sp: Vector2, y: float) -> Vector3:
 	var r := ray_at(sp)

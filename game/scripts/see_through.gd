@@ -327,7 +327,7 @@ func _trees(dt: float) -> void:
 					var r := maxf(bx.size.x, bx.size.z) * 0.6 * sc.x
 					var v := Vector2(xf.origin.x, xf.origin.z) - mid
 					var s := v.dot(dir)
-					if h > 0.4 and s > -r - 0.4 and absf(v.dot(side)) < r + wide and (s - r - wide) * d.y < h + 1.0:
+					if h > 0.4 and s > -r - 0.4 and absf(v.dot(side)) < r + wide and (s - r - wide) * d.y < h - p.y + 1.0 + 0.35 * wide:
 						want[mm] = true
 	g.terrain.open_woods(want)
 

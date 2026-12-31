@@ -13,6 +13,7 @@ const TALL := ["rain", "rain2", "tall", "canopy", "palm", "bamboo", "mangrove", 
 
 var t: Terrain
 var ready_ := false
+var stand: Array = []        # its trees: [mesh, where they stand]
 var made := 0                # trees (for the checks)
 var _jobs: Array[Callable] = []
 var _mat: ShaderMaterial
@@ -222,15 +223,18 @@ func _trees() -> void:
 		for key: Array in lists:
 			var mi := t._multi(_thin(key[0]), lists[key][0], false, lists[key][1], self)
 			mi.name = "Trees"
+			stand.append([_thin(key[0]), lists[key][0]])
 			made += (lists[key][0] as Array).size())
 
 func _thin(m: ArrayMesh) -> ArrayMesh:
 	if not _far.has(m):
 		var c: ArrayMesh = m.duplicate()
+		var crown := Terrain.crown_of(m)
 		for k in c.get_surface_count():
 			var mat := ShaderMaterial.new()
 			mat.shader = (MB.mat_leaf_see if c.surface_get_material(k) == MB.mat_leaf else MB.mat_solid_see).shader
-			mat.set_shader_parameter("see_crown", Vector4(TREES * (0.3 if not Prefs.low else 0.15), TREES * (1.0 if not Prefs.low else 0.5), 0.0, 2.0))
+			mat.set_shader_parameter("see_haze", Vector2(TREES * (0.3 if not Prefs.low else 0.15), TREES * (1.0 if not Prefs.low else 0.5)))
+			mat.set_shader_parameter("see_crown", crown)   # (near the edge they stand before whoever is watched as well)
 			t.look.bind(mat)
 			c.surface_set_material(k, mat)
 		_far[m] = c

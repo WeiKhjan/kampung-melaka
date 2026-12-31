@@ -1904,15 +1904,19 @@ var _high := {}        # MultiMesh -> how tall that plant is for the game, howev
 func high(mm: MultiMesh) -> float:
 	return _high[mm]
 
+## What the shaders are told of a plant that may step aside (see_crown).
+static func crown_of(m: ArrayMesh) -> Vector4:
+	var box := m.get_aabb()
+	var low := box.end.y * 0.4
+	for k in m.get_surface_count():   # where its leaves begin
+		if m.surface_get_material(k) == MB.mat_leaf:
+			low = maxf(low, (RenderingServer.mesh_get_surface(m.get_rid(), k).get("aabb", AABB()) as AABB).position.y)
+	return Vector4(maxf(box.size.x, box.size.z) * 0.42, low, box.end.y, 1.0)
+
 func see_mesh(m: ArrayMesh) -> ArrayMesh:
 	if not _see.has(m):
 		var c: ArrayMesh = m.duplicate()
-		var box := m.get_aabb()
-		var low := box.end.y * 0.4
-		for k in m.get_surface_count():   # where its leaves begin
-			if m.surface_get_material(k) == MB.mat_leaf:
-				low = maxf(low, (RenderingServer.mesh_get_surface(m.get_rid(), k).get("aabb", AABB()) as AABB).position.y)
-		var crown := Vector4(maxf(box.size.x, box.size.z) * 0.42, low, box.end.y, 1.0)
+		var crown := crown_of(m)
 		for k in c.get_surface_count():
 			var mat := ShaderMaterial.new()
 			mat.shader = (MB.mat_leaf_see if c.surface_get_material(k) == MB.mat_leaf else MB.mat_solid_see).shader
