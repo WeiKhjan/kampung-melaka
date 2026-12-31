@@ -167,6 +167,8 @@ static func silent(g: Game, u: Agents.Unit, act: Festival.Act = null) -> bool:
 		return true
 	if not g.agents.raid.is_empty() or u.state in ["fight", "advance", "flee"]:   # (no small talk while raiders are ashore)
 		return true
+	if act != null and act.has_meta(&"hush"):   # (they listen for something: HillDays.Bird)
+		return true
 	var topic := topic_of(g, act)
 	if topic == "worship" or (topic.begins_with("night_") and not has(topic)):
 		return true
