@@ -35,6 +35,10 @@ func _go() -> void:
 		var s := Shader.new()
 		s.code = Stumble.stand_in(id, FileAccess.get_file_as_string(Stumble.DIR + id + ".gdshader"))
 		_check(s.get_mode() == (load(Stumble.DIR + id + ".gdshader") as Shader).get_mode(), "%s: what stands in is of its kind" % id)
+	for f in DirAccess.get_files_at(Stumble.KNOWN):
+		if f.ends_with(".gdshader"):
+			var s: Shader = load(Stumble.KNOWN + f)
+			_check(ids.has(f.get_basename()) and s.get_mode() == (load(Stumble.DIR + f) as Shader).get_mode() and s.get_shader_uniform_list().size() > 0, "%s: the known one is whole" % f)
 	# a store from before an update is emptied, and a good start leaves nothing behind
 	DirAccess.make_dir_recursive_absolute(Stumble.CACHE + "/Old")
 	FileAccess.open(Stumble.CACHE + "/Old/a.cache", FileAccess.WRITE).store_string("x")
@@ -46,11 +50,15 @@ func _go() -> void:
 	_start(["--fall=shader_diorama"])
 	_check(Stumble._read().get("at") == "shader diorama", "brought down: %s" % Stumble._read())
 	r = _start([])
-	_check("gently, without: diorama" in r[1] and Stumble._read().get("at") == "" and int(Stumble._read().get("fell", 9)) == 0, "then gently and without that shader (%.0f s): %s" % [r[2], Stumble._read()])
+	var six := ids.size() - Array(ids).filter(func(k: String) -> bool: return not k.begins_with("diorama")).size()
+	_check("gently, without: {" in r[1] and (Stumble._read()["plain"] as Dictionary).size() == six and int(Stumble._read()["plain"]["diorama_see"]) == 1 and Stumble._read().get("at") == "" and int(Stumble._read().get("fell", 9)) == 0, "then gently, with the known one for it and its kin (%.0f s): %s" % [r[2], Stumble._read()])
+	_start(["--fall=shader_diorama_leaf"])
+	r = _start([])
+	_check("start whole" in r[1] and int(Stumble._read()["plain"]["diorama"]) == 2, "the known one falls too: the plain one: %s" % Stumble._read())
 	# down while the scripts are read
 	_start(["--fall=read"])
 	r = _start([])
-	_check("gently" in r[1] and Stumble._read().get("plain") == ["diorama"], "down while reading, then gently; the shader stays out: %s" % Stumble._read())
+	_check("gently" in r[1] and int(Stumble._read()["plain"].get("diorama", 0)) == 2, "down while reading, then gently; the shader stays out: %s" % Stumble._read())
 	# an older build, without this file, that fell: only its log is there
 	DirAccess.remove_absolute(Stumble.FILE)
 	for old in [true, false]:
@@ -62,6 +70,7 @@ func _go() -> void:
 		Stumble.on = true
 		Stumble.begin()
 		_check((Stumble.fell == 1) == old, "the log of an older build %s: fell %d at '%s'" % ["breaks off" if old else "is whole", Stumble.fell, Stumble.at])
+		_check(Stumble.plain.has("diorama") == old and Stumble.plain.has("water") == old and not Stumble.plain.has("smoke"), "...and the known shaders %s" % ("stand in" if old else "are not needed"))
 		_check("first picture" in Stumble.report(), "its last lines are in the report")
 	print("Start checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)

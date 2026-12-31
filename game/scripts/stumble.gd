@@ -3,7 +3,8 @@ extends RefCounted
 ## A game that falls over while it starts, on a phone nobody here can look at. Every step of the start is written down before
 ## it is taken (user://start.json) and struck out when the kampung stands. If the last start did not get that far, this one
 ##   - goes gently: the scripts are read without a second thread, the picture is the one of Saver;
-##   - does without the shader that was being handed to the graphics driver when it fell: a plain one stands in for it;
+##   - does without the shader that was being handed to the graphics driver when it fell: the one of build 229, which phones
+##     have run for long, stands in for it (shaders/known), and if that falls too, a plain one of a few lines;
 ##   - says so, with what the phone itself noted about the fall, to be copied and sent (StumbleCard).
 ## After an update the shaders that the engine had stored ready-made are thrown away once: they are made again anyway, and
 ## stale ones are a known way for a graphics driver to fall.
@@ -14,11 +15,12 @@ const FILE := "user://start.json"
 const STAMP := "res://baked/build.json"
 const CACHE := "user://shader_cache"
 const DIR := "res://shaders/"
+const KNOWN := "res://shaders/known/"
 
 static var on := OS.has_feature("mobile") or "--stumble" in OS.get_cmdline_user_args()
 static var fell := 0             # so many starts in a row did not reach the end
 static var at := ""              # where the last one was when it ended
-static var plain: Array = []     # shaders that do not go down well with this phone, for as long as this build is used
+static var plain := {}           # shaders that do not go down well with this phone -> 1: the known one, 2: the plain one; as long as this build is used
 static var gentle := false
 static var _kept: Array = []     # (what stands in for them, and those handed over: held, or they would be read again)
 static var _here := {}
@@ -39,19 +41,28 @@ static func begin() -> void:
 	var n := build()
 	fell = 0
 	at = ""
-	plain = []
+	plain = {}
 	if int(was.get("n", -1)) != n:
 		_sweep(CACHE)
 		if was.is_empty() and _old_fell():   # (a build from before this file existed: its log tells)
 			fell = 1
 			at = "an older build"
+			for id in shaders():   # it does not say where: all the known ones at once, so that this start gets through
+				if FileAccess.file_exists(KNOWN + id + ".gdshader"):
+					plain[id] = 1
 	else:
 		at = str(was.get("at", ""))
 		fell = int(was.get("fell", 0)) + 1 if at != "" else 0
-		if was.get("plain") is Array:
+		if was.get("plain") is Dictionary:
 			plain = was["plain"]
-		if at.begins_with("shader ") and not at.trim_prefix("shader ") in plain:
-			plain.append(at.trim_prefix("shader "))
+		if at.begins_with("shader "):
+			var id := at.trim_prefix("shader ")
+			var next := mini(int(plain.get(id, 0)) + 1, 2)
+			if next == 1 and not FileAccess.file_exists(KNOWN + id + ".gdshader"):
+				next = 2
+			for k in (shaders() if id.begins_with("diorama") else PackedStringArray([id])):   # (these are one shader in six cuts)
+				if k == id or k.begins_with("diorama"):
+					plain[k] = next
 	gentle = fell > 0
 	_here = {"n": n, "fell": fell, "at": "begin", "plain": plain}
 	_write()
@@ -103,13 +114,20 @@ static func shaders() -> PackedStringArray:
 ## Hands one shader to the driver, or a plain one in its place. From then on every load() of it gives this one.
 static func ready_shader(id: String) -> void:
 	var path := DIR + id + ".gdshader"
-	if id in plain:
+	var level := int(plain.get(id, 0))
+	if level == 2:
 		var s := Shader.new()
 		s.code = stand_in(id, FileAccess.get_file_as_string(path))
 		s.take_over_path(path)
 		_kept.append(s)
 		return
 	step("shader " + id)
+	if level == 1:
+		var s: Shader = load(KNOWN + id + ".gdshader")
+		s.get_rid()
+		s.take_over_path(path)
+		_kept.append(s)
+		return
 	var s: Shader = load(path)
 	if s != null:
 		s.get_rid()   # (this is what hands it over)
@@ -143,7 +161,7 @@ static func report(ask := true) -> String:
 	l.append("%s %s · %s · %s" % [OS.get_name(), OS.get_version(), OS.get_model_name(), OS.get_processor_name()])
 	l.append("%s · %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
 	if not plain.is_empty():
-		l.append("plain: " + ", ".join(plain))
+		l.append("plain: %s" % [plain])
 	if ask and OS.get_name() == "Android":
 		l.append_array(_ends())
 		l.append_array(_logcat())
