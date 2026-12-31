@@ -531,7 +531,8 @@ func _single(c: String, fem: bool, home_key: String, to: Agents.Unit = null) -> 
 ## A wedding in a community: two of its people who are not yet married become husband and wife.
 ## Two who are promised to each other (a choice made in somebody's life) come before anybody else; after them `pair`,
 ## the two who were seen together by the river [man, woman, seen courting] (Threads.betrothed), if there are such.
-func wedding(c: String, home_key: String, pair: Array = []) -> void:
+## Returns the numbers of the two [man, woman], [] if nobody was free.
+func wedding(c: String, home_key: String, pair: Array = []) -> Array:
 	var vow := g.hayat.promised(c)
 	if not vow.is_empty():
 		pair = vow
@@ -542,11 +543,12 @@ func wedding(c: String, home_key: String, pair: Array = []) -> void:
 		man = _single(c, false, home_key, woman) if woman != null else null
 	if man == null or woman == null:
 		note("wedding_c", ["c:" + c])
-		return
+		return []
 	man.wed = woman.pid
 	woman.wed = man.pid
 	g.hayat.wed(man, woman)
 	note("wedding_th" if pair.size() >= 3 and pair[2] else "wedding", [who(man), who(woman)])
+	return [man.pid, woman.pid]
 
 ## A child is born: its name, and a mother if the community has one to give. Returns [girl, name number, parent's number].
 func birth(c: String, home_key: String) -> Array:

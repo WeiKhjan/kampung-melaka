@@ -644,6 +644,14 @@ func _ready() -> void:
 			await ReviewRivers.check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "raya":   # the last nights of Ramadan, the morning of Raya, the shares of Haji (ReviewRaya)
+			await ReviewRaya.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "taboh":   # the day of Gawai: the four players, guests at the ladder, one dancer at a time (ReviewTaboh)
+			await ReviewTaboh.check(self)
+			get_tree().quit()
+			return
 		if arg("sultan") != "":   # review: the Sultan's Birthday treat under the camera, for a picture
 			ReviewSultan.stage(self, arg("sultan"))
 		if arg("court") != "":   # review: --court=<gajah|litter>:<part of the outing>[:<seconds into it>[:<hour>]]: the court out on a feast day, for a picture
@@ -658,6 +666,14 @@ func _ready() -> void:
 			return
 		if arg("stage") != "":   # review: a custom played under the camera, for a picture
 			ReviewCustoms.stage(self, arg("stage"))
+		if arg("check") == "hands":
+			await ReviewHands.check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "begin":
+			await ReviewBegin.check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "feast":
 			await ReviewFeast.check(self)
 			get_tree().quit()
@@ -787,8 +803,20 @@ func _ready() -> void:
 			await ReviewTamil.strip(self, arg("tamil"), arg("shot"))
 			get_tree().quit()
 			return
+		if arg("hands") != "":   # review: the weddings and a child's first days, moment by moment (ReviewHands)
+			await ReviewHands.strip(self, arg("hands"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("begin") != "":   # review: the small beginnings, moment by moment (ReviewBegin)
+			await ReviewBegin.strip(self, arg("begin"), arg("shot"))
+			get_tree().quit()
+			return
 		if arg("rice") != "":   # review: Kaamatan, moment by moment (ReviewRice)
 			await ReviewRice.strip(self, arg("rice"), arg("shot"))
+			get_tree().quit()
+			return
+		if arg("raya") != "":   # review: the stories of the last nights, of Raya and Haji, moment by moment (ReviewRaya)
+			await ReviewRaya.strip(self, arg("raya"), arg("shot"))
 			get_tree().quit()
 			return
 		if arg("temple") != "":   # review: the road to the temple and the walk over the embers (ReviewTemple)

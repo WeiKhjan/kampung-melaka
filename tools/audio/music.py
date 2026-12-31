@@ -4,6 +4,8 @@
 Each function returns (samples, gain dB for the engine's MUSIC table).
 """
 import math
+import os
+import re
 import numpy as np
 from . import core as c
 from . import instruments as I
@@ -436,30 +438,46 @@ def fest_kaamatan():
 
 # ---------------------------------------------------------------- Gawai
 
+def taboh(part):
+    """The strokes of one player of the taboh, one sign per half beat, read from game/scripts/taboh.gd: the hands of
+    the players in the game go by the same lines."""
+    path = os.path.join(os.path.dirname(__file__), "..", "..", "game", "scripts", "taboh.gd")
+    with open(path, encoding="utf-8") as fh:
+        block = re.search(r"const %s: Array\[String\] = \[(.*?)\n\]" % part, fh.read(), re.S).group(1)
+    out = re.sub(r"[ |]", "", "".join(re.findall(r'"([^"]*)"', block)))
+    assert len(out) == 192, (part, len(out))
+    return out
+
+
+# the eight small gongs from the deepest up, in cents above the second of them. (Every set is tuned by its own smith and
+# to no scale outside the house: five steps, none of them quite even.)
+ENGKERUMONG = [-258, 0, 226, 488, 702, 951, 1207, 1430]
+
+
 def fest_gawai():
-    """Gawai: a sape, played as it is in the longhouse - the tune on one string with slides and quick
-    hammered grace notes, open strings droning under every beat - with small gongs, a deep gong every
-    two bars and a soft drum. Five-tone scale on C. Form A B A'."""
-    sc = Scale(261.63, MAJOR)
-    s = Song("fest_gawai", 80, 96, sc, rt60=1.8)
-    a = "1' - 6 5 6 - 5 3 | 5 - 3 2 3 - - . | 1' - 6 5 6 1' 2' 1' | 6 - 5 - - - . . | 3 5 6 5 3 - 2 1 | 2 - 3 5 3 - 2 - | 1 2 3 2 1 - 6, 1 | 1 - - - - - . ."
-    b = "5 - 5 6 1' - 1' - | 2' 1' 6 1' 5 - - . | 6 - 6 1' 6 5 3 5 | 6 - - - - - . . | 1' 2' 3' 2' 1' - 6 5 | 6 - 1' 6 5 - 3 - | 2 3 5 3 2 - 1 2 | 1 - - - - - . ."
-    a2 = "1'^ - 6 5 6^ - 5 3 | 5 - (3 5) 2 3 - - . | 1'^ - 6 5 6 1' 2'^ 1' | 6 - 5 - - - (5 6) 1' | 3 5 6^ 5 3 - 2 1 | 2 - 3 5^ 3 - 2 - | 1 2 3 2 1 - 6, 1 | 1 - - - - - . ."
-    kw = dict(gain=0.85, pan=-0.1, send=0.3, ring=2.4, drone=(1, -1, 0.5))
-    s.plucks("sape", "sape", a, 0, 0.5, 0, **kw)
-    s.plucks("sape", "sape", b, 32, 0.5, 0, **kw)
-    s.plucks("sape", "sape", a2, 64, 0.5, 0, **kw)
-    for k in range(24):
-        bb = k * 4.0
-        for j in (1, 3):               # the second open string, a fifth up, on the weak beats
-            s.put("sape_drone", I.pluck(sc.hz(5, -1), 1.5, "sape", 0.5, j), s.sec(bb + j) + s._jit(0.008), 0.3, -0.1, 0.3, sc.hz(5, -1), 1.0)
-        if k >= 4:
-            s.bronze("engkerumong", lambda f: I.kettle(f, 1.1, 0.5), "1 . 5 . 6 . 5 ." if k % 2 == 0 else "1 . 5 . 6 5 3 .", bb, 0.5, 1, gain=0.075, pan=0.35, send=0.4)
-            s.drums("ketebong", GENDANG, "d . . t . d t .", bb, 0.5, gain=0.15, pan=0.1, send=0.2)
-        if k % 2 == 0:
-            s.put("tawak", I.gong(sc.hz(1, -2), 6.0, 1.1, 0.3), s.sec(bb), 0.34, 0.0, 0.4, sc.hz(1, -2), 4.0)
-        elif k >= 4:
-            s.put("bebendai", I.gong(sc.hz(5, -2), 3.0, 1.0, 0.3), s.sec(bb), 0.16, 0.2, 0.4, sc.hz(5, -2), 2.0)
+    """Gawai: the taboh, the gongs of the longhouse, and nothing else. The bebendai sets the beat alone, the drum
+    answers, the tawak lays the ground, then the row of small gongs comes in and leads; at the end they leave one after
+    another until only the bebendai is left, and it begins again."""
+    base = 392.0
+    late = 0.03          # so that no stroke is cut in two where the loop closes
+    s = Song("fest_gawai", 75, 96, Scale(base, MAJOR), rt60=1.5)
+    for j, ch in enumerate(taboh("ENGKERUMONG")):
+        if ch == ".":
+            continue
+        k = int(ch) - 1
+        f = base * 2 ** (ENGKERUMONG[k] / 1200)
+        v = (1.0 if j % 4 == 0 else 0.8) * float(s.rng.uniform(0.88, 1.05))
+        s.put("engkerumong", I.kettle(f, 1.5, 0.35), s.sec(j * 0.5) + late + s._jit(0.006), 0.3 * v, 0.12 + 0.04 * (k - 3.5), 0.3, f, 0.5, v)
+        s.put("stick", c.band(c.secs(0.03), s.rng, 900, 4200) * c.expd(c.secs(0.03), 0.006), s.sec(j * 0.5) + late, 0.03 * v, 0.12, 0.1)
+    for j, ch in enumerate(taboh("BEBENDAI")):
+        if ch != ".":     # the middle gong, half damped with the free hand: short and dry
+            v = (1.0 if ch == "X" else 0.6) * float(s.rng.uniform(0.92, 1.04))
+            s.put("bebendai", I.gong(196.0, 1.0 if ch == "X" else 0.5, 1.6, 0.9), s.sec(j * 0.5) + late + s._jit(0.005), 0.17 * v, 0.3, 0.25, 196.0, 0.5, v)
+    for j, ch in enumerate(taboh("TAWAK")):
+        if ch != ".":
+            v = 1.0 if ch == "X" else 0.6
+            s.put("tawak", I.gong(98.0, 5.0, 1.1, 0.5), s.sec(j * 0.5) + late + s._jit(0.006), 0.36 * v, -0.1, 0.35, 98.0, 3.0, v)
+    s.drums("dumbak", GENDANG, taboh("DUMBAK"), late / s.beat, 0.5, gain=0.55, pan=-0.3, send=0.2)
     return s.render(-20.0), 0.0
 
 
@@ -468,15 +486,16 @@ def fest_gawai():
 def fest_national():
     """Everyone together. Over one pulse in D, a motif from each community enters in turn - Malay reed
     organ and gambus with kompang, Chinese dizi and pipa with the lion drum, Indian reed with tavil,
-    Kadazan-Dusun gongs and sompoton, Iban sape - then they share eight bars and close on one phrase
-    played by all."""
+    Kadazan-Dusun gongs and sompoton, the Iban taboh (small gongs in a row over drum and deep gong) - then they
+    share eight bars, a sape from the upriver peoples among them, and close on one phrase played by all."""
     sc = Scale(293.66, MAJOR)
     s = Song("fest_national", 96, 144, sc, rt60=1.4)
     malay = "5 - 3 5 1' - 6 - | 5 - 6 5 3 - - ."
     china = "5 - 6 5 3 - 5 - | 1' - 6 1' 5 - - ."
     india = "1 - 2 3~ - 5 - 3 | 2~ - 3 2 1 - 7, -"
     kadazan = "5 - 6 5 3 - 2 3 | 5 - - - 6 - 5 -"
-    iban = "1' - 6 5 6 - 5 3 | 5 - 3 2 3 - - ."
+    iban = "5 . 3 5 6 . 5 3 | 2 . 3 2 1 . . ."
+    upriver = "1' - 6 5 6 - 5 3 | 5 - 3 2 3 - - ."
     unity = "1 - 2 3 5 - 3 5 | 1' - - - - - . ."
 
     def gongs(at, bars, g=1.0):
@@ -516,14 +535,16 @@ def fest_national():
         s.voice("sompoton", "sompoton", kadazan, at, 0.5, 0, gain=0.065, pan=0.1, send=0.3, legato=1.02)
     # Iban
     for at in (80, 88):
-        s.plucks("sape", "sape", iban, at, 0.5, 0, gain=0.8, pan=-0.1, send=0.3, ring=2.4, drone=(1, -1, 0.5))
+        s.bronze("engkerumong", lambda f: I.kettle(f, 1.4, 0.35), iban, at, 0.5, 1, gain=0.2, pan=0.1, send=0.3)
+        s.drums("dumbak", GENDANG, "d . t t . d t . | d t t d . t t t", at, 0.5, gain=0.2, pan=-0.2)
+        s.put("tawak", I.gong(sc.hz(1, -2), 4.0, 1.1, 0.5), s.sec(at + 4), 0.3, 0.0, 0.35, sc.hz(1, -2), 3.0)
     # together
     gongs(96, 8, 0.8)
     for k in range(24, 32):
         s.drums("lion_drum", LION, "D . . u D . u .", k * 4.0, 0.5, gain=0.16, pan=-0.1)
         s.drums("tavil", TAVIL, ". . t . . t . t | . t . t . t t .", k * 4.0, 0.25, gain=0.13, pan=-0.2)
     s.voice("accordion", "accordion", malay, 96, 0.5, 0, gain=0.07, pan=0.1, send=0.25, legato=0.9)
-    s.plucks("sape", "sape", iban, 96, 0.5, 0, gain=0.7, pan=-0.1, send=0.3, ring=2.4)
+    s.plucks("sape", "sape", upriver, 96, 0.5, 0, gain=0.7, pan=-0.1, send=0.3, ring=2.4)
     s.voice("dizi", "dizi", china, 104, 0.5, 0, gain=0.07, pan=0.3, send=0.3, legato=0.92)
     s.voice("sompoton", "sompoton", kadazan, 104, 0.5, 0, gain=0.055, pan=0.1, send=0.3, legato=1.02)
     s.voice("nadaswaram", "nadaswaram", india, 112, 0.5, 0, gain=0.075, pan=0.05, send=0.3, legato=1.0, slide=True)

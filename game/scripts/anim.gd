@@ -175,7 +175,11 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: AnimsOuting.install(),   # the litter and the royal elephant
 	func() -> void: AnimsGhost.install(),   # the glove puppets and the joss paper of the Hungry Ghost nights
 	func() -> void: AnimsTamil.install(),   # the Tamil mornings: the pot, the kolam, oil and lamps
+	func() -> void: AnimsHands.install(),   # weddings, a child's first days
 	func() -> void: AnimsRice.install(),   # the rice comes home; and a file of people who hold on to one another (ActMarch)
+	func() -> void: AnimsRaya.install(),   # the last nights of Ramadan, Hari Raya and Haji: the great pan, ketupat, lamps, the drum
+	func() -> void: AnimsTaboh.install(),   # the Iban gongs and drum, and those who dance to them one at a time
+	func() -> void: AnimsBegin.install(),   # small beginnings: a first bath, the last ears, the bird, sowing, treading the yarn
 	func() -> void: AnimsTemple.install(),   # the road to the temple, the walk over the embers
 ]
 
