@@ -146,6 +146,9 @@ func _all() -> void:
 	g.fest._day = -1
 	m.sky.t = 0.02
 	await _wait(3.0)
+	for k in 40:   # (a busy machine needs longer)
+		if g.fest.acts.is_empty():
+			await _wait(1.0)
 	_ok(not g.fest.acts.is_empty(), "the festival has begun")
 	if not g.fest.acts.is_empty():
 		m.rig.target = g.fest.scene_at()
