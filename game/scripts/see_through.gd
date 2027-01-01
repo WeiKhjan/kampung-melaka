@@ -340,6 +340,10 @@ func _trees(dt: float) -> void:
 
 ## Does something that is there now stand before a person at p (their feet)? Their face counts, not their feet.
 func covered(p: Vector3) -> bool:
+	return in_front(p) != ""
+
+## What it is, in a word for a log ("": nothing).
+func in_front(p: Vector3) -> String:
 	var d := _way()
 	var side := Vector3(-d.z, 0, d.x)
 	var q := Vector2(p.x, p.z)
@@ -359,15 +363,15 @@ func covered(p: Vector3) -> bool:
 					behind += 1
 					break
 		if behind >= 3:
-			return true
+			return "%s at %d,%d" % [b.id, b.i, b.j]
 	return _in_leaves(q, p.y + 0.45, d)
 
 ## Is the way from there to the eye barred by the crown of a wild tree?
-func _in_leaves(q: Vector2, y: float, d: Vector3) -> bool:
+func _in_leaves(q: Vector2, y: float, d: Vector3) -> String:
 	var dir := Vector2(d.x, d.z)
 	var side := Vector2(-dir.y, dir.x)
 	if sight.on and Vector2(sight.at.x, sight.at.z).distance_to(q) < sight.r * 0.8:
-		return false   # (they have stepped aside)
+		return ""   # (they have stepped aside)
 	var c := Vector2i(q.floor())
 	var near_ := _before(c, dir, 1)
 	for j in range(near_.position.y, near_.end.y):
@@ -389,5 +393,5 @@ func _in_leaves(q: Vector2, y: float, d: Vector3) -> bool:
 				var s := v.dot(dir)
 				var at := y + s * d.y
 				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45:
-					return true
-	return false
+					return "a tree at %.1f,%.1f" % [xf.origin.x, xf.origin.z]
+	return ""

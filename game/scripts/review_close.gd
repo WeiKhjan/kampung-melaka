@@ -363,7 +363,11 @@ static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 		if d[0] > TOUCH and m.arg("dbg") != "":
 			print("  %.1f: %.3f %s %s %s %s with %s %s %s %s, %.2f apart, asked %.3f, at %s sl %.2f gy %.2f, %s sl %.2f" % [t, d[0], d[1].kind, d[1].anim, d[1].sep, d[1].state, d[2].kind, d[2].anim, d[2].sep, d[2].state, d[1].pos.distance_to(d[2].pos), ElbowRoom.need(d[1].node, d[1].node.get_meta(&"rig"), d[2].node, d[2].node.get_meta(&"rig")), d[1].pos, d[1].sl, d[1].gy, d[2].pos, d[2].sl])
 		if d[0] > worst[0]:
-			worst = d + [t, d[1].anim, d[2].anim]
+			var ra: Anim.Rig = d[1].node.get_meta(&"rig")
+			var rb: Anim.Rig = d[2].node.get_meta(&"rig")
+			var ha := ElbowRoom.head(d[1].node, ra)
+			var hb := ElbowRoom.head(d[2].node, rb)
+			worst = d + [t, d[1].anim, d[2].anim, "heads %.3f apart and %.3f up, asked %.3f; drawn aside %.2f and %.2f" % [Vector2(ha.x - hb.x, ha.z - hb.z).length(), ha.y - hb.y, ElbowRoom.need(d[1].node, ra, d[2].node, rb), d[1].sep.length(), d[2].sep.length()]]
 		for u: Agents.Unit in us:
 			moved = maxf(moved, u.sep.length())
 	if m.arg("dbg") != "":
@@ -372,7 +376,7 @@ static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 		for k in 200:
 			ElbowRoom.tick(ag, 0.0167)
 		print("  0 TIME %.3f ms a frame for %d people near, %d pairs" % [(Time.get_ticks_usec() - t0) / 200000.0, ElbowRoom._who.size(), ElbowRoom._pairs.size()])
-	var who := "" if worst[1] == null else " (%s %s with %s %s after %.1f s)" % [worst[1].kind, worst[4], worst[2].kind, worst[5], worst[3]]
+	var who := "" if worst[1] == null else " (%s %s with %s %s after %.1f s: %s)" % [worst[1].kind, worst[4], worst[2].kind, worst[5], worst[3], worst[6]]
 	_ok(looks > 5 and most > 1 and over * 10 <= looks, "%s, %d people, %d looks: %d of them with heads more than %.2f in one another, the deepest %.3f%s; nobody drawn further than %.2f from where they stand" % [id, most, looks, over, TOUCH, worst[0], who, moved])
 	if m.walk.mode != "":
 		m.walk.close()

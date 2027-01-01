@@ -262,13 +262,17 @@ static func _live(m: Node) -> void:
 	var most_frames := int((Doing.SHOW + 0.2) * 60.0)
 	var shop: Game.Bld = null
 	var hands := 0
-	for b: Game.Bld in g.blds:   # (the place with the most people at work in it just now)
-		var n := 0
-		for u in a.folk:
-			n += int(u.work == b and u.state == "work" and u.node.visible)
-		if n > hands:
-			hands = n
-			shop = b
+	var t := 0
+	while hands < 3 and t < 3600:   # (they are on their way still: it is an ordinary morning when they have come to their work)
+		await ReviewTalk._frames(m, 30)
+		t += 30
+		for b: Game.Bld in g.blds:   # (the place with the most people at work in it just now)
+			var n := 0
+			for u in a.folk:
+				n += int(u.work == b and u.state == "work" and u.node.visible)
+			if n > hands:
+				hands = n
+				shop = b
 	if shop == null:
 		shop = g.find("istana")
 	_reset(dg)

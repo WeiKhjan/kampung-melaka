@@ -642,6 +642,14 @@ func _worn() -> Array:
 				if hid & (1 << k) and x.gone[k] < 0.9:   # every part of it that is before them has gone, and as a whole
 					any = false
 			out[1] = "yes" if any else "shut"
+			if not any:   # (why not)
+				var d: Vector3 = m.walk.through._way()
+				var still: PackedStringArray = []
+				for k in range(1, x.map.n if x != null else 0):
+					if hid & (1 << k):
+						still.append("part %d gone %.2f, held %.2f" % [k, x.gone[k], x.held[k]])
+				print("     the house at %s on the plot %d,%d; they at %s; before them: %d; may stand before them: %s; %s" % [b.node.position.snappedf(0.01), b.i, b.j, _whom.node.global_position.snappedf(0.01), hid,
+					SeeThrough.near(b, _whom.pos, _whom.node.global_position.y, d), "nothing of it asked to go" if x == null else ", ".join(still)])
 	return out
 
 # ---------- pictures ----------

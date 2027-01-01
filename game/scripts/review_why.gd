@@ -159,6 +159,15 @@ static func play(why: FestTalk, d: Dictionary, after := Callable()) -> Array:
 	why.b.clear()
 	return out
 
+## Who is about at a feast where nobody has anything to explain, and what keeps each of them from it (for the log).
+static func _why_not(m: Node, why: FestTalk, id: String) -> void:
+	var f: Festival = m.game.fest
+	print("     %s: topics %s, %d scenes" % [id, str(why.topics().map(func(t: Array) -> String: return t[0])), f.acts.size()])
+	for a: Festival.Act in f.acts:
+		for p: Festival.Part in a.parts:
+			print("       %s %s (%s) %s at %s: there to be seen %s%s, may speak '%s', free for %.0f s" % [a.key, p.u.comm, p.u.kind, FestTalk.doing(p), p.u.pos.snappedf(0.01), why.b._can(p.u, m.rig.vp_size()),
+				", behind " + m.walk.through.in_front(p.u.node.global_position) if why.b.hidden(p.u) else "", why.may(p.u), why.spare(p.u)])
+
 static func playing(m: Node, ok: Callable) -> void:
 	var g: Game = m.game
 	var f: Festival = g.fest
@@ -225,6 +234,7 @@ static func playing(m: Node, ok: Callable) -> void:
 		seen[id] = here
 		if here.is_empty():
 			dumb.append(id)
+			_why_not(m, why, id)
 	L.lang = was
 	var each: PackedStringArray = []
 	var mute: PackedStringArray = []

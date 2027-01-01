@@ -94,8 +94,11 @@ func hidden() -> String:
 				break
 	# nothing that is there hides them: every roof, wall and tree before them has stepped aside
 	for u: Agents.Unit in mo.eye.who:
-		if Shots.seen(u) and m.walk.through.covered(u.node.global_position):
-			return "%s: %s stands behind something that has not stepped aside (sight %s, %.1f)" % [s.key, a.name_of(u), str(m.walk.sight.on), m.walk.sight.r]
+		var what: String = m.walk.through.in_front(u.node.global_position) if Shots.seen(u) else ""
+		if what != "":
+			var si: Sight = m.walk.sight
+			return "%s: %s (at %s) stands behind %s, which has not stepped aside (sight %s, %.1f about %s, for them %s; they are %d)" % [s.key, a.name_of(u), u.node.global_position.snappedf(0.01), what, si.on, si.r, si.at.snappedf(0.01),
+				si.eyes.any(func(e: Array) -> bool: return (e[0] as Vector2).distance_to(u.pos) < 0.3), mo.eye.who.size()]
 	return ""
 
 # ---------- the programme, for so long ----------
