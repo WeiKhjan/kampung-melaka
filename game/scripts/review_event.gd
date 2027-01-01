@@ -684,11 +684,22 @@ func _block(u: Agents.Unit, tree_at := 1.5, house_at := 2.6) -> void:
 			th._undress(b)
 		b.node.queue_free()])
 
-## Which parts of this house stand before them (SeeParts.hit; more than 1: some part that can go).
+## Which parts of this house stand before them (SeeParts.hit; more than 1: some part that can go). Of a company the game asks
+## whether the faces can be seen, of one or a few the whole body: here the same, or a house would do that only their feet are behind.
 func _before(u: Agents.Unit, b: Game.Bld) -> int:
 	var th: SeeThrough = m.walk.through
 	var d := th._way()
-	return th._rays(b, th.map_of(b), u.node.global_position, d, Vector3(-d.z, 0, d.x), false)
+	var side := Vector3(-d.z, 0, d.x)
+	var p := u.node.global_position
+	if m.walk.sight.eyes.size() <= 3:
+		return th._rays(b, th.map_of(b), p, d, side, false)
+	var was := th._turn
+	var out := 0
+	for k in SeeThrough.FEW.size():
+		th._turn = k
+		out |= th._rays(b, th.map_of(b), p, d, side, true)
+	th._turn = was
+	return out
 
 ## So long a wait in which the house goes along with the one it has been set before: a funeral train walks on, and who walks out
 ## from behind it says nothing of whether it steps aside.
@@ -721,7 +732,7 @@ func _worn() -> Array:
 			var b: Game.Bld = e[1]
 			var x: SeeThrough.Wear = m.walk.through.worn.get(b)
 			var hid := _before(_whom, b)
-			var any := x != null and hid > 1
+			var any: bool = x != null and hid > 1 and m.walk.through.in_front(_whom.node.global_position) != "%s at %d,%d" % [b.id, b.i, b.j]
 			for k in range(1, x.map.n if x != null else 0):
 				if hid & (1 << k) and x.gone[k] < 0.9:   # every part of it that is before them has gone, and as a whole
 					any = false
