@@ -114,9 +114,26 @@ func _put(what: String) -> bool:
 
 ## Nothing moves, not even the camera, which has its own time; and it is drawn.
 func _freeze(yes: bool) -> void:
+	_drift(not yes)
 	m.process_mode = Node.PROCESS_MODE_DISABLED if yes else Node.PROCESS_MODE_INHERIT
 	Engine.time_scale = 0.0 if yes else 1.0
 	RenderingServer.render_loop_enabled = yes
+
+## What drifts through the air falls otherwise in every run (the engine's particles throw dice of their own). A leaf right before the lens is
+## far from what the picture is of, and so it is soft in it, as it ought to be; but here every pixel of a villager is looked at.
+func _drift(seen: bool) -> void:
+	for n: Node in m.fx.get_children():
+		if n is CPUParticles3D:
+			if not seen:
+				if not _shown.has(n):
+					_shown[n] = (n as CPUParticles3D).visible
+				(n as CPUParticles3D).visible = false
+			elif _shown.has(n):
+				(n as CPUParticles3D).visible = _shown[n]
+	if seen:
+		_shown.clear()
+
+var _shown := {}
 
 ## The same moment twice: with the switch off, and on.
 func _both() -> Array:
