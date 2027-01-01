@@ -1576,7 +1576,7 @@ static func _kebun(b: MB, rng: RandomNumberGenerator) -> void:
 static func _gelanggang(b: MB) -> void:
 	# level 1: beaten earth inside a bamboo rail; 2: raked sand; 3: raised sand court with a dressed stone kerb
 	var sand := Color(0.76, 0.62, 0.42) if LV == 1 else Color(0.84, 0.72, 0.51)
-	b.box(2.84, 0.03, 2.84, 1.5, 0, 1.5, sand, MB.EARTH, Vector3.ZERO, 0.1)
+	b.box(2.84, 0.028, 2.84, 1.5, 0, 1.5, sand, MB.EARTH, Vector3.ZERO, 0.1)
 	if LV >= 3:
 		for k in 2:
 			_w_kerb(b, 0.02, 0.085 + k * 2.83, 2.98, 0.085 + k * 2.83, 0.0, 0.15, 0.075, 8)
