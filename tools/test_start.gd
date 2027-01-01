@@ -163,7 +163,78 @@ func _android() -> void:
 	l = Stumble.driver_lines("E/Adreno-GSL( 123): <gsl_memory_alloc_pure:2297>: GSL MEM ERROR\nI/Adreno  ( 1): hello\nW/Other( 2): nothing\nF/libc    ( 1): Fatal signal 6\n")
 	_check(l.size() == 2 and "GSL MEM ERROR" in l[0], "what the graphics driver said: %s" % l)
 
+## Everything is drawn once in the first start of a build (scripts/warm.gd, --warm: without a screen as well), and never by a phone that
+## has fallen. Falling there is no fall of the game.
+func _warming() -> void:
+	Stumble.on = true
+	for what: String in ["warm", "warm diorama", "away"]:
+		_put(Stumble.FILE, JSON.stringify({"n": Stumble.build(), "at": what, "fell": 0, "plain": {}, "off": {}}))
+		Stumble.begin()
+		_check(not Stumble.gentle and not Stumble.card and Stumble.fell == 0 and Stumble.ladder() == "" and (Stumble.cold == "") == (what == "away"), "ended at '%s': a start like any other, %s" % [what, "nothing drawn beforehand" if Stumble.cold != "" else "and it is drawn beforehand"])
+		Stumble.step("light")
+		Stumble.whole()
+		Stumble.begin()
+		_check((Stumble.cold == "") == (what == "away"), "...and the one after it: '%s'" % Stumble.cold)
+	_put(Stumble.FILE, JSON.stringify({"n": Stumble.build(), "at": "light", "fell": 0}))
+	Stumble.begin()
+	_check(Stumble.gentle and Stumble.cold != "", "a phone that fell over the first light draws nothing beforehand")
+	Stumble.step("light")
+	Stumble.whole()
+	Stumble.begin()
+	_check(not Stumble.gentle and Stumble.cold != "", "...nor later with this build")
+	_put(Stumble.FILE, JSON.stringify({"n": -5, "fell": 0, "at": "", "cold": "warm"}))
+	Stumble.begin()
+	_check(Stumble.cold == "" and not Stumble.gentle, "an update tries again")
+	_put(Stumble.FILE, JSON.stringify({"n": -5, "fell": 0, "at": "warm water"}))
+	Stumble.begin()
+	_check(Stumble.cold == "" and not Stumble.gentle, "...also if the build before it ended there")
+	_put(Stumble.FILE, JSON.stringify({"n": -5, "fell": 1, "at": "light"}))
+	Stumble.begin()
+	_check(Stumble.cold != "" and Stumble.gentle, "...but not if the build before it fell")
+	Stumble.cold = ""
+	# the game itself. (Without that file the log of this test would be taken for that of an older build that fell)
+	var well := JSON.stringify({"n": Stumble.build(), "at": "", "fell": 0})
+	_put(Stumble.FILE, well)
+	DirAccess.remove_absolute(Warm.NOTE)
+	DirAccess.remove_absolute("user://settings.json")
+	var said := "prepared "   # (Warm.once, in the log)
+	var r := _start(["--warm"])
+	var n := RegEx.create_from_string("prepared (\\d+) of (\\d+) kinds \\(full\\)").search(r[1])
+	_check(n != null and int(n.get_string(1)) >= 60 and n.get_string(1) == n.get_string(2) and "start whole" in r[1], "the first start draws them: %s (%.0f s)" % [n.get_string() if n != null else "none", r[2]])
+	_check(Warm._note_of()["done"] == ["full"] and int(Warm._note_of()["tries"]) == 0 and Stumble._read().get("at") == "", "and notes it: %s" % FileAccess.get_file_as_string(Warm.NOTE))
+	r = _start(["--warm"])
+	_check("start whole" in r[1] and not said in r[1], "the second does not (%.0f s)" % r[2])
+	var d := Warm._note_of()
+	d["n"] = -5
+	Warm._write(d)
+	r = _start(["--warm"])
+	_check("start whole" in r[1] and said in r[1], "a new build does")
+	# down in the middle of it
+	DirAccess.remove_absolute(Warm.NOTE)
+	_start(["--warm", "--fall=warm_water"])
+	_check("warm " in str(Stumble._read().get("at")) and "water" in str(Stumble._read().get("at")), "brought down: %s" % Stumble._read())
+	r = _start(["--warm"])
+	_check("start whole" in r[1] and not said in r[1] and not "gently" in r[1] and (Stumble._read()["plain"] as Dictionary).is_empty() and (Stumble._read()["off"] as Dictionary).is_empty() and int(Stumble._read().get("fell", 9)) == 0, "the start after it: none of that, and otherwise as ever: %s" % Stumble._read())
+	# gone to another app in the middle of it, and closed there
+	_put(Stumble.FILE, well)
+	_start(["--warm", "--fall=warm_water"])
+	d = Stumble._read()
+	d["at"] = "away"
+	_put(Stumble.FILE, JSON.stringify(d))
+	r = _start(["--warm"])
+	_check("start whole" in r[1] and said in r[1] and not "gently" in r[1], "closed by the player meanwhile: the next start does it from the beginning")
+	# one that fell over something else
+	_put(Stumble.FILE, well)
+	DirAccess.remove_absolute(Warm.NOTE)
+	_start(["--warm", "--fall=light"])
+	r = _start(["--warm"])
+	_check("start whole" in r[1] and "gently" in r[1] and not said in r[1] and not FileAccess.file_exists(Warm.NOTE), "a gentle start draws nothing beforehand")
+	DirAccess.remove_absolute(Stumble.FILE)
+	DirAccess.remove_absolute(Warm.NOTE)
+	DirAccess.remove_absolute("user://settings.json")
+
 func _go() -> void:
+	_warming()
 	_ladder()
 	_android()
 	# the words of a crash as Android writes them
@@ -189,6 +260,7 @@ func _go() -> void:
 	var r := _start([])
 	_check("fps limit 0" in r[1], "the brake of the loading screen is off again")
 	_check("parts right here" in r[1], "a phone reads the scripts without a second thread")
+	_check(not "prepared " in r[1] and not FileAccess.file_exists(Warm.NOTE), "without a screen nothing is drawn beforehand")
 	_check(not "in the middle of the game" in r[1], "nothing is left to be read once the kampung is there")
 	_all_in_parts()
 	var found := RegEx.create_from_string("(\\d+) MB at the most").search(r[1])

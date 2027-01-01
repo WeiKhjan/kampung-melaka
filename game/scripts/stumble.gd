@@ -13,6 +13,10 @@ extends RefCounted
 ## What got it in is kept as long as this build is used, and the player reads what the phone itself noted about the fall, to be copied
 ## and sent (StumbleCard). An update begins at the top again, but gently if the build before it fell, and two steps at a time.
 ## The player's kampung is never touched, and nothing here changes a phone that has not fallen.
+## What is only there for smoothness is no rung of it: the first start of a build draws everything once that will be drawn later (Warm,
+## the steps "warm ..."). If the program ends in the middle of that, the next start is as good as any other, without a word; it only does
+## not try again with this build (`cold`). Nor does a phone that has just fallen, or is opened gently. Whoever goes to another app
+## meanwhile ("away") has not fallen: the next start does it from the beginning.
 ## After an update the shaders that the engine had stored ready-made are thrown away once: they are made again anyway, and
 ## stale ones are a known way for a graphics driver to fall.
 ##
@@ -43,6 +47,7 @@ static var off := {}             # what is left out, as long: EXTRA, "fog", "siz
 static var all := false          # everything plain
 static var gentle := false
 static var card := false         # there is something to tell the player
+static var cold := ""            # why nothing is drawn beforehand as long as this build is used (Warm); "": it may be
 static var _hard := 0            # so many of the falls in a row were at something that is drawn
 static var _tries := {}          # piece -> how often this build fell there
 static var _after := false       # the build before this one fell, and this one has not stood yet
@@ -74,6 +79,11 @@ static func begin() -> void:
 	_hard = 0
 	_tries = {}
 	_after = false
+	cold = ""
+	var last := str(was.get("at", ""))
+	var warming := last.begins_with("warm")
+	if warming or last == "away":
+		was["at"] = ""   # (not a fall of the game)
 	if int(was.get("n", -1)) != n:
 		_sweep(CACHE)
 		if was.is_empty() and _old_fell():   # (a build from before this file existed: its log tells)
@@ -94,12 +104,18 @@ static func begin() -> void:
 		_tries = _dict(was, "tries")
 		_hard = int(was.get("hard", 0))
 		_after = bool(was.get("after", false))
+		cold = str(was.get("cold", ""))
+		if warming:
+			cold = last
+			_sweep(CACHE)   # (the program it was storing may be half a one)
 		if at.begins_with("shader ") or at.begins_with("draw ") or at == "light":
 			_hard += 1
 			_down()
 	gentle = fell > 0 or _after
 	card = fell > 0
-	_here = {"n": n, "fell": fell, "at": "begin", "plain": plain, "off": off, "all": all, "hard": _hard, "tries": _tries, "after": _after}
+	if gentle and cold == "":
+		cold = "gently"
+	_here = {"n": n, "fell": fell, "at": "begin", "plain": plain, "off": off, "all": all, "hard": _hard, "tries": _tries, "after": _after, "cold": cold}
 	_write()
 
 ## One step down the ladder, for what was being drawn when it fell.
@@ -285,7 +301,7 @@ static func report(ask := true) -> String:
 	l.append("%s %s · %s · %s" % [OS.get_name(), OS.get_version(), OS.get_model_name(), OS.get_processor_name()])
 	l.append("%s · %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
 	l.append(memory())
-	l.append("this start: %s" % ladder())
+	l.append("this start: %s%s" % [ladder(), " · nothing drawn beforehand: " + cold if cold != "" else ""])
 	if ask and OS.get_name() == "Android":
 		l.append_array(_ends(Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null))
 		l.append_array(_logcat())

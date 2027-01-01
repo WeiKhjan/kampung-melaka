@@ -50,7 +50,10 @@ const WORDS := {
 	"village": ["正在叫醒村民……", "Waking the villagers...", "Mengejutkan orang kampung..."],
 	"paint": ["正在摆好器具……", "Setting out the tools...", "Menyusun perkakas..."],
 	"light": ["正在点亮灯火……", "Lighting the lamps...", "Menyalakan pelita..."],
+	"warm": ["正在准备你的甘榜……", "Preparing your kampung...", "Menyiapkan kampung anda..."],   # (only in the first start of an app: preparing)
 }
+## ...and what stands below it then, in the place of the tip.
+const ONCE := ["只需这一次，以后打开就快了。", "Only this once. Next time it opens sooner.", "Sekali ini sahaja. Lain kali lebih cepat."]
 const NAME := ["甘榜马来西亚", "Kampung Malaysia", "Kampung Malaysia"]
 ## Small true things about the game, one after the other.
 const TIPS := [
@@ -74,6 +77,7 @@ static var uses := 0              # how often it has been up (the tips take turn
 
 var kind := "enter"       # "boot": from the engine's own splash, so there at once and whole
 var _keys: Array = []     # the steps of this run
+var _share := -1.0        # how much of the long last step is done, 0..1 (preparing); -1: there is none
 var _at := -1             # the one being done
 var _t0 := 0              # msec: put up
 var _step0 := 0           # msec: the present step began
@@ -155,6 +159,17 @@ static func step(key: String) -> void:
 	if next:
 		_note("step:" + key)   # (now, with that picture drawn, the piece is begun)
 
+## The one long step that an app takes in its first start (Warm): one more lozenge, a line below them that fills, and the words that
+## say that it is only this once.
+static func preparing(share: float) -> void:
+	if not busy or it == null or not is_instance_valid(it) or it._leaving:
+		return
+	if it._share < 0.0:
+		it._keys.append("warm")
+		it._tip.text = ONCE[tongue()]
+	it._share = clampf(share, 0.0, 1.0)
+	await step("warm")
+
 ## The kampung is whole. What is on the land is drawn once under the cover (that first picture is the slowest of
 ## all), then the screen fades and goes; taps are swallowed until it has gone.
 static func done() -> void:
@@ -162,7 +177,8 @@ static func done() -> void:
 	if it == null or not is_instance_valid(it) or it._leaving:
 		return
 	var me := it
-	me._advance("light")
+	if me._share < 0.0:   # (otherwise that has been long ago)
+		me._advance("light")
 	_note("step:light")
 	var tree: SceneTree = Engine.get_main_loop()
 	await tree.process_frame   # that one picture
@@ -553,3 +569,8 @@ class Dots extends Control:
 			draw_colored_polygon(pts, col)
 			pts.append(pts[0])
 			draw_polyline(pts, col, 1.0, true)
+		if of._share >= 0.0:
+			var w := gap * (n - 1)
+			var y := size.y * 0.5 + 15.0
+			draw_line(Vector2(x0, y), Vector2(x0 + w, y), Loading.TRACK, 3.0)
+			draw_line(Vector2(x0, y), Vector2(x0 + w * of._share, y), Loading.GOLD, 3.0)
