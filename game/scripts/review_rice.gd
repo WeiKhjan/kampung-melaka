@@ -37,6 +37,35 @@ static func reaper(m: Node) -> Agents.Unit:
 				return u
 	return null
 
+## Somebody of this community at the harvest, on a plain working day, in a field that is ripe and has room for what is cut
+## (null: the community has nobody who could work). Whoever has the field already, or else somebody who is given it.
+static func reaper_of(m: Node, comm: String) -> Agents.Unit:
+	var g: Game = m.game
+	g.fest.stop_all(true)
+	g.fest.forced = ""
+	g.fest._plan.clear()
+	g.fest.today = {}
+	g.fest.tomorrow = {}
+	g.sky.t = 0.12
+	var u: Agents.Unit = null
+	var best := 0
+	for x: Agents.Unit in g.agents.folk:   # (by the end of a long check those who were young in it may all be old: they work in the fields as well)
+		if x.comm == comm and x.age >= 1 and x.ill <= 0.0 and x.director == null and not x.led:
+			var good := 1 + int(x.age == 1) + 4 * int(x.work != null and x.work.id == "sawah") + 2 * int(g.agents.has_door(x.home))
+			if good > best:
+				best = good
+				u = x
+	if u == null or not (u.work != null and u.work.id == "sawah" or ReviewGarb._work(g, u, "sawah")):
+		return null
+	for k in 1200:
+		u.work.prog = 0.86
+		u.work.stock.clear()
+		u.work.idle_reason = ""
+		g.agents.tick(STEP * 2.0)
+		if u.anim == "reap_ears" and not u.walking and u.state == "work":
+			return u
+	return u
+
 static func run(m: Node, secs: float) -> void:
 	var g: Game = m.game
 	for k in int(round(secs / STEP)):
@@ -191,10 +220,11 @@ static func check(m: Node, ok: Callable) -> void:
 		var few := stage(m, id).parts.size()
 		ok.call(few < full and full <= 15, "%s: %d people, %d with Saver on" % [id, full, few])
 	Prefs.low = false
-	var u := reaper(m)
-	ok.call(AnimsRice.harvest_of("kadazan") == "reap_ears" and AnimsRice.harvest_of("melayu") == "harvest", "the hand knife is for those whose knife it is")
-	if u != null:
-		ok.call(u.comm == "kadazan" and Life.doing(u) == "do_harvest" and Says.doing(g, u).has("ears"), "%s in the ripe field cuts ear by ear, and has something to say about it" % u.comm)
+	ok.call(AnimsRice.harvest_of("kadazan") == "reap_ears" and AnimsRice.harvest_of("iban") == "reap_ears" and AnimsRice.harvest_of("melayu") == "harvest", "the hand knife is for those whose knife it is")
+	for c: String in ["kadazan", "iban"]:   # (the Iban have it too since their last day of the harvest is told: HillDays)
+		var u := reaper_of(m, c)
+		var doing := "nobody" if u == null else "%s, %s, %s" % [u.anim, Life.doing(u), Says.doing(g, u)]
+		ok.call(u != null and u.comm == c and u.anim == "reap_ears" and Life.doing(u) == "do_harvest" and Says.doing(g, u).has("ears"), "%s in the ripe field cuts ear by ear, and has something to say about it (%s)" % [c, doing])
 	f.stop_all(true)
 	f.forced = ""
 	var run_was := g.run

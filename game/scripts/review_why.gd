@@ -159,6 +159,39 @@ static func play(why: FestTalk, d: Dictionary, after := Callable()) -> Array:
 	why.b.clear()
 	return out
 
+## Watches every scene of a household's day from where it opens to its end (110 s), as a player who has come to it, and looks
+## every five seconds whether somebody there has something to explain: what was heard goes into `here`.
+static func _stay(m: Node, why: FestTalk, id: String, here: Dictionary) -> void:
+	var f: Festival = m.game.fest
+	var own := id.get_slice(":", 0)
+	for hour: float in [0.201, 0.291, 0.441]:   # (when the cradle, the bride's walk and the wedding open: Events.new_day)
+		await stage(m, id, hour)
+		var times: PackedStringArray = []
+		var k := 0
+		while k < 22 and f.acts.any(func(a: Festival.Act) -> bool: return a.topic == own and not a.over):
+			for a: Festival.Act in f.acts:
+				if a.topic == own:
+					_view(m, a.where())
+			await ReviewTalk._frames(m, 2)
+			why.told.clear()
+			var d := why.find()
+			if not d.is_empty():
+				times.append(str(k * 5))
+				here[d["key"]] = true
+			k += 1
+			await ReviewTalk._frames(m, 300)
+		if k > 0:
+			print("     %s at %.2f, watched for %d s: somebody has something to explain after %s s" % [id, hour, k * 5, "no" if times.is_empty() else ", ".join(times)])
+
+## Who is about at a feast where nobody has anything to explain, and what keeps each of them from it (for the log).
+static func _why_not(m: Node, why: FestTalk, id: String) -> void:
+	var f: Festival = m.game.fest
+	print("     %s: topics %s, %d scenes" % [id, str(why.topics().map(func(t: Array) -> String: return t[0])), f.acts.size()])
+	for a: Festival.Act in f.acts:
+		for p: Festival.Part in a.parts:
+			print("       %s %s (%s) %s at %s: there to be seen %s%s, may speak '%s', free for %.0f s" % [a.key, p.u.comm, p.u.kind, FestTalk.doing(p), p.u.pos.snappedf(0.01), why.b._can(p.u, m.rig.vp_size()),
+				", behind " + m.walk.through.in_front(p.u.node.global_position) if why.b.hidden(p.u) else "", why.may(p.u), why.spare(p.u)])
+
 static func playing(m: Node, ok: Callable) -> void:
 	var g: Game = m.game
 	var f: Festival = g.fest
@@ -222,9 +255,14 @@ static func playing(m: Node, ok: Callable) -> void:
 						wrong.append("%s (%d of %d lines)" % [d["key"], l.size(), say.size()])
 					if say.size() >= 3 and d["two"][0].director != null and d["two"][1].director != null:
 						places.append({"feast": q[0], "hour": q[1], "at": at})
+		if here.is_empty() and id.contains(":"):   # (the guests had something to do just then: a wedding goes on for two minutes, and who watches it hears them later)
+			_why_not(m, why, id)
+			if dumb.is_empty():   # (one was watched to the end and nobody spoke: that is fault enough, and the others would take longer than a check may)
+				await _stay(m, why, id, here)
 		seen[id] = here
 		if here.is_empty():
 			dumb.append(id)
+			_why_not(m, why, id)
 	L.lang = was
 	var each: PackedStringArray = []
 	var mute: PackedStringArray = []

@@ -306,6 +306,7 @@ static func _cross(m: Node) -> void:
 		var there := {}
 		var on := {}
 		var worst := 0.0
+		var where := ""
 		var side := 0.0
 		var stir := 0.0
 		m.rig.target = Vector3(middle(d).x, 0, middle(d).y)   # (from near: far off, feet are set down again only now and then)
@@ -317,6 +318,9 @@ static func _cross(m: Node) -> void:
 		await ReviewBoat._frames(m, 2)
 		for k in who.size():
 			var u: Agents.Unit = who[k]
+			a.take(u)
+			u.lift = 0.0   # (taken from a bench or a verandah, they would go on over the bridge as high as they sat there)
+			u.sl = 0.0
 			u.pos = foot(d, k == 1)
 			send(g, u, d, k != 1)
 		var got := false
@@ -345,14 +349,17 @@ static func _cross(m: Node) -> void:
 					on[u] = true
 					side = maxf(side, absf((u.pos.x if d.south else u.pos.y) - d.lane - 0.5))
 					var along := (u.pos.y if d.south else u.pos.x) - Gorge.from(d)
-					worst = maxf(worst, absf(u.node.position.y - Gorge.deck_y(along, Gorge.to(d) - Gorge.from(d))))
+					var off := absf(u.node.position.y - Gorge.deck_y(along, Gorge.to(d) - Gorge.from(d)))
+					if off > worst:
+						worst = off
+						where = "%s, %.1f along, floor %.2f, ground %.2f" % [u.kind, along, u.sl, u.gy]
 				elif over == null and Gorge.drop(u.pos.x, u.pos.y) > 0.3:
 					side = 9.0   # (beside the bridge, in the air)
 		for u: Agents.Unit in who:
 			u.director = null
 		_ok(who.size() == 3 and there.size() == 3 and on.size() == 3 and worst < 0.12 and side < 0.36 and stir > 0.2,
-			"the bridge at %s, %d tiles %s: %d of %d came over it in %.0f s, their feet within %.2f of the bamboo at rest, never more than %.2f from its middle (the rail is at 0.42), and it moved under them (%.2f)" % [
-			middle(d), d.last - d.first + 1, "from north to south" if d.south else "from west to east", there.size(), who.size(), a.clock - t0, worst, side, stir])
+			"the bridge at %s, %d tiles %s: %d of %d came over it in %.0f s, their feet within %.2f of the bamboo at rest (%s), never more than %.2f from its middle (the rail is at 0.42), and it moved under them (%.2f)" % [
+			middle(d), d.last - d.first + 1, "from north to south" if d.south else "from west to east", there.size(), who.size(), a.clock - t0, worst, where, side, stir])
 
 ## A day of the town's own comings and goings: nobody ever walks on air.
 static func _day(m: Node) -> void:

@@ -156,6 +156,10 @@ how() {
 	case "${ARGS[*]}" in *--check=*) ARGS+=(--shot="$LOGS/$1.png" --wait=2) ;; esac
 }
 
+# How the checks write down what they found wrong, and what the engine says while it goes: for the message of one that failed.
+export FOUND='^([A-Z]+ )? *(BAD|FAIL)\b|^[A-Z]+ [1-9][0-9]* (things )?wrong'
+export LEAVING='leaked at exit|resources still in use|Pages in use exist|^ +at: '
+
 # Plays one, once, into a log.
 play() {   # name, log
 	local home rc server=""
@@ -174,8 +178,9 @@ play() {   # name, log
 		on=(xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --resolution 640x360)
 		export LIBGL_ALWAYS_SOFTWARE=1
 	fi
-	XDG_DATA_HOME="$home" timeout "$LIMIT" "${on[@]}" --path game --audio-driver Dummy ${ENGINE[@]+"${ENGINE[@]}"} -- \
-		${ARGS[@]+"${ARGS[@]}"} --seed="$SEED" > "$2" 2>&1
+	# (a fault in every picture writes a line in every picture: no file grows beyond 200 MB, the game is stopped there)
+	( ulimit -f 204800; XDG_DATA_HOME="$home" exec timeout "$LIMIT" "${on[@]}" --path game --audio-driver Dummy ${ENGINE[@]+"${ENGINE[@]}"} -- \
+		${ARGS[@]+"${ARGS[@]}"} --seed="$SEED" ) > "$2" 2>&1
 	rc=$?
 	[ -n "$server" ] && kill "$server"
 	rm -rf "$home"
@@ -195,7 +200,11 @@ one() {
 	bad=$(grep -m1 -E "$WRONG" "$log" | tr '\t' ' ' | cut -c1-300)
 	if [ -z "$bad" ]; then
 		if [ $rc = 124 ]; then bad="stopped: not at its end after $LIMIT seconds"
-		elif ! grep -qE "$WELL" "$log"; then bad="did not end well (exit $rc): $(tail -n 1 "$log" | tr '\t' ' ' | cut -c1-200)"
+		elif [ $rc = 153 ]; then bad="stopped: it wrote more than 200 MB into its log"
+		elif ! grep -qE "$WELL" "$log"; then
+			# what the check itself found wrong; not the last line, which is what the engine says of its memory on the way out of any check, good or bad
+			bad=$(grep -m1 -E "$FOUND" "$log" | tr '\t' ' ' | sed -E 's/^ +//' | cut -c1-280)
+			bad="did not end well (exit $rc): ${bad:-$(grep -vE "$LEAVING" "$log" | grep -v '^ *$' | tail -n 1 | tr '\t' ' ' | cut -c1-200)}"
 		elif [ $rc != 0 ]; then bad="said that all is well, but ended with exit $rc"; fi
 	fi
 	local again="tools/check.sh --seed=$SEED --pace=$PACE $1"

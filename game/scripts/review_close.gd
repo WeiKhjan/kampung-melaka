@@ -323,6 +323,44 @@ static func _pairs(m: Node) -> void:
 	holder.free()
 	_ok(worst <= TOUCH, "two who greet, bow, drink, give and take, %d moments: heads at most %.3f in one another (%s); where they stand without ElbowRoom %.3f" % [n, worst, where, bare])
 
+const TURNED := ["petani", "petani_f", "cina", "cina_f", "india", "india_f", "kadazan", "kadazan_f", "iban", "iban_f", "tokong_sami", "imam", "sami", "bobohizan", "lemambang"]
+
+## Two who stand as at a grave, upright or with bowed heads, as near as ElbowRoom lets them, turned every way to one another:
+## a knot of hair, a beard and a brow count as well as the width of a head. Nobody's luck comes into it.
+static func _turned(m: Node) -> void:
+	var holder := Node3D.new()
+	m.add_child(holder)
+	var figs: Array = []
+	for k: String in TURNED:
+		for v in 6:
+			var n: Node3D = Chars.make(k, v % 3, 1 + v % 2)
+			holder.add_child(n)
+			Chars.pose(n, "mourn" if (v + TURNED.find(k)) % 3 == 0 else "idle", 1.0 + v)
+			figs.append([n, k, n.transform.basis.get_scale()])
+	var n := 0
+	var over := 0
+	var worst := [0.0, ""]
+	for i in figs.size():
+		for j in range(i + 1 + i % 5, figs.size(), 5):
+			var a: Node3D = figs[i][0]
+			var b: Node3D = figs[j][0]
+			for q in 4:
+				a.transform = Transform3D(Basis(Vector3.UP, q * PI * 0.5).scaled(figs[i][2]), Vector3.ZERO)
+				b.transform = Transform3D(Basis(Vector3.UP, (q * 3 + i + j) % 4 * PI * 0.5).scaled(figs[j][2]), Vector3.ZERO)
+				var ra: Anim.Rig = a.get_meta(&"rig")
+				var rb: Anim.Rig = b.get_meta(&"rig")
+				var ha := ElbowRoom.head(a, ra)
+				b.position = ha - ElbowRoom.head(b, rb) + Vector3(0.35, 0, 0)
+				b.position.y = 0.0
+				b.position.x += ElbowRoom.need(a, ra, b, rb) - 0.35
+				var d := maxf(depth(a, b), depth(b, a))
+				n += 1
+				over += int(d > TOUCH)
+				if d > worst[0]:
+					worst = [d, "%s with %s" % [figs[i][1], figs[j][1]]]
+	holder.free()
+	_ok(over * 1000 <= n, "two who stand as near as they may, turned every way, %d times: %d of them with heads more than %.2f in one another, the deepest %.3f (%s)" % [n, over, TOUCH, worst[0], worst[1]])
+
 ## A scene played through, everybody looked at every half second once they have had time to find their places.
 static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 	var st := stage(m, id)
@@ -363,7 +401,11 @@ static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 		if d[0] > TOUCH and m.arg("dbg") != "":
 			print("  %.1f: %.3f %s %s %s %s with %s %s %s %s, %.2f apart, asked %.3f, at %s sl %.2f gy %.2f, %s sl %.2f" % [t, d[0], d[1].kind, d[1].anim, d[1].sep, d[1].state, d[2].kind, d[2].anim, d[2].sep, d[2].state, d[1].pos.distance_to(d[2].pos), ElbowRoom.need(d[1].node, d[1].node.get_meta(&"rig"), d[2].node, d[2].node.get_meta(&"rig")), d[1].pos, d[1].sl, d[1].gy, d[2].pos, d[2].sl])
 		if d[0] > worst[0]:
-			worst = d + [t, d[1].anim, d[2].anim]
+			var ra: Anim.Rig = d[1].node.get_meta(&"rig")
+			var rb: Anim.Rig = d[2].node.get_meta(&"rig")
+			var ha := ElbowRoom.head(d[1].node, ra)
+			var hb := ElbowRoom.head(d[2].node, rb)
+			worst = d + [t, d[1].anim, d[2].anim, "heads %.3f apart and %.3f up, asked %.3f; drawn aside %.2f and %.2f" % [Vector2(ha.x - hb.x, ha.z - hb.z).length(), ha.y - hb.y, ElbowRoom.need(d[1].node, ra, d[2].node, rb), d[1].sep.length(), d[2].sep.length()]]
 		for u: Agents.Unit in us:
 			moved = maxf(moved, u.sep.length())
 	if m.arg("dbg") != "":
@@ -372,7 +414,7 @@ static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 		for k in 200:
 			ElbowRoom.tick(ag, 0.0167)
 		print("  0 TIME %.3f ms a frame for %d people near, %d pairs" % [(Time.get_ticks_usec() - t0) / 200000.0, ElbowRoom._who.size(), ElbowRoom._pairs.size()])
-	var who := "" if worst[1] == null else " (%s %s with %s %s after %.1f s)" % [worst[1].kind, worst[4], worst[2].kind, worst[5], worst[3]]
+	var who := "" if worst[1] == null else " (%s %s with %s %s after %.1f s: %s)" % [worst[1].kind, worst[4], worst[2].kind, worst[5], worst[3], worst[6]]
 	_ok(looks > 5 and most > 1 and over * 10 <= looks, "%s, %d people, %d looks: %d of them with heads more than %.2f in one another, the deepest %.3f%s; nobody drawn further than %.2f from where they stand" % [id, most, looks, over, TOUCH, worst[0], who, moved])
 	if m.walk.mode != "":
 		m.walk.close()
@@ -469,6 +511,7 @@ static func check(m: Node) -> void:
 		return
 	_icons()
 	_pairs(m)
+	_turned(m)
 	_landing(m)
 	_scene(m, "jetty", 8.0)
 	_scene(m, "stand", 6.0)
