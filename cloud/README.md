@@ -6,6 +6,7 @@ One Worker serves the browser game and keeps cloud saves (no accounts: each kamp
 - Players: the game page tells `/api/play` that somebody is playing (the game and a random number, new every day; Qingchuan and Tiga Negara report here too, see `GAMES` in `src/worker.js`); `/api/players` gives the totals shown on weikhjan.aitomate.it.com/play/. Browser only: the Android, Windows and Mac apps are not counted.
 - `schema.sql` — the D1 database (saves + daily limits).
 - `build.sh` — turns the Web build into `./site`.
+- `webapp.py`, `service.worker.js` — the game as an app on a phone's home screen: `build.sh` completes Godot's manifest with the one and puts the other in the place of Godot's service worker, which could not open the game here once it had kept all of it (why: at its top).
 
 ## Try it locally
 
@@ -48,7 +49,8 @@ Versions of the game from before this send no `rev` and still overwrite.
 
 ## Tests
 
-`npm test` checks the save API (Node 22 or newer, nothing to install). `tools/test_saves.gd` plays the game's side against
+`npm test` checks the save API and what is kept on the phone (Node 22 or newer and Python 3, nothing to install). `node ../tools/test_page.js`
+plays the game's page in a real Chromium: home screen, start without the internet, a new version (needs Playwright). `tools/test_saves.gd` plays the game's side against
 `test/server.mjs`; how to run it is written at its top.
 
 Limits built in: one save ≤ 400 kB, 10 new codes and 600 saves per address per day.

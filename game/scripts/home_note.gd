@@ -285,7 +285,7 @@ func _take_along(v: VBoxContainer, size: int) -> void:
 	var w := ui.vbox(6)
 	p.add_child(w)
 	w.add_child(ui.lbl(t("mine"), size + 1, UI.MAROON, true))
-	w.add_child(ui.lbl(t("mine_in" if page == "inapp" else "mine_ios"), size - 3, UI.INK, true))
+	w.add_child(ui.lbl(t("mine_in" if page == "inapp" else "mine_ios"), size - (1 if size > 20 else 3), UI.INK, true))
 	var h := ui.hbox(UI.GAP)
 	w.add_child(h)
 	var c: Cloud = ui.main.cloud

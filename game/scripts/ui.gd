@@ -4080,10 +4080,10 @@ func open_cloud(typed_ := "", now := false) -> void:
 	_code_pad(sheet_body, state, typed_)
 
 ## Loading by code: a pad of letters, so that no keyboard is needed, and a button that pastes one. `state` says how it goes.
-func _code_pad(box: Container, state: Label, typed_: String) -> void:
+func _code_pad(box: Container, state: Label, typed_: String, key := TOUCH) -> void:
 	var c: Cloud = main.cloud
 	_cloud_typed = typed_
-	var typed := lbl("____-____-____", 26, INK)
+	var typed := lbl("____-____-____", 26 if key == TOUCH else 34, INK)
 	typed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(typed)
 	var show := func() -> void:
@@ -4096,8 +4096,8 @@ func _code_pad(box: Container, state: Label, typed_: String) -> void:
 	pad.add_theme_constant_override("v_separation", 4)
 	box.add_child(pad)
 	for ch in Cloud.LETTERS:
-		var kb := btn(ch, func() -> void: pass, 1, 20)
-		kb.custom_minimum_size = Vector2(TOUCH, TOUCH)
+		var kb := btn(ch, func() -> void: pass, 1, 20 if key == TOUCH else 27)
+		kb.custom_minimum_size = Vector2(key, key)
 		kb.pressed.connect(func() -> void:
 			if _cloud_typed.length() < 12:
 				_cloud_typed += ch
@@ -4149,7 +4149,10 @@ func _code_pad(box: Container, state: Label, typed_: String) -> void:
 func ask_code() -> void:
 	show_card(HomeNote.t("have"), "")
 	var state := lbl("", F_S, JADE, true)
-	_code_pad(_card_box, state, "")
+	var tall := not is_wide(_vp)   # (upright there is room for larger letters, and they come out smaller there)
+	if tall:
+		_card_pan.custom_minimum_size.x = minf(660.0, _vp.x - 32.0)
+	_code_pad(_card_box, state, "", 72.0 if tall else 48.0)
 	_card_box.add_child(state)
 
 ## Fetches a kampung from the cloud and starts again from it; `state` says how it goes.
@@ -4662,6 +4665,7 @@ func show_title() -> void:
 	if HomeNote.page == "app" and not g.settled and Shelf.count() == 0 and main.cloud.available():   # a kampung played in the browser before
 		var hb := ibtn("save", ask_code, 1, HomeNote.t("have"), 24)
 		hb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		hb.custom_minimum_size.y = TOUCH + 14.0
 		hb.set_meta("does", "have")
 		v.add_child(hb)
 	news.at_title(v)
