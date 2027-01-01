@@ -71,7 +71,7 @@ static func _leaves(hue: float, low: float, high: float, kinds: Array, size: flo
 	var l := Leaves.new()
 	l.dark = Props._tone(Color.from_hsv(hue + 0.045, 0.72 * sat, 0.25 * val))
 	l.mid = Props._tone(Color.from_hsv(hue, 0.68 * sat, 0.45 * val))
-	l.light = Props._tone(Color.from_hsv(hue - 0.035, 0.64 * sat, 0.61 * val))
+	l.light = Props._tone(Color.from_hsv(hue - 0.035, 0.64 * sat, 0.58 * val))
 	l.low = low
 	l.high = high
 	l.kinds = kinds
@@ -111,7 +111,8 @@ static func bough(b: MB, p: Vector3, q: Vector3, r: float, bark: Color, rise := 
 		b.tube(PackedVector3Array([p, q]), r, bark, MB.BARK, 3, r * 0.5, 0.4, false)
 	else:
 		var pts := PackedVector3Array([p, knee, q])
-		_branch(b, pts, r, r * 0.42, bark, 4 if lod < 1 else 6)
+		pts[2] = knee.lerp(q, 0.85)   # (it runs out among the leaves)
+		_branch(b, pts, r, r * 0.16, bark, 4 if lod < 1 else 6)
 	return knee
 
 # (Not MB.tube and MB.lathe: those round whatever is thick, as they must for a beam one stands before. Here are whole woods.)
@@ -268,7 +269,7 @@ static func grow(b: MB, form: Form, h: float, turn: float, hue: float, rng: Rand
 static func _umbrella(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGenerator) -> void:
 	var bark := Props._g("957b5e")
 	var fork := h * 0.4
-	trunk(b, [[-0.04, 0.24, 0, 0], [h * 0.08, 0.14, 0, 0], [fork, 0.105, 0, 0], [fork + 0.12, 0.05, 0, 0]], bark, 7)
+	trunk(b, [[-0.04, 0.24, 0, 0], [h * 0.08, 0.14, 0, 0], [fork, 0.105, 0, 0], [fork + 0.16, 0.02, 0, 0]], bark, 7)
 	roots(b, 3, turn, 0.38, 0.44, 0.05, bark, rng)
 	var l := _leaves(0.27 + hue, h * 0.56, h * 0.96, [SMALL, SMALL, BROAD, SPRAY], h * 0.063, 8)
 	l.flat = 0.72
@@ -298,7 +299,7 @@ static func _umbrella(b: MB, h: float, turn: float, hue: float, rng: RandomNumbe
 static func _dome(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGenerator) -> void:
 	var bark := Props._g("8d7459")
 	var fork := h * 0.42
-	trunk(b, [[-0.04, 0.24, 0, 0], [h * 0.08, 0.14, 0, 0], [fork, 0.1, 0.02, 0], [h * 0.72, 0.045, 0, 0.02]], bark, 7)
+	trunk(b, [[-0.04, 0.24, 0, 0], [h * 0.08, 0.14, 0, 0], [fork, 0.1, 0.02, 0], [h * 0.88, 0.012, 0, 0.02]], bark, 7)
 	roots(b, 3, turn, 0.38, 0.5, 0.05, bark, rng)
 	var l := _leaves(0.285 + hue, h * 0.48, h * 0.98, [BROAD, GREAT, BROAD], h * 0.068, 8)
 	for ring: Array in [[6, 0.33, 0.58, 0.125], [4, 0.2, 0.77, 0.135], [1, 0.0, 0.92, 0.14]]:
@@ -319,7 +320,7 @@ static func _dome(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGen
 ## Boughs in storeys, each a flat plate of leaves with daylight above and below it (ketapang).
 static func _tiers(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGenerator) -> void:
 	var bark := Props._g("93795c")
-	trunk(b, [[-0.04, 0.17, 0, 0], [h * 0.2, 0.09, 0, 0], [h * 0.97, 0.022, 0, 0]], bark, 6)
+	trunk(b, [[-0.04, 0.17, 0, 0], [h * 0.2, 0.09, 0, 0], [h * 0.99, 0.012, 0, 0]], bark, 6)
 	roots(b, 4, turn, 0.24, 0.2, 0.04, bark, rng)
 	var l := _leaves(0.275 + hue, h * 0.46, h * 1.05, [GREAT, GREAT, BROAD], h * 0.072, 6)
 	l.flat = 0.56
@@ -339,7 +340,7 @@ static func _tiers(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGe
 ## Young and slender: a tall egg of leaves on a thin straight stem.
 static func _spire(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGenerator) -> void:
 	var bark := Props._g("a08a6a")
-	trunk(b, [[-0.04, 0.17, 0, 0], [h * 0.2, 0.085, 0, 0], [h * 0.95, 0.02, 0.02, 0]], bark, 6)
+	trunk(b, [[-0.04, 0.17, 0, 0], [h * 0.2, 0.085, 0, 0], [h * 0.97, 0.01, 0.02, 0]], bark, 6)
 	var l := _leaves(0.255 + hue, h * 0.4, h * 1.08, [BROAD, SMALL, SPRAY], h * 0.069, 7)
 	for i in 11:
 		var t := i / 10.0
@@ -359,7 +360,7 @@ static func _open(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGen
 	var way := _at(turn + 1.0, 1.0, 0.0)
 	var k0 := way * h * 0.05
 	var k1 := way * h * 0.01
-	trunk(b, [[-0.04, 0.2, 0, 0], [h * 0.09, 0.12, 0, 0], [h * 0.3, 0.09, k0.x, k0.z], [h * 0.52, 0.075, k1.x, k1.z]], bark, 6)
+	trunk(b, [[-0.04, 0.2, 0, 0], [h * 0.09, 0.12, 0, 0], [h * 0.3, 0.09, k0.x, k0.z], [h * 0.5, 0.075, k1.x, k1.z], [h * 0.58, 0.02, k1.x, k1.z]], bark, 6)
 	roots(b, 3, turn, 0.34, 0.34, 0.045, bark, rng)
 	var l := _leaves(0.3 + hue, h * 0.52, h * 1.02, [SPRAY, SMALL, BROAD], h * 0.070, 8)
 	var top := Vector3(k1.x, h * 0.5, k1.z)
@@ -386,7 +387,7 @@ static func _open(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGen
 static func _weeping(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGenerator) -> void:
 	var bark := Props._g("7d6850")
 	var fork := h * 0.38
-	trunk(b, [[-0.04, 0.2, 0, 0], [h * 0.09, 0.13, 0, 0], [fork, 0.1, 0, 0], [h * 0.7, 0.04, 0, 0]], bark, 6)
+	trunk(b, [[-0.04, 0.2, 0, 0], [h * 0.09, 0.13, 0, 0], [fork, 0.1, 0, 0], [h * 0.88, 0.012, 0, 0]], bark, 6)
 	roots(b, 3, turn, 0.34, 0.36, 0.05, bark, rng)
 	var l := _leaves(0.3 + hue, h * 0.4, h * 1.0, [LONG], h * 0.078, 8, 1.05, 0.94)
 	l.spin = 0.55
@@ -405,7 +406,7 @@ static func _weeping(b: MB, h: float, turn: float, hue: float, rng: RandomNumber
 ## like the ribs of a parasol, and a cauliflower of small leaves on each.
 static func _giant(b: MB, h: float, turn: float, hue: float, rng: RandomNumberGenerator) -> void:
 	var bark := Props._g("bfa582")
-	trunk(b, [[-0.04, 0.2, 0, 0], [0.4, 0.13, 0, 0], [h * 0.45, 0.105, 0.02, 0], [h * 0.86, 0.06, 0, 0]], bark, 7)
+	trunk(b, [[-0.04, 0.2, 0, 0], [0.4, 0.13, 0, 0], [h * 0.45, 0.105, 0.02, 0], [h * 0.76, 0.08, 0, 0], [h * 0.97, 0.01, 0, 0]], bark, 7)
 	roots(b, 4, turn, 0.46, 0.9, 0.045, bark.darkened(0.12), rng)
 	var l := _leaves(hue, h * 0.7, h * 1.02, [SMALL, BROAD, SMALL], 0.195, 7, 0.94, 1.02)
 	var n := 7
@@ -426,7 +427,7 @@ static func _gnarled(b: MB, h: float, turn: float, hue: float, rng: RandomNumber
 	var bark := Props._g("6f6a4a")
 	var k0 := _at(turn + 2.0, h * 0.05, 0.0)
 	var k1 := _at(turn - 1.0, h * 0.05, 0.0)
-	trunk(b, [[-0.04, 0.19, 0, 0], [h * 0.07, 0.12, 0, 0], [h * 0.22, 0.095, k0.x, k0.z], [h * 0.42, 0.085, k1.x, k1.z]], bark, 6)
+	trunk(b, [[-0.04, 0.19, 0, 0], [h * 0.07, 0.12, 0, 0], [h * 0.22, 0.095, k0.x, k0.z], [h * 0.42, 0.085, k1.x, k1.z], [h * 0.49, 0.02, k1.x, k1.z]], bark, 6)
 	roots(b, 4, turn, 0.3, 0.26, 0.05, bark, rng)
 	var l := _leaves(0.295 + hue, h * 0.45, h * 0.98, [SMALL, MOSS, SMALL, BROAD], h * 0.063, 7, 0.86, 0.95)
 	moss(b, Vector3(0, 0.12, 0), Vector3(k0.x, h * 0.22, k0.z), 0.1, 3, rng)
