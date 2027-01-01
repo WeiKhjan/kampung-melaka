@@ -124,6 +124,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	tree.root.add_child(ear)
 	var kinds := {}
 	_walk(main, kinds)
+	_soon(kinds)
 	_later(kinds, terrain)
 	_all(kinds)
 	made = 0
@@ -302,6 +303,17 @@ static func _kind(m: Material) -> String:
 	return "%d %d %d %d %d %d %d %d %d %d %d %d" % [b.transparency, b.blend_mode, b.cull_mode, b.depth_draw_mode, b.shading_mode, b.billboard_mode,
 		int(b.billboard_keep_scale), int(b.no_depth_test), int(b.vertex_color_use_as_albedo), int(b.disable_fog), int(b.disable_receive_shadows), int(b.albedo_texture != null)]
 
+## For an app, whose time for this is limited: what takes longest of all and is wanted in the first minute comes first.
+static func _soon(kinds: Dictionary) -> void:
+	for id: String in ["diorama_see", "diorama_leaf_see", "crown_see"]:   # many at once, with their shadows
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/%s.gdshader" % id)
+		_note(m, true, true, kinds)
+	if not Prefs.low:
+		var w := ShaderMaterial.new()
+		w.shader = StillWater.clear_shader()
+		_note(w, false, false, kinds)
+
 static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	for id: String in SHADERS:
 		var m := ShaderMaterial.new()
@@ -334,7 +346,7 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 ## For an app, which does it only once: every shader there is, whatever the season, the ones that are written in scripts, and the plain
 ## ones of this and that. A new shader is taken up by itself.
 static func _all(kinds: Dictionary) -> void:
-	for code: Shader in [Outline._shader(true, true), Outline._shader(false, true), Hazard._shader(Hazard.SHEET)] + ([] if Prefs.low else [StillWater.clear_shader()]):
+	for code: Shader in [Outline._shader(true, true), Outline._shader(false, true), Hazard._shader(Hazard.SHEET)]:
 		var m := ShaderMaterial.new()
 		m.shader = code
 		_note(m, false, false, kinds)
