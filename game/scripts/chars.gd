@@ -1384,8 +1384,7 @@ const TIERS := 3    # and these downwards, level and upwards
 
 ## How far a head with what is on it reaches from its middle to every side: a knot of hair at the back, a turban, a beard (ElbowRoom:
 ## a head bowed or turned away is nearer to somebody behind it than its width says). Without what hangs and swings (but for
-## the half of it that is fast to the head), and without a pin that stands
-## out on one side only.
+## the half of it that is fast to the head), and without a pin that stands out on one side only.
 static func _head_reach(h: MB) -> PackedFloat32Array:
 	var far := PackedFloat32Array()
 	far.resize(ROUND * TIERS)
