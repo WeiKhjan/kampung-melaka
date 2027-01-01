@@ -234,10 +234,12 @@ static func stand_in(id: String, code: String) -> String:
 		return "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(0.0); }\n"
 	if id == "water":
 		return "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(0.1, 0.36, 0.42); ROUGHNESS = 0.4; }\n"
-	if id == "ground" or id.begins_with("diorama") or id.begins_with("crown"):   # (a third of the colour shines by itself: the fine ones let the light round the corners)
+	if id == "ground" or id.begins_with("diorama"):   # (a third of the colour shines by itself: the fine ones let the light round the corners)
 		var road := ["uniform sampler2D path_map : repeat_disable, filter_linear, hint_default_black;\nuniform float map_size = 48.0;\nvarying vec2 at;\nvoid vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz / map_size; }\n",
 			"	c = mix(c, vec3(0.2, 0.13, 0.07), smoothstep(0.1, 0.35, texture(path_map, at).r) * step(0.5, COLOR.a));\n"] if id == "ground" else ["", ""]
 		return "shader_type spatial;\nrender_mode cull_disabled;\n%svoid fragment() {\n	vec3 c = pow(COLOR.rgb, vec3(2.2)) * 1.4;\n%s	ALBEDO = c;\n	EMISSION = c * 0.35;\n	ROUGHNESS = 0.9;\n}\n" % road
+	if id.begins_with("crown"):   # round scales where the bunches of leaves were, flat on the crown (Crowns.card lays them so)
+		return "shader_type spatial;\nrender_mode cull_disabled;\nvoid fragment() {\n	if (length(fract(UV2 * vec2(4.0, 2.0)) * 2.0 - 1.0) > 0.95) {\n		discard;\n	}\n	vec3 c = pow(COLOR.rgb, vec3(2.2)) * 1.4;\n	ALBEDO = c;\n	EMISSION = c * 0.35;\n	ROUGHNESS = 0.9;\n}\n"
 	if id == "flag_cloth":
 		return "shader_type spatial;\nrender_mode cull_disabled;\nuniform sampler2D flag : source_color, repeat_disable;\nvoid fragment() { ALBEDO = UV2.x > 0.5 ? vec3(0.42, 0.31, 0.17) : texture(flag, UV).rgb; ROUGHNESS = 0.9; }\n"
 	if id in ["wayang", "fx_wing", "backdrop"]:

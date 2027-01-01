@@ -8,7 +8,7 @@ stencil_mode read, compare_not_equal, 1;
 uniform vec4 tint : source_color = vec4(1.0, 0.62, 0.16, 1.0);
 uniform vec2 aside = vec2(1.0, 0.0);   // which way, on the screen
 global uniform float wind_power;
-#include "card_way.gdshaderinc"
+#include "res://shaders/card_way.gdshaderinc"
 varying vec2 v_leaf;   // on a card of a crown: where on the sheet of leaves
 
 void vertex() {
