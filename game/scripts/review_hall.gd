@@ -627,6 +627,8 @@ static func check(m: Node) -> void:
 		_fail("the new kampung was not founded")
 		print("HALLFLAG %d wrong" % _bad)
 		return
+	if m.rig.hills.t != m.terrain:
+		_fail("the turned view looks over the hills of the old place")
 	_only(m, "founded in " + HallFlag.state())
 	if g.find("balai") != null:
 		_fail("the new kampung has a Great Hall already")
