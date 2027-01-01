@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Sends the app bundle to a test track of Google Play, or only looks whether the login works. Run by google-play.yml.
 
-  send_play.py look                                  the tracks there are, and what each holds; changes nothing
+  send_play.py look                                  the tracks there are, what each holds, for which countries, and the files
+                                                     that Google has made of it for the phones; changes nothing
   send_play.py send FILE.aab --track=alpha --name=1.0.1
 
 "alpha" is Google's own name for the first closed test. Public tracks are refused: going public stays a button in the Play Console.
@@ -81,6 +82,33 @@ def notes():
     return out
 
 
+def tell(what, find):
+    """One more line for look: what Google does not want to tell stops nothing."""
+    try:
+        print(f"{what}: {find()}")
+    except Refused as e:
+        print(f"{what}: Google does not say ({e.code}: {e})")
+
+
+def lands(a):
+    codes = sorted(c["countryCode"] for c in a.get("countries", []))
+    rest = ", and the rest of the world" if a.get("restOfWorld") else ""
+    return f"{len(codes)}{rest}; Malaysia is {'in' if 'MY' in codes else 'NOT named'}" + ("; the same as for the public" if a.get("syncWithProduction") else "")
+
+
+def made(code, head):
+    """What Google has made of a bundle for the phones. Without these files the store shows the game and "Can't download"."""
+    url = f"{API}/androidpublisher/v3/applications/{APP}/generatedApks/{code}"
+    out = []
+    for g in ask("GET", url, head=head).get("generatedApks", []):
+        splits = g.get("generatedSplitApks", [])
+        kinds = sorted({f"{x.get('moduleName', '?')}/{x.get('splitId') or 'master'}" for x in splits})
+        out.append(f"signed {g.get('certificateSha256Hash', '?')[:17]}..., {len(splits)} pieces in {len({x.get('variantId') for x in splits})} kinds of phone "
+                   f"({', '.join(kinds)}), {len(g.get('generatedStandaloneApks', []))} whole, {len(g.get('generatedAssetPackSlices', []))} asset packs"
+                   + (", one for every phone" if g.get("generatedUniversalApk") else ""))
+    return " | ".join(out) or "NONE"
+
+
 def look(head):
     base = f"{API}/androidpublisher/v3/applications/{APP}/edits"
     edit = ask("POST", base, {}, head)["id"]
@@ -88,6 +116,11 @@ def look(head):
         for t in ask("GET", f"{base}/{edit}/tracks", head=head).get("tracks", []):
             held = "; ".join(f"{r.get('name', '?')} codes {','.join(r.get('versionCodes', [])) or '-'} {r.get('status')}" for r in t.get("releases", []))
             print(f"track \"{t['track']}\": {held or 'nothing yet'}")
+            codes = [c for r in t.get("releases", []) for c in r.get("versionCodes", [])]
+            if codes:
+                tell(f"  countries of \"{t['track']}\"", lambda: lands(ask("GET", f"{base}/{edit}/countryAvailability/{urllib.parse.quote(t['track'], safe='')}", head=head)))
+            for code in codes:
+                tell(f"  files made from {code}", lambda: made(code, head))
     finally:
         ask("DELETE", f"{base}/{edit}", head=head)   # (nothing was changed)
 
