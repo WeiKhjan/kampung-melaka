@@ -3430,6 +3430,15 @@ static func _w_skin(b: MB, rows: Array, cols: Array, mat: float, a: Vector3, c: 
 
 ## Flat convex polygon facing `face`. With MB.LEAF it is visible from both sides (cloth, hides, blades).
 static func _w_poly(b: MB, pts: PackedVector3Array, col: Color, mat: float, face: Vector3) -> void:
+	if (mat == MB.EARTH or mat == MB.TURF) and face == Vector3.UP:
+		var box := Rect2(pts[0].x, pts[0].z, 0, 0)
+		var line := PackedVector2Array()
+		for p in pts:
+			line.append(Vector2(p.x, p.z))
+			box = box.expand(line[-1])
+		if b._plot(box.size.x, box.size.y, pts[0].y, mat):   # the ground of a whole plot: with a worn edge
+			b.soil(line, pts[0].y, col, mat)
+			return
 	var buf := b._buf(mat)
 	var i0 := buf.v.size()
 	var nn := (b.base.basis * face).normalized()

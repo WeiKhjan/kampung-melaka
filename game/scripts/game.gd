@@ -775,7 +775,8 @@ func _make_node(b: Bld) -> void:
 	Kerbau.settle(self, b)   # the buffalo of a field or a pen
 	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
 	# (and the posts, pots, baskets, walls and stones on it each in one of their own: all in the one mesh)
-	var whole: bool = not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id)
+	var whole: bool = not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id) \
+		and float(b.mesh.mesh.get_meta(&"lies", 0.0)) < plan.x * plan.y * 0.7   # (a plot of trodden earth or grass wears away into the land: no dark rim round it)
 	var under := _contact_mesh(b.mesh.mesh, plan, whole) if not b.id in ["jalan", "sawah"] else null   # (there are many fields: no draw more for each)
 	if under != null:
 		var cs := MeshInstance3D.new()

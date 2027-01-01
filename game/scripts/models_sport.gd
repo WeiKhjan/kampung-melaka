@@ -88,7 +88,7 @@ static func lane_at(s: float, out := 0.0) -> Vector2:
 static func lane_len() -> float:
 	return 2.0 * (LANE.size.x - 2.0 * LANE_R) + 2.0 * (LANE.size.y - 2.0 * LANE_R) + TAU * LANE_R
 
-static func _round_rect(b: MB, rc: Rect2, r: float, y: float, col: Color, mat := MB.EARTH) -> void:
+static func _round_rect(b: MB, rc: Rect2, r: float, y: float, col: Color, mat := MB.EARTH, drawn := false) -> void:
 	var pts := PackedVector3Array()
 	for k in 4:
 		var c := Vector2(rc.end.x - r if k == 0 or k == 3 else rc.position.x + r, rc.end.y - r if k < 2 else rc.position.y + r)
@@ -96,6 +96,12 @@ static func _round_rect(b: MB, rc: Rect2, r: float, y: float, col: Color, mat :=
 			var a := PI * 0.5 * (k + q / 4.0)
 			pts.append(Vector3(c.x + cos(a) * r, y, c.y + sin(a) * r))
 	pts.reverse()
+	if drawn:   # a line drawn by hand: whatever lies within it has the same shape
+		var line := PackedVector2Array()
+		for p in pts:
+			line.append(Vector2(p.x, p.z))
+		b.soil(line, y, col, mat, 0.05, 3.0)
+		return
 	Models._w_poly(b, pts, col, mat, Vector3.UP)
 
 ## A low post with a pennant, the colours of the three teams in turn.
@@ -124,12 +130,15 @@ static func padang(b: MB, lvl: int) -> void:
 	b.quad(3.94, 2.94, 2.0, 0.006, 1.5, GRASS.darkened(0.08), MB.TURF)
 	var o := LANE.grow(LANE_W * 0.5)
 	_round_rect(b, o, LANE_R + LANE_W * 0.5, 0.012, TRACK if lvl < 3 else TRACK.lightened(0.1))
-	_round_rect(b, LANE.grow(-LANE_W * 0.5), LANE_R - LANE_W * 0.5, 0.028, GRASS, MB.TURF)
+	_round_rect(b, LANE.grow(-LANE_W * 0.5), LANE_R - LANE_W * 0.5, 0.021, GRASS, MB.TURF, lvl >= 2)
 	if lvl >= 2:   # the lanes are marked with lime
-		_round_rect(b, LANE.grow(-LANE_W * 0.5 + 0.012), LANE_R - LANE_W * 0.5 + 0.012, 0.02, Models.LIME, MB.LIMEWASH)
+		_round_rect(b, LANE.grow(-LANE_W * 0.5 + 0.012), LANE_R - LANE_W * 0.5 + 0.012, 0.017, Models.LIME, MB.LIMEWASH, true)
 	# mown stripes, and the worn patch where the rope is pulled
+	var mown := b.mark()
 	for k in 4:
-		b.quad(0.42, LANE.size.y - LANE_W - 0.06, 0.95 + k * 0.7, 0.034, LANE.get_center().y, GRASS.lightened(0.07), MB.TURF)
+		b.quad(0.41, LANE.size.y - LANE_W - 0.06, 0.95 + k * 0.7, 0.034, LANE.get_center().y, GRASS.lightened(0.07), MB.TURF)
+	for i in range(mown, b.mark()):   # (of the grass of this land, as the field is: MB.soil)
+		b.solid.uv2[i].y = 0.55
 	b.quad(2.0, 0.2, TUG.x, 0.039, TUG.y, GRASS.darkened(0.1).lerp(TRACK, 0.35), MB.TURF)
 	b.quad(0.035, 0.42, TUG.x, 0.044, TUG.y, Models.LIME, MB.LIMEWASH)
 	# start and finish: two posts at the front straight, a line of lime across the track

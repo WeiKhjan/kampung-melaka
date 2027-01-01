@@ -17,6 +17,7 @@ uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black; 
 uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;    // how much of that lamplight is lit already (scripts/day_lamps.gd)
 uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white;    // R: the lamps of the building that stands here
 uniform float map_size = 48.0;   // tiles along one side of the land, set by Look
+uniform vec3 lawn = vec3(0.2, 0.31, 0.11);   // the grass of this land, as ground.gdshader draws it on the whole (Look)
 varying flat float v_mat;
 varying flat vec3 v_rim;   // kind of flat face (1 rectangle, 2 strip, 3 disc; 0 = not flat), its size along u and v
 varying flat float v_id;   // 0..1, one number per building: no two roofs have weathered alike
@@ -579,6 +580,8 @@ void fragment() {
 			}
 			if (rich && px < 0.012) d *= 1.0 + (vnoise(uv * 71.0) - 0.5) * 0.26 * seen(71.0, px);
 			c *= mix(vec3(0.94, 0.96, 0.98), vec3(1.06, 1.01, 0.93), dry);
+			// the ground of a plot wears out into the trodden earth of the land (MB.soil; its colour: "dirt" in ground.gdshader)
+			if (UV2.y > 0.0) c = mix(c, mix(vec3(0.27, 0.205, 0.135), vec3(0.42, 0.335, 0.225), dry * 0.6 + patch_ * 0.4) * mix(vec3(1.0), vec3(1.2, 1.15, 1.06), season.y) * (1.0 - 0.14 * season.x), UV2.y);
 			rough = 0.95; spec = 0.12;
 		} else if (m == 41) { // short grass, grazed or trodden: blades leaning this way and that, yellower where feet go
 			float worn = vnoise(uv * 1.9 + 2.0);
@@ -586,6 +589,10 @@ void fragment() {
 			float hs = seen(36.0, px);
 			d = 0.98 + (worn - 0.5) * 0.1 + (tuft - 0.5) * 0.16;
 			vec3 tone = mix(vec3(0.94, 1.0, 0.98), vec3(1.06, 1.0, 0.95), worn);
+			if (UV2.y > 0.0) {   // the lawn of a plot (MB.soil): of the grass of the land, all the more toward its edge, and it has the land's seasons
+				c = mix(c, lawn * mix(vec3(0.8, 0.88, 0.9), vec3(1.2, 1.1, 1.0), worn), UV2.y);
+				c *= mix(vec3(1.0), vec3(0.81, 0.95, 0.87), season.x) * mix(vec3(1.0), vec3(1.25, 1.1, 0.82), season.y * 0.75);
+			}
 			if (hs > 0.0) {
 				float b1 = vnoise(vec2(uv.x * 46.0 + uv.y * 15.0, uv.y * 14.0 - uv.x * 5.0));
 				float b2 = vnoise(vec2(uv.x * 41.0 - uv.y * 17.0 + 30.0, uv.y * 13.0 + uv.x * 5.0));

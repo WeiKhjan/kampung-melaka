@@ -21,6 +21,7 @@ const LAMP := {"istana": 1.0, "rumah": 0.8, "kedai": 1.0, "pelita": 1.0, "gelang
 	"pemburu": 0.6, "jeti": 0.6, "taman": 0.5, "kandang": 0.5, "kebun": 0.5, "balai": 0.9, "warung": 1.0, "pasar": 0.9, "tabib": 0.7, "hospital": 0.8, "sekolah": 0.6,
 	"masjid": 0.9, "tokong": 1.0, "kuil": 0.9, "tukang": 0.7, "sinseh": 0.7, "chetti": 0.7, "lombong": 0.5, "rumah_panjang": 0.9, "kaamatan": 0.8, "lihing": 0.7, "gawai": 0.8, "kedai_tuak": 1.0, "bangsal": 0.6, "busut": 0.5, "pondok_serat": 0.5, "tenun": 0.7, "celup": 0.6, "relau": 0.8, "zirah": 0.6, "gerai_kain": 0.8}
 
+var lawn := Vector3.ZERO      # the grass of this land on the whole, for the plots that lie in it (MB.soil)
 var path_tex: ImageTexture
 var land_tex: ImageTexture
 var _heat := PackedFloat32Array()     # footsteps per tile
@@ -49,6 +50,12 @@ func _init() -> void:
 	im.fill(Color(0, 0, 0, 0))
 	land_tex = ImageTexture.create_from_image(im)
 
+## The colours of the land's grass, as ground.gdshader makes a lawn of them.
+func set_lawn(grass: Array) -> void:
+	var c := (grass[0] as Color).lerp(grass[1], 0.5).lerp(grass[2], 0.15)
+	var g := Vector3(c.r * 0.84, c.g * 0.86, c.b * 0.89)
+	lawn = g.lerp(Vector3(1.07, 0.99, 0.84) * g.dot(Vector3(0.3, 0.6, 0.1)), 0.18) * 0.93
+
 func set_canopy(key: int, height: float) -> void:
 	if key >= 0 and key < N * N and not is_equal_approx(_canopy[key], height):
 		_canopy[key] = height
@@ -60,6 +67,7 @@ func bind(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("land_map", land_tex)
 	DayLamps.bind(m)
 	m.set_shader_parameter("map_size", float(N))
+	m.set_shader_parameter("lawn", lawn)
 
 ## Optional: call after placing, removing or upgrading to repaint on the very next frame instead of within POLL.
 func touch() -> void:
