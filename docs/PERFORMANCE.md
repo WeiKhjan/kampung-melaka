@@ -150,7 +150,10 @@ whole town from above. Before the plants were sorted by distance the square was 
   picture of the shadows serves for all, and farther out the near ones would have steps along their edges.
 - **Solid things are drawn from both sides** by a shader of their own; it is made when the eyes are first used, behind the veil (in a
   browser with the others behind the loading screen).
-- **In the usual view** there is one comparison more in some shaders and scripts, no draw call and no texture read.
+- **In the usual view** there is one comparison more in some shaders and scripts, no draw call and no texture read. Draw calls of the town
+  before and after, at zoom 8 and 60: 665 and 671, 1,249 and 1,246 (the people do not stand in the same places). The shader of everything
+  built, `test_surfaces.gd --against` with the one before: -3.0 %, +0.6 % and +1.2 % at zoom 3, 8 and 16; against itself it differs by
+  -3.4 % and -1.7 % at zoom 3 and 8.
 
 No phone was measured.
 
