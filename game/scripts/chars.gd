@@ -1225,6 +1225,37 @@ static func known(kind: String, variant: int, age: int) -> bool:
 ## to the name the mesh is kept under; with one, the person keeps the face and skin of their own kind, by the first
 ## three looks of it, and the name grows by the set and by whose face it is.
 static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "") -> Dictionary:
+	var out: Array = []
+	_sculpt(out, null, kind, variant, age, garb, who)
+	return out[0]
+
+## The same for somebody who can wait (Ahead): a figure takes tens of milliseconds, and so it is made in six pieces; each time `go` is
+## given, the next one is. Others may be made in between: what belongs to the one being sculpted is put away meanwhile (_aside).
+class Pace extends RefCounted:
+	signal go
+	var over := false
+
+static func begin(pace: Pace, kind: String, variant: int, age := 1) -> void:
+	_sculpt([], pace, kind, variant, age, "", "")
+
+static func _aside() -> Array:
+	var mine := [_hc, _tm, _bm, _cm, _marks, Outfits._trim]
+	_hc = HAIR
+	_tm = MB.COTTON
+	_bm = MB.COTTON
+	_cm = MB.COTTON
+	_marks = []
+	return mine
+
+static func _again(mine: Array) -> void:
+	_hc = mine[0]
+	_tm = mine[1]
+	_bm = mine[2]
+	_cm = mine[3]
+	_marks = mine[4]
+	Outfits._trim = mine[5]
+
+static func _sculpt(out: Array, pace: Pace, kind: String, variant: int, age: int, garb: String, who: String) -> void:
 	var cs: Dictionary = COSTUMES[kind]
 	var tops: Array = cs["top"]
 	var bots: Array = cs["bottom"]
@@ -1239,7 +1270,10 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 		variant = posmod(given, VillageDress.count(me, age)) % 3
 		key = "%s:%d:%d:%s:%s" % [kind, variant, age, garb, who]
 	if _cache.has(key):
-		return _cache[key]
+		out.append(_cache[key])
+		if pace != null:
+			pace.over = true
+		return
 	var mine: Dictionary = COSTUMES[me]
 	var look: Dictionary = Outfits.look(kind, garb, mine.get("lips", false)) if garb != "" or who != "" else {}
 	if not look.is_empty():   # the colours of the set, or of a woman's working dress
@@ -1321,6 +1355,10 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	if not style.is_empty():
 		VillageDress.gear(b, style, top, cloth)
 	w.add(b, ON_BODY)
+	if pace != null:
+		var put := _aside()
+		await pace.go
+		_again(put)
 	var h := MB.new()
 	h.grain = 1.6
 	var hl := _head_loft()
@@ -1335,6 +1373,10 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	_face(h, hl, fc, skin, me if age > 0 else "")
 	if mine.has("folk"):
 		_folk_face(h, hl, fc, me if age > 0 or me == "india_f" else "", variant)
+	if pace != null:
+		var put := _aside()
+		await pace.go
+		_again(put)
 	if age == 0:
 		_child_hair(h, hl, kind, variant, girl, cloth, skin)
 	elif not look.is_empty():
@@ -1357,6 +1399,10 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	var reach := _head_reach(h)
 	w.add(h, ON_HEAD, Anim.P_NECK)
 	for side in 2:
+		if pace != null:
+			var put := _aside()
+			await pace.go
+			_again(put)
 		var s := 1.0 - 2.0 * side
 		var a := MB.new()
 		a.grain = 1.6
@@ -1378,14 +1424,21 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 		else:
 			_leg(l, cs, kind if bk != "kid" else "petani", bot, skin)
 		w.add(l, ON_LEG, Vector3(s * Anim.P_THIGH.x, Anim.P_THIGH.y, 0), side)
+	if pace != null:
+		var put := _aside()
+		await pace.go
+		_again(put)
 	_hc = HAIR
 	_tm = MB.COTTON
 	_bm = MB.COTTON
 	_cm = MB.COTTON
 	var d := {"mesh": w.build(), "scale": cs.get("scale", 1.0), "crown": Anim.P_NECK.y + crown - 0.012, "skirt": cs["cut"] in ["robe", "sarong", "veshti"], "female": girl, "rest": cs.get("rest", ""),
 		"set": garb != "", "me": me, "look": variant, "skin": skin, "grade": Outfits.grade(garb), "wide": wide, "reach": reach}
-	_cache[key] = d
-	return d
+	if not _cache.has(key):   # (somebody may have needed it at once meanwhile)
+		_cache[key] = d
+	out.append(_cache[key])
+	if pace != null:
+		pace.over = true
 
 ## Half the width of a head with its hair and its hat: how far it reaches to the sides all round (ElbowRoom). A pigtail, a feather or
 ## the corner of a cloth that stands out on one side does not count.

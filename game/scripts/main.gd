@@ -229,6 +229,8 @@ func _ready() -> void:
 		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
 		if Warm.wanted():   # in a browser: whatever is drawn later is drawn once now
 			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
+		elif Warm.owed():   # in an app the same, a little at a time, in the first start of a build
+			await Warm.once(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	_stood()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
