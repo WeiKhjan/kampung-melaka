@@ -102,6 +102,7 @@ var crew_row: Control
 var tutor
 var news                    # a newer version of the game
 var code_note                 # once: would the player like a code for this kampung?
+var turn_note: TurnNote       # an upright phone: it shows more when it is turned
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
@@ -992,6 +993,7 @@ func rebuild() -> void:
 		tutor.take_over(guide_was)
 	news = UpdateNote.new(self)
 	code_note = CodeNote.new(self)
+	turn_note = TurnNote.new(self)
 
 	_vp = Vector2.ZERO
 	_dirty = true
@@ -1547,6 +1549,7 @@ func _process(dt: float) -> void:
 	overlay.queue_redraw()
 	news.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	code_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
+	turn_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	lay.tick()
 	danger.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
@@ -3906,6 +3909,10 @@ func open_settings() -> void:
 		grid.add_child(_tile("moon", L.t("quick_night"), L.t("on") if Prefs.quick_night else L.t("off"), 2 if Prefs.quick_night else 1, func() -> void:
 			Prefs.quick_night = not Prefs.quick_night
 			Prefs.save_all()
+			open_settings()))
+	if TurnNote.app():
+		grid.add_child(_tile("rotate", TurnNote.t("tile"), L.t("on") if Prefs.sideways else L.t("off"), 2 if Prefs.sideways else 1, func() -> void:
+			TurnNote.set_sideways(not Prefs.sideways)
 			open_settings()))
 	if Feel.can_buzz():
 		grid.add_child(_tile("buzz", L.t("buzz"), L.t("on") if Prefs.buzz else L.t("off"), 2 if Prefs.buzz else 1, func() -> void:

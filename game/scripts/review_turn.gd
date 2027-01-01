@@ -83,6 +83,7 @@ static func check(m: Node) -> void:
 	RenderingServer.render_loop_enabled = false
 	m.get_viewport().disable_3d = false
 	layer.queue_free()
+	await _hint(m, ok, frames)
 	ScreenCare.handheld = was[0]
 	ScreenCare.bare_edges = was[1]
 	Prefs.low = was[2]
@@ -90,3 +91,98 @@ static func check(m: Node) -> void:
 	win.size = was[3]
 	await frames.call(0.3)
 	print("TURN all well" if bad.is_empty() else "bad: TURN " + "; ".join(bad))
+
+## The card that suggests turning a phone that is held upright (TurnNote).
+static func _hint(m: Node, ok: Callable, frames: Callable) -> void:
+	var win: Window = m.get_window()
+	var ui: UI = m.ui
+	var was := [L.lang, Prefs.told_side, Prefs.sideways, ui.tutor.on, TurnNote.web]
+	var fresh := func(told: int) -> void:   # the game started anew
+		TurnNote._closed = false
+		TurnNote._up = false
+		TurnNote._shown = 0.0
+		TurnNote._played = TurnNote.SETTLE
+		Prefs.told_side = told
+	var there := func() -> bool:
+		return ui.turn_note.box != null and is_instance_valid(ui.turn_note.box) and ui.turn_note.box.is_visible_in_tree()
+	var press := func(does: String) -> bool:
+		for b: Button in ui.turn_note.box.find_children("*", "Button", true, false):
+			if b.get_meta("does", "") == does:
+				b.pressed.emit()
+				return true
+		return false
+	ui.close_sheet()
+	ui.tutor.on = false
+	TurnNote.web = false
+	for on_title: bool in [false, true]:
+		var where := "at the title" if on_title else "in play"
+		var show := func() -> void:
+			if on_title:
+				Prefs.seen_intro = false   # (the longest title there is)
+				ui.show_title()
+			elif ui.title != null:
+				ui._leave_title()
+			await frames.call(0.5)
+		win.size = Vector2i(360, 640)
+		await frames.call(0.5)
+		ScreenCare.handheld = false
+		fresh.call(0)
+		await show.call()
+		ok.call(not there.call(), where + ": nothing on a computer, however narrow its window")
+		ScreenCare.handheld = true
+		for lang in 3:
+			for size: Vector2i in [Vector2i(360, 640), Vector2i(390, 844)]:
+				L.lang = lang
+				win.size = size
+				fresh.call(0)
+				ui.rebuild()
+				await show.call()
+				var good: bool = there.call()
+				var r: Rect2 = ui.turn_note.box.get_global_rect() if good else Rect2()
+				var hit := PackedStringArray()
+				for b: Button in ui.root.find_children("*", "Button", true, false):
+					if b.is_visible_in_tree() and not ui.turn_note.box.is_ancestor_of(b) and b.get_global_rect().intersects(r):
+						hit.append(b.text)
+				ok.call(good and Rect2(Vector2.ZERO, ui._vp).encloses(r) and hit.is_empty(), "%s, %s, language %d: the card lies in the picture and on no button %s %s %s" % [where, size, lang, r, ui._vp, hit])
+		ok.call(Prefs.told_side == 1, where + ": counted once")
+		win.size = Vector2i(640, 360)
+		await frames.call(0.6)
+		ok.call(not there.call(), where + ": turned, and it is gone")
+		win.size = Vector2i(360, 640)
+		await frames.call(0.6)
+		ok.call(not there.call(), where + ": upright again: not a second time")
+		fresh.call(TurnNote.TIMES)
+		await show.call()
+		ok.call(not there.call(), "%s: after %d times never again" % [where, TurnNote.TIMES])
+		fresh.call(0)
+		await show.call()
+		ok.call(there.call() and press.call("no") and not there.call() and Prefs.told_side == TurnNote.TIMES and not Prefs.sideways, where + ": 'stay upright' is an answer")
+		fresh.call(0)
+		await show.call()
+		ok.call(there.call() and press.call("turn") and Prefs.sideways and TurnNote.asked == DisplayServer.SCREEN_SENSOR_LANDSCAPE, where + ": one tap turns it, and it stays so")
+		TurnNote.set_sideways(false)
+		ok.call(TurnNote.asked == DisplayServer.SCREEN_SENSOR, where + ": and back, as the phone is held")
+		ScreenCare.handheld = false
+		TurnNote.web = true
+		fresh.call(0)
+		await show.call()
+		ok.call(there.call() and press.call("ok") and not there.call() and not Prefs.sideways, where + ": in a browser it only says so")
+		TurnNote.web = false
+		ScreenCare.handheld = true
+	ui._leave_title()
+	fresh.call(0)
+	await frames.call(0.3)
+	TurnNote._shown = TurnNote.PATIENCE
+	await frames.call(0.3)
+	ok.call(not there.call(), "in play it goes by itself")
+	ui.open_settings()
+	var tiles := ui.sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == TurnNote.t("tile")) or b.text.contains(TurnNote.t("tile")))
+	ok.call(tiles.size() == 1, "the settings have it on a phone (%d)" % tiles.size())
+	ui.close_sheet()
+	L.lang = was[0]
+	Prefs.told_side = was[1]
+	Prefs.sideways = was[2]
+	ui.tutor.on = was[3]
+	TurnNote.web = was[4]
+	Prefs.save_all()
+	ui.rebuild()
