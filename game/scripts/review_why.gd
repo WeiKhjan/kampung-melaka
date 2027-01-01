@@ -257,7 +257,7 @@ static func playing(m: Node, ok: Callable) -> void:
 						places.append({"feast": q[0], "hour": q[1], "at": at})
 		if here.is_empty() and id.contains(":"):   # (the guests had something to do just then: a wedding goes on for two minutes, and who watches it hears them later)
 			_why_not(m, why, id)
-			if dumb.size() < 2:   # (two were watched to the end and nobody spoke: that is fault enough, and the rest would take longer than a check may)
+			if dumb.is_empty():   # (one was watched to the end and nobody spoke: that is fault enough, and the others would take longer than a check may)
 				await _stay(m, why, id, here)
 		seen[id] = here
 		if here.is_empty():
