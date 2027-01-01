@@ -332,16 +332,21 @@ static func _live(m: Node) -> void:
 	Prefs.low = false
 	# somebody speaking: the pill gives way
 	var who: Agents.Unit = null
-	for u: Agents.Unit in crowd:
-		if dg._of(u) != null and Says.hush(g, u) == "":
-			who = u
-	if who != null:
+	var asked := crowd.filter(func(u: Agents.Unit) -> bool: return dg._of(u) != null and Says.hush(g, u) == "")
+	while who == null and not asked.is_empty():   # (one of them who can be seen from near as well, not behind a house or a tree)
+		var u: Agents.Unit = asked.pop_back()
 		m.rig.zoom = 6.0   # (near enough for words)
-		m.rig.target = who.node.position
+		m.rig.target = u.node.position
 		m.rig._has_goal = false
 		await ReviewTalk._frames(m, 6)
 		size = _size(m)
+		bub.clear()
 		_reset(dg)
+		if bub._can(u, size) and dg.may(u, size):
+			who = u
+	if who == null:
+		_ok(false, "somebody in the crowd who can be seen from near")
+	else:
 		dg.put(who, ["carry:padi:gudang", ["padi", "right", "gudang"], ""])
 		bub.say(who, "…", 2.0)
 		var may := dg.may(who, size)
