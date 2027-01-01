@@ -300,6 +300,19 @@ class Rig extends RefCounted:
 	# ground speed
 	var vel := 0.0
 	var goes := false      # somebody of the kampung (not a figure walking on the spot to be looked at): held up, they stand
+	# in a crowd (AnimsWait): how loosely the present animation is taken, which stance and since when, what they are late for
+	var loose := 0
+	var w_on := 0
+	var w_n := -1
+	var w_hush := false
+	var w_anim := ""
+	var pend := ""
+	var pend_t := 0.0
+	var hush := false      # beside the dead, at prayer: still and quiet (Heed)
+	var clasp := Vector3.ZERO   # hand in hand: where the two hands meet (ROOT space), which hand, and how far it is there
+	var clasp_side := 0
+	var clasp_on := false
+	var clasp_w := 0.0
 	var still := 0.0       # seconds they have walked without getting anywhere
 	var halt := 0.0        # 0 walking .. 1 standing
 	var px := 0.0
@@ -338,6 +351,8 @@ class Rig extends RefCounted:
 	var look_on := false
 	var look_at := Vector3.ZERO
 	var look := Vector2.ZERO
+	var look_by := 0       # who has them look there: 0 nobody, 1 the scene they are in (Chars.look), 2 a passing glance, 3 Heed
+	var sh := 0.0          # the shoulders, which follow the head a little later
 	# stretch of the arms, secondary motion
 	var ext := PackedFloat32Array([1.0, 1.0])
 	var grip := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
@@ -561,18 +576,31 @@ static func _switch(r: Rig, anim: String, t: float) -> void:
 	r.loop = s["loop"]
 	r.lying = s["lying"]
 	r.stoops = r.age == 2 and not r.lying
+	r.loose = AnimsWait.LOOSE.get(anim, 0)
 	r.can_sit = not (r.lying or s["seated"] or s["moving"])
 	r.stride = s["stride"]
 	r.rate_max = s["rate_max"]
 	r.t0 = t
 	if not (r.roams and r.stride > 0.0):
-		r.ph = fposmod(t * r.tempo, r.length) / r.length if r.loop else 0.0
+		r.ph = fposmod(t * r.tempo + (AnimsWait.lag(r) if r.loose > 0 else 0.0), r.length) / r.length if r.loop else 0.0
 	elif not walked:   # setting off: with the left foot or the right, which leaves the ground now
 		r.ph = 0.5 if r.seed % 2 == 0 else 0.0
 	r.px = r.root.position.x
 	r.pz = r.root.position.z
 	_face_base(r)
 	_equip(r)
+
+## Something else within the same animation: the joints ease into it from where they are, the feet step into it (Tread).
+static func ease_from(r: Rig, secs: float) -> void:
+	r.blend = secs
+	r.from.resize(B.COUNT)
+	for b in B.COUNT:
+		r.from[b] = r.skel.get_bone_pose_rotation(b)
+	r.from_hip = r.skel.get_bone_pose_position(B.HIPS)
+	r.t0 = r.last
+	r.tr_anim = ""
+	r.tip_from = r.tip
+	r.tip_was = r.tip_on >= 0
 
 static func _face_base(r: Rig) -> void:
 	var name: String = r.mood
@@ -731,6 +759,8 @@ static func _pose_intervals(seconds: float) -> void:
 ## to 36, then lod 1 at 20 or 15 poses a second, and hardly any work for those out of sight. A figure outside the tree is always posed in full.
 static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 	var r: Rig = n.get_meta(&"rig")
+	if lod < 0 and r.loose > 0 and r.anim != anim and AnimsWait.late(r, anim, t):
+		anim = r.anim   # (a crowd does not take up something new all at once)
 	if lod != 0 and r.anim == anim and r.last >= 0.0:
 		if lod > 1:
 			r.skip += 1
@@ -799,6 +829,8 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 			r.vel = maxf(0.0, r.vel - dt * 4.0)
 		if r.loop:
 			t *= r.tempo
+			if r.loose > 0:
+				t += AnimsWait.lag(r)
 			r.ph = fposmod(t, r.length) / r.length
 		else:
 			r.ph = clampf(k / r.length, 0.0, 1.0)
@@ -816,8 +848,10 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 	p[J.EXPR] = Vector3(m[3], m[4], m[5])
 	if not r.frames.is_empty():
 		_keyed(r, p)
-	if r.has_fn:
+	if r.has_fn and (r.loose != 1 or r.seed == 0 or not AnimsWait.stand(p, r, t)):
 		r.fn.call(p, r, t, k)
+	if r.clasp_w > 0.0 or r.clasp_on:
+		AnimsWait.hold(p, r, dt)
 	if r.halt > 0.0 and r.stride > 0.0:
 		_halted(p, t, r.halt)
 	if r.sit >= 0 and r.can_sit:   # any standing animation can be played on a seat
@@ -896,7 +930,8 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 	var hd := p[J.HEAD]
 	if full:
 		ch.x += sin(t * 2.2) * 0.012   # breathing
-		if r.look_on or r.look.length_squared() > 0.0001:
+		ch.y += r.sh
+		if r.look_on or r.look.length_squared() > 0.0001 or r.sh != 0.0:
 			_look(r, hd, ch.y + p[J.HIPR].y, dt)
 			hd += Vector3(r.look.y, r.look.x, 0)
 	var qc := Quaternion.from_euler(ch)
@@ -1075,13 +1110,23 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 ## Eases the gaze towards a point of the world.
 static func _look(r: Rig, hd: Vector3, body_yaw: float, dt: float) -> void:
 	var want := Vector2.ZERO
+	var slow := 6.0
+	var turn := 0.0
 	if r.look_on and not r.lying:
 		var d := r.look_at - r.root.position
 		d = d.rotated(Vector3.UP, -r.root.rotation.y)
 		d.y -= 0.42 * r.root.scale.y
-		want.x = clampf(wrapf(atan2(d.x, d.z) - body_yaw, -PI, PI), -1.15, 1.15) - hd.y
+		var way := atan2(d.x, d.z)
+		if r.look_by == 3:   # (Heed: each as quick as they are, and the shoulders after the head)
+			slow = 3.2 + 2.8 * r.rnd(8)
+			turn = clampf(way * 0.45, -0.6, 0.6) if absf(way) > 0.2 else 0.0
+		want.x = clampf(wrapf(way - body_yaw, -PI, PI), -1.15, 1.15) - hd.y
 		want.y = clampf(-atan2(d.y, maxf(0.05, Vector2(d.x, d.z).length())), -0.75, 0.55) - hd.x * 0.6
-	r.look = r.look.lerp(want, 1.0 - exp(-dt * 6.0) if dt > 0.0 else 1.0)
+	r.look = r.look.lerp(want, 1.0 - exp(-dt * slow) if dt > 0.0 else 1.0)
+	if r.sh != 0.0 or turn != 0.0:
+		r.sh = lerpf(r.sh, turn, 1.0 - exp(-dt * 1.8))
+		if absf(r.sh) < 0.002 and turn == 0.0:
+			r.sh = 0.0
 
 static func _face(r: Rig, p: PackedVector3Array, t: float, blinks: bool) -> void:
 	var sk := r.skel

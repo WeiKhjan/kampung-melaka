@@ -196,6 +196,7 @@ func say(u: Agents.Unit, text: String, secs: float, wide := WIDE) -> void:
 	w.talk_layer.add_child(p)
 	says.append([u, p, secs, secs, text])
 	_look_at(u)
+	g.agents.heed.word(u, secs)
 	last[u.serial] = text
 	said += 1
 
