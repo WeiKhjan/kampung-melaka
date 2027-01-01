@@ -11,9 +11,9 @@ vec3 water_body(float d, float flow) {
 	return c * mix(vec3(1.0), vec3(0.46, 0.62, 0.76), smoothstep(3.0, 10.0, k) * (1.0 - 0.7 * night_glow));
 }
 
-// How much of the ground below it hides: next to nothing at the bank, half of it a tile out.
+// How much of the ground below it hides: next to nothing at the bank, half of it a tile out, all of it where it is deep.
 float water_hides(float d, float flow) {
-	return 0.97 - 0.86 * exp(-max(d, 0.0) * mix(0.8, 1.7, flow));
+	return 1.0 - 0.89 * exp(-max(d, 0.0) * mix(0.8, 1.7, flow));
 }
 
 // The hour of the low sun. The water stays blue and green; only the ripples that lean to the light carry rose and gold.

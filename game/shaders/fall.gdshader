@@ -9,7 +9,7 @@ global uniform float night_glow;
 varying vec2 seed;
 void vertex() { seed = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz; }
 void fragment() {
-	vec3 dim = mix(vec3(1.0), vec3(0.34, 0.42, 0.56), night_glow);
+	vec3 dim = mix(vec3(1.0), vec3(0.25, 0.34, 0.48), night_glow);
 	if (mode == 0) {
 		// Blue marks Bengoh's long drop. Broad currents break up into faster, finer whitewater.
 		vec2 flow = UV * (vec2(1.0) + vec2(0.9, 0.8) * COLOR.b);

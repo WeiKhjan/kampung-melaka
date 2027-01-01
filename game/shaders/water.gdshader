@@ -247,10 +247,10 @@ void fragment() {
 			lit += vec3(0.5, 0.66, 0.95) * gt.a * dash.y * 0.8 * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
 		}
 		ALBEDO = c * dim * (1.0 - shown.a);
-		ALPHA = clamp(max(water_hides(s + full, flow) * thin, foam * 0.92 * mix(1.0, thin, 0.5)) + web * 0.2 * thin, 0.0, 0.97);
+		ALPHA = clamp(max(water_hides(s + full, flow) * thin, foam * 0.92 * mix(1.0, thin, 0.5)) + web * 0.2 * thin, 0.0, 1.0);
 		ALPHA = mix(ALPHA, 1.0, shown.a);
 		ROUGHNESS = mix(0.09 + 0.2 * high, 0.7, foam);
-		SPECULAR = (0.6 - 0.46 * high) * (1.0 - 0.9 * night_glow);
+		SPECULAR = (0.6 - 0.46 * high) * (1.0 - night_glow);
 		// sun and lamp glints that catch the bloom
 		if (fine_detail > 0.5 && night_glow < 0.9) {
 			EMISSION = vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.42, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.5 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;

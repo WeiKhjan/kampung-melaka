@@ -52,7 +52,9 @@ vec3 grade(vec3 col, vec2 uv, vec2 pixel_size) {
 	col = mix(col, mix(vec3(l), vec3(l) * vec3(1.12, 1.0, 0.82), 0.5), loud);
 	// lamplight is the star of the night: push it warmer and brighter
 	float lamp = smoothstep(0.02, 0.4, col.r - col.b) * night;
-	col += lamp * vec3(0.08, 0.055, -0.015) * (0.4 + col.r);
+	float lit = smoothstep(0.3, 0.62, hi);   // (only what is bright is lit: gilt ridges and yellow flags away from any lamp lie in the moon's cool light like the rest)
+	col = mix(col, l * vec3(0.9, 0.98, 1.16), lamp * (1.0 - lit) * 0.42);
+	col += lamp * lit * vec3(0.08, 0.055, -0.015) * (0.4 + col.r);
 	float blue = max(col.b - max(col.r, col.g), 0.0);
 	col += blue * night * vec3(0.1, 0.1, -0.3);
 	col = mix(col, vec3(l) * vec3(0.88, 1.0, 1.08), gloom * 0.26);
