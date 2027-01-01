@@ -86,6 +86,9 @@ static func pictures(m: Node, which: String) -> void:
 ##             back gives back the player's own angle
 ##   lights    after dark the columns of light on the water lie toward whoever looks; where people go to look stays as it was
 ##   told      the one line that it can be turned: once, and never to somebody who has turned it
+##   hills     at all twelve places, from eight sides, near and far: whoever looks at a place in the land sees it over the hills
+##             before it, nothing of the land beyond the edge covers the middle of the picture, no hill is cut open by the camera and
+##             no emptiness shows below the land; the view never jumps as it turns; the usual view is exactly what it was
 
 static var _bad := 0
 
@@ -163,6 +166,7 @@ static func check(m: Node) -> void:
 	await _brought(m)
 	await _lights(m)
 	await _told(m)
+	await _hills(m)
 	rig.home(true)
 	print("AROUND all well" if _bad == 0 else "AROUND %d things wrong" % _bad)
 
@@ -524,3 +528,202 @@ static func _told(m: Node) -> void:
 		await _wait(m, 1.0)
 		_ok("the line %s" % ("is not said" if known else "is said, once"), said.call() != known and Prefs.told_turn)
 	m.moments.on = false
+
+# ---------- over the hills ----------
+
+class Ground:   # the land and what lies beyond its edge, as they are drawn: asked once for all of it, for thousands of lines of sight
+	const AT := 30.0
+	const FINE := 2
+	const W := int(Terrain.N + 2 * AT) * FINE + 1
+	var h := PackedFloat32Array()
+	var top := 0.0
+	var trees := {}   # tile -> how high a tree stands there (a good half of it: its tip hides nothing)
+
+	func wood(x: float, z: float) -> float:
+		return trees.get(Vector2i(floori(x), floori(z)), 0.0)
+
+	func _init(t: Terrain) -> void:
+		var list := t.outland.stand.duplicate()
+		for mm: MultiMesh in t._woods:
+			if t._names[mm] in Outland.TALL:
+				list.append([mm.mesh, t._plants._batches[mm].transforms])
+		for e: Array in list:
+			var tall: float = (e[0] as Mesh).get_aabb().end.y * 0.6
+			for xf: Transform3D in e[1]:
+				var c := Vector2i(floori(xf.origin.x), floori(xf.origin.z))
+				trees[c] = maxf(trees.get(c, 0.0), minf(tall * xf.basis.y.length(), 3.0))
+		h.resize(W * W)
+		for pass_ in 2:
+			for j in W:
+				for i in W:
+					var x := float(i) / FINE - AT
+					var z := float(j) / FINE - AT
+					var o := Outland.outside(x, z)
+					var between := o > 1.0 and (i % FINE or j % FINE)   # (out there every tile will do, and what lies between them)
+					if between and pass_ == 1:
+						var a := j * W + i
+						h[a] = (h[a - j % FINE * W - i % FINE] + h[a + j % FINE * W + i % FINE]) * 0.5
+					elif not between and pass_ == 0:
+						var y := t.outland.high(x, z) if o > 0.0 else t._look_h(x, z)
+						if z > 0.0 and o == 0.0 or not t.backs.is_empty():   # (the rocks are models that stand on it)
+							y = maxf(y, t.rock_h(x, absf(z)))
+						h[j * W + i] = maxf(y, Terrain.WATER_Y if not Gorge.on else -99.0)
+						top = maxf(top, h[j * W + i])
+
+	func high(x: float, z: float) -> float:
+		var u := clampf((x + AT) * FINE, 0.0, W - 1.001)
+		var w := clampf((z + AT) * FINE, 0.0, W - 1.001)
+		var i := int(u)
+		var j := int(w)
+		var c := j * W + i
+		return lerpf(lerpf(h[c], h[c + 1], u - i), lerpf(h[c + W], h[c + W + 1], u - i), w - j)
+
+	## Down a line of sight that begins at o: the first land it meets (INF: none; the y is 1000 more where it begins under the ground: cut open).
+	func meet(o: Vector3, d: Vector3) -> Vector3:
+		if o.y < high(o.x, o.z):
+			return o + Vector3(0, 1000, 0)
+		var s := maxf(0.0, (o.y - top) / -d.y)
+		var was := s
+		while s < 220.0:
+			var p := o + d * s
+			if p.y < high(p.x, p.z):
+				for k in 5:
+					var mid := (was + s) * 0.5
+					p = o + d * mid
+					if p.y < high(p.x, p.z):
+						s = mid
+					else:
+						was = mid
+				return o + d * s
+			was = s
+			s += 0.3
+		return Vector3.INF
+
+## One look at a place as the camera really stands: what it is that is wrong with the picture ("" nothing).
+static func _seen(rig: CamRig, land: Ground, p: Vector2, mist: bool) -> String:
+	var vp := rig.vp_size()
+	var d := rig.dir()
+	var it := Vector3(p.x, land.high(p.x, p.y) + 0.2, p.y)
+	if rig.screen_of(it).distance_to(vp * 0.5) > vp.y * 0.16:
+		return "in the middle"
+	var s := 0.3
+	while s < 90.0 - rig.cam.near:
+		var q := it + d * s
+		var h := land.high(q.x, q.z)
+		if h > q.y:
+			return "seen"
+		if h > it.y + 2.0 and Vector2(q.x - p.x, q.z - p.y).length() > 4.0 and h + land.wood(q.x, q.z) > q.y:
+			return "clear of the trees on a hill"
+		s += 0.2
+	var from := func(at: Vector2) -> Vector3: return land.meet((rig.ray_at(vp * at)[0] as Vector3) - d * rig.cam.near, -d)
+	for at: Vector2 in [Vector2(0.45, 0.5), Vector2(0.55, 0.5), Vector2(0.5, 0.45), Vector2(0.5, 0.55)]:   # round about it (the first tile beyond the edge is still the land running out)
+		var hit: Vector3 = from.call(at)
+		if hit.y < 900.0 and Outland.outside(hit.x, hit.z) > 1.0 and (hit - it).dot(d) > 0.05 * rig.cam.size * Vector2(d.x, d.z).length() / d.y + 4.0:
+			return "free of the land beyond the edge"
+	for at: Vector2 in [Vector2(0.02, 0.98), Vector2(0.25, 0.98), Vector2(0.5, 0.98), Vector2(0.75, 0.98), Vector2(0.98, 0.98), Vector2(0.02, 0.75), Vector2(0.5, 0.75), Vector2(0.98, 0.75)]:
+		var hit: Vector3 = from.call(at)
+		if hit.y > 900.0:
+			return "whole: a hill is cut open"
+		if not mist and (hit == Vector3.INF or Outland.outside(hit.x, hit.z) > EMPTY):
+			return "without emptiness below the land"
+	for at: Vector2 in [Vector2(0.02, 0.02), Vector2(0.5, 0.02), Vector2(0.98, 0.02)]:
+		var hit: Vector3 = from.call(at)
+		if hit != Vector3.INF and hit.y < 900.0 and Outland.outside(hit.x, hit.z) < EMPTY and (rig.cam.position - hit).dot(d) > rig.cam.far:
+			return "whole: the land behind is cut off"
+	return ""
+
+const EMPTY := 24.0   # so far beyond the edge the last of the land is lost in the haze
+
+static func _stand_at(m: Node, p: Vector2, zoom: float, a: float) -> void:
+	var rig: CamRig = m.rig
+	rig.target = Vector3(p.x, 0, p.y)
+	rig.zoom = zoom
+	rig.face(a)
+	rig._process(0.016)
+	m.sky._fit_shadows()
+
+static func _hills(m: Node) -> void:
+	var rig: CamRig = m.rig
+	var was := [rig.hills, rig.land, Terrain.site_id, Terrain.wild_on, rig.target, rig.zoom, m.get_window().size]
+	Terrain.wild_on = false
+	rig._has_goal = false
+	rig._zoom_goal = -1.0
+	rig._wheel = -1.0
+	var only: String = m.arg("only")
+	for n in Terrain.SITES.size():
+		if only != "" and not str(n) in only.split(","):
+			continue
+		Terrain.use_site(n)
+		var name_ := str(Terrain.site()["id"])
+		var t := Terrain.new()
+		m.add_child(t)
+		if not t.whole:
+			await t.built
+		t.outland.finish()
+		m.get_window().size = Vector2i(1280, 720) if n % 2 == 0 else Vector2i(390, 844)   # (wide and upright in turn)
+		await _frames(m, 2)
+		rig.enabled = false
+		rig.land = func(x: float, z: float) -> float: return t._look_h(x, z)
+		rig.hills = Skyline.new(t)
+		var land := Ground.new(t)
+		var wrong := {}
+		var looks := 0
+		var bad := 0
+		var steepest := 0.0
+		var k := 0
+		for j in range(2, Terrain.N - 1, 4):
+			for i in range(2, Terrain.N - 1, 4):
+				if not t.tile(i, j) in [Terrain.GRASS, Terrain.SAND, Terrain.JUNGLE, Terrain.CLEARED, Terrain.ORE, Terrain.ROCK]:
+					continue
+				var p := Vector2(i, j)
+				if [Vector2.ZERO, Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5)].any(func(q: Vector2) -> bool: return t.rock_h(p.x + q.x, p.y + q.y) > t._look_h(p.x, p.y) + 0.3):
+					continue   # (a wall of rock, or right against it: nobody gets there)
+				k += 1
+				for a in range(1, 8):
+					var zoom: float = [2.4, 4.0, 7.0, 11.0, 20.0][(k + a) % 5]
+					_stand_at(m, p, zoom, wrapf(a * PI * 0.25, -PI, PI))
+					looks += 1
+					steepest = maxf(steepest, rad_to_deg(asin(rig.dir().y)))
+					var what := _seen(rig, land, p, m.sky._back_mat.get_shader_parameter("veil") == 1.0)
+					if what != "":
+						bad += 1
+						if not wrong.has(what):
+							wrong[what] = [0, "%d, %d from %d degrees at zoom %.1f" % [i, j, a * 45, zoom]]
+						wrong[what][0] += 1
+		_ok("%s, %d looks from all sides: the place is seen" % [name_, looks], bad == 0 and looks > 200, "%d not %s; down to %.0f degrees" % [bad, wrong, steepest])
+		# turned once round with the key, where the hills are near: softly, and the place stays in the middle and in sight
+		var p0 := Vector2(18, 16)
+		_stand_at(m, p0, 6.0, 0.0)
+		var mid := rig.vp_size() * 0.5
+		var d0 := rig.dir()
+		var it := rig.land_at(mid)
+		var jump := 0.0
+		var slip := 0.0
+		var hid := 0
+		for f in 240:
+			rig.turn_by(TAU / 240.0)
+			rig._process(1.0 / 60.0)
+			m.sky._fit_shadows()
+			jump = maxf(jump, rad_to_deg(d0.angle_to(rig.dir())))
+			d0 = rig.dir()
+			slip = maxf(slip, rig.screen_of(it).distance_to(mid) / rig.vp_size().y * rig.cam.size)
+			var hit := land.meet((rig.ray_at(mid)[0] as Vector3) - rig.dir() * rig.cam.near, -rig.dir())
+			hid += 1 if hit.distance_to(it) > 1.5 else 0
+		_ok("%s: turned once round, softly" % name_, jump < 3.0 and slip < 0.3 and hid < 8, "at most %.2f degrees in a picture, the place at most %.2f tiles from the middle, hidden in %d pictures of 240" % [jump, slip, hid])
+		rig.face(0.0)
+		rig._process(0.016)
+		m.sky._fit_shadows()
+		var c := rig.closeness()
+		var half := minf(snappedf(rig.cam.size * 0.66, 2.0) + 12.0, Terrain.N * 1.2 + 12.0)
+		_ok("%s: the usual view is what it always was" % name_, rig.dir() == Vector3(CamRig.DIR.x, lerpf(CamRig.DIR.y, CamRig.LOW_Y, c), CamRig.DIR.z).normalized() and rig.cam.near == 90.0 - half
+			and rig.cam.position == rig.target + Vector3(0, 0.28 * c, 0) + rig.dir() * 90.0)
+		rig.hills = was[0]
+		rig.land = was[1]
+		t.free()
+	Terrain.use_site(was[2])
+	Terrain.wild_on = was[3]
+	rig.target = was[4]
+	rig.zoom = was[5]
+	rig.enabled = true
+	m.get_window().size = was[6]
+	await _wait(m, 0.5)

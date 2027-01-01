@@ -114,6 +114,22 @@ Trees in the woods carry bunches of leaves cut out of one sheet (`leaves.png`, 5
 
 The draw calls are two more in each of these pictures. The leaves cover more of the screen than before, counted over one another (at most half as much again, which `--check=nature` holds them to), with a shader that works out far less for a spot. Near by, and on Saver in the middle distance, that comes out a little dearer; from afar, where a frame is dearest, a little cheaper. A phone's graphics chip weighs the two differently, and none was measured.
 
+## The view turned round, and the hills before it
+
+In the usual view nothing is drawn or reckoned for it: at the usual angle pictures of Kinabalu and Cameron, by day and by night, from a villager to the whole island, have the same draw calls and faces as before and are the same pixel for pixel. Turned, the view looks down more steeply where hills stand before the place, so there is less land in the picture; the far side of Kinabalu is drawn then (`Terrain.backs`), and the camera begins to see farther out when a hill stands there. The same turned pictures before and after, 480 × 270, draw calls / thousands of faces (shadows included) / milliseconds of this renderer:
+
+| Picture | Turned by | Before | After |
+|---|---:|---:|---:|
+| Cameron, close (zoom 4) | 135 degrees | 177 / 1530 / 1350 | 188 / 1425 / 1260 |
+| Cameron, usual (11) | 135 | 208 / 1141 / 1295 | 208 / 1141 / 1288 |
+| Cameron, edge in the north (20) | 135 | 276 / 1315 / 1332 | 241 / 1128 / 1165 |
+| Cameron, edge in the north (20) | -90 | 302 / 1468 / 1252 | 302 / 1456 / 1262 |
+| Kinabalu, close (4) | 135 | 217 / 944 / 1180 | 198 / 647 / 652 |
+| Kinabalu, usual (11) | -90 | 259 / 1028 / 1522 | 262 / 1038 / 1275 |
+| Kinabalu, edge in the north (20) | -90 | 323 / 1219 / 1328 | 327 / 1230 / 1245 |
+
+Script time on a busy build machine: 1.4 milliseconds in a picture in which the view turns or moves while it is turned, 0.05 when it is turned and still, 0.01 in the usual view (which is what it was). How high the land and its trees rise (`Skyline`) is worked out once after the land has been made, 55 milliseconds spread over some hundred pictures. `--check=around` looks at places all over the twelve lands from seven sides and holds the turned view to all this.
+
 ## Ground updates
 
 Footsteps and tree cover now reuse the building data. Only changes to the road layout or level trigger a new road texture. Unchanged land pixels skip the cubic resize and texture upload.

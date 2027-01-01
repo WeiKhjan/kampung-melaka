@@ -66,8 +66,31 @@ var _twist_a := 0.0            # the way from the one to the other, last time
 var _twist_d := 0.0            # how far apart they came down
 var _twisting := false
 
+# Turned round, the hills that usually lie behind a place stand before it. So the view looks down more steeply there, by as much
+# as it takes to see over them (Skyline), and it looks at the land itself where it aims, not at the plain beneath a hill.
+# In the usual view (spin 0) all of this is nothing, exactly.
+const TURNED := 0.35           # turned by so much (radians), it counts in full
+const STEEPEST := 1.55         # (radians) no steeper than this: right behind a wall of rock one looks nearly straight down
+const LEAN := 12.0             # how fast it follows...
+const LEAN_MOST := 2.5         # ...and never faster than this (radians a second)
+const AHEAD := 0.75            # a hill so far to the side (radians) begins to tell: when it comes before the place the view is over it already
+static var depth := 0.0        # and ends so far behind it (the same)
+static var reach := 0.0        # what is in the picture begins so far before the place looked at (DaySky._fit_shadows; 0: as usual)
+var hills: Skyline             # (stand_on)
+var tilt := 0.0                # so much steeper than usual (radians)
+var rise := 0.0                # the land one looks at is so high
+var _leans := false            # the view is turned, and has been looked after
+var _mine := Vector3.INF       # where the player's own hand has brought the view: it stands on the land seen in the middle
+var _stood := Vector4.INF      # the view for which that land was found...
+var _on := Vector3.ZERO        # ...and the land
+var _from := Vector4.INF        # where the camera stood when reach and depth were worked out
+var _asked := Vector4.INF      # the view for which the hills were asked
+var _steep := 0.0              # what they said
+
 func _ready() -> void:
 	spin = 0.0
+	reach = 0.0
+	depth = 0.0
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.near = 1.0
@@ -85,7 +108,7 @@ func refresh() -> void:
 		front_row.frame(cam, s.x / maxf(1.0, s.y))
 		return
 	cam.size = zoom * tight * maxf(1.0, s.y / maxf(1.0, s.x))
-	var look := target + aim + Vector3(0, lift(), 0)
+	var look := target + aim + Vector3(0, lift() + rise * (1.0 - walk), 0)
 	cam.position = look + dir() * 90.0
 	cam.look_at(look, Vector3.UP)
 
@@ -107,7 +130,19 @@ static func toward() -> Vector2:
 ## Direction from the scene to the camera: steep for the map, lower when close so faces and hands show under hats and eaves.
 func dir() -> Vector3:
 	var c := closeness()
-	return out(Vector3(DIR.x, lerpf(lerpf(DIR.y, LOW_Y, c), WALK_Y, walk * c), DIR.z).normalized())
+	var d := Vector3(DIR.x, lerpf(lerpf(DIR.y, LOW_Y, c), WALK_Y, walk * c), DIR.z).normalized()
+	if tilt > 0.0 and spin != 0.0:
+		var a := asin(d.y) + tilt * turnedness()
+		d = Vector3(DIR.x, 0, DIR.z).normalized() * cos(a) + Vector3(0, sin(a), 0)
+	return out(d)
+
+## 0 in the usual view .. 1 turned.
+static func turnedness() -> float:
+	return smoothstep(0.0, TURNED, absf(spin))
+
+## Changes whenever the angle of the view does, whichever way (Laying, Sight).
+func stance() -> float:
+	return spin + tilt * turnedness() + rise * 0.1
 
 ## Close up the view aims at chest height, not at the feet.
 func lift() -> float:
@@ -159,11 +194,111 @@ func _process(dt: float) -> void:
 			_back_t = -1.0
 	if enabled and keys:
 		_keys(dt)
-	target.x = clampf(target.x, 2.0, Terrain.N - 2.0)
-	target.z = clampf(target.z, 2.0, Terrain.N - 2.0)
+	var own := target == _mine and not _has_goal and not with_one
+	_inside()
+	if own:
+		_mine = target
+	if spin != 0.0 and hills != null:
+		_leans = true
+		_over_hills(dt, own)
+		if not hills.t.backs.is_empty():
+			hills.t.show_backs(spin)
+		hills.t.part_banks(target, turnedness() * smoothstep(24.0, 12.0, zoom))
+	elif _leans:   # (home again)
+		_leans = false
+		hills.t.part_banks(target, 0.0)
+		hills.t.show_backs(0.0)
+		tilt = 0.0
+		rise = 0.0
+		reach = 0.0
+		depth = 0.0
+		_stood = Vector4.INF
+		_asked = Vector4.INF
+		_from = Vector4.INF
+	elif hills != null:
+		hills.more()
 	refresh()
 	if _web_tell:
 		JavaScriptBridge.eval("window.kmCam=[%f,%f,%f]" % [target.x, target.z, zoom])
+
+func _inside() -> void:
+	target.x = clampf(target.x, 2.0, Terrain.N - 2.0)
+	target.z = clampf(target.z, 2.0, Terrain.N - 2.0)
+
+## The land the view stands on, at the start and whenever another place is chosen (Main).
+func stand_on(t: Terrain) -> void:
+	hills = Skyline.new(t)
+	_stood = Vector4.INF
+	_asked = Vector4.INF
+	_from = Vector4.INF
+
+## The view is turned: it stands on the land and looks over the hills before it. `own`: the player's hand has brought it here.
+func _over_hills(dt: float, own: bool) -> void:
+	var w := turnedness()
+	var now := _asked == Vector4.INF or absf(angle_difference(_asked.w, spin)) > 0.4 or Vector2(_asked.x - target.x, _asked.z - target.z).length() > 4.0   # (brought here at once)
+	var view := Vector4(target.x, zoom, target.z, spin)
+	if own:
+		if view != _stood:
+			_stand(w)
+			_stood = Vector4(target.x, zoom, target.z, spin)
+	else:
+		var h := w * maxf(hills.ground(target.x, target.z), 0.0)
+		rise = h if now or absf(h - rise) < 0.001 else lerpf(rise, h, 1.0 - exp(-dt * 5.0))
+	view = Vector4(target.x, zoom, target.z, spin)
+	var c := closeness()
+	var usual := lerpf(lerpf(DIR.y, LOW_Y, c), WALK_Y, walk * c) / Vector2(DIR.x, DIR.z).length()
+	if view != _asked:
+		_asked = view
+		_steep = _slope(atan(usual)) * smoothstep(ZOOM_MAX * 0.45, 20.0, zoom)
+	# as steep as that, and softly there
+	var to := clampf(_steep, 0.0, STEEPEST - atan(usual))
+	if now:
+		tilt = to
+	elif tilt != to:
+		tilt = move_toward(tilt, lerpf(tilt, to, 1.0 - exp(-dt * LEAN)), dt * LEAN_MOST)
+		if absf(tilt - to) < 0.0005:
+			tilt = to
+	refresh()
+	var s := vp_size()
+	var d := dir()
+	var from := Vector4(cam.position.x, cam.position.y, cam.position.z, cam.size * s.x / maxf(1.0, s.y))
+	if from != _from:
+		_from = from
+		var up := cam.position.y - d.y * 90.0
+		reach = hills.reach(cam.position - d * 90.0, d, cam.size, from.w) * w
+		var flat := sqrt(1.0 - d.y * d.y)
+		depth = ((cam.size * 0.5 + up * flat) / d.y * flat + up * d.y + 4.0) * w   # (the plain at the upper edge of the picture, seen from a height)
+	RenderingServer.global_shader_parameter_set("see_dir", d)   # (Sight says it a picture early: what has stepped aside must not flicker)
+
+## How much steeper than `usual` (radians) the hills before the place ask for, and those to either side of it that a little
+## more turning would bring before it.
+func _slope(usual: float) -> float:
+	var at := Vector2(target.x, target.z)
+	var way := toward()
+	var out := 0.0
+	for off: float in [0.0, -0.33, 0.33, -0.67, 0.67]:
+		var share := 1.0 - absf(off * off * off)
+		var least := usual + out / share
+		if least < STEEPEST:
+			out = maxf(out, (atan(hills.over(at, way.rotated(off * AHEAD), minf(zoom * 0.12, 2.0) if off == 0.0 else 0.0, tan(least))) - usual) * share)
+	return out
+
+## The aim slides along the line of sight up to the land seen in the middle of the picture: the picture stays what it is, but
+## whatever turns now turns about that land. The less the view is turned, the nearer the aim stays to the plain.
+func _stand(w: float) -> void:
+	refresh()
+	var held := _held_view == Vector3(target.x, zoom, target.z)
+	var mid := vp_size() * 0.5
+	# only turned: the land it stood on, although a hill may just be passing before it. Moved: whatever is seen there
+	var p := _land_by(mid, _on.y) if _stood.w != spin and _stood.y == zoom else land_at(mid)
+	_on = p
+	var d := dir()
+	rise = maxf(p.y, 0.0) * w
+	target = Vector3(p.x, 0, p.z) + Vector3(d.x, 0, d.z) * ((rise + lift() - p.y) / d.y)
+	_inside()
+	_mine = target
+	if held:
+		_held_view = Vector3(target.x, zoom, target.z)
 
 ## The ray of sight through a screen position: [a point of it above the land, its direction].
 func ray_at(sp: Vector2) -> Array:
@@ -194,6 +329,7 @@ func _pan(delta: Vector2) -> void:
 	var right := out(Vector3(1, 0, -1).normalized())
 	var back := out(Vector3(-1, 0, -1).normalized())
 	target += -right * delta.x * upp + back * delta.y * upp / dir().y
+	_mine = target
 	_has_goal = false
 	_zoom_goal = -1.0
 	if _wheel > 0.0:   # (the land has been moved under the pointer: the rest of the turn is about the middle)
@@ -247,6 +383,7 @@ func _under(at: Vector2) -> Vector3:
 ## That land is moved back to where it was seen.
 func _keep(at: Vector2, was: Vector3, now: Vector3) -> void:
 	target += Vector3(was.x - now.x, 0, was.z - now.z)
+	_mine = target
 	refresh()
 	_held = was
 	_held_at = at
@@ -290,6 +427,7 @@ func heading() -> float:
 func face(a: float) -> void:
 	home(true)
 	spin = a
+	_asked = Vector4.INF   # (and as steeply at once)
 
 func _settle() -> void:
 	if absf(spin) < SETTLE:
@@ -365,6 +503,22 @@ func land_at(sp: Vector2) -> Vector3:
 		else:
 			over = y
 	return _at_height(sp, under)
+
+## The same, but of all the land that lies one behind the other there the one nearest to this height.
+func _land_by(sp: Vector2, y: float) -> Vector3:
+	var above := y > _land_under(_at_height(sp, y))
+	for k in range(1, 60):
+		for to: float in [y - 0.08 * k, y + 0.08 * k]:
+			if (to > _land_under(_at_height(sp, to))) != above:
+				var from := to + (0.08 if to < y else -0.08)
+				for q in 5:
+					var m := (to + from) * 0.5
+					if (m > _land_under(_at_height(sp, m))) == above:
+						from = m
+					else:
+						to = m
+				return _at_height(sp, to)
+	return land_at(sp)
 
 func _land_under(p: Vector3) -> float:
 	return land.call(clampf(p.x, 0.0, Terrain.N), clampf(p.z, 0.0, Terrain.N))
