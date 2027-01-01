@@ -87,7 +87,7 @@ void fragment() {
 			shine += tint * sun_key.w * (0.13 * pow(sun, 5.0) + 0.62 * pow(sun, 48.0)) * ripple.r;
 			shine *= (1.0 - 0.65 * precipitation) * wet * open_sky;
 			if (night_glow < 0.9) {
-				shine += vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.42, 0.62, b.r) * (1.0 - wetness) * 0.5 * (1.0 - night_glow) * (1.0 - 0.6 * high) * wet * open_sky;
+				shine += vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.48, 0.68, b.r) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * wet * open_sky;
 			}
 		}
 		// the hour of the low sun, as in water.gdshader
@@ -120,8 +120,8 @@ void fragment() {
 		float over = smoothstep(0.05, -0.05, UV.x);
 		level = over;
 		slope = mix(slope, vec3(-lie.x * 0.9, 0.0, -lie.y * 0.9), over);
-		rough = mix(rough, 0.09 + 0.2 * high, over);
-		spec = mix(spec, (0.6 - 0.46 * high) * (1.0 - night_glow) * wet, over);
+		rough = mix(rough, 0.2 + 0.1 * high, over);
+		spec = mix(spec, (0.16 - 0.06 * high) * (1.0 - night_glow) * wet, over);
 	}
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, level) + (VIEW_MATRIX * vec4(slope, 0.0)).xyz);
 	ALBEDO = c;

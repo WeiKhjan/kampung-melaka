@@ -29,5 +29,5 @@ vec4 water_low_sun(vec2 q, vec2 wobble, float tilt, float high) {
 
 // The sun on single ripples: short soft dashes, as wide as the view sees them
 float water_sparks(vec2 q) {
-	return smoothstep(1.2, 1.5, texture(noise_tex, q * vec2(0.9, 2.9) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, q * vec2(1.3, 2.2) - TIME * vec2(0.017, 0.021)).r);
+	return smoothstep(1.27, 1.55, texture(noise_tex, q * vec2(0.9, 2.9) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, q * vec2(1.3, 2.2) - TIME * vec2(0.017, 0.021)).r);
 }

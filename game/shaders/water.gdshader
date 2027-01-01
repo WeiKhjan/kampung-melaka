@@ -153,14 +153,17 @@ void fragment() {
 			// the swell: a long light back with a dark hollow before it, far out no more than that
 			float back = smoothstep(-0.06, 0.12, behind) * smoothstep(1.0, 0.15, behind) * (1.0 - w.z) * smoothstep(WAVE_OUT + 1.1, WAVE_OUT + 0.5, s);
 			float hollow = smoothstep(-0.42, -0.08, behind) * smoothstep(0.03, -0.08, behind) * step(w.z, 0.0);
+			float born = smoothstep(0.0, 0.14, ph - wn);   // (it rises out of the sea: where one wave's number ends and the next begins there must be no step)
+			back *= born;
+			hollow *= born;
 			c = mix(c, mix(c, shallow, 0.7) * 1.15, back * (0.3 + 0.35 * near) * strength * sea);
 			c *= 1.0 - 0.26 * hollow * (0.4 + 0.6 * near) * strength * sea;
 			// its crest whitens as it nears: first a broken line, then a ragged white edge with torn water behind it
-			float crest = smoothstep(-0.03, 0.03, behind) * smoothstep(0.1 + 0.34 * near, 0.05, behind);
+			float crest = born * smoothstep(-0.03, 0.03, behind) * smoothstep(0.1 + 0.34 * near, 0.05, behind);
 			float torn = smoothstep(0.02, 0.14, behind) * smoothstep(0.25 + 1.1 * near, 0.12, behind) * lacy;
 			surf_w = max(crest * mix(lacy * 0.8, 1.0, near) * (0.34 + 0.66 * near), torn * sqrt(near)) * alive;
 			// what is left of the one before lies at the edge as scraps
-			surf_w = max(surf_w, smoothstep(0.5, 0.05, s + rag) * lacy * 0.55 * (1.0 - smoothstep(0.0, 0.5, ph - wn)) * step(w.z, 0.0));
+			surf_w = max(surf_w, smoothstep(0.5, 0.05, s + rag) * lacy * 0.55 * born * (1.0 - smoothstep(0.0, 0.5, ph - wn)) * step(w.z, 0.0));
 			surf_w *= (0.45 + 0.55 * strength) * sea * min(1.0, 0.55 + 0.6 * waves + 0.3 * precipitation);
 			thin = mix(1.0, smoothstep(0.03, 0.5, s + rag * 0.4), sea);
 			lace *= 1.0 - sea;
@@ -249,11 +252,11 @@ void fragment() {
 		ALBEDO = c * dim * (1.0 - shown.a);
 		ALPHA = clamp(max(water_hides(s + full, flow) * thin, foam * 0.92 * mix(1.0, thin, 0.5)) + web * 0.2 * thin, 0.0, 1.0);
 		ALPHA = mix(ALPHA, 1.0, shown.a);
-		ROUGHNESS = mix(0.09 + 0.2 * high, 0.7, foam);
-		SPECULAR = (0.6 - 0.46 * high) * (1.0 - night_glow);
+		ROUGHNESS = mix(0.2 + 0.1 * high, 0.7, foam);
+		SPECULAR = (0.16 - 0.06 * high) * (1.0 - night_glow);
 		// sun and lamp glints that catch the bloom
 		if (fine_detail > 0.5 && night_glow < 0.9) {
-			EMISSION = vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.42, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.5 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
+			EMISSION = vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.48, 0.68, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
 		}
 		EMISSION += lit + light + evening + shown.rgb * shown.a;
 		EMISSION += vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the foam catches the moon

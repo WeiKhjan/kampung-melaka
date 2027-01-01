@@ -9377,7 +9377,7 @@ static func _water_and_air(m: Node) -> int:
 				print("AIR %s: %.3f in the middle of the picture, %.3f at its far edge, %.3f in a deep valley" % [hour[0], mid, far, low])
 			if mid > 0.01:
 				bad.append("haze before what is looked at: %s, %.3f" % [hour[0], mid])
-			if far > ((0.05 if hour[0] in ["noon", "day"] else 0.22 if hour[0] == "rain" else 0.1) + 0.06 * hung):
+			if far > ((0.05 if hour[0] in ["noon", "day"] else 0.22 if hour[0] == "rain" else 0.12) + 0.06 * hung):
 				bad.append("a veil over the far side of the picture: %s, %.3f" % [hour[0], far])
 			if size > 9.0 and low < 0.25:
 				bad.append("no mist in the deep valley: %s, %.3f" % [hour[0], low])

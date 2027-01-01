@@ -67,7 +67,7 @@ const SUN_HIGH := 63.0       # short shadows under the midday sun
 # The haze on the far side of the view. Up to the middle of the picture there is none, and at its upper edge a quarter of these
 # (in rain half): the colours of the day stay fresh. What is thick is not this but the banks that drift over the low places (Fx).
 const HAZE_DAY := 0.11       # at noon a little less still
-const HAZE_DAWN := 0.24       # ... around sunrise
+const HAZE_DAWN := 0.30       # ... around sunrise
 const HAZE_DUSK := 0.20      # ... around sunset
 const HAZE_NIGHT := 0.16
 const HAZE_RAIN := 0.34
