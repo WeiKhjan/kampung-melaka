@@ -14,6 +14,7 @@ static func install() -> void:
 	Anim.register("guard", {"fn": _guard, "len": 2.0, "items": {"r": "@weapon"}, "face": "focus", "blend": 0.14})
 	Anim.register("attack_heavy", {"fn": _heavy, "len": 0.86, "items": {"r": "@weapon"}, "face": "angry", "blend": 0.1})
 	Anim.register("parry", {"fn": _parry, "len": 0.4, "items": {"r": "@weapon"}, "face": "focus", "blend": 0.04})
+	Anim.register("dodge", {"fn": _dodge, "len": 0.6, "items": {"r": "@weapon"}, "face": "focus", "blend": 0.07})
 	Anim.register("flinch", {"fn": _flinch, "len": 0.6, "items": {"r": "@weapon"}, "face": "pain", "blend": 0.04})
 
 ## Between blows: knees bent, on the balls of the feet, the weapon before him and the free hand up, never quite still.
@@ -67,6 +68,24 @@ static func _parry(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> vo
 	p[J.ITEM_R] = p[J.ITEM_R].lerp(Vector3(-0.15, 0, 1.25), a)
 	Anim.arm(p, L, 1.0 + a * 0.45, 0.38 + a * 0.2, 0.12, 0.95 - a * 0.3)
 
+## Out of the way of a blow that is coming: low, the weight thrown to one side (cue.x), the trunk drawn back from it, the free
+## hand before the chest, the weapon held clear for the answer. From a beast lower and farther (cue.y).
+static func _dodge(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> void:
+	var a := smoothstep(0.0, 0.12, k) * r.cue.y
+	var s := -r.cue.x
+	p[J.HIPS] = Vector3(s * 0.02 * a, -0.024 - a * 0.022, -a * 0.022)
+	p[J.HIPR] = Vector3(-0.05 * a, -0.22 - s * 0.15 * a, -s * 0.06 * a)
+	p[J.CHEST] = Vector3(0.05 - a * 0.28, -0.16 - s * 0.2 * a, -s * 0.24 * a)
+	p[J.HEAD] = Vector3(0.1 * a, 0.3 + s * 0.15 * a, s * 0.12 * a)
+	var lift := Anim.bump(k, 0.0, 0.2) * 0.026
+	p[J.FOOT_L] = Vector3(0.016 + maxf(s, 0.0) * 0.03 * a, lift if s > 0.0 else 0.0, -0.03)
+	p[J.FOOT_R] = Vector3(-0.016 + minf(s, 0.0) * 0.03 * a, lift if s < 0.0 else 0.0, 0.03)
+	p[J.LEG_L] = Vector3(0.1, 0.4, 0.35)
+	p[J.LEG_R] = Vector3(0.1, 0.3, 0.35)
+	Anim.hand(p, L, Vector3(0.05, 0.27 + a * 0.02, 0.15), CHEST, 0.45)
+	Anim.hand(p, R, Vector3(-0.15, 0.25 + a * 0.03, 0.02 - a * 0.03), CHEST, 0.5)
+	p[J.ITEM_R] = Vector3(0.75, 0.2, 0.3)
+
 ## Struck: thrown back from the hips, the trunk wrung to one side (not always the same), the head snapping after,
 ## the arms flying out, a short step back to stay on his feet. Then he gathers himself.
 static func _flinch(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> void:
@@ -83,5 +102,12 @@ static func _flinch(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> 
 	Anim.arm(p, L, 0.35 + a * 0.75, 0.3 + a * 0.6, 0.0, 0.5 - a * 0.2)
 	Anim.arm(p, R, 0.4 + a * 0.6, 0.3 + a * 0.5, 0.0, 0.6 - a * 0.2)
 	p[J.ITEM_R] = Vector3(0.9 - a * 0.4, 0, 0.2 + a * 0.3)
+	# ...knees deep, the arms out for balance, until he stands again
+	var g := Anim.hill(k, 0.16, 0.3, 0.38, 0.6)
+	p[J.HIPS].y -= g * 0.022
+	p[J.CHEST].x += g * 0.26
+	p[J.HEAD] += Vector3(-g * 0.2, sin(k * 22.0) * 0.07 * g, 0)
+	p[J.ARM_L].z += g * 0.45
+	p[J.ARM_R].z += g * 0.3
 	if a < 0.15:
 		Anim.mood(p, "focus")

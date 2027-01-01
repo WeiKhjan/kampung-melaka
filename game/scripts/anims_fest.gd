@@ -79,7 +79,7 @@ static func install() -> void:
 	Anim.register("grave_tend", {"fn": _grave_tend, "len": 15.0, "seated": true, "items": {"prop": "leaves", "prop2": "water"}, "face": "calm"})
 	Anim.register("grave_pray", {"fn": _grave_pray, "len": 9.0, "seated": true, "face": "calm", "blend": 0.5})
 	Anim.register("paper_burn", {"fn": _paper_burn, "len": 7.0, "items": {"l": "paper_stack", "prop": "brazier", "prop2": "paper"}, "face": "calm"})
-	Anim.register("watch", {"fn": _watch, "len": 4.0, "face": "happy", "variants": 6})
+	Anim.register("watch", {"fn": _watch, "len": 4.0, "face": "happy", "variants": 6, "items": {"r": "@stick"}})
 	Anim.register("fireworks_watch", {"fn": _fireworks_watch, "len": 3.0, "face": "surprise", "variants": 5})
 	# games
 	Anim.register("kite", {"fn": _kite, "len": 9.0, "items": {"l": "reel", "prop": "wau_fly", "prop2": "line"}, "face": "happy"})

@@ -86,6 +86,10 @@ The same town (`test_rendering.gd --bench=1 --demo=city`, seed 835) without and 
 
 Script time on the build machine (`--check=feet` prints it): holding the feet takes 6 of the 70 microseconds of posing one person in full; who is small in the picture is posed without it. The shades of 25 people take 37 microseconds in a frame, and looking who is in the picture up to another 106 in a few frames four times a second. From zoom 11 outward there is none of it. Saver draws one soft patch under each person, as before. What the larger patches cost the graphics chip of a phone has not been measured.
 
+## Crowds that live, and fights in two parts
+
+Nothing is drawn that was not there before: no mesh, no draw call. Script time on the build machine (`--check=crowds` prints it): a way of standing costs as much as the animation it stands in for, within what the measure can tell (63 microseconds against 63 for one person posed in full in a quiet run, 117 against 108 in a busy one). Whom people look at is settled five times a second, for those in the picture alone and only when a person is at least 36 pixels tall: 176 microseconds for a crowd of 20, so 9 for each of them, in one frame of twelve (at 60 a second). Farther out, and for who is out of sight, there is none of it. The parts of a fight are a few sums a frame for those who fight.
+
 ## The crowns of the woods
 
 Trees in the woods carry bunches of leaves cut out of one sheet (`leaves.png`, 512 × 256) instead of a few hundred single leaves over a ball. The same pictures with the older trees and with these, 1280 × 720, thousands of faces drawn (shadows included) and milliseconds of processor work per picture of the software renderer. Other programs ran beside it: differences below about a tenth mean nothing.

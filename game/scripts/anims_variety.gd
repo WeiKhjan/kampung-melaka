@@ -269,6 +269,9 @@ static func _kick(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 ## blade, then the other way round. `off` 0 for the one, 0.5 for the other.
 static func _spar(p: PackedVector3Array, r: Anim.Rig, t: float, k: float, off: float) -> void:
 	var c := fposmod(t / SPAR + off, 1.0) * SPAR
+	var on := fposmod(c, SPAR * 0.5)
+	if on > 0.52:   # blade on blade: both stand still for a blink
+		c -= minf(on - 0.52, 0.08)
 	if c < SPAR * 0.5:
 		AnimsCore._attack(p, r, t, clampf(c - 0.25, 0.0, 0.62))
 	else:

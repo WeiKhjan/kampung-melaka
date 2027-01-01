@@ -56,6 +56,10 @@ static func begin(a: Agents, u: Agents.Unit, foe: Agents.Unit, dmg: float, rest:
 	u.swing_foe = foe
 	u.swing_dmg = dmg * (HEAVY_DMG if heavy and u.role != "tiger" else 1.0) * (1.0 + a.g.study("arms") if u.role == "pendekar" or u.role == "hero" else 1.0)
 	u.cd = rest + (0.35 if heavy else 0.0)
+	u.side = -u.side
+	if kind == "" and foe != null and not foe.animal and foe.role != "villager":   # (he sees it coming: dodge)
+		foe.threat = u
+		foe.side = -foe.side
 	seen["begun"] += 1
 	if kind == "" and u.near:
 		a.g.sound.emit("tiger_growl" if u.role == "tiger" else "swing", Vector3(u.pos.x, 0.4, u.pos.y))
@@ -84,6 +88,7 @@ static func tick(a: Agents, u: Agents.Unit, dt: float) -> bool:
 		u.shake = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 0.014 if u.reel > 0.0 else Vector2.ZERO
 		return true
 	u.shake = Vector2.ZERO
+	dodge(u, dt)
 	if u.swing >= 0.0:
 		var c: float = CONTACT[u.swing_kind]
 		var was := u.swing
@@ -96,12 +101,14 @@ static func tick(a: Agents, u: Agents.Unit, dt: float) -> bool:
 			var step_ := 0.34 if u.animal else (0.16 if u.swing_kind == "attack_heavy" else 0.1)
 			var to := at(f) - at(u)
 			if u.animal:
-				step_ = clampf(to.length() - bulk(u, to) - (PAW + CHEST) * u.node.scale.y, 0.04, 0.34)
+				step_ = clampf(to.length() - bulk(u, to) - (PAW + CHEST) * u.node.scale.y, 0.04, 0.5)
+				k = smoothstep(0.06, c, u.swing) - smoothstep(c + 0.16, LENGTH[u.swing_kind], u.swing)
 			elif f.animal and BULK.has(f.kind):   # as far as the point comes to its hide
 				step_ = clampf(to.length() - bulk(f, -to) - blade(u), 0.02, 0.36)
 			u.lunge = to.normalized() * k * step_
-			if u.animal:   # the tiger springs
-				u.hop = sin(clampf(u.swing / c, 0.0, 1.0) * PI) * 0.16
+			if u.animal:   # the tiger springs, touches him on the way down, and goes back in a bow
+				u.hop = sin(clampf((u.swing - 0.05) / (c + 0.04), 0.0, 1.0) * PI) * 0.2
+				u.lunge += to.normalized().orthogonal() * u.side * 0.16 * sin(PI * smoothstep(c + 0.06, LENGTH[u.swing_kind], u.swing))
 		if was < c and u.swing >= c:
 			land(a, u)
 		if u.swing >= float(LENGTH[u.swing_kind]):
@@ -114,7 +121,7 @@ static func tick(a: Agents, u: Agents.Unit, dt: float) -> bool:
 
 ## Where somebody is seen to stand (without the step into a blow).
 static func at(u: Agents.Unit) -> Vector2:
-	return u.pos + u.berth + u.push
+	return u.pos + u.berth + u.push + u.dodge
 
 ## How far a beast reaches from its middle towards `way`, as it is turned and drawn.
 static func bulk(u: Agents.Unit, way: Vector2) -> float:
@@ -201,24 +208,96 @@ static func clear(a: Agents) -> void:
 				d = d.normalized() * short
 				u.node.position += Vector3(d.x, 0, d.y)
 
-## The tiger's blow: up on its hind legs, one paw out and down.
-static func paw(u: Agents.Unit) -> void:
-	if u.swing < 0.0 or u.node.get_child_count() < 7:
+# ---------- the two of them together ----------
+#
+# A blow and its answer are one thing in two parts, both read off the striker's clock (swing), so that neither can be out of
+# time with the other: she crouches while her next blow is still to come (cd), leaps, touches at CONTACT, both stand still for
+# a blink (HOLD), and she drops beside him, turns and goes back in a bow. He sees it coming: a step aside and back (dodge),
+# which takes him out of the weight of it; then he staggers, and is steady again. All of it is drawn and nothing else: when a
+# blow begins, whether it lands and what it does is decided as ever.
+
+static var plain := false      # without any of it (only for the check, which compares what comes of a fight)
+
+const CROUCH := 0.5            # seconds before her blow she goes down for it
+const ASIDE_BY := [0.07, 0.15] # how far one steps aside, and back, from a man, from a beast
+
+## Before a blow lands on them (and as it does): out of its way. Those who are at the same beast give it room as it leaps.
+static func dodge(u: Agents.Unit, dt: float) -> void:
+	var want := Vector2.ZERO
+	if u.threat != null and (not is_instance_valid(u.threat.node) or u.threat.dead or u.threat.swing < 0.0):
+		u.threat = null
+	if plain:
 		return
-	var c: float = CONTACT[u.swing_kind]
-	var up := smoothstep(0.0, c * 0.7, u.swing) * (1.0 - smoothstep(c + 0.05, c + 0.3, u.swing))
-	var down := smoothstep(c * 0.7, c, u.swing)
+	var t := u.threat
+	if t != null and not u.animal and not t.gun:
+		var c: float = CONTACT[t.swing_kind]
+		if t.swing_foe == u and t.swing > c * 0.35 and t.swing < c + 0.12:
+			var away := (at(u) - at(t)).normalized()
+			var far: float = ASIDE_BY[1 if t.animal else 0]
+			want = (away.orthogonal() * u.side * 0.85 + away * 0.5) * far * (0.7 if u.swing >= 0.0 else 1.0)   # (less when he is striking himself)
+	elif u.foe != null and u.foe.role == "tiger" and u.foe.swing >= 0.0 and u.foe.swing_foe != u and u.state == "fight" and is_instance_valid(u.foe.node):
+		want = (u.pos - u.foe.pos).normalized() * 0.06
+	if want == Vector2.ZERO and u.dodge == Vector2.ZERO:
+		return
+	u.dodge = u.dodge.lerp(want, 1.0 - exp(-dt * (20.0 if want != Vector2.ZERO else 4.5)))
+	if want == Vector2.ZERO and u.dodge.length_squared() < 0.00002:
+		u.dodge = Vector2.ZERO
+
+## On the way out of a blow, and not doing anything else?
+static func dodging(u: Agents.Unit) -> bool:
+	return u.threat != null and is_instance_valid(u.threat.node) and u.threat.swing_foe == u and u.threat.swing > 0.1 and u.threat.swing < float(CONTACT[u.threat.swing_kind]) + 0.12 and u.dodge.length_squared() > 0.0004
+
+## The tiger in a fight: down on its haunches with the tail lashing, the leap stretched out, one paw first, down on all fours,
+## round and back; and a jerk of the head when it is struck. Over what Chars.pose_animal has made of it.
+static func spring(u: Agents.Unit, dt: float) -> void:
+	var n := u.node
+	if plain or n.get_child_count() < 7:
+		return
+	var s := u.swing
+	var c: float = CONTACT["attack_heavy"]
+	var down := 0.0
+	if s < 0.0 and u.anim == "guard" and u.reel <= 0.25 and not u.dead:
+		down = 1.0 - smoothstep(CROUCH * 0.25, CROUCH, u.cd)
+	elif s >= 0.0:
+		down = 1.0 - smoothstep(0.0, 0.09, s)
+	u.coil = move_toward(u.coil, down, dt * (12.0 if s >= 0.0 else 6.0))
+	var air := Anim.hill(s, 0.03, 0.14, c, c + 0.1) if s >= 0.0 else 0.0
+	var squat := Anim.bump(s, c + 0.03, c + 0.28) if s >= 0.0 else 0.0
+	var hurt := smoothstep(0.0, 0.3, u.reel) if s < 0.0 or s > c else 0.0
+	if u.coil <= 0.0 and air <= 0.0 and squat <= 0.0 and hurt <= 0.0 and s < 0.0:
+		return
+	var hit := Anim.hill(s, c * 0.55, c - 0.02, c + 0.06, c + 0.24) if s >= 0.0 else 0.0
+	var turn := sin(PI * smoothstep(c + 0.08, LENGTH["attack_heavy"], s)) * 0.55 * u.side if s > c else 0.0
+	var wag := sin(u.at * 15.0) * 0.05 * u.coil     # (the rump is never still before the leap)
+	var drop := 0.052 * u.coil + 0.035 * squat + 0.02 * hurt
+	var pitch := 0.1 * u.coil - 0.42 * air * (1.0 - smoothstep(c * 0.5, c, s)) + 0.1 * squat
 	var hip: float = Chars.ANIMALS[u.kind]["legs"]
 	var back := Vector3(0, hip, float((Chars.ANIMALS[u.kind]["back"] as Array)[1]))
-	var rear := Transform3D(Basis(Vector3.RIGHT, -0.42 * up), back) * Transform3D(Basis(), -back)
-	for k in 7:
-		if k == 3 or k == 4:   # (the hind legs stay on the ground)
-			continue
-		var n := u.node.get_child(k) as Node3D
-		if n != null:
-			n.transform = rear * n.transform
-	var leg := u.node.get_child(1 + u.serial % 2) as Node3D
-	leg.transform = leg.transform * Transform3D(Basis(Vector3.RIGHT, (-1.75 + 0.75 * down) * up), Vector3.ZERO)
+	var round_ := Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)
+	var trunk := Transform3D(Basis.from_euler(Vector3(pitch, wag, hurt * 0.1)), back + Vector3(0, -drop, -0.02 * u.coil)) * Transform3D(Basis(), -back)
+	for k: int in [0, 5, 6]:
+		var q := n.get_child(k) as Node3D
+		var own := q.transform
+		if k == 5:   # the head low and forward, up as it leaps, thrown aside when it is struck
+			own.basis = Basis.from_euler(Vector3(0.02 * u.coil + 0.25 * air - hurt * 0.3, hurt * 0.55 * u.side, 0)) * own.basis
+			own.origin += Vector3(0, -0.03 * u.coil, 0.025 * u.coil + 0.02 * air)
+		elif k == 6:
+			own.basis = Basis.from_euler(Vector3(0.5 * air - 0.25 * u.coil, sin(u.at * 9.0) * 0.5 * u.coil, 0)) * own.basis
+		q.transform = round_ * trunk * own
+	for k in 4:
+		var q := n.get_child(1 + k) as Node3D
+		var top := trunk * q.transform.origin
+		var way := 0.0
+		var ln := q.transform.basis.get_scale().y
+		if k < 2:   # the fore legs reach out before it, one paw strikes
+			way = -1.05 * air
+			if k == u.serial % 2:
+				way = lerpf(way, -1.7 + 0.8 * smoothstep(c - 0.08, c + 0.05, s), hit)
+		else:       # the hind legs push off and trail
+			way = 0.95 * air
+		var high := maxf(air, hit if k == u.serial % 2 else 0.0)
+		ln = lerpf(clampf(top.y / hip, 0.45, 1.15), maxf(ln, 1.0), high)
+		q.transform = round_ * Transform3D(Basis(Vector3.RIGHT, way) * (q.transform.basis.orthonormalized() if high < 0.5 else Basis()) * Basis.from_scale(Vector3(1, ln, 1)), top)
 
 ## The body rocked about its feet, the way the blow went.
 static func lean(u: Agents.Unit) -> void:
