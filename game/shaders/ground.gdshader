@@ -146,6 +146,10 @@ void fragment() {
 		dirt = mix(dirt, vec3(0.5, 0.42, 0.3), smoothstep(0.2, 0.34, fin.g) * smoothstep(0.5, 0.62, mid.r) * 0.6);   // grit
 		c = mix(c, c * vec3(1.18, 0.96, 0.72), thin * dry * UV.x);
 		c = mix(c, dirt, worn * dry * 0.92);
+		// loose stones where the earth runs out into the grass
+		float loose = worn * (1.0 - worn) * 4.0 * dry * (1.0 - shoulder) * smoothstep(0.42, 0.6, mid.r) * paving_detail;
+		float pebble = smoothstep(0.2, 0.3, fin.g) * loose;
+		c = mix(c, mix(vec3(0.3, 0.275, 0.235), vec3(0.5, 0.465, 0.4), fin.r), pebble);
 		bump *= 1.0 - 0.5 * worn;
 
 		float paved = 0.0;
@@ -268,7 +272,7 @@ void fragment() {
 			// the soil and the paths stay dark for a good while, the lawn a little, the sand not at all
 			float cover = max(smoothstep(0.04, 0.5, land.b), 0.55 * smoothstep(0.0, 0.05, land.a));
 			float drunk = damp_left(cover, sun_key.w * 0.6, mid.r * 0.7 + big.r * 0.3) * dry * (1.0 - roofed);
-			c *= mix(vec3(1.0), mix(vec3(0.84, 0.88, 0.86), vec3(0.6, 0.57, 0.56), max(max(worn, bare), paved * 0.75)), drunk * (1.0 - 0.45 * wetness));
+			c *= mix(vec3(1.0), damp_soil(max(max(worn, bare), paved * 0.75)), drunk * (1.0 - 0.45 * wetness));
 			c *= 1.0 - 0.32 * puddle;
 			// Rain beads on paving and pools in the ruts. The surrounding grass stays diffuse.
 			float film = wetness * paved * 0.8;

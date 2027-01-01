@@ -8,6 +8,7 @@ class Unit:
 	var role := ""            # villager, pendekar, hero, beast, tiger, lanun, kancil
 	var animal := false
 	var pos := Vector2.ZERO
+	var trod := Vector2(-9, -9)   # where the ground last felt their step (Look, Trails)
 	var path := PackedVector2Array()
 	var pi := 0
 	var speed := 1.25

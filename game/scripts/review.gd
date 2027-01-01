@@ -2174,6 +2174,22 @@ static func check_land(m: Node) -> void:
 	if lied > 0 or gaps == 0 or plot.x < 0 or not fits or not stays:
 		print("bad: ground that looks open cannot be built on")
 		bad += 1
+	# the woodcutters have worn paths to where they work, and only in the grass
+	var tl: Trails = tr.look.trails
+	var trod := 0
+	var wrong := 0
+	for k: int in tl.worn:
+		trod += int(float(tl.worn[k]) > 0.1)
+		@warning_ignore("integer_division")
+		var on := tr.tile(k % Trails.SIDE / Trails.PX, k / Trails.SIDE / Trails.PX)
+		wrong += int(float(tl.worn[k]) > 0.1 and on in [Terrain.WATER, Terrain.ROCK, Terrain.SAND])   # (less: the rim of a step beside it)
+	var day0 := g.day
+	g.day = 9
+	camp.laid = 6
+	print("LAND paths: %d of %d cells worn, %d of them where no grass grows" % [trod, tl.worn.size(), wrong])
+	if trod == 0 or wrong > 0:
+		print("bad: no path where people walk, or one where no grass grows")
+		bad += 1
 	# saved and loaded
 	var n_open := g.opened.size()
 	var n_mark := g.marked.size()
@@ -2196,6 +2212,15 @@ static func check_land(m: Node) -> void:
 		if tr.buildable(t.x, t.y):
 			same += 1
 	print("LAND saved and loaded: %s; cleared %d -> %d, marked %d -> %d, still meadow %d of %d, palace at %s" % [ok, n_open, g.opened.size(), n_mark, g.marked.size(), same, want.size(), Vector2i(g.find("istana").i, g.find("istana").j)])
+	var ages := [0, 0]
+	for b in g.blds:
+		if b.id == "istana" or b.id == "balak":
+			ages[int(b.id == "balak")] = b.laid
+	print("LAND the paths saved and loaded: %d cells of %d; the roof of the palace is of day %d, that of the camp of day %d" % [tl.worn.size(), trod, ages[0], ages[1]])
+	if absi(tl.worn.size() - trod) > trod / 3 + 2 or ages != [1, 6]:
+		print("bad: the paths or the age of the roofs did not come back from the save")
+		bad += 1
+	g.day = day0
 	if not ok or g.opened.size() != n_open or g.marked.size() != n_mark or same != want.size():
 		print("bad: the cleared land did not come back from the save")
 		bad += 1
@@ -2207,6 +2232,8 @@ static func check_land(m: Node) -> void:
 	d.erase("opened")
 	d.erase("marked")
 	d.erase("wild")
+	d.erase("trails")
+	d.erase("laid")
 	d["cleared"] = []
 	var old_blds: Array = []
 	for e: Array in d["blds"]:
@@ -2229,6 +2256,9 @@ static func check_land(m: Node) -> void:
 	print("LAND a save from the smaller land loads: %s; palace %s (was %s), house %s, path laid: %s, jetty %s; wild flag of that save: %s" % [ok, Vector2i(ni.i, ni.j) if ni else null, was, Vector2i(nh.i - ni.i, nh.j - ni.j) if nh and ni else null, g.occ.has(Vector2i(ni.i + 4, ni.j + 4)) if ni else false, Vector2i(nj.i, nj.j) if nj else null, Game.saved_wild()])
 	if not ok or ni == null or Vector2i(ni.i, ni.j) != Vector2i(int(Terrain.site()["istana"][0]), int(Terrain.site()["istana"][1])) or nh == null or Vector2i(nh.i - ni.i, nh.j - ni.j) != Vector2i(5, 1) or nj == null or Game.saved_wild():
 		print("bad: the older save did not come over as it should")
+		bad += 1
+	if not tl.worn.is_empty() or g.blds.any(func(b: Game.Bld) -> bool: return b.laid != 1):
+		print("bad: an older save comes with paths or with new roofs")
 		bad += 1
 	DirAccess.open("user://").remove("kampung.json")
 	g.SAVE_OFF = true

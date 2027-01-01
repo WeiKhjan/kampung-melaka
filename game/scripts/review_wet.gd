@@ -36,13 +36,22 @@ static func aim(m: Node, p: Vector2, zoom: float, turn := 0.0) -> void:
 	rig.target = Vector3(p.x, 0, p.y)
 	rig.zoom = zoom
 
-const PLACES := ["grass", "shallows", "road", "sand"]
+const PLACES := ["grass", "shallows", "road", "sand", "path"]
 const STEP := 1.0 / 60.0
 
 static func wake(m: Node) -> Variant:
 	return m.game.agents.find_children("*", "Wake", false, false)[0]
 
 static func place(m: Node, kind: String) -> Vector2:
+	if kind == "path":   # people have walked across a meadow for days (Trails)
+		var at := ReviewFeet.spot(m, "grass")
+		var look: Look = m.game.terrain.look
+		for k in 60:
+			for q in 49:
+				look.trails.tread(at + Vector2(-3.0 + q * 0.125, 0.3 * sin((q - 24) * 0.2)), 0.5)
+		look._paint_land()
+		print("WETPIC a path at %s, trodden %.2f, beside it %.2f; %d cells" % [at, look.wear_at(at), look.wear_at(at + Vector2(0.0, 1.0)), look.trails.worn.size()])
+		return at
 	if kind != "sand":
 		return ReviewFeet.spot(m, kind)
 	var t: Terrain = m.game.terrain
@@ -113,7 +122,13 @@ static func pictures(m: Node, spec: String) -> void:
 		var soaked := float(q[5].get_slice("~", 1)) if q.size() > 5 and "~" in q[5] else -1.0
 		hold(g, float(q[3]), rain, wet, soaked)
 		if set_ and not q[1].substr(1) in PLACES:
-			var b := g.find(q[1].substr(1))
+			var id := q[1].substr(1)
+			var b := g.find(id)
+			if b == null:
+				b = _build(g, id)
+			if b == null:
+				print("WETPIC no room for %s here" % id)
+				continue
 			at = Vector2(b.node.position.x, b.node.position.z) + b.plan() * 0.5
 			set_ = false
 		elif set_:
@@ -137,6 +152,17 @@ static func pictures(m: Node, spec: String) -> void:
 		print("WETPIC %s %.0f ms, %d draw calls, %d thousand triangles" % [q[0], (Time.get_ticks_usec() - t0) / 3000.0,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	CamRig.spin = 0.0
+
+## Such a building in the nearest free place, a few weeks old.
+static func _build(g: Game, id: String) -> Game.Bld:
+	for k in 900:
+		var p := (Vector2(Terrain.N, Terrain.N) * 0.5 + Vector2.from_angle(k * 2.39996) * sqrt(k) * 0.7).floor()
+		if g.can_place(id, int(p.x), int(p.y)) == "":
+			var b := g.place(id, int(p.x), int(p.y), true)
+			b.laid = g.day - 20
+			g.terrain.look.touch()
+			return b
+	return null
 
 # ---------- the check ----------
 
@@ -406,6 +432,11 @@ static func _prints(m: Node) -> void:
 	go_about(m, "road", road, 1.8)
 	_ok("none in the rain itself", w.laid == was, "%d" % (w.laid - was))
 	away(m)
+	# a path in the grass: bare enough that no blade of the lawn stands on it, and a wet foot shows there, but not beside it
+	var path := place(m, "path")
+	var worn: float = g.terrain.look.wear_at(path)
+	var lawn: float = g.terrain.look.wear_at(path + Vector2(0.0, 1.0))
+	_ok("a path in the grass is bare and takes prints, the grass beside it does not", worn * 2.2 > 1.0 and w.shows(path) > 0.5 and lawn < 0.2 and w.shows(path + Vector2(0.0, 1.0)) == 0.0, "trodden %.2f and %.2f" % [worn, lawn])
 	# out of the water and up the beach
 	var sand := place(m, "sand")
 	if sand == Vector2.INF:
@@ -480,6 +511,17 @@ static func _dries(m: Node) -> void:
 	var beach := place(m, "sand")
 	if beach != Vector2.INF:
 		spots["sand"] = Vector3(beach.x, 0.0, beach.y - 0.8)
+	# the ground a plot brings with it (MB.soil) and a path in the grass (Trails) are of the same earth
+	var market := g.find("pasar")
+	if market == null:
+		market = _build(g, "pasar")
+	if market != null:
+		var mid_ := Vector2(market.node.position.x, market.node.position.z) + market.plan() * 0.5
+		spots["the ground of a plot"] = Vector3(mid_.x - 0.6, 0.0, mid_.y + 0.6)
+	var path := place(m, "path")
+	spots["a path in the grass"] = Vector3(path.x, 0.0, path.y)
+	g.terrain.look.set_process(false)
+	var dark := {}
 	g.agents.visible = false
 	for name_: String in spots:
 		var p: Vector3 = spots[name_]
@@ -491,15 +533,19 @@ static func _dries(m: Node) -> void:
 			var img: Image = await _shot(m)
 			var sum := 0.0
 			for k in 80:
-				var o := Vector2.from_angle(k * 2.39996) * 0.45 * sqrt((k + 0.5) / 80.0)
+				var o := Vector2.from_angle(k * 2.39996) * (0.12 if name_ == "a path in the grass" else 0.25 if name_ == "the ground of a plot" else 0.45) * sqrt((k + 0.5) / 80.0)
 				sum += _at(m, img, p + Vector3(o.x, 0, o.y)).dot(Vector3.ONE) / 240.0
 			l.append(sum)
 		var say := "%.0f, %.0f, %.0f of 255" % [l[0], l[1], l[2]]
+		dark[name_] = l[0] / l[2]
 		if name_ == "sand":
 			_ok("sand is not darkened for so long", absf(l[0] - l[2]) < l[2] * 0.06, say)
 		else:
 			_ok("%s is dark after rain, paler later and dry in the end" % name_, l[0] < l[2] * 0.9 and l[1] >= l[0] and l[1] <= l[2] * 1.03, say)
 	g.agents.visible = true
+	g.terrain.look.set_process(true)
+	if dark.has("the ground of a plot"):
+		_ok("a plot is as dark as the path that leads to it", absf(dark["the ground of a plot"] - dark["a path in the grass"]) < 0.16, "%.2f and %.2f of what they are when dry" % [dark["the ground of a plot"], dark["a path in the grass"]])
 	var damp := FileAccess.get_file_as_string("res://shaders/damp.gdshaderinc")
 	var says := func(cover: float, sun: float, soaked: float) -> float:
 		return by_review()._shader_says(damp, "damp_left", {"cover": cover, "sun": sun, "patchy": 0.5, "soaked": soaked})

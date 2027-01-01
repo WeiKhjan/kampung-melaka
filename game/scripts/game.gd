@@ -33,6 +33,7 @@ class Bld:
 	var turn := 0             # quarter turns the player has given it (0..3); waterside buildings turn by themselves instead
 	var off := false          # stand: the player sent the last worker away: nobody goes there on their own
 	var cut := Rect2()        # stand: the ground whose plants are gone (a pier's runs out over the water)
+	var laid := 1             # the day its roof was laid: built, raised a level or mended (Look: how old its leaf and wood look)
 	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (ModelsDecor.pack)
 	var prog := 0.0
 	var better := false       # the batch under way was begun the better way (Ways)
@@ -626,6 +627,7 @@ func place(id: String, i: int, j: int, free := false, variant := -1, turn := 0) 
 	b.i = i
 	b.j = j
 	b.turn = turn
+	b.laid = day
 	b.variant = variant if variant >= 0 else (0 if D.is_decor(id) else int(D.B[id].get("variant", b.uid % 3)))
 	var paid := {}
 	if not free and id == "jalan" and repave.from_stock(Vector2i(i, j)):
@@ -775,7 +777,8 @@ func _make_node(b: Bld) -> void:
 	Kerbau.settle(self, b)   # the buffalo of a field or a pen
 	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
 	# (and the posts, pots, baskets, walls and stones on it each in one of their own: all in the one mesh)
-	var whole: bool = not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id)
+	var whole: bool = not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id) \
+		and float(b.mesh.mesh.get_meta(&"lies", 0.0)) < plan.x * plan.y * 0.7   # (a plot of trodden earth or grass wears away into the land: no dark rim round it)
 	var under := _contact_mesh(b.mesh.mesh, plan, whole) if not b.id in ["jalan", "sawah"] else null   # (there are many fields: no draw more for each)
 	if under != null:
 		var cs := MeshInstance3D.new()
@@ -1090,6 +1093,7 @@ func upgrade(b: Bld) -> bool:
 func _raise(b: Bld) -> void:
 	var full := b.slots > 0 and b.workers >= b.slots
 	b.lvl += 1
+	b.laid = day
 	if full and free_pop > 0:
 		b.workers += 1   # a fully staffed site fills its new place if someone is idle
 	_make_node(b)
@@ -3300,6 +3304,11 @@ func save_text() -> String:
 		d["run"] = run.to_save()
 	else:
 		d["homewater"] = homewater.save()
+		if blds.any(func(b: Bld) -> bool: return b.laid > 1):   # how old the roofs are
+			d["laid"] = blds.map(func(b: Bld) -> int: return b.laid)
+		var trod: String = terrain.look.trails.to_save()
+		if trod != "":   # the paths people have worn in the grass
+			d["trails"] = trod
 		if agents != null and agents.wounded() > 0:
 			d["hurt"] = Wounded.to_save(agents)   # (never in a short run: its fights stay as they were)
 		d["piala"] = Piala.to_save()   # what was won in the short runs goes wherever the kampung goes
@@ -3462,8 +3471,12 @@ func _load_from(d: Dictionary) -> bool:
 		_show_marks()
 	logs.load_from([] if small else d.get("logs", []))
 	repave.load_from(d.get("repave"), small)
+	terrain.look.trails.load_from(null if small else d.get("trails"))
 	var legacy := false
+	var laid: Array = d["laid"] if typeof(d.get("laid")) == TYPE_ARRAY else []   # (a save from before: as old as the kampung)
+	var nth := -1
 	for e: Array in d["blds"]:
+		nth += 1
 		if not D.B.has(e[0]):
 			continue
 		var at := Vector2i(int(e[2]), int(e[3]))
@@ -3476,6 +3489,7 @@ func _load_from(d: Dictionary) -> bool:
 		var tn := int(e[10]) % 4 if e.size() > 10 and can_turn(e[0]) else 0
 		var b := place(e[0], at.x, at.y, true, int(e[4]), tn)
 		b.lvl = int(e[1])
+		b.laid = clampi(int(laid[nth]), 1, int(d.get("day", 1))) if nth < laid.size() else 1
 		b.prog = float(e[5])
 		if e.size() > 9:
 			b.workers = int(e[6])
@@ -3596,6 +3610,7 @@ func reset_game() -> void:
 		Album.forget(kid)   # (unless it has been put on the shelf: then its pictures wait with it)
 	fest.restart()  # fest
 	agents.clear_all()
+	terrain.look.trails.clear()
 	new_game()
 	sky.t = 0.06
 	recompute()

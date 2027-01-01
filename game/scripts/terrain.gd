@@ -1008,6 +1008,7 @@ func _ready() -> void:
 	_noise_tex = _make_noise()
 	look = Later.of("look").new()
 	add_child(look)
+	look.set_lawn(_pal["grass"])
 	look.bind(MB.mat_solid)
 	look.bind(MB.mat_leaf)
 	look.bind(MB.mat_fire)

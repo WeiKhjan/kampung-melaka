@@ -9,6 +9,11 @@ float damp_left(float cover, float sun, float patchy) {
 	return smoothstep(last, last + 0.42, soaked * 1.42);
 }
 
+// What damp soil is darkened by, from a lawn (0) to trodden earth (1): the land and the plots that wear out into it say the same.
+vec3 damp_soil(float worn) {
+	return mix(vec3(0.84, 0.88, 0.86), vec3(0.6, 0.57, 0.56), worn);
+}
+
 // The water that stands in the hollows of stone and trodden earth: its edge draws in as it dries, its middle stays as it was.
 // pooled: 0..1, how full they are; hollow: a noise, low = deep
 float pool_here(float pooled, float hollow) {
