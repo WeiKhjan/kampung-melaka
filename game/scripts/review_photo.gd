@@ -117,6 +117,7 @@ func _put(what: String) -> bool:
 ## lens and so soft.
 func _till_parted() -> void:
 	for k in 3600:
+		SeeParts.work(60000.0)   # (here all of it at once, however long that takes)
 		if _parted():
 			return
 		await m.get_tree().process_frame
