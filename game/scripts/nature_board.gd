@@ -43,7 +43,8 @@ static func painted(what: Variant) -> float:
 			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 			for i in range(0, idx.size(), 3):
 				var area := (v[idx[i + 1]] - v[idx[i]]).cross(v[idx[i + 2]] - v[idx[i]]).length()
-				sum += Vector2(area if k[idx[i]].x < 0.5 else 0.0, area)
+				# (below 0: a card of a crown, whose leaves are on a sheet)
+				sum += Vector2(area if absf(k[idx[i]].x) < 0.5 else 0.0, area)
 	return sum.x / maxf(sum.y, 1e-9)
 
 static func node(id: String) -> Node3D:

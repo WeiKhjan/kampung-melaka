@@ -2,7 +2,7 @@
 
 Everything in the world is built in code (`game/scripts/mb.gd`) and drawn by one shader body
 (`game/shaders/diorama_inc.gdshaderinc`). The last argument but a few of every primitive, `mat`, says what the thing is
-made of; the vertex colour is the colour of the stuff itself. No kind uses a picture file.
+made of; the vertex colour is the colour of the stuff itself. No kind uses a picture file (only the crowns of the trees do, which are no kind: see below).
 
 ![The sample board](surfaces.jpg)
 
@@ -59,6 +59,10 @@ lit as the round body they grow on, whichever side of them is seen, and their UV
 Low plants are made with `Green.body`, `Green.cushion` and `Green.posy`, not with a few large leaves. The game itself never
 measures them: whoever draws a plant otherwise leaves its plain form in `Bodies` as it is. The short grass of the
 lawns has a shader of its own (`Turf`, shaders/turf.gdshader) that takes its colour from the ground's.
+The crowns of the woods (`Crowns`, game/scripts/crowns.gd) are no kind of stuff. They are small cards that turn to whoever looks,
+each with a bunch of leaves from one sheet (game/assets/leaves.png, drawn by tools/make_leaves.py), in a surface of their own
+(`MB.crown`, shaders/crown_inc.gdshaderinc). On them UV is how far a corner lies from the middle of its card and UV2 the place on the
+sheet less 2 along u, or less 3 when the card throws no shadow. A bunch should fill its square: empty corners are painted too.
 New kinds go after 55; ids are never changed (39 and 44 to 49 are left free).
 
 ## The clear coat
