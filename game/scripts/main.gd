@@ -833,6 +833,10 @@ func _ready() -> void:
 			await by("review_photo").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "first":   # nothing is drawn for the first time in the middle of the game (ReviewFirst)
+			await by("review_first").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "wet":   # grass, water and wet feet, the sea across the edge, drying after rain (ReviewWet)
 			await by("review_wet").check(self)
 			get_tree().quit()

@@ -66,7 +66,7 @@ static func up(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 const NOTE := "user://prepared.json"   # {"n": the build, "gl": the driver, "done": ["full", "saver"], "tries": begun and not ended}
 const LONGEST := 60000       # msec: what is not made by then is made in the game, as it always was
 const AT_ONCE := 6           # kinds handed over together, at most...
-const QUICK := 50            # ...while each such handful takes no longer than this (msec)
+const QUICK := 50            # ...while each such handful takes no longer than this (msec) more than a picture with nothing in it
 const MANY := ["eaves", "fx_rain", "fx_splash", "prints", "soles", "splash", "turf", "diorama_bloom", "diorama_bloom_leaf"]   # shaders of things drawn many at once
 const ALONE := ["backdrop", "burning_sheet", "diorama_grave", "diorama_hang", "fall", "flag_cloth", "fw_burst", "fw_ground", "fw_rocket", "ground", "lens_far", "outland",
 	"patch", "pool", "water", "wayang"]   # ...and one by one. (Of those in neither list, both are made)
@@ -135,18 +135,25 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var hold := Node3D.new()
 	hold.position = Vector3(0, 0, -88.0)
 	cam.add_child(hold)
-	var grains: Array = []       # [what it is called, the grain]
+	var grains: Array = []       # [what it is called, the grain, and another for the small pictures in the panels, or null]
+	var twins: Array = []
 	var meshes := _grain()
 	for k: String in kinds:
 		var e: Array = kinds[k]
 		_kept[k] = e[0]
-		grains.append([_called(e[0]), _node(e, meshes)])
+		var what := _called(e[0])
+		grains.append([what, _node(e, meshes), null])
+		if not e[1] and (what in ["plain", "made here", "blaze", "contact", "flag_cloth"] or what.begins_with("diorama")):
+			grains[-1][2] = _node(e, meshes)
+			twins.append(["", grains[-1][2], 1.0, Vector3.ZERO])
+			grains[-1][2].visible = false
 		grains[-1][1].visible = false
 		hold.add_child(grains[-1][1])
 	var lamp := _lamp()
 	hold.add_child(lamp)
 	var page := _page()
 	main.add_child(page)
+	var panel: SubViewport = main.thumbs._viewport(Vector2i(8, 8), 1, twins.size(), twins)   # (there is no haze in those: other programs)
 	var eye := FirstLight._eye(main.get_viewport())
 	var env: Environment = main.sky.env
 	var bloom := env.glow_enabled
@@ -155,6 +162,11 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 		lights = [[false, false], [false, true], [true, true]]
 	await Loading.preparing(0.0)
 	await tree.process_frame   # (now everything stands where it belongs)
+	var empty := 1000000
+	for i in 2:   # (the first one has the buffers to make)
+		var t := Time.get_ticks_msec()
+		FirstLight._through(eye, "nothing")
+		empty = mini(empty, Time.get_ticks_msec() - t)
 	var k := 0
 	var n := 1
 	var slow := 0
@@ -164,11 +176,15 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 			await tree.process_frame
 			continue
 		var some := grains.slice(k, k + n)
-		Stumble.step("warm " + some[0][0])
+		Stumble.step("warm " + " ".join(PackedStringArray(some.map(func(g: Array) -> String: return g[0]))))
+		for g: Array in some:
+			Stumble.fall("warm " + g[0])   # (tests)
 		var longest := 0
 		for l: Array in lights:
 			for g: Array in some:
 				g[1].visible = true
+				if g[2] != null:
+					g[2].visible = not l[0]
 			lamp.visible = l[0]
 			env.glow_enabled = l[1]
 			var t := Time.get_ticks_msec()
@@ -180,16 +196,19 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 				slow_at = some[0][0]
 			for g: Array in some:
 				g[1].visible = false
+				if g[2] != null:
+					g[2].visible = false
 			await Loading.preparing(float(k) / grains.size())
 		k += n
 		made += some.size()
-		n = mini(n + 1, AT_ONCE) if longest < QUICK else maxi(1, n / 2)
+		n = mini(n + 1, AT_ONCE) if longest - empty < QUICK else maxi(1, n / 2)
 	env.glow_enabled = bloom
 	RenderingServer.free_rid(eye[1])
 	RenderingServer.free_rid(eye[2])
 	RenderingServer.free_rid(eye[0])
 	hold.queue_free()
 	page.queue_free()
+	panel.queue_free()
 	for p: String in land:
 		FirstLight._show(land[p], true)
 	main.process_mode = was
@@ -200,7 +219,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	_write(d)
 	Stumble.step("light")
 	ms = Time.get_ticks_msec() - t0
-	Diag.note("prepared %d of %d kinds (%s) in %d ms, the longest %d ms at %s" % [made, kinds.size(), _grade(), ms, slow, slow_at])
+	Diag.note("prepared %d of %d kinds (%s) in %d ms, the longest %d ms at %s, with nothing in it %d ms" % [made, kinds.size(), _grade(), ms, slow, slow_at, empty])
 
 static func _called(m: Material) -> String:
 	if m is ShaderMaterial:
