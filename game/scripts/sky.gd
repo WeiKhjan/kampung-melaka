@@ -376,6 +376,7 @@ func apply(dt: float) -> void:
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.76, 0.85, 1.0), _flash * 0.55)
 	# the hour's air: one colour shared by the haze, the backdrop and the mist
 	dawn = 1.0 - smoothstep(0.03, 0.13, minf(absf(t - 0.03), absf(t - 1.03)))
+	env.ambient_light_energy *= 1.0 + 0.2 * dawn * (1.0 - gloom)   # (it was the grey veil that lit the shadows of the morning; now the air itself does)
 	gold = maxf(1.0 - smoothstep(0.03, 0.12, absf(t - 0.06)), 1.0 - smoothstep(0.04, 0.12, absf(t - 0.46)))
 	# Amber sunlight, skylight in the shade. Cloud cover cools both and closes the contrast.
 	var low_sun := gold * swap * (1.0 - gloom)
