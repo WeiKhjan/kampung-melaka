@@ -16,13 +16,13 @@ const J := Anim.J
 
 var g: Game
 var near: Array[Node3D] = []             # everybody in the picture who stands on something
-var lean: PackedVector2Array = []        # how the land rises under each of them, to the east and to the south
+var lean: PackedVector3Array = []        # how the land rises under each of them, to the east and to the south (x, z); y: how much higher the boards are
 var lies: PackedVector3Array = []        # checks: where each patch was laid...
 var firm: PackedFloat32Array = []        # ...and how dark: under the body and under the firmer foot
 var _till := 0.0
 var _line: Array[Node] = []              # who is still to be looked at in this round, and what has been found
 var _next: Array[Node3D] = []
-var _lean: PackedVector2Array = []
+var _lean: PackedVector3Array = []
 
 func _init(of: Agents) -> void:
 	g = of.g
@@ -109,7 +109,7 @@ func tick(dt: float) -> void:
 			if hop > 0.03:   # both in the air
 				up.b *= 1.0 - 0.7 * smoothstep(0.03, 0.12, hop)
 		var l := lean[k]
-		mm.set_instance_transform(n, Transform3D(Vector3(cs * w.x, (cs * l.x - sn * l.y) * w.x, -sn * w.x), Vector3.UP, Vector3(sn * w.y, (sn * l.x + cs * l.y) * w.y, cs * w.y), gt.origin + Vector3(0, 0.004, 0)))
+		mm.set_instance_transform(n, Transform3D(Vector3(cs * w.x, (cs * l.x - sn * l.z) * w.x, -sn * w.x), Vector3.UP, Vector3(sn * w.y, (sn * l.x + cs * l.z) * w.y, cs * w.y), gt.origin + Vector3(0, 0.004 + l.y, 0)))
 		mm.set_instance_custom_data(n, cus)
 		mm.set_instance_color(n, up)
 		lies[k] = gt.origin
@@ -143,7 +143,10 @@ func _who(rig: CamRig, most: int) -> void:
 		if y == Terrain.BOAT_Y:
 			continue
 		var tilt := Vector2.ZERO
+		var up := 0.0
 		if absf(at.y - y) < 0.06:
+			if y > 0.01 and y - land.height(at.x, at.z) > 0.05:   # (the planks of a bridge lie this much higher than one walks)
+				up = 0.016
 			tilt = Vector2(land.walk_y(at.x + 0.1, at.z) - y, land.walk_y(at.x, at.z + 0.1) - y) * 10.0
 			if absf(tilt.x) > 0.7 or absf(tilt.y) > 0.7:   # (the edge of a bank)
 				tilt = Vector2.ZERO
@@ -151,9 +154,9 @@ func _who(rig: CamRig, most: int) -> void:
 			continue   # (carried, riding, in the air, in a boat: what is under them there is narrower than a shade)
 		if _next.size() < MOST:
 			_next.append(who)
-			_lean.append(tilt)
+			_lean.append(Vector3(tilt.x, up, tilt.y))
 	if _line.is_empty():
 		near = _next
 		lean = _lean
 		_next = []
-		_lean = PackedVector2Array()
+		_lean = PackedVector3Array()
