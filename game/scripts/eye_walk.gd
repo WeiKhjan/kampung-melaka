@@ -48,6 +48,7 @@ var _high := 0.5
 var _who: Agents.Unit
 var _layers := {}             # one's own figure: VisualInstance3D -> the layer it had
 var _near := {}               # who stands so near that they are not drawn just now
+var _cast := []               # ...and what of it casts a shadow only meanwhile
 var _mask := 0
 var _soles: Node              # (Soles) it knows who is near
 var _look := -99              # the finger that turns the head (-2: the mouse)
@@ -176,6 +177,7 @@ func _switch(to: bool) -> void:
 		_pos = _who.node.position + Vector3(0, _high, 0)
 		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 		cam.near = NEAR
+		MB.both_sides(true)
 		if rig.hills != null:
 			rig.hills.t.show_backs(1.0)
 		if not Prefs.told_eyes:
@@ -189,6 +191,7 @@ func _switch(to: bool) -> void:
 		Eyes.who = null
 		cam.cull_mask = _mask
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		MB.both_sides(false)
 		CamRig.spin = Eyes.was
 		w.g.sky.through.rest()
 		rig._asked = Vector4.INF   # (turned as it was, and as steep, at once)
@@ -321,12 +324,16 @@ func behind(u: Agents.Unit) -> bool:
 
 # ---------- one's own figure ----------
 
-## One does not see one's own head, hat or load. (The shadow is there: CrowdShade lays it for everybody.)
+## One does not see one's own head, hat or load, but one's shadow on the ground before one: the whole of it, not only the round one all have
+## (CrowdShade).
 func _hide_self() -> void:
 	for v: VisualInstance3D in _who.node.find_children("*", "VisualInstance3D", true, false):
 		if v.layers != MINE:
 			_layers[v] = v.layers
 			v.layers = MINE
+			if v is GeometryInstance3D and (v as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				(v as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				_cast.append(v)
 
 ## Nobody goes through the eyes: whoever comes so near all the same (ElbowRoom keeps people a little farther off) is not seen
 ## for that moment.
@@ -355,6 +362,10 @@ func _make_way() -> void:
 
 func _show_self() -> void:
 	_near.clear()
+	for v: Variant in _cast:
+		if is_instance_valid(v):
+			(v as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cast.clear()
 	for v: Variant in _layers:
 		if is_instance_valid(v):
 			(v as VisualInstance3D).layers = _layers[v]

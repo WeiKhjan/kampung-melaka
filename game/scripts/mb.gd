@@ -88,6 +88,15 @@ static var mat_solid_see: ShaderMaterial   # the same two for what may step asid
 static var mat_leaf_see: ShaderMaterial
 static var mat_crown_see: ShaderMaterial
 
+## Is a roof to be seen from below, too, and a board from behind? Only for a view from down there (EyeWalk). (A phone on which another
+## shader stands in for this one keeps that: Stumble.)
+static func both_sides(yes: bool) -> void:
+	if mat_solid == null or Stumble.all or not Stumble.plain.is_empty():
+		return
+	var s: Shader = load("res://shaders/diorama_both.gdshader" if yes else "res://shaders/diorama.gdshader")
+	for m: ShaderMaterial in [mat_solid, mat_fire, mat_cold]:
+		m.shader = s
+
 static func init_materials() -> void:
 	if mat_solid != null:
 		return

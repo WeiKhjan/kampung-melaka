@@ -12,7 +12,7 @@ extends RefCounted
 
 const SHADERS := {   # what is not on the land when the game begins, and whether it is drawn many at once
 	"blaze": false, "splash": true, "fx_smoke": false, "diorama_see": false, "diorama_leaf_see": false, "crown_see": false, "lens_far": false, "outland": false,
-	"prints": true, "eaves": true}
+	"prints": true, "eaves": true, "diorama_both": false}
 # (Not fireworks, the shadow play, burnt paper and an open grave: each comes once in a season and is five programs, a tenth of a second
 # at the most when it comes. Here all of them would make every start longer.)
 
@@ -121,7 +121,7 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	for id: String in SHADERS:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % id)
-		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see"], kinds)
+		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see", "diorama_both"], kinds)
 	for through: bool in [true, false]:   # whatever is chosen has a line round it, a person and a wood alike
 		var m := ShaderMaterial.new()
 		m.shader = Outline._shader(through, false)
