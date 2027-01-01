@@ -2486,6 +2486,7 @@ static func make(kind: String, variant := 0, age := 1, garb := "", who := "") ->
 	root.scale = Vector3(s, s, s)
 	root.set_meta("s", s)
 	root.set_meta("rig", rg)
+	root.add_to_group(&"afoot")   # (a soft shade lies under them: Soles)
 	return root
 
 ## What "@own", "@weapon", "@tool" and "@load" mean for a person.
@@ -2625,11 +2626,11 @@ static func _part(root: Node3D, mesh: Mesh, p := Vector3.ZERO, shadow := true) -
 # legs: hip height. front / back: leg positions [half-spacing, z]. head: pivot of the head and neck.
 # graze: how far the head comes down when feeding. big: enlarged heads keep them cute.
 const ANIMALS := {
-	"rusa": {"legs": 0.215, "front": [0.048, 0.125], "back": [0.05, -0.135], "head": Vector3(0, 0.32, 0.17), "tail": Vector3(0, 0.315, -0.215), "graze": 1.25, "step": 0.55, "big": 1.2},
-	"kancil": {"legs": 0.11, "front": [0.028, 0.055], "back": [0.031, -0.062], "head": Vector3(0, 0.155, 0.078), "tail": Vector3(0, 0.16, -0.104), "graze": 0.75, "step": 0.6, "big": 1.32},
-	"harimau": {"legs": 0.17, "front": [0.078, 0.165], "back": [0.074, -0.185], "head": Vector3(0, 0.3, 0.215), "tail": Vector3(0, 0.29, -0.285), "graze": 0.4, "step": 0.55, "big": 1.14},
-	"ayam": {"legs": 0.062, "front": [0.024, 0.0], "back": [], "head": Vector3(0, 0.105, 0.04), "tail": Vector3(0, 0.115, -0.055), "graze": 1.25, "step": 0.7, "big": 1.25},
-	"kerbau": {"legs": 0.17, "front": [0.082, 0.17], "back": [0.082, -0.175], "head": Vector3(0, 0.325, 0.235), "tail": Vector3(0, 0.33, -0.265), "graze": 0.75, "step": 0.42, "big": 1.08},
+	"rusa": {"legs": 0.215, "front": [0.048, 0.125], "back": [0.05, -0.135], "head": Vector3(0, 0.32, 0.17), "tail": Vector3(0, 0.315, -0.215), "graze": 1.25, "step": 0.55, "big": 1.2, "shade": [0.7, 1.3]},
+	"kancil": {"legs": 0.11, "front": [0.028, 0.055], "back": [0.031, -0.062], "head": Vector3(0, 0.155, 0.078), "tail": Vector3(0, 0.16, -0.104), "graze": 0.75, "step": 0.6, "big": 1.32, "shade": [0.4, 0.65]},
+	"harimau": {"legs": 0.17, "front": [0.078, 0.165], "back": [0.074, -0.185], "head": Vector3(0, 0.3, 0.215), "tail": Vector3(0, 0.29, -0.285), "graze": 0.4, "step": 0.55, "big": 1.14, "shade": [0.9, 1.6]},
+	"ayam": {"legs": 0.062, "front": [0.024, 0.0], "back": [], "head": Vector3(0, 0.105, 0.04), "tail": Vector3(0, 0.115, -0.055), "graze": 1.25, "step": 0.7, "big": 1.25, "shade": [0.36, 0.42]},
+	"kerbau": {"legs": 0.17, "front": [0.082, 0.17], "back": [0.082, -0.175], "head": Vector3(0, 0.325, 0.235), "tail": Vector3(0, 0.33, -0.265), "graze": 0.75, "step": 0.42, "big": 1.08, "shade": [1.0, 1.65]},
 }
 
 class Beast extends RefCounted:
@@ -2932,6 +2933,8 @@ static func make_animal(kind: String, bare := false) -> Node3D:
 	bs.head = _part(root, m["head"], sp["head"])
 	bs.tail = _part(root, m["tail"], sp["tail"])
 	root.set_meta("beast", bs)
+	root.set_meta(&"shade_size", Vector2(sp["shade"][0], sp["shade"][1]))   # how wide and how long the soft shade under it is, against a person's (Soles)
+	root.add_to_group(&"afoot")
 	return root
 
 ## Gait and idling of an animal; moving is its speed (0 = standing).

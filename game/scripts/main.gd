@@ -692,6 +692,10 @@ func _ready() -> void:
 			await by("review_raya").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "feet":   # planted feet that stay put, the soft shade under everybody (ReviewFeet)
+			await by("review_feet").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "close":   # heads, hats and faces that stay out of one another, benches, the edges of the icons (ReviewClose)
 			await by("review_close").check(self)
 			get_tree().quit()
@@ -820,6 +824,10 @@ func _ready() -> void:
 			await by("review_view").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "around":   # the view is turned round, and back (ReviewTurnview)
+			await by("review_turnview").check(self)
+			get_tree().quit()
+			return
 		if arg("photo") != "":   # review: --photo=person|place|feast|album-...: a photograph sharp and with its soft background
 			await by("review_photo").pair(self, arg("photo"), arg("shot"))
 			get_tree().quit()
@@ -869,6 +877,14 @@ func _ready() -> void:
 			await by("review_close").picture(self, arg("close"))
 			get_tree().quit()
 			return
+		if arg("ground") != "":   # review: people who stand and walk on that ground (ReviewFeet)
+			await by("review_feet").ground(self, arg("ground"))
+			get_tree().quit()
+			return
+		if arg("feet") != "":   # review: somebody who sets off, turns and stops, as a strip (ReviewFeet)
+			await by("review_feet").strip(self, arg("feet"))
+			get_tree().quit()
+			return
 		if arg("mat") != "":   # review: the night of the long mat, moment by moment (ReviewMat)
 			await by("review_mat").strip(self, arg("mat"), arg("shot"))
 			get_tree().quit()
@@ -907,6 +923,10 @@ func _ready() -> void:
 			return
 		if arg("sight") != "":   # review: what stands in the way of the view (ReviewSight)
 			await by("review_sight").pictures(self, arg("sight"))
+			get_tree().quit()
+			return
+		if arg("around") != "":   # review: places from all sides, the view turned round (ReviewTurnview)
+			await by("review_turnview").pictures(self, arg("around"))
 			get_tree().quit()
 			return
 		if arg("film") != "":
@@ -1353,6 +1373,8 @@ func _process(dt: float) -> void:
 	_speed_check()
 	if game != null:
 		_judge_turns()
+	if game != null and playing:
+		game.glim.follow(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if moments != null:
 		moments.tick(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if album != null:

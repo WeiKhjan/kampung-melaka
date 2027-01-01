@@ -672,6 +672,8 @@ func on_screen(s: Subject) -> Rect2:
 	var pic := Rect2(at, size_)
 	if not pic.grow(-size_.y * 0.03).encloses(box):
 		return Rect2()
+	if ui.compass.visible and pic.intersects(ui.compass.get_global_rect()):
+		return Rect2()
 	for e: Array in m.walk.bubbles.says:   # somebody is saying something in the middle of it: a little later
 		if is_instance_valid(e[1]) and (e[1] as Control).visible and pic.intersects((e[1] as Control).get_global_rect()):
 			return Rect2()

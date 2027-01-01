@@ -187,7 +187,7 @@ func start_tour(itself := false) -> void:
 		return
 	touring = true
 	by_itself = itself
-	_home = [rig.target, rig.zoom]
+	_home = [rig.target, rig.zoom, CamRig.spin]
 	_back = false
 	if walk.mode != "":   # whoever was walked goes their own way again, a game in hand is put away, a card is shut
 		walk.close()
@@ -230,6 +230,7 @@ func go_home() -> void:
 		return
 	rig.target = _home[0]
 	rig.zoom = float(_home[1])
+	rig.face(float(_home[2]))
 	rig._has_goal = false
 	rig._zoom_goal = -1.0
 	rig._wheel = -1.0

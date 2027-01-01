@@ -334,6 +334,7 @@ func _start(s: Shots.Shot, how: String) -> void:
 	_far_at[s.far] = clock
 	_kind_at[s.kind] = clock
 	rig.calm = CALM
+	rig.home()
 	line = str(s.words.call()) if s.words.is_valid() else ""
 	_line_t = 0.5
 	log.append({"kind": s.kind, "far": s.far, "key": s.key, "at": s.at, "t0": clock, "secs": 0.0, "line": line, "tag": s.tag, "why": s.why, "rare": s.rare, "how": how, "cut": false})

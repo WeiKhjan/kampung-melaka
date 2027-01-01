@@ -479,8 +479,8 @@ static func stick(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 		if r.anim == "run" or r.stride > 0.5:   # in a hurry: carried, the tip before them and clear of the ground
 			p[J.ITEM_L + side] = Vector3(-1.15, 0, 0)
 			return
-		var st := r.stride
-		var dp := minf(0.5, 0.15 / maxf(st, 0.05))          # the part of a cycle it stands
+		var st := r.stride * r.small
+		var dp := minf(0.5, 0.15 / maxf(r.stride, 0.05))          # the part of a cycle it stands
 		var f := r.ph if side == R else fposmod(r.ph + 0.5, 1.0)   # (the left foot lands at 0: a stick in the right hand lands with it)
 		var z0 := st * dp * 0.5 + 0.035
 		var g := Vector3(sx * 0.14, 0.0, z0 - st * f)

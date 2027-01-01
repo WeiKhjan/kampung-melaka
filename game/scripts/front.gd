@@ -10,7 +10,7 @@ extends RefCounted
 ## Left as they are: walking itself, greeting and talking (the two look at each other), a seat on a chair or over an edge
 ## (the seat says which way), and a bow of respect, which goes to whom it is meant for.
 
-const CAM := Vector2(0.70711, 0.70711)   # the way from the land to the camera, on the ground (CamRig.DIR)
+const CAM := Vector2(0.70711, 0.70711)   # the way from the land to the camera as the view usually lies (CamRig.DIR; CamRig.toward: as it lies now)
 const OPEN := deg_to_rad(60.0)           # standing free: no further from the camera than this
 const SIDE := deg_to_rad(84.0)           # hands on something, a line in the water, sitting on the floor: profile at the most
 const KEEP := ["bow_low"]                # these keep the direction they are meant for
@@ -20,10 +20,11 @@ static var off := false                  # checks: as it was, for pictures to co
 
 ## The way `d`, turned no further from the camera than `most`: the shortest way round, so that what was at hand stays at their side.
 static func turn(d: Vector2, most: float) -> Vector2:
-	var ang := CAM.angle_to(d)
+	var cam := CamRig.toward()   # the way from the land to the camera, on the ground
+	var ang := cam.angle_to(d)
 	if absf(ang) <= most:
 		return d
-	return CAM.rotated(most if ang >= 0.0 else -most) * d.length()
+	return cam.rotated(most if ang >= 0.0 else -most) * d.length()
 
 ## Asked by Agents._face for the one in the player's hand: which way they turn, when they want to turn to `d`.
 static func face(w, u: Agents.Unit, d: Vector2) -> Vector2:
@@ -58,11 +59,23 @@ static func place(w, b: Game.Bld, u: Agents.Unit, d: Dictionary) -> Array:
 	var best := NEAR
 	var out: Array = []
 	var n := maxi(2, int(maxf(r.size.x, r.size.y) / 0.3))
+	# the two edges that face the camera: [the way out of the building there, which way to look: along it and a little back to it]
+	var cam := CamRig.toward()
+	var edges: Array = []
+	for o: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)]:
+		var along := Vector2(o.y, o.x) if o.x + o.y > 0.0 else Vector2(-o.y, -o.x)
+		along = along if along.dot(cam) >= 0.0 else -along
+		if o.dot(cam) > 0.38:
+			edges.append([o, along - o * 0.3])
 	for k in n + 1:
 		var t := float(k) / n
-		# along the two edges that face the camera; the building is to their right on the one, to their left on the other
-		for e: Array in [[Vector2(r.end.x + OUT, lerpf(r.position.y + 0.15, r.end.y - 0.1, t)), Vector2(-0.3, 1.0)], [Vector2(lerpf(r.position.x + 0.15, r.end.x - 0.1, t), r.end.y + OUT), Vector2(1.0, -0.3)]]:
-			var q: Vector2 = e[0]
+		for e: Array in edges:
+			var o: Vector2 = e[0]
+			var q := Vector2(lerpf(r.position.x + 0.15, r.end.x - 0.1, t), lerpf(r.position.y + 0.15, r.end.y - 0.1, t))
+			if o.x != 0.0:
+				q.x = r.end.x + OUT if o.x > 0.0 else r.position.x - OUT
+			else:
+				q.y = r.end.y + OUT if o.y > 0.0 else r.position.y - OUT
 			var far := q.distance_to(u.pos)
 			if far >= best:
 				continue

@@ -145,10 +145,11 @@ static func tick(ag: Agents, dt: float) -> void:
 				_moving.append(u)
 			else:
 				u.sep_on = true
-	var on := 1.0 - exp(-10.0 * dt)
+	var on := 1.0 - exp(-14.0 * dt)
+	var on_run := 1.0 - exp(-18.0 * dt)   # (who goes fast is past the other before a walker's pace of making way has brought them aside)
 	for u: Agents.Unit in _moving:
 		var was := Vector3(u.sep.x, u.sep_y, u.sep.y)
-		var now := was.lerp(u.sep_to, on) if u.sep_on else u.sep_to   # (just come into the picture: there at once)
+		var now := was.lerp(u.sep_to, on_run if u.sep_vel.length_squared() > 0.8 else on) if u.sep_on else u.sep_to   # (just come into the picture: there at once)
 		if u.sep_to == Vector3.ZERO and now.length_squared() < 1e-6:
 			now = Vector3.ZERO
 		u.sep = Vector2(now.x, now.z)

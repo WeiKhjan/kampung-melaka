@@ -1225,7 +1225,7 @@ func _leave(gr: Group, m: Mem, dt: float) -> void:
 				u.lift = 0.0
 				u.sl = 0.0
 		1:
-			_turn(u, CAM, dt)
+			_turn(u, CamRig.toward(), dt)
 			u.anim = "dry_off"
 			u.vel = 0.0
 			if m.t > (0.2 if gr.hurry else 5.0):
@@ -1358,7 +1358,7 @@ func _play(gr: Group, m: Mem, dt: float) -> void:
 	match m.role:
 		"fall":
 			_sink(m)
-			_turn(u, CAM, dt)
+			_turn(u, CamRig.toward(), dt)
 			u.anim = "fall_shower"
 			if _every(m, dt, 0.45):
 				ring(u.pos + Vector2.from_angle(m.t * 2.4) * 0.12, 0.5)
@@ -1574,7 +1574,7 @@ func _jump(pl: Place, m: Mem, dt: float) -> void:
 		4:   # under for a moment, and up
 			u.anim = "come_up"
 			Chars.set_cue(u.node, Vector3.ZERO)
-			_turn(u, CAM, dt)
+			_turn(u, CamRig.toward(), dt)
 			_high(u, lerpf(Terrain.WATER_Y - 0.15, _foot_y(m), smoothstep(0.0, 0.4, m.t)))
 			if _at(m, dt, 60.0, 0.2):   # the head breaks through, and the water runs off
 				ring(u.pos, 0.9)
@@ -1636,7 +1636,7 @@ func _swim(pl: Place, m: Mem, dt: float) -> void:
 					ring(u.pos - _fwd(u) * 0.2, 0.7)
 		3:
 			_sink(m)
-			_turn(u, CAM, dt)
+			_turn(u, CamRig.toward(), dt)
 			u.anim = "come_up" if m.t < 2.6 else "idle"
 			if m.t > 6.0:
 				m.st = 1
@@ -2044,7 +2044,7 @@ func led(w, u: Agents.Unit, dt: float) -> void:
 			_sink(m)
 			u.vel = 0.0
 			var kid := _answer(m, dt)
-			_turn(u, (kid.u.pos - u.pos) if kid != null else CAM, dt)   # at the child who splashes back, or to the camera
+			_turn(u, (kid.u.pos - u.pos) if kid != null else CamRig.toward(), dt)   # at the child who splashes back, or to the camera
 			u.anim = "splash_at"
 			if _at(m, dt, 1.7, 1.7 * AnimsWater.THROW):
 				jet(u, kid.u if kid != null else null)

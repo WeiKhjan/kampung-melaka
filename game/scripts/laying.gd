@@ -623,7 +623,7 @@ func light(hand: GuideHand, way: Dictionary) -> void:
 
 ## Has the view changed since this way was found?
 func moved(way: Dictionary) -> bool:
-	return ui.rig.target.distance_to(way["view"]) > 0.05 or absf(ui.rig.zoom - float(way["zoom"])) > 0.02 or way["vp"] != ui._vp
+	return ui.rig.target.distance_to(way["view"]) > 0.05 or absf(ui.rig.zoom - float(way["zoom"])) > 0.02 or way["vp"] != ui._vp or absf(CamRig.spin - float(way["spin"])) > 0.01
 
 ## Is the way still there: the view as it was, and nothing on it taken?
 func fits(way: Dictionary) -> bool:
@@ -645,6 +645,7 @@ func path(p: Vector3, reach := -1.0) -> Dictionary:
 		way["view"] = ui.rig.target
 		way["zoom"] = ui.rig.zoom
 		way["vp"] = ui._vp
+		way["spin"] = CamRig.spin
 	return way
 
 func _over_trees(p: Vector3, room: Rect2, reach: float) -> Dictionary:

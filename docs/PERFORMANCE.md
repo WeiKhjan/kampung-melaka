@@ -71,6 +71,20 @@ What the mirror in the water (`still_water.gd`), the clear coat, the film of wat
 
 No phone was measured.
 
+## Feet that hold, and the soft shade under people and things
+
+The same town (`test_rendering.gd --bench=1 --demo=city`, seed 835) without and with them. One draw holds the shade of all the people and animals. The shades of posts, pots, baskets, walls and stones lie in the one patch every building on land had already; only what stands over the water has a patch it had not before.
+
+| View | Draw calls before | After | Primitives before | After |
+|---|---:|---:|---:|---:|
+| Town square | 691 | 696 | 2,323,344 | 2,325,100 |
+| Town close-up | 403 | 405 | 1,590,877 | 1,591,247 |
+| Night market | 789 | 798 | 2,524,393 | 2,527,375 |
+| River | 326 | 330 | 2,420,490 | 2,420,920 |
+| Whole settled island | 1,007 | 1,014 | 2,533,018 | 2,537,534 |
+
+Script time on the build machine (`--check=feet` prints it): holding the feet takes 6 of the 70 microseconds of posing one person in full; who is small in the picture is posed without it. The shades of 25 people take 37 microseconds in a frame, and looking who is in the picture up to another 106 in a few frames four times a second. From zoom 11 outward there is none of it. Saver draws one soft patch under each person, as before. What the larger patches cost the graphics chip of a phone has not been measured.
+
 ## Ground updates
 
 Footsteps and tree cover now reuse the building data. Only changes to the road layout or level trigger a new road texture. Unchanged land pixels skip the cubic resize and texture upload.

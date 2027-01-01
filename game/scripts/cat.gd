@@ -62,6 +62,8 @@ static func make(k: int) -> Node3D:
 		i.mesh = m[e[0]]
 		i.position = e[1]
 		n.add_child(i)
+	n.set_meta(&"shade_size", Vector2(0.4, 0.62))
+	n.add_to_group(&"afoot")   # (Soles)
 	return n
 
 ## going = its speed; standing still it sits down, looks about and flicks its tail. rest: 1 curled up asleep, 2 the long

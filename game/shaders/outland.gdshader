@@ -9,6 +9,7 @@ uniform vec3 middle : source_color = vec3(0.13, 0.63, 0.66);
 uniform vec3 deep : source_color = vec3(0.04, 0.36, 0.49);
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_transparent;
 uniform float map_size = 64.0;
+uniform vec2 glim_dir = vec2(0.7071, 0.7071);   // as in water.gdshader: from a light toward the viewer (Glimmer._aim)
 uniform float near = 6.0;    // tiles beyond the edge where the haze begins...
 uniform float far = 27.0;    // ...and where nothing is left
 global uniform float night_glow;
@@ -100,7 +101,7 @@ void fragment() {
 			shine += evening * 0.6 * much;
 		}
 		if (night_glow > 0.35 && flow < 0.5) {   // the moon's path goes on out here (Glimmer._moon_path; the glints as in water.gdshader)
-			vec2 on_ = vec2(0.7071), across_ = vec2(-0.7071, 0.7071);
+			vec2 on_ = glim_dir, across_ = vec2(-glim_dir.y, glim_dir.x);
 			vec2 m = p - vec2(map_size * 0.56, map_size - 2.0);
 			float path = dot(m, across_) / 2.4;
 			path = 0.4 * exp(-path * path) * smoothstep(-14.0, -4.0, dot(m, on_)) * smoothstep(14.0, 2.0, way);
