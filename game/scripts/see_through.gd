@@ -311,11 +311,13 @@ func _trees(dt: float) -> void:
 		var d := _way()
 		var dir := Vector2(d.x, d.z)
 		var side := Vector2(-dir.y, dir.x)
-		var p := sight.at if sight.on else sight.woods_at
-		var wide := (sight.wide + 1.4) if sight.on else sight.woods_r + 1.0
+		var p := sight.wood_at if sight.on else sight.woods_at
+		var wide := maxf(sight.wide + 1.4, sight.wood_r) if sight.on else sight.woods_r + 1.0
 		var mid := Vector2(p.x, p.z)
 		var c := Vector2i(mid.floor())
 		var q := _before(c, dir, 3 + ceili(wide - 1.4))
+		if sight.on and sight._back > 0.0:
+			q = q.merge(_before(Vector2i(Vector2(sight.at.x, sight.at.z).floor()), dir, 3 + ceili(wide - 1.4)))
 		for j in range(q.position.y, q.end.y):
 			for i in range(q.position.x, q.end.x):
 				var key := j * Terrain.N + i
@@ -390,30 +392,35 @@ func _in_leaves(q: Vector2, y: float, d: Vector3) -> String:
 				var v := Vector2(xf.origin.x, xf.origin.z) - q
 				var s := v.dot(dir)
 				var at := y + s * d.y
-				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45 and not _aside(e[0], xf):
+				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45:
+					var told: Variant = _told(e[0]) if sight.on else null
+					if told is Vector4 and (at < xf.origin.y + (told as Vector4).y * xf.basis.y.length() or _aside(told, xf)):
+						continue   # (under its crown, or it has stepped aside)
 					return "a tree at %.1f,%.1f" % [xf.origin.x, xf.origin.z]
 	return ""
 
-## Has this tree stepped aside? Reckoned as the graphics chip does it (diorama_inc.gdshaderinc, see_crown): the two must agree.
-func _aside(mm: MultiMesh, xf: Transform3D) -> bool:
-	if not sight.on or sight.r <= 0.02:
-		return false
+## What the graphics chip is told of this tree, if it wears what lets it go (Terrain.see_mesh): null, or its see_crown.
+static func _told(mm: MultiMesh) -> Variant:
 	var mat := mm.mesh.surface_get_material(0) as ShaderMaterial
-	var told: Variant = mat.get_shader_parameter("see_crown") if mat != null else null
-	if told == null:   # (it does not wear what lets it go)
+	return mat.get_shader_parameter("see_crown") if mat != null else null
+
+## Has this tree stepped aside? Reckoned as the graphics chip does it (diorama_inc.gdshaderinc, see_crown): the two must agree.
+func _aside(crown: Vector4, xf: Transform3D) -> bool:
+	if not sight.on or sight.wood_r <= 0.02:
 		return false
 	var size := xf.basis.y.length()
-	var wide: float = told.x * size
-	var top: float = told.z * size
+	var wide := crown.x * size
+	var low := crown.y * size
+	var top := crown.z * size
 	var d := rig.dir()
 	var flat := Vector2(d.x, d.z)
 	var rise := d.y / flat.length()
 	var way := flat.normalized()
-	var to := xf.origin - sight.at
+	var to := xf.origin - sight.wood_at
 	var s := to.x * way.x + to.z * way.y
 	var side := absf(to.x * way.y - to.z * way.x)
-	var clear := sight.r * lerpf(0.25, 0.8, smoothstep(0.5, 1.2, top))
+	var clear := sight.wood_r * lerpf(0.25, 0.8, smoothstep(0.5, 1.2, top))
 	var high := 0.35 + 0.35 * clear
-	var in_way := minf(minf(clear + wide - side, s + wide - 0.25), minf(to.y + top + high - maxf(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - told.y * size))
-	var trunk := minf(minf(0.62 - side, s - 0.15), to.y + told.y * size + 0.5 - s * rise)
-	return smoothstep(0.0, 0.3, maxf(in_way, trunk)) * smoothstep(0.02, 0.5, sight.r) > 0.5
+	var in_way := minf(minf(clear + wide - side, s + wide - 0.25), minf(to.y + top + high - maxf(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low))
+	var trunk := minf(minf(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise)
+	return smoothstep(0.0, 0.3, maxf(in_way, trunk)) * smoothstep(0.02, 0.5, sight.wood_r) > 0.5
