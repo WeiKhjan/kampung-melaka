@@ -74,7 +74,8 @@ func _init(walk: Walk) -> void:
 ## Could one look out of one's own eyes just now?
 func fits() -> bool:
 	return w.mode == "walk" and w.who != null and not w.who.gone and is_instance_valid(w.who.node) and w.who.node.visible and w.play == null \
-		and w.act in STAYS and not is_instance_valid(rig.front_row) and w.ui.title == null
+		and w.act in STAYS and not is_instance_valid(rig.front_row) and w.ui.title == null \
+		and (str(w.g.court.deed) == "" or not w.g.court.is_sultan(w.who))
 
 ## Is the button for it to be shown?
 func offered() -> bool:

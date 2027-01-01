@@ -1796,6 +1796,8 @@ func _draw_overlay() -> void:
 	var now := Luck.ms() * 0.001
 	# work sites that need the player's attention
 	for b in g.blds:
+		if Eyes.on and Eyes.at.distance_squared_to(b.center()) > 49.0:   # (out of somebody's own eyes a whole town would stand behind one another)
+			continue
 		if b.woe != "":   # under water, alight or waiting for wood: a bubble says which
 			if b.woe != "mend":
 				var sign: Array[String] = [WOE_ICON[b.woe]]

@@ -68,7 +68,10 @@ static func film(m: Node, specs: String) -> void:
 	for spec: String in specs.split(";"):
 		var q := spec.split("|")
 		var what := q[7] if q.size() > 7 else ""
-		var u := _one(m, 0 if what == "child" else (2 if what == "old" else 1))
+		if what == "sultan" and g.court.sultan == null:
+			ReviewSultan._day(g, true, float(q[5]))
+			await _wait(m, 1.0)
+		var u: Agents.Unit = g.court.sultan if what == "sultan" else _one(m, 0 if what == "child" else (2 if what == "old" else 1))
 		if u == null:
 			print("EYES nobody for ", spec)
 			continue
@@ -87,6 +90,13 @@ static func film(m: Node, specs: String) -> void:
 		put(m, p, float(q[3]), float(q[4]))
 		await _wait(m, 1.2)
 		put(m, p, float(q[3]), float(q[4]))
+		if what == "sultan":   # people of all five communities on both sides of his way, and he comes
+			var taken: Array = []
+			for k in 8:
+				ReviewSultan._bring(g, D.COMM[k % 5], 1, p + Vector2(sin(deg_to_rad(float(q[3]))), cos(deg_to_rad(float(q[3])))) * (1.5 + k * 0.45) + Vector2(cos(deg_to_rad(float(q[3]))), -sin(deg_to_rad(float(q[3])))) * (0.75 if k % 2 == 0 else -0.75), taken, true)
+			m.walk.auto = Vector2(0, -0.6)
+			await _wait(m, 1.4)
+			m.walk.auto = Vector2.ZERO
 		match what:
 			"sit":
 				m.walk._do("sit")
