@@ -60,7 +60,7 @@ func upright() -> bool:
 	return ui._vp.y > ui._vp.x * 1.2
 
 func due() -> bool:
-	if _closed or not (app() or web) or not upright() or ui.news._card_up() or ui.home_note.up():
+	if _closed or not (app() or web) or not upright() or Loading.busy or ui.news._card_up() or ui.home_note.up():   # (Loading: the home screen has its say first)
 		return false
 	if ui.title != null:
 		return not ui.picking and not ui.cab_picking and not ui.listing and not (is_instance_valid(ui.news._title) and ui.news._title.visible)

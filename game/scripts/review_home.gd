@@ -219,6 +219,10 @@ static func check(m: Node) -> void:
 	TurnNote.web = true
 	TurnNote._closed = false
 	Prefs.told_side = 0
+	Loading.busy = true   # (the title stands already, under the loading screen)
+	await wait.call(3)
+	ok.call(not there.call() and ui.turn_note.box == null, "nothing while the land is being made")
+	Loading.busy = false
 	await wait.call(3)
 	ok.call(there.call() and ui.turn_note.box == null, "first the home screen, and turning the phone waits")
 	(find.call(ui.home_note.box, "no") as Button).pressed.emit()
