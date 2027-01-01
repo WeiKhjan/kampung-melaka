@@ -1582,7 +1582,7 @@ func _actions() -> void:
 		if act != "pet":
 			l.append(["stand", "up"])
 	if eyes.offered():
-		l.append(["eyes_out" if Eyes.on else "eyes", "eye"])
+		l.append(["eyes_out" if Eyes.on else "eyes", "view"])
 	var key := str(l) + str(L.lang) + (here.id if here != null else "") + (str(g.finds.spots[fd]["id"]) if fd >= 0 else "") + ("!" if bite else "")
 	acts.visible = not ui.hidden
 	if key == _acts_key:

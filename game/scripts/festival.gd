@@ -784,25 +784,57 @@ func free_at(p: Vector2) -> bool:
 ## How much a tile is hidden from the camera, which looks from +x +z: buildings and trees stand in the line of sight.
 func hidden(i: int, j: int, solemn := false) -> float:
 	var h := 0.0
-	for id: String in (D.GRAVES if not solemn else []):   # no merry-making at the gate of a burial ground
-		var b := g.find(id)
-		if b != null and Rect2(b.i - 2, b.j - 2, b.w() + 4, b.d() + 4).has_point(Vector2(i + 0.5, j + 0.5)):
-			h += 3.0
-	var ist := g.find("istana")
-	if ist != null and g.door(ist).distance_to(Vector2(i + 0.5, j + 0.5)) < 3.0:
+	_know()
+	if not solemn:
+		for b in _graves:   # no merry-making at the gate of a burial ground
+			if Rect2(b.i - 2, b.j - 2, b.w() + 4, b.d() + 4).has_point(Vector2(i + 0.5, j + 0.5)):
+				h += 3.0
+	var ist := _palace   # (its door is asked for only near it: that is nine tiles of ten saved)
+	if ist != null and i > ist.i - 8 and j > ist.j - 8 and i < ist.i + ist.w() + 8 and j < ist.j + ist.d() + 8 and g.door(ist).distance_to(Vector2(i + 0.5, j + 0.5)) < 3.0:
 		h += 1.2   # the way in and out of the palace is kept clear
 	for k in range(1, 5):
-		for q: Vector2i in [Vector2i(k, k), Vector2i(k + 1, k), Vector2i(k, k + 1)]:
-			var t := Vector2i(i, j) + q
-			if (g.occ.has(t) and g.is_solid(t) and not (g.occ[t].id in ["taman", "perigi", "pelita", "kubur", "kebun", "ladang", "kubur_india", "kubur_kadazan", "kubur_iban"])) or g.terrain.tile(t.x, t.y) == Terrain.JUNGLE:
-				h += [0.0, 1.0, 0.8, 0.5, 0.2][k] * (1.0 if q.x == q.y else 0.4)
-			elif g.terrain.tile(t.x, t.y) == Terrain.ROCK:
-				h += [0.0, 1.2, 1.0, 0.7, 0.3][k]
+		for n in 3:
+			var t := Vector2i(i + k + int(n == 1), j + k + int(n == 2))
+			var tile := g.terrain.tile(t.x, t.y)
+			if tile == Terrain.JUNGLE or (g.occ.has(t) and g.is_solid(t) and not (g.occ[t].id in LOW)):
+				h += HID_BEHIND[k] * (1.0 if n == 0 else 0.4)
+			elif tile == Terrain.ROCK:
+				h += HID_ROCK[k]
 			elif Gorge.on and Gorge.mast_at(t):   # the masts and ropes of a hanging bridge
-				h += [0.0, 1.4, 1.2, 0.8, 0.3][k]
-			elif g.terrain.tile(t.x, t.y) == Terrain.SAND:
+				h += HID_MAST[k]
+			elif tile == Terrain.SAND:
 				h += 0.5 if k < 4 and float(Terrain.site().get("palms", 0.13)) > 0.1 else 0.1   # palms
 	return h
+
+const LOW := ["taman", "perigi", "pelita", "kubur", "kebun", "ladang", "kubur_india", "kubur_kadazan", "kubur_iban"]
+const HID_BEHIND: Array[float] = [0.0, 1.0, 0.8, 0.5, 0.2]
+const HID_ROCK: Array[float] = [0.0, 1.2, 1.0, 0.7, 0.3]
+const HID_MAST: Array[float] = [0.0, 1.4, 1.2, 0.8, 0.3]
+
+## A search for a place asks hidden() for every tile of the land: the burial grounds and the palace are looked up once for all of them.
+## (Until the next picture, or until something is built or taken away.)
+var _graves: Array[Game.Bld] = []    # the first of each kind
+var _stones: Array[Game.Bld] = []    # all where nobody makes merry (Threads._solemn)
+var _palace: Game.Bld
+var _known := Vector3i(-1, 0, 0)
+func _know() -> void:
+	var now := Vector3i(Engine.get_process_frames(), g.blds.size(), g.next_uid)
+	if now == _known:
+		return
+	_known = now
+	_graves.clear()
+	_stones.clear()
+	_palace = null
+	var had := {}
+	for b in g.blds:
+		if b.id == "istana" and _palace == null:
+			_palace = b
+		elif b.id in D.GRAVES:
+			if not had.has(b.id):
+				had[b.id] = true
+				_graves.append(b)
+			if b.id == "kubur" or b.id == "kubur_cina":
+				_stones.append(b)
 
 ## High forest stands between this tile and the camera.
 func _under_trees(i: int, j: int) -> bool:
@@ -1113,6 +1145,25 @@ func _extra(kind: String, what: String, comms: Array, near: Vector2, fem: int) -
 	p.u = u
 	p.extra = what
 	return p
+
+## [kind, look, age, outfit set] of the relatives and children who come from elsewhere for tomorrow's feast or today's (_extra), for Ahead.
+func coming() -> Array:
+	var out: Array = []
+	var e: Dictionary = today if tomorrow.is_empty() else tomorrow
+	if e.is_empty() or g.run != null:
+		return out
+	var comms: Array = e["comm"]
+	for k in range(1, 7):
+		var n := _serial + k
+		var kind: String = D.COMM_INFO[comms[n % comms.size()]]["f" if n % 2 == 0 else "m"]
+		for age: int in [2 if n % 3 == 0 else 1, 0]:
+			out.append([kind, n % VillageDress.count(kind, age), age])
+	if e["id"] == "raya":   # (RayaNights.Act.suit: plain ones on the eve, good ones on the day)
+		for set_: String in (["plain"] if tomorrow == e else ["good", "plain"]):
+			for v in 3:
+				for s: String in ["f", "m"]:
+					out.append([D.COMM_INFO["melayu"][s], v, 1, "melayu_%s_%s" % [s, set_]])
+	return out
 
 func _plain(p: Part) -> void:
 	if is_instance_valid(p.u.node):

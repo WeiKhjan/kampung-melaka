@@ -41,12 +41,41 @@ In a browser everything runs on one thread, and the scripts take one and a half 
 
 - **Turns** (`turns.gd`): only when the pictures come too slowly and it is the people who take the time. Then those out of the picture, or only a few pixels tall, are thought through every second to fourth picture, with the time in between saved up. Never in checks, in the automatic player's game or in a Cabaran run. `--turns=N` forces it; the check `thrift` compares the same town with and without.
 - **Paths, piles, floor maps and figures** do the same work with less: seeded games end the same to the letter.
-- **Behind the loading screen** (`warm.gd`, browsers only) everything that would be drawn for the first time later is drawn once, by day and by lamplight. That is what makes the start longer. How much longer on a real graphics chip is not known.
-- **The next visitors' figures** (`ahead.gd`, browsers only) are made one at a time, one every six seconds; each is one picture of some 60 ms.
+- **Behind the loading screen** (`warm.gd`; for the apps see the next section) everything that would be drawn for the first time later is drawn once, by day and by lamplight. That is what makes the start longer. How much longer on a real graphics chip is not known.
+- **The next visitors' figures** (`ahead.gd`) are made one at a time, one every six seconds. (Measured here when each was one picture of some 60 ms; since then a figure is made in six pieces, one to a picture.)
 - **Tried and left out:** what people carry gathered into common draws. Of 70 to 80 things in view most were the only one of their kind, and the draw calls hardly fell.
 - **Still there:** music and the sounds of a place are unpacked when first heard (80 to 150 ms); figures dressed for a festival (80 to 160 ms).
 
 The aims were 28 ms for the big town and 11 ms for the small one. Neither was reached. No phone and no real graphics chip was measured.
+
+## The apps: the first start prepares once
+
+The graphics driver makes a program for every kind of thing when it is first drawn, and keeps it on the device. After installing, all of that fell into the first minutes of play. Now the first start of each build draws every kind once behind the loading screen (`warm.gd`), by day and by lamplight, for **45 seconds at the most**; what is not made by then is made in play, as before.
+
+Played by a script: title, a building placed, a person tapped and followed, the album, dusk, night, rain, a house looked into, a festival's eve and day; 180 seconds, 448 × 252, llvmpipe, the phone's way of starting (`--stumble`). **These are not a phone's times.** The store of programs was empty and the driver's own cache switched off; two runs each, by turns, except that the "after" runs came last. Another program ran on the machine at times (load 2.4 to 5.6 on four cores).
+
+| First start, everything cold | New kampung before | after | Big town before | after |
+|---|---:|---:|---:|---:|
+| Programs made during play | 147, 147 | 25, 15 | 154, 154 | 54, 37 |
+| Stops over 50 ms | 55, 45 | 41, 42 | 168, 163 | 176, 179 |
+| Stops over 250 ms | 20, 20 | 7, 6 | 26, 23 | 17, 12 |
+| All stops over 50 ms together, seconds | 37, 36 | 8, 8 | 46, 42 | 19, 17 |
+| The longest stop, seconds | 17.8, 15.9 | 2.3, 2.3 | 13.3, 11.4 | 1.8, 1.7 |
+| **From opening to playing, seconds** | **62, 56** | **97, 95** | **60, 63** | **106, 105** |
+
+- **The limit was reached in all of these runs**, with 55 to 63 of 93 kinds made. All 93 took 110 to 143 seconds here. Where the time is enough (the driver's cache filled by earlier runs: 5 seconds), 0 or 1 programs were made during play, against 148 and 161 before.
+- **The order matters:** what takes longest and is wanted in the first minute comes first, seasonal things last. In alphabetical order the title still stood still for 4 seconds.
+- **Why some stops stay with no program made:** the longest left are in the first drawing of a program already made. That may be this software renderer only; no phone was measured.
+- **Small stops in the big town did not become fewer.** They are everyday work, not the first time.
+- **Later starts** prepare nothing and took as long as before (28 to 42 seconds, before 30 to 42).
+- **Memory:** 276 to 289 MB when play begins (275 to 288 before), at most 680 to 731 MB while starting, as before.
+- **If it goes wrong:** a start that falls while preparing is followed by one without it, and this build does not try again. Going to another app in the middle: the next start does it again. After a fall of another kind, or a gentle start, nothing is prepared.
+
+Spread over the play: figures are made in six pieces, one to a picture, visitors and the guests of tomorrow's feast ahead of time. Looking for a place on the land takes a third to a sixth of the time with the same answers (paths 290 to 45 ms, yards 250 to 55).
+
+**Still there:** the search for a place when an evening begins (beds 10 ms each, several in one picture), people who change into festival dress together, music unpacked when first heard. When the speed check changes to Saver, every program is another one: they are made in play, and the next start prepares once more.
+
+The check `first` plays all this and counts programs made in play; it lets the preparing run without the limit.
 
 ## Light on water, glaze and wet stone
 

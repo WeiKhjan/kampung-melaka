@@ -1078,7 +1078,7 @@ func buttons(w: Walk) -> void:
 		c.queue_free()
 	for what: String in l:
 		if what.begins_with("eyes"):
-			var e := w.ui.ibtn("eye", w.eyes.toggle, 1, L.t("act_" + what), 34, true)
+			var e := w.ui.ibtn("view", w.eyes.toggle, 1, L.t("act_" + what), 34, true)
 			e.custom_minimum_size = Vector2(84, 78)
 			w.acts.add_child(e)
 			continue

@@ -39,7 +39,7 @@ const NAMES := [
 	"walk", "chat", "sit", "cat",
 	"book", "order", "tuak",
 	"garb", "undo", "axe",
-	"left",
+	"left", "view",
 ]
 
 static var _cache := {}
@@ -735,6 +735,11 @@ static func _sketch(p: Pen, name: String, col: Color) -> void:
 			if name == "eye_off":
 				p.l(5, 19.5, 19, 4.5, PAPER, 4.2)
 				p.l(5, 19.5, 19, 4.5, k, 2.1)
+		"view":   # a head, and what lies before its eyes (not "eye": that one is for sitting back)
+			p.fb([10.5, 11.5, 21.5, 4.5, 21.5, 18.5], GOLD)
+			p.db(8.2, 12.5, 5.6, SKIN)
+			p.fb(p._arc_pts(8.2, 12.5, 5.6, 5.6, 150.0, 330.0), INK)
+			p.d(11.0, 13.0, 1.2, INK)
 		"target":
 			p.db(12, 12, 8.8, WHITE)
 			p.r(12, 12, 5.0, RED, 1.9)

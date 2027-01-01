@@ -9,6 +9,13 @@ extends RefCounted
 ## The engine makes its programs for a material's shader and for the light that falls into the picture, not for the
 ## material: so one of each kind is enough. What is drawn here is kept in `_kept`: a shader nobody holds any more is
 ## thrown away, and would have to be made again.
+##
+## An app keeps what its driver has made (the engine's own store, user://shader_cache), but in the first start after an install and
+## after every update there is nothing in it yet, and then it is a phone that makes them in the middle of the game: a hundred and more
+## in the first minutes, thirty of them in one picture at the first dusk. So an app does the same ONCE for a build (`owed`, `once`), and with
+## more in it, since it does not have to be done again. A phone is handed one kind at a time and the kite flies on between them: no
+## long stop and no heap of work for its driver. NOTE says that it is done. It is a step of Stumble ("warm ...": a phone that
+## falls there, has fallen before or is opened gently goes without for good with that build, and nothing else is changed by it).
 
 const SHADERS := {   # what is not on the land when the game begins, and whether it is drawn many at once
 	"blaze": false, "splash": true, "fx_smoke": false, "diorama_see": false, "diorama_leaf_see": false, "crown_see": false, "lens_far": false, "outland": false,
@@ -21,7 +28,7 @@ static var made := 0                     # how many kinds were drawn the last ti
 static var ms := 0                       # ...and how long it took
 static var _kept := {}                   # kind -> the material
 
-## Only in the browser: an app keeps what its driver has made, and a phone's memory is better left alone at the start.
+## In a browser, at every start.
 static func wanted() -> bool:
 	return force == 1 or (force < 0 and OS.has_feature("web") and DisplayServer.get_name() != "headless")
 
@@ -35,33 +42,12 @@ static func up(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var hold := Node3D.new()
 	hold.position = Vector3(0, 0, -88.0)   # (the camera stands 90 from what it looks at, and sees only what is about there)
 	cam.add_child(hold)
-	var grain := QuadMesh.new()
-	grain.size = Vector2.ONE * 0.0005
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.use_colors = true
-	many.use_custom_data = true
-	many.mesh = grain
-	many.instance_count = 1
-	many.set_instance_transform(0, Transform3D.IDENTITY)
+	var meshes := _grain()
 	for k: String in kinds:
 		var e: Array = kinds[k]
 		_kept[k] = e[0]
-		var n: GeometryInstance3D
-		if e[1]:
-			n = MultiMeshInstance3D.new()
-			(n as MultiMeshInstance3D).multimesh = many
-		else:
-			n = MeshInstance3D.new()
-			(n as MeshInstance3D).mesh = grain
-		n.material_override = e[0]
-		n.custom_aabb = AABB(Vector3.ONE * -0.2, Vector3.ONE * 0.4)
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		hold.add_child(n)
-	var lamp := OmniLight3D.new()   # so faint that nobody could see it: that it is there is what counts
-	lamp.light_energy = 0.0001
-	lamp.omni_range = 1.0
-	lamp.visible = false
+		hold.add_child(_node(e, meshes))
+	var lamp := _lamp()
 	hold.add_child(lamp)
 	var page := _page()
 	main.add_child(page)
@@ -76,6 +62,206 @@ static func up(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	if is_instance_valid(page):
 		page.queue_free()
 	ms = Time.get_ticks_msec() - t0
+
+const NOTE := "user://prepared.json"   # {"n": the build, "gl": the driver, "done": ["full", "saver"], "tries": begun and not ended}
+const LONGEST := 45000       # msec: what is not made by then is made in the game, as it always was (--warm, for the checks: however long it takes)
+const AT_ONCE := 6           # kinds handed over together, at most...
+const QUICK := 50            # ...while each such handful takes no longer than this (msec) more than a picture with nothing in it
+const MANY := ["eaves", "fx_rain", "fx_splash", "prints", "soles", "splash", "turf", "diorama_bloom", "diorama_bloom_leaf"]   # shaders of things drawn many at once
+const ALONE := ["backdrop", "burning_sheet", "diorama_grave", "diorama_hang", "fall", "flag_cloth", "fw_burst", "fw_ground", "fw_rocket", "ground", "lens_far", "outland",
+	"patch", "pool", "sky_dome", "water", "wayang"]   # ...and one by one. (Of those in neither list, both are made)
+const RARE := ["flag_cloth", "wayang", "fw_rocket", "fw_burst", "fw_ground", "burning_sheet", "diorama_hang", "diorama_grave"]   # last of all: these can wait for a season
+
+## Is there something to be drawn beforehand in this start of an app?
+static func owed() -> bool:
+	if OS.has_feature("web") or Stumble.cold != "" or force == 0:
+		return false
+	if force == 2:
+		return true
+	if DisplayServer.get_name() == "headless" and not "--warm" in OS.get_cmdline_user_args():
+		return false
+	var d := _note_of()
+	return not _grade() in (d["done"] as Array) and (Stumble.on or int(d["tries"]) < 2)   # (a computer has no Stumble that would know of a fall)
+
+## The pictures of Saver are drawn by other programs: whoever goes over to it has them made in the start after that.
+static func _grade() -> String:
+	return "saver" if Prefs.low else "full"
+
+## The note, as far as it is about this build and this driver (a new Android brings another one, and that makes everything anew).
+static func _note_of() -> Dictionary:
+	var gl := RenderingServer.get_video_adapter_api_version()
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(NOTE)) if FileAccess.file_exists(NOTE) else null
+	if d is Dictionary and int(d.get("n", -1)) == Stumble.build() and str(d.get("gl", "")) == gl and d.get("done") is Array:
+		return {"n": Stumble.build(), "gl": gl, "done": d["done"], "tries": int(d.get("tries", 0))}
+	return {"n": Stumble.build(), "gl": gl, "done": [], "tries": 0}
+
+static func _write(d: Dictionary) -> void:
+	var f := FileAccess.open(NOTE, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d))
+		f.close()
+
+## Hears when the player goes to another app or closes the game meanwhile: if it ends there, it has not fallen (Stumble).
+class Ear extends Node:
+	var away := false
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+			away = true
+			Stumble.step("away")
+		elif what == NOTIFICATION_APPLICATION_RESUMED:
+			away = false
+
+## The same as `up` for an app: every kind by itself, by day and by lamplight, each really through the graphics chip before the next one
+## comes (as in FirstLight), and a picture of the loading screen in between. The land is not drawn meanwhile and the kampung stands still.
+static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
+	var t0 := Time.get_ticks_msec()
+	var tree := main.get_tree()
+	var d := _note_of()
+	d["tries"] += 1
+	_write(d)
+	Stumble.step("warm")
+	var ear := Ear.new()
+	tree.root.add_child(ear)
+	var kinds := {}
+	_walk(main, kinds)
+	_soon(kinds)
+	_later(kinds, terrain)
+	_all(kinds)
+	made = 0
+	var was: Node.ProcessMode = main.process_mode
+	main.process_mode = Node.PROCESS_MODE_DISABLED
+	var land := FirstLight._sorted(main)
+	for p: String in land:
+		FirstLight._show(land[p], false)
+	var hold := Node3D.new()
+	hold.position = Vector3(0, 0, -88.0)
+	cam.add_child(hold)
+	var grains: Array = []       # [what it is called, the grain, and another for the small pictures in the panels, or null]
+	var twins: Array = []
+	var meshes := _grain()
+	for k: String in kinds:
+		var e: Array = kinds[k]
+		_kept[k] = e[0]
+		var what := _called(e[0])
+		grains.append([what, _node(e, meshes), null])
+		if not e[1] and (what in ["plain", "made here", "blaze", "contact", "flag_cloth"] or what.begins_with("diorama")):
+			grains[-1][2] = _node(e, meshes)
+			twins.append(["", grains[-1][2], 1.0, Vector3.ZERO])
+			grains[-1][2].visible = false
+		grains[-1][1].visible = false
+		hold.add_child(grains[-1][1])
+	var lamp := _lamp()
+	hold.add_child(lamp)
+	var page := _page()
+	main.add_child(page)
+	var panel: SubViewport = main.thumbs._viewport(Vector2i(8, 8), 1, twins.size(), twins)   # (there is no haze in those: other programs)
+	var eye := FirstLight._eye(main.get_viewport())
+	var env: Environment = main.sky.env
+	var bloom := env.glow_enabled
+	var lights: Array = [[false, bloom], [true, bloom]]   # a lamp?, bloom?
+	if Prefs.low and not bloom and not Stumble.off.has("bloom"):   # (Saver blooms by night only, and with it every program is another one)
+		lights = [[false, false], [false, true], [true, true]]
+	await Loading.preparing(0.0)
+	await tree.process_frame   # (now everything stands where it belongs)
+	var empty := 1000000
+	for i in 2:   # (the first one has the buffers to make)
+		var t := Time.get_ticks_msec()
+		FirstLight._through(eye, "nothing")
+		empty = mini(empty, Time.get_ticks_msec() - t)
+	var k := 0
+	var n := 1
+	var slow := 0
+	var slow_at := ""
+	var limit := 3600000 if "--warm" in OS.get_cmdline_user_args() else LONGEST
+	while k < grains.size() and Time.get_ticks_msec() - t0 < limit:
+		if ear.away:
+			await tree.process_frame
+			continue
+		var some := grains.slice(k, k + n)
+		Stumble.step("warm " + " ".join(PackedStringArray(some.map(func(g: Array) -> String: return g[0]))))
+		for g: Array in some:
+			Stumble.fall("warm " + g[0])   # (tests)
+		var longest := 0
+		for l: Array in lights:
+			for g: Array in some:
+				g[1].visible = true
+				if g[2] != null:
+					g[2].visible = not l[0]
+			lamp.visible = l[0]
+			env.glow_enabled = l[1]
+			var t := Time.get_ticks_msec()
+			FirstLight._through(eye, some[0][0])
+			t = Time.get_ticks_msec() - t
+			longest = maxi(longest, t)
+			if t > slow:
+				slow = t
+				slow_at = some[0][0]
+			for g: Array in some:
+				g[1].visible = false
+				if g[2] != null:
+					g[2].visible = false
+			await Loading.preparing(float(k) / grains.size())
+		k += n
+		made += some.size()
+		n = mini(n + 1, AT_ONCE) if longest - empty < QUICK else maxi(1, n / 2)
+	env.glow_enabled = bloom
+	RenderingServer.free_rid(eye[1])
+	RenderingServer.free_rid(eye[2])
+	RenderingServer.free_rid(eye[0])
+	hold.queue_free()
+	page.queue_free()
+	panel.queue_free()
+	for p: String in land:
+		FirstLight._show(land[p], true)
+	main.process_mode = was
+	await Loading.preparing(1.0)
+	ear.free()
+	d["tries"] = 0
+	d["done"].append(_grade())
+	_write(d)
+	Stumble.step("light")
+	ms = Time.get_ticks_msec() - t0
+	Diag.note("prepared %d of %d kinds (%s) in %d ms, the longest %d ms at %s, with nothing in it %d ms" % [made, kinds.size(), _grade(), ms, slow, slow_at, empty])
+
+static func _called(m: Material) -> String:
+	if m is ShaderMaterial:
+		var id := (m as ShaderMaterial).shader.resource_path.get_file().get_basename()
+		return id if id != "" else "made here"
+	return "plain"
+
+## One small square, alone and as one of many.
+static func _grain() -> Array:
+	var grain := QuadMesh.new()
+	grain.size = Vector2.ONE * 0.0005
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.use_custom_data = true
+	many.mesh = grain
+	many.instance_count = 1
+	many.set_instance_transform(0, Transform3D.IDENTITY)
+	return [grain, many]
+
+static func _node(e: Array, meshes: Array) -> GeometryInstance3D:
+	var n: GeometryInstance3D
+	if e[1]:
+		n = MultiMeshInstance3D.new()
+		(n as MultiMeshInstance3D).multimesh = meshes[1]
+	else:
+		n = MeshInstance3D.new()
+		(n as MeshInstance3D).mesh = meshes[0]
+	n.material_override = e[0]
+	n.custom_aabb = AABB(Vector3.ONE * -0.2, Vector3.ONE * 0.4)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if e[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+## So faint that nobody could see it: that it is there is what counts.
+static func _lamp() -> OmniLight3D:
+	var lamp := OmniLight3D.new()
+	lamp.light_energy = 0.0001
+	lamp.omni_range = 1.0
+	lamp.visible = false
+	return lamp
 
 ## Every material there is under `n`, one of each kind.
 static func _walk(n: Node, kinds: Dictionary) -> void:
@@ -117,6 +303,17 @@ static func _kind(m: Material) -> String:
 	return "%d %d %d %d %d %d %d %d %d %d %d %d" % [b.transparency, b.blend_mode, b.cull_mode, b.depth_draw_mode, b.shading_mode, b.billboard_mode,
 		int(b.billboard_keep_scale), int(b.no_depth_test), int(b.vertex_color_use_as_albedo), int(b.disable_fog), int(b.disable_receive_shadows), int(b.albedo_texture != null)]
 
+## For an app, whose time for this is limited: what takes longest of all and is wanted in the first minute comes first.
+static func _soon(kinds: Dictionary) -> void:
+	for id: String in ["diorama_see", "diorama_leaf_see", "crown_see"]:   # many at once, with their shadows
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/%s.gdshader" % id)
+		_note(m, true, true, kinds)
+	if not Prefs.low:
+		var w := ShaderMaterial.new()
+		w.shader = StillWater.clear_shader()
+		_note(w, false, false, kinds)
+
 static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	for id: String in SHADERS:
 		var m := ShaderMaterial.new()
@@ -145,6 +342,43 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	var mark := _plain(A, NO, false, false, false)                             # where a building would stand (UI)
 	mark.no_depth_test = true
 	_note(mark, false, false, kinds)
+
+## For an app, which does it only once: every shader there is, whatever the season, the ones that are written in scripts, and the plain
+## ones of this and that. A new shader is taken up by itself.
+static func _all(kinds: Dictionary) -> void:
+	for code: Shader in [Outline._shader(true, true), Outline._shader(false, true), Hazard._shader(Hazard.SHEET)]:
+		var m := ShaderMaterial.new()
+		m.shader = code
+		_note(m, false, false, kinds)
+	const A := BaseMaterial3D.TRANSPARENCY_ALPHA
+	const SOLID := BaseMaterial3D.TRANSPARENCY_DISABLED
+	const NO := BaseMaterial3D.BILLBOARD_DISABLED
+	const FACE := BaseMaterial3D.BILLBOARD_ENABLED
+	const TURNED := BaseMaterial3D.BILLBOARD_PARTICLES
+	var tex := GradientTexture2D.new()
+	for e: Array in [[_plain(A, NO, false, true, true), false],                # the wake of a boat
+			[_plain(A, NO, false, false, false), false],                       # a reef, a patch on the map
+			[_plain(SOLID, NO, false, true, true), false],                     # the line of a kite
+			[_plain(SOLID, NO, false, false, false), false],                   # a swarm of lights (Nights)
+			[_plain(SOLID, NO, false, true, false), false],                    # what shines in the small pictures of the panels
+			[_plain(A, FACE, true, false, false, tex), false],                 # the light round a flame, the glint of something found
+			[_plain(SOLID, TURNED, true, false, true), true]]:                 # stars that fly up
+		_note(e[0], e[1], false, kinds)
+	for glow: bool in [false, true]:
+		var p := Hazard.puffs(1, 1.0, Vector3.ONE, 0.1, [0.1, 0.1], [Color.WHITE, Color.WHITE, Color.WHITE], glow)   # a roof that burns
+		_note(p.mesh.surface_get_material(0), true, false, kinds)
+		p.free()
+	var ids := Array(Stumble.shaders()).filter(func(id: String) -> bool: return not id in RARE)
+	for id: String in ids + RARE:
+		var sh: Shader = load(Stumble.DIR + id + ".gdshader")
+		if sh == null or sh.get_mode() != Shader.MODE_SPATIAL:
+			continue
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		var casts := id.begins_with("diorama") or id.begins_with("crown") or id in ["flag_cloth", "fx_wing"]
+		for many: bool in [false, true]:
+			if not (id in (ALONE if many else MANY)):
+				_note(m, many, casts, kinds)
 
 static func _plain(see: BaseMaterial3D.Transparency, face: BaseMaterial3D.BillboardMode, keep: bool, tinted: bool, both: bool,
 		tex: Texture2D = null, clear := false) -> StandardMaterial3D:

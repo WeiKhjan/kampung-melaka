@@ -504,8 +504,9 @@ func _screened(p: Vector2) -> bool:
 
 ## Ground where nobody makes merry: at the gate of a burial ground.
 func _solemn(i: int, j: int) -> bool:
-	for b in g.blds:
-		if b.id in ["kubur", "kubur_cina"] and Rect2(b.i - 3, b.j - 3, b.w() + 6, b.d() + 6).has_point(Vector2(i + 0.5, j + 0.5)):
+	f._know()
+	for b: Game.Bld in f._stones:
+		if Rect2(b.i - 3, b.j - 3, b.w() + 6, b.d() + 6).has_point(Vector2(i + 0.5, j + 0.5)):
 			return true
 	return false
 
