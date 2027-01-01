@@ -239,7 +239,7 @@ void fragment() {
 			at += ((ripple.ba - 0.5) * 0.8 * (1.0 - 0.7 * high) + g * 0.5) * min(PROJECTION_MATRIX[0][0], 0.3);
 			cloud = texture(noise_tex, at * 0.17 + sky_clouds.xy * 0.14).r * 0.68 + texture(noise_tex, at * 0.47 + sky_clouds.xy * 0.38).r * 0.32;
 			cloud = smoothstep(0.59 - 0.3 * sky_clouds.z, 0.94 - 0.3 * sky_clouds.z, cloud);
-			float shows = cloud * sky_clouds.w * (0.7 - 0.5 * INV_VIEW_MATRIX[2].y) * much * (1.0 - cloud_light.a);
+			float shows = cloud * sky_clouds.w * (0.6 - 0.45 * INV_VIEW_MATRIX[2].y) * much * (1.0 - cloud_light.a);
 			c *= 1.0 - shows;
 			above = cloud_light.rgb * shows;
 		}

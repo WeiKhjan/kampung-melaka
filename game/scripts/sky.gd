@@ -388,7 +388,7 @@ func _lay_path(key: Vector3) -> void:
 ## The clouds that water and glaze show (sky_seen.gdshaderinc), drifted so far (Fx).
 func show_clouds(at: Vector2, on: bool) -> void:
 	var much := lerpf(1.0, 0.15, night * (1.0 - golden)) * lerpf(1.0, 0.6, overcast) if on else 0.0
-	sky_clouds = Vector4(at.x, at.y, lerpf(0.5, 1.0, overcast), much)
+	sky_clouds = Vector4(at.x, at.y, lerpf(0.45, 1.0, overcast), much)
 	RenderingServer.global_shader_parameter_set("sky_clouds", sky_clouds)
 
 func is_night() -> bool:
@@ -428,10 +428,11 @@ func apply(dt: float) -> void:
 	var low_sun := gold * swap * (1.0 - gloom)
 	golden = low_sun
 	var early := t < 0.25
-	sun.light_color = sun.light_color.lerp(SUN_MORNING if early else SUN_EVENING, low_sun * 0.8)
+	sun.light_color = sun.light_color.lerp(SUN_MORNING if early else SUN_EVENING, low_sun * 0.74)
 	sun.light_energy = lerpf(sun.light_energy, 2.1 if early else 2.35, low_sun * (1.0 - _flash))   # (it falls flat on the land, and full on the walls that face it)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.64, 0.74, 0.81), (0.52 - 0.16 * noon) * (1.0 - night) * (1.0 - gloom) * (1.0 - low_sun))
-	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.60, 0.67, 1.0) if early else Color(0.60, 0.61, 1.0), low_sun * 0.6)   # the shade is the blue of the sky: warm and cool stand against each other
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.62, 0.70, 1.0) if early else Color(0.64, 0.67, 1.0), low_sun * 0.6)   # the shade is the blue of the sky: warm and cool stand against each other
+	env.ambient_light_energy *= 1.0 + 0.34 * low_sun   # (and as much of it lies in the shade now, there must be something to see in there)
 	var air := (a[5] as Color).lerp(b[5], f)
 	air = air.lerp(Color(0.57, 0.75, 0.84), 0.46 * (1.0 - night) * (1.0 - gold))
 	air = air.lerp(Color(1.0, 0.63, 0.47).lerp(Color(1.0, 0.85, 0.72), dawn), low_sun * (0.35 + 0.25 * dawn))   # (rose at dawn, amber in the evening)
