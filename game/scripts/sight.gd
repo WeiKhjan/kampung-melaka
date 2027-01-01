@@ -27,7 +27,7 @@ var _er := 0.0
 var _keep: Game.Bld
 var _ramp := 1.0
 var _was := 0.0
-var _view := Vector3.INF     # the view for which woods_at was found
+var _view := Vector4.INF     # the view for which woods_at was found
 var _again := 0.0
 
 ## The people of an event: the middle of them, how wide a window takes them all in, and [where, how high] for each.
@@ -71,7 +71,7 @@ func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, rw: float,
 	woods_r = lerpf(woods_r, size, 1.0 - exp(-dt * (5.0 if woods else 10.0)))
 	if not woods and woods_r < 0.04:
 		woods_r = 0.0
-	var view := Vector3(rig.target.x, rig.zoom, rig.target.z)
+	var view := Vector4(rig.target.x, rig.zoom, rig.target.z, CamRig.spin)
 	_again -= dt
 	if woods and view != _view and _again <= 0.0:   # (from below the ground: a tree that stands in the very middle is what one is looking at, and stays)
 		woods_at = rig.land_at(rig.vp_size() * 0.5) - Vector3(0, 0.5, 0)   # (on a hill the land seen is not where the view aims)

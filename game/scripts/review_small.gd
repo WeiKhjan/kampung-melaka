@@ -372,6 +372,32 @@ static func _run(life: SmallLife, n: int, band: SmallLife.Band = null, town := t
 		life._process(DT)
 		if band != null and k % 6 == 0:
 			_where(life, band, town)
+		if band != null and k % 2 == 0:
+			_aloft(life, band)
+
+const BIRDS := ["tekukur", "bangau", "pipit", "pucung", "layang", "kelawar", "enggang"]
+static var _air := {}   # kind -> [so many looks, the least over the heads and roofs below, the most it leaned]
+
+## In the air: above the heads and the roofs, but for the climb and the landing; and never over on its side.
+static func _aloft(life: SmallLife, band: SmallLife.Band) -> void:
+	if not band.id in BIRDS:
+		return
+	var a: Array = _air.get_or_add(band.id, [0, 99.0, 0.0])
+	for c in band.all:
+		if c.pose < 0 or not c.pose in band.def["fly"] or c.state == "flit" or c.state == "hop" or (c.state == "skim" and c.t >= c.wait):
+			continue
+		a[2] = maxf(a[2], absf(rad_to_deg(asin(clampf(c.tilt, -1.0, 1.0)))))
+		if not band.id in ["kelawar", "enggang"]:
+			var to := c.to if c.state != "skim" else c.pos
+			if _flat(c.from).distance_to(_flat(c.pos)) < 0.9 or _flat(to).distance_to(_flat(c.pos)) < 0.9:
+				continue
+		if c.pos.x < 0.0 or c.pos.z < 0.0 or c.pos.x > Terrain.N or c.pos.z > Terrain.N:
+			continue
+		a[0] += 1
+		a[1] = minf(a[1], c.pos.y - life.below(c.pos))
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 ## Is every animal of a band where it may be? Not in a wall, not on a roof it cannot reach, not in a building's
 ## work spots, not inside people, not on water it cannot be on.
@@ -530,6 +556,11 @@ static func _try(m: Node, life: SmallLife, id: String, town: bool) -> Dictionary
 		_fail("%s was seen to do only %s when left alone" % [id, alone])
 	if not react.is_empty() and not seen:
 		_fail("%s did not mind somebody coming close: %s" % [id, band.did])
+	if _air.has(id):
+		var a: Array = _air[id]
+		print("SMALL %-10s in the air: %d looks, the lowest %.2f over the heads and roofs below, leaning %.0f degrees at most" % [id, a[0], a[1], a[2]])
+		if (a[0] > 0 and a[1] < -0.25) or a[2] > 41.0:
+			_fail("%s flies among heads and roofs (%.2f) or on its side (%.0f degrees)" % [id, a[1], a[2]])
 	print("SMALL %-10s %d out, alone: %s; with somebody near: %s" % [id, life._places(band).size(), ",".join(alone.keys()), ",".join(react.filter(func(r: String) -> bool: return band.did.has(r)))])
 	# home again
 	life.hold = PackedStringArray(["-"])

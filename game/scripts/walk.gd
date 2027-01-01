@@ -750,6 +750,10 @@ func _tote(u: Agents.Unit) -> void:
 		u.pack = pk
 		u.pack_own = pk != ""
 
+var _slid := 1.0                 # which side they last went round something by
+var _push_t := 0.0               # seconds they have hardly got on
+var _held_way := Vector2.ZERO    # the way that is shut
+
 func _drive(u: Agents.Unit, dt: float) -> void:
 	u.state = "led"
 	u.node.visible = true
@@ -759,7 +763,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 		a._greeting(u, dt)
 		return
 	var v := _joy_v
-	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
+	var way := CamRig.flat(Vector2(v.x + v.y, v.y - v.x) * 0.70711)   # right on the screen is (+x, -z), down is (+x, +z), as the view has been turned
 	if act != "":
 		if way.length() > 0.35 and act_t > 0.5 and play == null and act != "ride" and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb, nor a boat on the water; out of the water one wades)
 			_rise()
@@ -783,14 +787,24 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 		_way = way.normalized()
 	if u.vel < 0.02:
 		u.anim = "idle"
+		_push_t = 0.0
+		_held_way = Vector2.ZERO
 		return
 	a._face(u, _way, dt)
+	if _held_way != Vector2.ZERO:   # something is in the way and there is no way along it: they stand, until the stick points elsewhere or the way is free
+		if _way.dot(_held_way) > 0.95 and _room(u.pos + _way * 0.05, _way, u.lift) < -0.5:
+			u.vel = 0.03
+			u.anim = "idle"
+			return
+		_held_way = Vector2.ZERO
+		_push_t = 0.0
+	var was := u.pos
 	var off := absf(angle_difference(u.node.rotation.y, a.yaw(_way)))
 	var mv := u.vel * dt * clampf(1.4 - off, 0.15, 1.0)
 	var y := u.lift
 	var done := false
 	var here := stand(u.pos, y) >= -0.5
-	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45]:
+	for turn: float in ([0.0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45] if _slid >= 0.0 else [0.0, -0.5, 0.5, -1.0, 1.0, -1.45, 1.45]):   # (on along the side they slide already, not to and fro)
 		var d := _way.rotated(turn)
 		var q := u.pos + d * mv * cos(turn * 0.8)
 		var f := _room(q, d, y)
@@ -799,9 +813,15 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 			if f > -0.5:
 				u.lift = f
 			done = true
+			if turn != 0.0:
+				_slid = turn
 			break
 	if not done:
 		u.vel = 0.0
+	# do they get anywhere? (a slow leaning along a wall counts for a while, so that one comes round a crate)
+	_push_t = maxf(0.0, _push_t - dt * 2.0) if (u.pos - was).dot(_way) > mv * 0.3 else _push_t + dt * (1.0 if done else 4.0)
+	if _push_t > 1.1:
+		_held_way = _way
 	if u.tipsy > 0 and done:   # tavern: the ground sways a little
 		_way = _way.rotated(sin(a.clock * 2.3) * dt * 0.9)
 	u.anim = "walk" if u.vel > 0.55 and done else ("stroll" if done else "idle")
@@ -1744,6 +1764,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if mode == "walk" and not ui.covered() and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > 0:
 			(acts.get_child(0) as Button).pressed.emit()
 			get_viewport().set_input_as_handled()
+		elif mode == "walk" and ev.physical_keycode == KEY_HOME:
+			rig.home()
 		return
 	if mode != "walk":
 		if ev is InputEventMagnifyGesture or (ev is InputEventMouseButton and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN)):
@@ -1762,11 +1784,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if _fingers.size() == 2:
 				var k := _fingers.values()
 				_pinch = (k[0] as Vector2).distance_to(k[1])
+				rig.twist(k[0], k[1], true)
 				if _joy_v.length() < 0.35:   # two fingers put down together: a pinch, not a walk
 					_joy = -1
 					_joy_v = Vector2.ZERO
 		else:
 			_fingers.erase(ev.index)
+			rig.untwist()
 			if ev.index == _joy:
 				_joy = -1
 				_joy_v = Vector2.ZERO
@@ -1781,7 +1805,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 				rig._zoom_by(_pinch / d)
 				_glide = false
 				view.pinched()
+				if play == null or not play.own_view:
+					rig.twist(k[0], k[1], false)
 			_pinch = d
+	elif (play == null or not play.own_view) and rig.swing(ev):
+		pass
 	elif rig.gesture(ev, false):   # wheel or pinch: the zoom is the player's again
 		_glide = false
 		view.pinched()

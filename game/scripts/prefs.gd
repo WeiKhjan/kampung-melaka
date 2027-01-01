@@ -27,6 +27,7 @@ static var told_code := false   # the player has been asked whether the kampung 
 
 static var told_trees := false  # the sliding hand has been shown for the Clear Land tool (Laying)
 static var told_lay := false    # ...and for roads and fences
+static var told_turn := false   # the line that the view can be turned has been shown, or it has been turned (Compass)
 
 static var book_page := "building"   # the subject of the book of culture that was open last (BookCards)
 static var full := false         # computers: the whole screen (Desk)
@@ -69,6 +70,7 @@ static func load_all() -> void:
 	told_code = bool(d.get("tc", false))
 	told_trees = bool(d.get("ts", false))
 	told_lay = bool(d.get("tl", false))
+	told_turn = bool(d.get("tv", false))
 	walk_zoom = float(d.get("wz", 0.0))
 	full = bool(d.get("full", false))
 	book_page = str(d.get("bk", "building"))
@@ -77,5 +79,5 @@ static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor, "tutor_me": tutor_me,
-			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "ts": told_trees, "tl": told_lay, "wz": walk_zoom, "full": full, "sb": sit_back, "tsb": told_sit, "al": album, "sf": soft, "bk": book_page}))
+			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "ts": told_trees, "tl": told_lay, "tv": told_turn, "wz": walk_zoom, "full": full, "sb": sit_back, "tsb": told_sit, "al": album, "sf": soft, "bk": book_page}))
 		f.close()

@@ -108,6 +108,7 @@ func _begin(u: Agents.Unit) -> void:
 	w.root.add_child(box)
 	_zoom = w.rig.zoom
 	own_view = true
+	w.rig.home()   # (the sky it flies in is seen from the usual side)
 	_hum = 1.2
 	_place(u, 0.0)
 

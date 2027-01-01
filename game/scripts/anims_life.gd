@@ -28,6 +28,8 @@ static func install() -> void:
 	Anim.register("rain_walk", {"fn": _rain_walk, "len": 0.6, "stride": 0.24, "rate_max": 3.1, "pace": 0.7, "items": {"r": "leaf_shade"}, "face": "focus"})
 	Anim.register("shelter", {"fn": _shelter, "len": 8.0, "face": "calm"})
 	Anim.register("lamp_up", {"fn": _lamp_up, "len": 3.2, "items": {"r": "hand_lamp"}, "face": "calm"})
+	Anim.register("shelter_sit", {"fn": _shelter_sit, "len": 8.0, "seated": true, "face": "calm"})
+	Anim.register("leaf_wait", {"fn": _leaf_wait, "len": 5.0, "items": {"r": "leaf_shade"}, "face": "calm"})
 
 static func _item(id: String) -> ArrayMesh:
 	var b := MB.new()
@@ -221,6 +223,26 @@ static func _shelter(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) ->
 	Anim.hand(p, L, Vector3(-0.02, 0.232, 0.105), CHEST, 0.5)
 	Anim.hand(p, R, Vector3(0.012, 0.212, 0.112).lerp(Vector3(-0.1, 0.25, 0.24), feel), CHEST, 0.4)
 	p[J.FACE].z = look * 0.6
+
+## The same sitting on a verandah.
+static func _shelter_sit(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	var c := r.ph * 8.0
+	var look := Anim.hill(c, 1.2, 1.8, 3.2, 3.9)
+	var feel := Anim.hill(c, 4.4, 5.1, 6.6, 7.2)
+	Anim.seat(p, Anim.SIDE if r.skirt and r.female else Anim.CROSSED)
+	p[J.CHEST] += Vector3(0.06 - look * 0.06 + sin(t * 1.7) * 0.01, 0, 0)
+	p[J.HEAD] = Vector3(0.04 - look * 0.36 - feel * 0.05, look * 0.2 + feel * -0.2, 0)
+	Anim.hand(p, L, Vector3(0.05, 0.12, 0.1), HIPS, 0.4)
+	Anim.hand(p, R, Vector3(-0.05, 0.12, 0.1).lerp(Vector3(-0.09, 0.17, 0.23), feel), HIPS, 0.4)
+	p[J.FACE].z = look * 0.6
+
+## Where there is no roof: standing still under a banana leaf.
+static func _leaf_wait(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
+	AnimsCore._stand(p, t)
+	Anim.hand(p, R, Vector3(-0.1, 0.4 + sin(t * 1.3) * 0.004, 0.115), CHEST, 0.35)
+	p[J.ITEM_R] = Vector3(-0.1 + sin(t * 1.7) * 0.03, 0, -0.06)
+	Anim.hand(p, L, Vector3(0.02, 0.21, 0.11), CHEST, 0.4)
+	p[J.HEAD] = Vector3(-0.06, sin(t * 0.43 + r.seed) * 0.2, 0)
 
 ## Reaching up to light a street lamp, then standing back to see it burn.
 static func _lamp_up(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:

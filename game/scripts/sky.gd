@@ -167,7 +167,7 @@ func _fit_shadows() -> void:
 	backdrop.position = Vector3(0, 0, -(cam.far - 0.5))
 	backdrop.scale = Vector3(cam.size * vs.x / maxf(1.0, vs.y), cam.size, 1.0) * 1.02
 	_back_mat.set_shader_parameter("span", cam.size)
-	_back_mat.set_shader_parameter("shift", Vector2(cam.global_position.x - cam.global_position.z, 0.0) * 0.004)
+	_back_mat.set_shader_parameter("shift", Vector2(cam.global_position.dot(CamRig.out(Vector3(1, 0, -1))), 0.0) * 0.004)
 
 func _make_backdrop() -> void:
 	_back_mat = ShaderMaterial.new()

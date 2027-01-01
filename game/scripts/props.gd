@@ -1319,9 +1319,9 @@ static func clothesline(b: MB, x0: float, z0: float, x1: float, z1: float, pick 
 	b.box(ln, 0.01, 0.01, (x0 + x1) * 0.5, 0.415, (z0 + z1) * 0.5, MB.C("d8c49a"), MB.ROPE, Vector3(0, ry, 0))
 	b.sway = 0.5
 	for k in 3:
-		var t := 0.2 + 0.3 * k
+		var t := 0.172 + 0.328 * k   # (from the one pole to the other)
 		var hh: float = [0.24, 0.19, 0.26][k]
-		b.box(ln * 0.25, hh, 0.012, x0 + v.x * t, 0.424 - hh, z0 + v.y * t, pal[(k + pick) % pal.size()], [MB.CHECK, MB.STRIPE, MB.COTTON][k], Vector3(0, ry, 0), 0.1)
+		b.box(ln * 0.305, hh, 0.012, x0 + v.x * t, 0.424 - hh, z0 + v.y * t, pal[(k + pick) % pal.size()], [MB.CHECK, MB.STRIPE, MB.COTTON][k], Vector3(0, ry, 0), 0.1)
 	b.sway = 0.0
 
 ## Split firewood with staggered, freshly cut ends visible from either side.

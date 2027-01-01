@@ -109,9 +109,14 @@ static func is_doing(name_: String, key: String) -> String:
 		return name_ + said
 	return L.t("tv_is", [name_, said])
 
-## "Day 13, dusk".
+## "Day 13, dusk"; "Day 13, dusk, rain".
 func day_line() -> String:
-	return L.t("tv_day", [L.t("day", [g.day]), _small(L.t(part()))])
+	var s := L.t("tv_day", [L.t("day", [g.day]), _small(L.t(part()))])
+	return L.t("tv_day", [s, L.t("tv_wet")]) if wet() else s
+
+## Does it rain so that one sees it?
+func wet() -> bool:
+	return g.sky.raining and g.sky.rain_strength > 0.25
 
 ## Are most of these doing nothing one would name (walking by, looking about)?
 func dull_line(who: Array) -> bool:
@@ -121,8 +126,26 @@ func dull_line(who: Array) -> bool:
 			n += 1
 	return n * 2 > who.size()
 
+## A place, the hour, and what there is to say of it: a fire before anything else, then the water in it, then the rain.
 func _at(b: Game.Bld) -> String:
-	return L.t("tv_at", [L.t(part()), L.t("b_" + b.id)])
+	var name_ := L.t("b_" + b.id)
+	match b.woe:
+		"fire":
+			return fire_line(b)
+		"flood":
+			return L.t("tv_flood", [name_])
+		"scorch", "mend":
+			return L.t("tv_scorch", [name_])
+	return L.t("tv_at_wet" if wet() else "tv_at", [L.t(part()), name_])
+
+## "The Watchtower is on fire", and who is at it.
+func fire_line(b: Game.Bld) -> String:
+	var hands := false
+	for f in g.haz.fires:
+		if f.b == b and f.act != null:
+			for p in f.act.parts:
+				hands = hands or p.mode == Festival.AT
+	return L.t("tv_fire_hands" if hands else "tv_fire", [L.t("b_" + b.id)])
 
 # ---------- the list ----------
 
@@ -193,7 +216,7 @@ func _wide(out: Array[Shot], night: bool, rain: bool) -> void:
 	if nf >= 2 and not night:
 		fields /= float(nf)
 		s = _new("wide", FAR, Vector3(fields.x, 0, fields.y), 10.5, "wide fields", 3.2 + (1.5 if ripe else 0.0), "the fields")
-		s.words = func() -> String: return L.t("tv_fields", [L.t(part())])
+		s.words = func() -> String: return L.t("tv_fields_wet" if wet() else "tv_fields", [L.t(part())])
 		out.append(s)
 	var ist := g.find("istana")
 	if ist != null:
@@ -204,13 +227,13 @@ func _wide(out: Array[Shot], night: bool, rain: bool) -> void:
 	if night and not rain and not g.glim.spots.is_empty():   # the lights lying on the water
 		var w: Vector2 = g.glim.best()
 		s = _new("wide", FAR, Vector3(w.x + 1.5, 0, w.y + 1.5), 10.0, "wide lights", 5.4, "the lights on the water")
-		s.words = func() -> String: return L.t("tv_glim")
+		s.words = func() -> String: return L.t("tv_glim") if g.sky.night > 0.45 else day_line()
 		s.tag = "night"
 		out.append(s)
 	if rain and nh > 0:
 		houses /= float(nh)
 		s = _new("wide", FAR, Vector3(houses.x, 0, houses.y), 10.0, "wide rain", 5.6, "rain on the roofs")
-		s.words = func() -> String: return L.t("tv_rain")
+		s.words = func() -> String: return L.t("tv_rain") if g.sky.raining else day_line()
 		s.tag = "rain"
 		out.append(s)
 
@@ -278,12 +301,12 @@ func _places(out: Array[Shot], folk: Array, night: bool, rain: bool) -> void:
 		elif asleep and (b.id == "rumah" or b.id == "rumah_panjang") and n_house < 6:
 			n_house += 1
 			s = _new("place", MIDDLE, b.center(), PLACE_ZOOM, "b%d" % b.uid, 3.6, "the sleepers")
-			s.words = func() -> String: return L.t("tv_asleep")
+			s.words = func() -> String: return L.t("tv_asleep") if g.sky.night > 0.45 else _at(b)
 			s.tag = "night"
 		elif rain and b.id == "rumah" and n_house < 4:
 			n_house += 1
 			s = _new("place", MIDDLE, b.center(), PLACE_ZOOM, "b%d" % b.uid, 4.4, "rain on a roof")
-			s.words = func() -> String: return L.t("tv_rain")
+			s.words = func() -> String: return L.t("tv_rain") if g.sky.raining else day_line()
 			s.tag = "rain"
 		elif b.id == "istana":   # there is always the palace
 			s = _new("place", MIDDLE, b.center(), PLACE_ZOOM + 1.0, "b%d" % b.uid, 1.0, "the palace")

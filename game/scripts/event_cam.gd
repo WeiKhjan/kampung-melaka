@@ -84,6 +84,7 @@ func go(where: Callable, zoom: float, least := 0.0, cast: Array = []) -> void:
 	_aim = Vector3.INF
 	_seen = false
 	_had = _panel()
+	rig.home()   # what goes on there is laid out for the usual angle
 	tick(0.0)
 
 const LEFT := 240.0          # seconds for which an event that has been left is not gone back to
@@ -250,9 +251,10 @@ func _look() -> void:
 # ---------- how near ----------
 
 ## Where the camera looks from at this zoom (CamRig.dir, ahead of time).
-static func _dir(z: float) -> Vector3:
+static func _dir(z: float, turned := 0.0) -> Vector3:
 	var c := smoothstep(CamRig.FAR, CamRig.CLOSE, z)
-	return Vector3(CamRig.DIR.x, lerpf(CamRig.DIR.y, CamRig.LOW_Y, c), CamRig.DIR.z).normalized()
+	var d := Vector3(CamRig.DIR.x, lerpf(CamRig.DIR.y, CamRig.LOW_Y, c), CamRig.DIR.z).normalized()
+	return d if turned == 0.0 else d.rotated(Vector3.UP, turned)
 
 ## The part of the screen that nothing lies over. It only ever shrinks while one is there: a note that fades does not move the view.
 func _free() -> Rect2:
@@ -303,6 +305,8 @@ func _frame(dt: float) -> void:
 	var z := _ask
 	var box := Rect2()
 	var d := rig.dir()
+	if rig.heading() != CamRig.spin:   # on its way back to the usual angle: as it will be
+		d = _dir(rig.zoom, rig.heading())
 	var right := Vector3.UP.cross(d).normalized()
 	var up := d.cross(right)
 	var lows: Array[float] = []
@@ -313,10 +317,10 @@ func _frame(dt: float) -> void:
 		box = Rect2(_p.dot(right), _p.dot(up) + 0.3 * up.y, 0, 0)
 	else:
 		if fire != null:   # and the roof it is all about
-			pts.append(Vector3(_p.x, 0.5, _p.z))
+			pts.append(Vector3(_p.x, maxf(0.5, g.haz._top(fire) * 0.85), _p.z))
 		z = clampf(_zoom if _seen else 5.0, least, FARTHEST)
 		for round_ in 2:   # (how near it is decides how steep it looks down, and that how much room they take)
-			d = _dir(z)
+			d = _dir(z, rig.heading())
 			up = d.cross(right)
 			while true:
 				box = _box(pts, right, up)
@@ -326,14 +330,14 @@ func _frame(dt: float) -> void:
 					break
 				var far := 0   # too wide for one picture: without whoever is furthest off
 				var m := box.get_center()
-				for k in pts.size():
+				for k in (pts.size() if fire == null else pts.size() - 1):   # (never the roof)
 					if Vector2(pts[k].dot(right), pts[k].dot(up)).distance_to(m) > Vector2(pts[far].dot(right), pts[far].dot(up)).distance_to(m):
 						far = k
 				pts.remove_at(far)
 			z = clampf(z, least, FARTHEST)
 	if only:
 		z = minf(_ask, PLACE if b == null else BUILDING)
-		d = _dir(z)
+		d = _dir(z, rig.heading())
 		up = d.cross(right)
 		if not pts.is_empty():
 			box = _box(pts, right, up)

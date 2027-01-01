@@ -2640,7 +2640,18 @@ func _mist(list: Array) -> void:
 	var face := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
 	for e: Array in list:
 		xs.append(Transform3D(face.scaled_local(Vector3(e[3], e[4], 1.0)), Vector3(e[0], e[1], e[2])))
-	_multi(q, xs, false, [], _mark)
+	_banks.append([_multi(q, xs, false, [], _mark).multimesh, xs])
+
+var _banks: Array = []       # [MultiMesh, how they stand for the usual view]
+var _banks_at := 0.0
+
+func _turn_banks() -> void:
+	_banks_at = CamRig.spin
+	var b := Basis(Vector3.UP, _banks_at)
+	for e: Array in _banks:
+		for k in (e[1] as Array).size():
+			var x: Transform3D = e[1][k]
+			(e[0] as MultiMesh).set_instance_transform(k, Transform3D(b * x.basis, x.origin))
 
 # ---------- Pulau Langkawi ----------
 
@@ -3078,6 +3089,8 @@ func _process(dt: float) -> void:
 		_swell += dt
 		for i in _moorings.size():
 			_moorings[i].transform = moored_pose(_swell, _berths[i])
+	if _banks_at != CamRig.spin:
+		_turn_banks()
 	if Gorge.on:
 		Gorge.swing(dt, get_viewport().get_camera_3d())
 	for w: Array in _wheels:

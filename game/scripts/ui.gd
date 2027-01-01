@@ -105,6 +105,7 @@ var code_note                 # once: would the player like a code for this kamp
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
+var compass                            # (no kind: Later, rule 2) while the view is turned: one tap turns it back
 var kui                       # the kampung's story: its chip below those, and its pages
 var _me_key := ""
 var build_grp := "border"
@@ -641,6 +642,7 @@ func go_see(p: Vector3, z := 6.5, where := Callable()) -> void:
 
 var tour_btn: Button
 var tour_cap: Label
+var danger: DangerSign      # a fire or a flood elsewhere, while the interface is hidden
 
 const FAINT := 0.5          # the few buttons left while sitting back keep out of the picture
 
@@ -702,7 +704,7 @@ func sit_up() -> void:
 
 ## Is this place of the screen on one of the few buttons left while sitting back?
 func on_watch(at: Vector2) -> bool:
-	return watch_box.visible and watch_box.get_global_rect().grow(6.0).has_point(at)
+	return (watch_box.visible and watch_box.get_global_rect().grow(6.0).has_point(at)) or (danger != null and danger.has(at))
 
 func tour_caption(text: String) -> void:
 	if tour_cap.text != text:
@@ -934,6 +936,7 @@ func rebuild() -> void:
 	eye_btn = ibtn("close", _back_to_play, 1)
 	eye_btn.modulate.a = FAINT
 	watch_box.add_child(eye_btn)
+	danger = DangerSign.new(self)
 	tour_cap = lbl("", 24, CREAM)
 	tour_cap.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
 	tour_cap.add_theme_constant_override("outline_size", 5)
@@ -980,6 +983,9 @@ func rebuild() -> void:
 	_me_key = ""
 	kui = KisahUI.new(self)
 	pui = RepaveUI.new(self)
+	compass = Compass.new(self)   # (over the map and its chips, under the pages and the title)
+	root.add_child(compass)
+	root.move_child(compass, hud.get_index() + 1)
 	var guide_was = tutor
 	tutor = Later.of("tutor").new(self, tutor != null and tutor.on)
 	if guide_was != null:
@@ -1543,6 +1549,7 @@ func _process(dt: float) -> void:
 	code_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	lay.tick()
+	danger.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	if not placing.is_empty() and ghost:
 		ghost.position.y = 0.06 + 0.04 * sin(Luck.ms() * 0.005)
 		about.tick()
@@ -5048,7 +5055,7 @@ func _begin_place() -> void:
 	_update_ghost()
 	if lay.on and not lay.tool and not rig._has_goal and not lay.path(rig.ground_at(lay.land().get_center())).is_empty():
 		return   # (a road can be laid where the player is looking: the view stays)
-	rig.focus(Vector3(placing["i"] + 1.0, 0, placing["j"] + 2.0))
+	rig.focus(Vector3(placing["i"] + 1.0, 0, placing["j"] + 1.0) + CamRig.out(Vector3(0, 0, 1)))   # (a little above the middle)
 
 ## What the green button says, and the price under it.
 func _place_words() -> void:
