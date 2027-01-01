@@ -41,3 +41,32 @@ vec3 wave_front(float u, float reach) {
 float wave_damp(float since) {
 	return 1.0 - smoothstep(0.0, 1.3, since);
 }
+
+// The half of the surf that the sand does (ground.gdshader, and outland.gdshader beyond the edge of the map): each wave runs up the
+// sand as a thin sheet with a lacy front, stops, slides back and leaves the sand dark and a few scraps of foam.
+// up: tiles up the sand from the still waterline, ph: the clock, sea: how much this is the open sea, rag: how ragged the line is here,
+// lace: 0..1, where the foam has its holes. x the sheet of water, y its foam, z how wet the sand is, w how deep the sheet is
+vec4 wave_on_sand(vec2 p, float up, float ph, float sea, float rain, float rag, float lace, float fine) {
+	float rough = 1.0 + 0.6 * rain;
+	float wn = floor(ph);
+	float u = ph - wn;
+	float strength = wave_strength(p, wn);
+	vec3 w = wave_front(u, wave_reach(strength, rough) * sea);
+	float at = up + rag;
+	float since = u - WAVE_IN - 0.26 * (1.0 - WAVE_IN);    // wave-times since this one stood at its highest
+	// wet sand: under this wave and where it has been, and (drying) where the one before it came
+	float damp = smoothstep(0.03, -0.03, at - w.x) * wave_damp(max(since, 0.0));
+	if (fine > 0.5) damp = max(damp, smoothstep(0.03, -0.03, at - wave_reach(wave_strength(p, wn - 1.0), rough) * sea) * wave_damp(since + 1.0));
+	vec4 o = vec4(0.0, 0.0, damp, 0.0);
+	if (w.z > 0.0) {
+		// the sheet of water: glassy, with a little of the sea's colour where it is deepest
+		o.x = smoothstep(0.03, -0.05, at - w.y);
+		o.w = clamp((w.y - at) * 2.5, 0.0, 1.0);
+		// its front: a white rim while it climbs, lace behind the rim; then it stays where it stopped and melts
+		float behind = w.x - at;
+		float rim = smoothstep(-0.015, 0.015, behind) * smoothstep(0.13, 0.04, behind) * (1.0 - smoothstep(0.3, 0.7, w.z));
+		float trail = smoothstep(0.0, 0.05, behind) * smoothstep(0.5, 0.08, behind) * lace * (1.0 - smoothstep(0.34, 0.97, w.z));
+		o.y = max(rim, trail * 0.85) * (0.5 + 0.5 * strength) * smoothstep(0.0, 0.08, w.z) * sea;
+	}
+	return o;
+}

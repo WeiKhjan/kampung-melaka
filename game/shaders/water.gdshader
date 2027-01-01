@@ -76,6 +76,7 @@ vec4 mirror(vec3 from, vec2 uv0, vec2 aside, mat4 view, mat4 proj, mat4 inv) {
 #endif
 #include "shore.gdshaderinc"
 #include "water_look.gdshaderinc"
+#include "beyond.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
 // Trace the reflected view back up through Look's tree and roof heights.
 // Soft silhouettes need only the existing tile map, even on a wide river.
@@ -104,6 +105,7 @@ void fragment() {
 		vec2 p = wp.xz;
 		float flow = COLOR.g;
 		float pond = step(COLOR.a, 0.9);
+		float gone = beyond(p, map_size);   // (the same water goes on beyond the edge of the map: Outland)
 		float s = -UV.x - 0.2;   // distance out from the waterline
 		vec4 a = texture(noise_tex, vec2(UV2.x * 0.3, UV2.y * 0.12 - TIME * 0.05));       // runs with the current
 		vec4 b = texture(noise_tex, p * 0.17 + TIME * vec2(0.009, -0.013));                // slow swell
@@ -185,7 +187,7 @@ void fragment() {
 			vec2 base = p + bend;
 			vec2 near_bank = max(bank(base, slope, 0.31) * vec2(0.4, 0.94), bank(base, slope, 0.87) * vec2(0.68, 1.0));
 			vec2 far_bank = max(bank(base, slope, 1.55), bank(base, slope, 2.4) * 0.9);
-			vec2 silhouette = max(near_bank, far_bank) * (1.0 - 0.35 * precipitation);
+			vec2 silhouette = max(near_bank, far_bank) * (1.0 - 0.35 * precipitation) * smoothstep(5.0, 1.5, gone);
 			open_sky = 1.0 - max(silhouette.x, silhouette.y);
 #ifdef MIRROR
 			if (PROJECTION_MATRIX[3][3] > 0.5 && foam < 0.7 && high < 1.0) {   // (the photographs of the album are taken with another lens)
@@ -238,6 +240,12 @@ void fragment() {
 			vec4 r2 = fine_detail > 0.5 ? texture(noise_tex, vec2(ac * 0.3 + 0.37, al * 0.78) - way.yx + vec2(-TIME * 0.011, TIME * 0.026)) : r1.grba;
 			float slide = (r1.r - 0.5) * 0.4 + (r2.g - 0.5) * 0.26;                    // each one slides the light sideways
 			vec4 gt = texture(glim_tex, (p + pe * slide) / glim_n);
+			if (gone > 0.0) {   // that picture ends at the edge: the lamps fade out there, and the moon's path goes on (Glimmer._moon_path)
+				vec2 m = p - vec2(map_size * 0.56, map_size - 2.0);
+				float path = dot(m, pe) / 2.4;
+				path = 0.4 * exp(-path * path) * smoothstep(-14.0, -4.0, dot(m, glim_dir)) * smoothstep(-11.0, -5.0, m.y) * smoothstep(14.0, 2.0, gone);
+				gt = vec4(gt.rgb * smoothstep(1.6, 0.0, gone), path);
+			}
 			float facet = r1.g * 0.55 + r2.r * 0.45;
 			float much = clamp(max(gt.r, gt.g) * 1.5, 0.0, 1.0);
 			vec2 edge_ = mix(vec2(0.6, 0.52), vec2(0.38, 0.38), vec2(much, clamp(gt.a * 2.4, 0.0, 1.0)));
@@ -251,7 +259,7 @@ void fragment() {
 		}
 		ALBEDO = c * dim * (1.0 - shown.a);
 		ALPHA = clamp(max(water_hides(s + full, flow) * thin, foam * 0.92 * mix(1.0, thin, 0.5)) + web * 0.2 * thin, 0.0, 1.0);
-		ALPHA = mix(ALPHA, 1.0, shown.a);
+		ALPHA = mix(ALPHA, 1.0, shown.a) * beyond_haze(p, gone);
 		ROUGHNESS = mix(0.2 + 0.1 * high, 0.7, foam);
 		SPECULAR = (0.16 - 0.06 * high) * (1.0 - night_glow);
 		// sun and lamp glints that catch the bloom
