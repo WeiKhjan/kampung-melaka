@@ -25,7 +25,8 @@ static var _since := 0.0             # since it was last worked out
 
 ## How far the middles of those two heads must be from one another over the ground, as they are held just now: head against head,
 ## and the brim of a hat, tilted as it is, against the other's head or hat. Nothing for a child under a grown man's chin.
-static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig) -> float:
+## `hands`: the two are greeting, and their hands have to meet: then only as far as two plain heads ask for.
+static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig, hands := false) -> float:
 	var ca := head(a, ra)
 	var cb := head(b, rb)
 	var sa := a.scale.y
@@ -37,13 +38,13 @@ static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig) -> float:
 	var wa := (PLAIN if hat_a else ra.head_w) * sa
 	var wb := (PLAIN if hat_b else rb.head_w) * sb
 	if absf(up) < 1.0:
-		far = (wa + wb) * sqrt(1.0 - up * up)
 		var to := Vector3(cb.x - ca.x, 0, cb.z - ca.z)
-		if to.length_squared() > 0.0004:   # a knot of hair, a turban, a brow that is bowed towards the other (they may touch: hands have to meet too)
+		if to.length_squared() > 0.0004 and not hands:   # a knot of hair, a turban, a brow that is bowed towards the other
 			if not hat_a:
-				far = maxf(far, _out(a, ra, to, b, rb, wb, cb.y - ca.y) - SPARE)
+				wa = maxf(wa, _side(a, ra, to))
 			if not hat_b:
-				far = maxf(far, _out(b, rb, -to, a, ra, wa, ca.y - cb.y) - SPARE)
+				wb = maxf(wb, _side(b, rb, -to))
+		far = (wa + wb) * sqrt(1.0 - up * up)
 		# a tall cap or a turban, on a head that is bowed towards the other
 		far = maxf(far, maxf(_crown(a, ra, ca, cb, sb * rb.head_s, wb), _crown(b, rb, cb, ca, sa * ra.head_s, wa)))
 	if hat_a or hat_b:
@@ -55,41 +56,18 @@ static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig) -> float:
 		if hat_a:
 			var h := (ca.y + ea.y - cb.y) / (TALL * sb * rb.head_s)
 			if absf(h) < 1.0:
-				far = maxf(far, ea.x + maxf(wb * sqrt(1.0 - h * h), _side(b, rb, -d, ca.y + ea.y - cb.y) - SPARE))
+				far = maxf(far, ea.x + maxf(wb * sqrt(1.0 - h * h), 0.0 if hands else _side(b, rb, -d, ca.y + ea.y - cb.y)))
 		if hat_b:
 			var h := (cb.y + eb.y - ca.y) / (TALL * sa * ra.head_s)
 			if absf(h) < 1.0:
-				far = maxf(far, eb.x + maxf(wa * sqrt(1.0 - h * h), _side(a, ra, d, cb.y + eb.y - ca.y) - SPARE))
+				far = maxf(far, eb.x + maxf(wa * sqrt(1.0 - h * h), 0.0 if hands else _side(a, ra, d, cb.y + eb.y - ca.y)))
 		if hat_a and hat_b and absf(ca.y + ea.y - cb.y - eb.y) < 0.04 * (sa + sb):
 			far = maxf(far, ea.x + eb.x)
 	return far + SPARE if far > 0.0 else 0.0
 
-## How far the two must be from one another for what stands out from the first one's head, turned and bowed as it is: each point of
-## it against the other's head as wide as that is at this height (`wide` at its middle, which is `dy` above the first one's).
-static func _out(n: Node3D, r: Anim.Rig, to: Vector3, n2: Node3D, r2: Anim.Rig, wide: float, dy: float) -> float:
-	var inv := r.head_turn.inverse()
-	var size := r.head_s * n.scale.y
-	var d := inv * (to * n.basis).normalized() * size
-	var up := inv * (Vector3.UP * n.basis).normalized() * size
-	var tall := TALL * r2.head_s * n2.scale.y
-	var far := 0.0
-	var high := 0.0
-	var at := 0.0
-	for p in r.head_far:
-		var x := p.dot(d)
-		if x < 0.1:
-			continue
-		var y := p.dot(up)
-		var h := (y - dy) / tall
-		if absf(h) < 1.0 and x + wide * sqrt(1.0 - h * h) > far:
-			far = x + wide * sqrt(1.0 - h * h)
-			at = x
-			high = y
-	return maxf(far, at + _side(n2, r2, -to, high - dy)) if far > 0.0 else 0.0
-
-## How far what stands out from a head without a hat reaches this way, turned and bowed as it is, so high above its middle
-## (`at`: where the brim of the other's hat comes, or their knot of hair).
-static func _side(n: Node3D, r: Anim.Rig, to: Vector3, at: float) -> float:
+## How far what stands out from a head without a hat reaches this way, turned and bowed as it is; `at`: only what is so high
+## above its middle, where the brim of the other's hat comes.
+static func _side(n: Node3D, r: Anim.Rig, to: Vector3, at := INF) -> float:
 	var out := 0.0
 	if r.head_w > HAT * r.head_s:
 		return out
@@ -99,7 +77,7 @@ static func _side(n: Node3D, r: Anim.Rig, to: Vector3, at: float) -> float:
 	var size := r.head_s * n.scale.y
 	for p in r.head_far:
 		var x := p.dot(d)
-		if x > out and absf(p.dot(up) * size - at) < 0.06:
+		if x > out and (at == INF or absf(p.dot(up) * size - at) < 0.08):
 			out = x
 	return out * size
 
@@ -121,14 +99,14 @@ static func _brim(n: Node3D, r: Anim.Rig, d: Vector3) -> Vector2:
 static func head(n: Node3D, r: Anim.Rig) -> Vector3:
 	return n.transform * r.head_at
 
-## For two figures by themselves (review): how far the first is to be moved over the ground, and the second the other way.
+## For two figures by themselves who greet one another (review): how far the first is to be moved over the ground, and the second the other way.
 static func apart(na: Node3D, nb: Node3D) -> Vector3:
 	var ra: Anim.Rig = na.get_meta(&"rig")
 	var rb: Anim.Rig = nb.get_meta(&"rig")
 	var a := head(na, ra)
 	var b := head(nb, rb)
 	var d := Vector3(a.x - b.x, 0, a.z - b.z)
-	var short := need(na, ra, nb, rb) - d.length()
+	var short := need(na, ra, nb, rb, true) - d.length()
 	return d.normalized() * clampf(short * 0.5, 0.0, MOST) if short > 0.0 else Vector3.ZERO
 
 ## How deep the heads of these people are in one another as they are drawn just now: [[depth, one, the other] ...], the deepest first
@@ -270,7 +248,7 @@ static func solve(pairs: Array) -> Dictionary:
 		var v: Vector2 = e[0].sep_vel - e[1].sep_vel
 		if v.length_squared() <= 0.03 and hs[0][0].distance_squared_to(hs[1][0]) > 0.4:
 			continue   # (they stand, or go side by side, and not near enough even for two hats)
-		var far := need(e[0].node, e[0].node.get_meta(&"rig"), e[1].node, e[1].node.get_meta(&"rig"))
+		var far := need(e[0].node, e[0].node.get_meta(&"rig"), e[1].node, e[1].node.get_meta(&"rig"), e[0].gm == e[1] or e[1].gm == e[0])
 		if far > 0.0 and float(hs[0][2]) + float(hs[1][2]) > 0.0:
 			# somebody comes past somebody: both make way to the side, and begin before they are there
 			var side := Vector2.ZERO

@@ -12,6 +12,7 @@ extends RefCounted
 const OUT := 0.32            # seconds in which a part goes...
 const BACK := 0.5            # ...and comes back
 const HOLD := 0.45           # so long after it was last in the way
+const HOLD_MANY := 0.7       # ...of a company: of each of them two rays are followed at a look, and the other two at the next
 const NOT := ["jalan", "sawah", "pelita"]   # (low things)
 
 class Wear:
@@ -27,6 +28,7 @@ var rig: CamRig
 var sight: Sight
 var worn := {}               # Game.Bld -> Wear
 var _t := 0.0
+var _turn := 0               # which two
 var _pool: Array = []        # sets of materials to be used again
 var _woods_on := false
 var _woods_t := 0.0
@@ -85,12 +87,14 @@ func _posts(b: Game.Bld) -> Array:
 				out.append([beat.x, beat.z, beat.y])
 	return out
 
+const FEW := [[Vector2(0, 0.34), Vector2(0, 0.52)], [Vector2(-0.1, 0.45), Vector2(0.1, 0.45)]]   # (the same four that in_front asks about)
+
 ## Rays from a person at `p` (on the ground, y their feet) toward the eye: what they meet of this building (SeeParts.hit).
 func _rays(b: Game.Bld, m: SeeParts.Map, p: Vector3, d: Vector3, side: Vector3, few: bool) -> int:
 	var inv := b.mesh.global_transform.affine_inverse()
 	var dl := inv.basis * d
 	var out := 0
-	for q: Vector2 in ([Vector2(0, 0.3), Vector2(0, 0.52)] if few else [Vector2(0, 0.12), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]):
+	for q: Vector2 in (FEW[_turn] if few else [Vector2(0, 0.12), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]):
 		out |= SeeParts.hit(m, inv * (p + side * q.x + Vector3(0, q.y, 0)), dl)
 	return out
 
@@ -115,6 +119,8 @@ func _look() -> void:
 	var d := _way()
 	var side := Vector3(-d.z, 0, d.x)
 	var mid := Vector2(sight.at.x, sight.at.z)
+	var few := sight.eyes.size() > 3
+	_turn = 1 - _turn
 	for b in g.blds:
 		if b == sight.keep or Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(mid) > 9.0 + sight.wide or not solid_thing(b):
 			continue
@@ -129,7 +135,7 @@ func _look() -> void:
 				if not m.ready:
 					SeeParts.first(m)
 					break
-			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, sight.eyes.size() > 3)
+			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, few)
 		if all > 1 and m.ready:
 			var x: Wear = worn.get(b)
 			if x == null or x.map != m:
@@ -138,7 +144,7 @@ func _look() -> void:
 				x = _dress(b, m)
 			for k in range(1, m.n):
 				if all & (1 << k):
-					x.held[k] = HOLD
+					x.held[k] = HOLD_MANY if few else HOLD
 
 func _four() -> Array:
 	if not _pool.is_empty():
