@@ -48,15 +48,15 @@ static func reaper_of(m: Node, comm: String) -> Agents.Unit:
 	g.fest.tomorrow = {}
 	g.sky.t = 0.12
 	var u: Agents.Unit = null
-	for x: Agents.Unit in g.agents.folk:
-		if x.comm == comm and x.age == 1 and x.ill <= 0.0 and x.director == null and x.work != null and x.work.id == "sawah":
-			u = x
-			break
-	if u == null:
-		u = ReviewGarb._pick(g, comm, false, [])
-		u = u if u != null else ReviewGarb._pick(g, comm, true, [])
-		if u == null or not ReviewGarb._work(g, u, "sawah"):
-			return null
+	var best := 0
+	for x: Agents.Unit in g.agents.folk:   # (by the end of a long check those who were young in it may all be old: they work in the fields as well)
+		if x.comm == comm and x.age >= 1 and x.ill <= 0.0 and x.director == null and not x.led:
+			var good := 1 + int(x.age == 1) + 4 * int(x.work != null and x.work.id == "sawah") + 2 * int(g.agents.has_door(x.home))
+			if good > best:
+				best = good
+				u = x
+	if u == null or not (u.work != null and u.work.id == "sawah" or ReviewGarb._work(g, u, "sawah")):
+		return null
 	for k in 1200:
 		u.work.prog = 0.86
 		u.work.stock.clear()

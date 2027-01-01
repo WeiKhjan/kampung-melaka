@@ -37,13 +37,13 @@ static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig) -> float:
 	var wa := (PLAIN if hat_a else ra.head_w) * sa
 	var wb := (PLAIN if hat_b else rb.head_w) * sb
 	if absf(up) < 1.0:
-		var to := Vector3(cb.x - ca.x, 0, cb.z - ca.z)
-		if to.length_squared() > 0.0004:   # a knot of hair, a turban, a brow that is bowed towards the other
-			if not hat_a:
-				wa = maxf(wa, _side(a, ra, to))
-			if not hat_b:
-				wb = maxf(wb, _side(b, rb, -to))
 		far = (wa + wb) * sqrt(1.0 - up * up)
+		var to := Vector3(cb.x - ca.x, 0, cb.z - ca.z)
+		if to.length_squared() > 0.0004:   # a knot of hair, a turban, a brow that is bowed towards the other (they may touch: hands have to meet too)
+			if not hat_a:
+				far = maxf(far, _out(a, ra, to, b, rb, wb, cb.y - ca.y) - SPARE)
+			if not hat_b:
+				far = maxf(far, _out(b, rb, -to, a, ra, wa, ca.y - cb.y) - SPARE)
 		# a tall cap or a turban, on a head that is bowed towards the other
 		far = maxf(far, maxf(_crown(a, ra, ca, cb, sb * rb.head_s, wb), _crown(b, rb, cb, ca, sa * ra.head_s, wa)))
 	if hat_a or hat_b:
@@ -55,18 +55,41 @@ static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig) -> float:
 		if hat_a:
 			var h := (ca.y + ea.y - cb.y) / (TALL * sb * rb.head_s)
 			if absf(h) < 1.0:
-				far = maxf(far, ea.x + maxf(wb * sqrt(1.0 - h * h), _side(b, rb, -d, ca.y + ea.y - cb.y)))
+				far = maxf(far, ea.x + maxf(wb * sqrt(1.0 - h * h), _side(b, rb, -d, ca.y + ea.y - cb.y) - SPARE))
 		if hat_b:
 			var h := (cb.y + eb.y - ca.y) / (TALL * sa * ra.head_s)
 			if absf(h) < 1.0:
-				far = maxf(far, eb.x + maxf(wa * sqrt(1.0 - h * h), _side(a, ra, d, cb.y + eb.y - ca.y)))
+				far = maxf(far, eb.x + maxf(wa * sqrt(1.0 - h * h), _side(a, ra, d, cb.y + eb.y - ca.y) - SPARE))
 		if hat_a and hat_b and absf(ca.y + ea.y - cb.y - eb.y) < 0.04 * (sa + sb):
 			far = maxf(far, ea.x + eb.x)
 	return far + SPARE if far > 0.0 else 0.0
 
-## How far what stands out from a head without a hat reaches this way, turned and bowed as it is; `at`: only what is so high
-## above its middle, where the brim of the other's hat comes.
-static func _side(n: Node3D, r: Anim.Rig, to: Vector3, at := INF) -> float:
+## How far the two must be from one another for what stands out from the first one's head, turned and bowed as it is: each point of
+## it against the other's head as wide as that is at this height (`wide` at its middle, which is `dy` above the first one's).
+static func _out(n: Node3D, r: Anim.Rig, to: Vector3, n2: Node3D, r2: Anim.Rig, wide: float, dy: float) -> float:
+	var inv := r.head_turn.inverse()
+	var size := r.head_s * n.scale.y
+	var d := inv * (to * n.basis).normalized() * size
+	var up := inv * (Vector3.UP * n.basis).normalized() * size
+	var tall := TALL * r2.head_s * n2.scale.y
+	var far := 0.0
+	var high := 0.0
+	var at := 0.0
+	for p in r.head_far:
+		var x := p.dot(d)
+		if x < 0.1:
+			continue
+		var y := p.dot(up)
+		var h := (y - dy) / tall
+		if absf(h) < 1.0 and x + wide * sqrt(1.0 - h * h) > far:
+			far = x + wide * sqrt(1.0 - h * h)
+			at = x
+			high = y
+	return maxf(far, at + _side(n2, r2, -to, high - dy)) if far > 0.0 else 0.0
+
+## How far what stands out from a head without a hat reaches this way, turned and bowed as it is, so high above its middle
+## (`at`: where the brim of the other's hat comes, or their knot of hair).
+static func _side(n: Node3D, r: Anim.Rig, to: Vector3, at: float) -> float:
 	var out := 0.0
 	if r.head_w > HAT * r.head_s:
 		return out
@@ -76,7 +99,7 @@ static func _side(n: Node3D, r: Anim.Rig, to: Vector3, at := INF) -> float:
 	var size := r.head_s * n.scale.y
 	for p in r.head_far:
 		var x := p.dot(d)
-		if x > out and (at == INF or absf(p.dot(up) * size - at) < 0.08):
+		if x > out and absf(p.dot(up) * size - at) < 0.06:
 			out = x
 	return out * size
 
