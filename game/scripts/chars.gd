@@ -2543,6 +2543,7 @@ static func pose_lod(n: Node3D, anim: String, t: float, lod: int) -> void:
 static func look(n: Node3D, at: Variant) -> void:
 	var r: Anim.Rig = n.get_meta(&"rig")
 	r.look_on = at is Vector3
+	r.look_by = 1 if r.look_on else 0
 	if r.look_on:
 		r.look_at = at
 

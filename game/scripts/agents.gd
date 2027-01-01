@@ -69,6 +69,10 @@ class Unit:
 	var lunge := Vector2.ZERO       # the step into a blow (drawn only)
 	var shake := Vector2.ZERO
 	var hop := 0.0
+	var threat: Unit                # whose blow is on its way to them, and the step out of it (drawn only: Fight.dodge)
+	var dodge := Vector2.ZERO
+	var side := 1.0                 # ...to the left or the right, in turn
+	var coil := 0.0                 # a beast gathered for its leap (Fight.spring)
 	var berth := Vector2.ZERO       # a fighting distance from a beast (drawn only: Fight.berths), and which side of it
 	var berth_a := 0.0
 	var eaves: Game.Bld             # on whose verandah they sit out the rain (Dry)
@@ -211,6 +215,7 @@ var foes: Array[Unit] = []       # tiger, pirates
 var kancil: Unit
 var kith
 var crowd
+var heed                         # whom those who stand about look at (Heed)
 var starred: Unit                # whom the camera is following: others glance at them now and then
 var lead := Callable()          # called every step for the villager the player is walking about
 var seen := Callable()          # asked which way that villager turns, so that what they do can be seen (Front)
@@ -255,6 +260,7 @@ var _cargo := {}
 func _init() -> void:
 	kith = Kin.new(self)
 	crowd = Later.of("crowd").new(self)
+	heed = Later.of("heed").new(self)
 
 func _ready() -> void:
 	var b := MB.new()
@@ -285,6 +291,7 @@ func _release_pairs() -> void:
 		for u: Unit in group:
 			u.mate = null
 			u.gm = null
+			u.threat = null
 
 func _exit_tree() -> void:
 	_release_pairs()
@@ -386,7 +393,7 @@ func _place(u: Unit) -> void:
 	if u.aboard:
 		p.y = u.deck_y
 	if u.fighter:
-		p += Vector3(u.push.x + u.lunge.x + u.shake.x, u.hop, u.push.y + u.lunge.y + u.shake.y)
+		p += Vector3(u.push.x + u.lunge.x + u.shake.x + u.dodge.x, u.hop, u.push.y + u.lunge.y + u.shake.y + u.dodge.y)
 	if u.berth != Vector2.ZERO:
 		p += Vector3(u.berth.x, ground_y(u.pos + u.berth) - u.gy, u.berth.y)
 	if u.node.position != p:
@@ -1391,6 +1398,7 @@ func _tick(dt: float) -> void:
 		_kancil(dt)
 	if not HEADLESS:
 		ElbowRoom.tick(self, dt)
+		heed.tick(dt)
 
 func _think(u: Unit, dt: float, asleep: bool) -> void:
 	if u.garb != "":
@@ -1674,11 +1682,16 @@ func _look_about(u: Unit) -> void:
 			if m != u and q < bd and d.dot(f) > 0.0:
 				bd = q
 				best = m
+	var r: Anim.Rig = u.node.get_meta(&"rig") if u.node.has_meta(&"rig") else null
+	var minds := r != null and r.look_by == 3   # (something else has their attention)
 	if best != null:
-		Chars.look(u.node, best.node.position + Vector3(0, 0.45 if best.age > 0 else 0.3, 0))
+		if not minds:
+			Chars.look(u.node, best.node.position + Vector3(0, 0.45 if best.age > 0 else 0.3, 0))
+			r.look_by = 2
 		u.glance = clock + randf_range(1.0, 2.2)
 	else:
-		Chars.look(u.node, null)
+		if not minds:
+			Chars.look(u.node, null)
 		u.glance = clock + randf_range(2.0, 6.0)
 
 ## Conversation on the shared clock: one speaks while the other listens; every so often both laugh. k = which of the two.
@@ -1725,6 +1738,9 @@ func _animate(u: Unit, dt: float) -> void:
 				u.anim = "flinch"
 			elif u.swing >= 0.0:
 				u.anim = u.swing_kind
+			elif Fight.dodging(u) and u.anim == "guard":
+				u.anim = "dodge"
+				Chars.set_cue(u.node, Vector3(u.side, 1.0 if u.threat.animal else 0.6, 0))
 	else:
 		u.at += dt
 	if u.animal:
@@ -1732,8 +1748,8 @@ func _animate(u: Unit, dt: float) -> void:
 		if u.pi < u.path.size() and not u.dead:
 			moving = u.speed
 		Chars.pose_animal(u.node, moving, u.at)
-		if u.swing >= 0.0 and u.role == "tiger":
-			Fight.paw(u)
+		if u.role == "tiger" and not HEADLESS:
+			Fight.spring(u, dt)
 		u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats: a beast swims across
 	else:
 		var up := 0.0 if u.aboard else _floor(u) if (u.director == null or u.director == g.works or (u.director == g.day_life and u.lift == 0.0)) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
