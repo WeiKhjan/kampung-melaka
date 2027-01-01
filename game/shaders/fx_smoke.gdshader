@@ -22,7 +22,9 @@ void vertex() {
 	float size = amount > 0.004 ? UV2.y * mix(0.35 + drift, 1.25 + drift, life) : 0.0;
 	vec2 k = (UV - 0.5) * 2.0;
 	VERTEX = p + (INV_VIEW_MATRIX[0].xyz * k.x + INV_VIEW_MATRIX[1].xyz * k.y * 0.32) * size;
-	fade = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * amount;
+	vec4 on = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
+	float away = smoothstep(-0.9, 0.8, on.y / on.w);   // (further up the picture is further off: thin near the eye, thick toward the far side)
+	fade = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * amount * mix(0.45, 1.3, away);
 }
 void fragment() {
 	float r = length(UV - 0.5) * 2.0;

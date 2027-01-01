@@ -20,6 +20,7 @@ global uniform vec4 sun_key;
 global uniform vec3 sky_reflection;
 global uniform vec4 season;
 varying vec3 wp;
+#include "water_look.gdshaderinc"
 
 // The dark of trees and roofs in the water, as in water.gdshader (bank); beyond the edge stand the trees of this side, as in a mirror.
 vec2 bank(vec2 p, vec2 slope, float height) {
@@ -54,21 +55,22 @@ void fragment() {
 	vec3 slope = vec3(mid.b - 0.5, 0.0, mid.a - 0.5) * -0.4;
 	float rough = 0.95 - 0.35 * wetness;
 	float spec = 0.1;
+	float level = 0.0;
 	vec3 shine = vec3(0.0);
 	if (UV.x < 0.05) {   // the water, as in water.gdshader
 		vec4 b = texture(noise_tex, p * 0.17 + TIME * vec2(0.009, -0.013));
 		vec4 a = texture(noise_tex, p * vec2(0.3, 0.12) - vec2(0.0, TIME * 0.05));
 		float flow = COLOR.a;
 		float d = -UV.x - 0.2 + (b.r - 0.5) * 0.35;
-		vec3 w = mix(shallow, middle, smoothstep(0.0, 0.75, d));
-		w = mix(w, deep, smoothstep(0.6, mix(3.6, 1.7, flow), d));
+		vec3 w = water_body(d, flow);
 		w *= 0.86 + 0.28 * mix(b.r, a.r, flow * 0.7);
-		w = mix(w, vec3(0.86, 1.0, 0.97), smoothstep(0.13, 0.0, b.g + a.g * 0.35) * 0.3 * (1.0 - 0.85 * night_glow));
+		w = mix(w, vec3(0.86, 1.0, 0.97), smoothstep(0.2, 0.0, b.g + a.g * 0.35) * 0.04 * (1.0 - 0.85 * night_glow));
 		w = mix(w, vec3(dot(w, vec3(0.3, 0.55, 0.15))) * vec3(0.74, 1.04, 1.05), 0.32);
 		w *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), precipitation) * (1.0 - night_glow * 0.66);
 		float high = smoothstep(0.03, 0.07, fwidth(p.x));
 		vec2 lie = ((a.ba - 0.5) * mix(0.3, 1.0, flow) + (b.ba - 0.5) * mix(1.0, 0.5, flow)) * (1.0 - 0.72 * high) * (1.0 - 0.9 * night_glow + 0.54 * precipitation);
-		float wet = smoothstep(0.05, -0.05, UV.x) * mix(0.34, 0.92, smoothstep(0.0, 1.0, d));
+		float wet = smoothstep(0.05, -0.05, UV.x) * water_hides(d, flow);
+		vec2 q = vec2(dot(INV_VIEW_MATRIX[0].xz, p), dot(normalize(INV_VIEW_MATRIX[2].xz), p));
 		float open_sky = 1.0;
 		if (fine_detail > 0.5) {
 			vec3 eye = INV_VIEW_MATRIX[2].xyz;
@@ -80,25 +82,21 @@ void fragment() {
 			vec3 up = normalize(vec3(-lie.x * 0.9, 1.0, -lie.y * 0.9));
 			float sun = max(0.0, dot(reflect(-eye, up), sun_key.xyz));
 			vec3 tint = mix(vec3(1.0, 0.96, 0.80), vec3(1.0, 0.55, 0.22), 1.0 - smoothstep(0.28, 0.82, sun_key.y));
-			vec4 ripple = texture(noise_tex, vec2(dot(INV_VIEW_MATRIX[0].xz, p), dot(eye.xz, p)) * vec2(0.12, 0.96) + vec2(0.0, TIME * 0.042));
+			vec4 ripple = texture(noise_tex, q * vec2(0.12, 0.8) + vec2(0.0, TIME * 0.042));
 			shine = sky_reflection * (0.035 + 0.16 * (1.0 - eye.y)) * (1.0 - night_glow);
 			shine += tint * sun_key.w * (0.13 * pow(sun, 5.0) + 0.62 * pow(sun, 48.0)) * ripple.r;
 			shine *= (1.0 - 0.65 * precipitation) * wet * open_sky;
-			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
-			shine += vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * wet * open_sky;
+			if (night_glow < 0.9) {
+				shine += vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.48, 0.68, b.r) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * wet * open_sky;
+			}
 		}
 		// the hour of the low sun, as in water.gdshader
 		float low_sun = (1.0 - smoothstep(0.45, 0.8, sun_key.y)) * smoothstep(0.0, 0.3, sun_key.w) * (1.0 - precipitation);
 		if (low_sun > 0.01) {
-			vec2 q = vec2(dot(INV_VIEW_MATRIX[0].xz, p), dot(normalize(INV_VIEW_MATRIX[2].xz), p));
-			float wide = texture(noise_tex, q * vec2(0.02, 0.05) + vec2(TIME * 0.004, -TIME * 0.007)).r;
-			float small_ = texture(noise_tex, q * vec2(0.3, 1.05) + (b.ba - 0.5) * 0.2 + vec2(0.0, TIME * 0.03)).g;
-			float lean = clamp(0.5 + (wide - 0.5) * 1.1 + (mix(small_, 0.5, high) - 0.5) * 1.1 + lie.y * 0.3, 0.0, 1.0);
-			vec3 evening = mix(vec3(0.24, 0.27, 0.5), vec3(0.78, 0.36, 0.38), smoothstep(0.1, 0.62, lean));
-			evening = mix(evening, vec3(1.0, 0.62, 0.34), smoothstep(0.42, 0.95, lean));
+			vec4 l = water_low_sun(q, b.ba - 0.5, lie.y, high);
 			float much = low_sun * open_sky * smoothstep(0.02, 0.6, -UV.x - 0.2);
-			w *= 1.0 - 0.62 * much;
-			shine += evening * 0.6 * much;
+			w *= 1.0 - l.a * much;
+			shine += l.rgb * 0.6 * much * wet;
 		}
 		if (night_glow > 0.35 && flow < 0.5) {   // the moon's path goes on out here (Glimmer._moon_path; the glints as in water.gdshader)
 			vec2 on_ = glim_dir, across_ = vec2(-glim_dir.y, glim_dir.x);
@@ -117,11 +115,15 @@ void fragment() {
 		}
 		c = mix(c, w, wet);
 		c = mix(c, vec3(0.93, 0.96, 0.93) * (1.0 - 0.6 * night_glow), 0.8 * smoothstep(0.09, 0.03, abs(-UV.x - 0.12 + (b.r - 0.5) * 0.2 + (mid.r - 0.5) * 0.08)));   // foam at the waterline
-		slope = mix(slope, vec3(-lie.x * 0.9, 0.0, -lie.y * 0.9), wet);
-		rough = mix(rough, 0.09 + 0.2 * high, wet);
-		spec = mix(spec, (0.6 - 0.46 * high) * (1.0 - 0.9 * night_glow), wet);
+		// (all of the water's own face and gloss as soon as it is water. With a little of the land's in it, and the bend of the
+		// mesh at the edge of the map, the moon lay broad on this sea and not on the other, and drew a line where they meet)
+		float over = smoothstep(0.05, -0.05, UV.x);
+		level = over;
+		slope = mix(slope, vec3(-lie.x * 0.9, 0.0, -lie.y * 0.9), over);
+		rough = mix(rough, 0.2 + 0.1 * high, over);
+		spec = mix(spec, (0.16 - 0.06 * high) * (1.0 - night_glow) * wet, over);
 	}
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(slope, 0.0)).xyz);
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, level) + (VIEW_MATRIX * vec4(slope, 0.0)).xyz);
 	ALBEDO = c;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
