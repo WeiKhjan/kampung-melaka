@@ -6,6 +6,7 @@ extends Node3D
 ## It is made after the land stands, a little in every frame, and then takes the place of the cut sides and the wooden stand.
 
 const REACH := 30.0                                          # tiles
+const TOP := 7.0             # no hill out there is higher
 const STEPS := [1.0, 2.0, 3.0, 4.5, 6.0, 8.0, 10.0, 12.5, 15.0, 18.0, 22.0, 26.0, 30.0]
 const EDGE := 1.0            # so far out the ground is as fine as the land's own, so that no seam shows
 const TREES := 15.0          # so far out trees stand (Saver: half)
@@ -15,6 +16,8 @@ var t: Terrain
 var ready_ := false
 var stand: Array = []        # its trees: [mesh, where they stand]
 var made := 0                # trees (for the checks)
+var _axis := PackedFloat32Array()   # the coarse ground beyond the first tile, as it is laid: where its points lie...
+var _tall := PackedFloat32Array()   # ...and how high they are (Skyline)
 var _jobs: Array[Callable] = []
 var _mat: ShaderMaterial
 var _far := {}               # mesh -> its copy that thins out with the distance
@@ -41,6 +44,8 @@ func _ready() -> void:
 	for k in Terrain.N * Terrain.RES + 1:
 		fine.append(float(k) / Terrain.RES)
 	fine.append_array(PackedFloat32Array([n + 0.5, n + EDGE, n + EDGE + 0.15]))
+	_axis = axis
+	_tall.resize(axis.size() * axis.size())
 	var e := EDGE
 	_lay(axis, axis, Rect2(-e, -e, n + 2.0 * e, n + 2.0 * e), 0.0)
 	_lay(fine, fine, Rect2(0, 0, n, n), EDGE)
@@ -74,8 +79,28 @@ func high(x: float, z: float) -> float:
 	var h := t._look_h(x, z)
 	var o := outside(x, z)
 	if h > 0.0:
-		h = minf(h, 7.0) * lerpf(1.0, 0.45, smoothstep(0.0, 20.0, o)) if o > 0.0 else h
+		h = minf(h, TOP) * lerpf(1.0, 0.45, smoothstep(0.0, 20.0, o)) if o > 0.0 else h
 	return h
+
+## The same, near enough, as the ground was laid (nothing is reckoned anew); far out there is nothing.
+func about(x: float, z: float) -> float:
+	var n := float(Terrain.N)
+	if _tall.is_empty() or maxf(maxf(-x, x - n), maxf(-z, z - n)) >= REACH:
+		return -20.0
+	var i := _before(x)
+	var j := _before(z)
+	var w := _axis.size()
+	var u := clampf((x - _axis[i]) / (_axis[i + 1] - _axis[i]), 0.0, 1.0)
+	var v := clampf((z - _axis[j]) / (_axis[j + 1] - _axis[j]), 0.0, 1.0)
+	var c := j * w + i
+	return lerpf(lerpf(_tall[c], _tall[c + 1], u), lerpf(_tall[c + w], _tall[c + w + 1], u), v)
+
+## The last line of the coarse ground before this place.
+func _before(x: float) -> int:
+	var k := STEPS.size()
+	if x >= 0.0 and x < Terrain.N:
+		return k + int(x)
+	return clampi(_axis.bsearch(x) - 1, 0, _axis.size() - 2)
 
 ## A grid of ground without its middle (`hole`), in strips.
 func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: float) -> void:
@@ -107,6 +132,8 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 					c = c.lerp((t._pal["floor"][0] as Color).lerp(t._pal["floor"][1], 0.5), (on - wild) * 0.92)
 					wild = on
 				c.a = smoothstep(Terrain.SEA_Z + 0.6, Terrain.SEA_Z - 2.2, z if t._shores.is_empty() else Terrain.SEA_Z + 1.0)
+				if lap == 0.0:
+					_tall[j * w + i] = y
 				all[j * w + i] = [Vector3(x, y, z), c, Vector2(wd, wild), Vector2(zone[1], zone[2])]
 	for j in range(0, zs.size(), strip):
 		_jobs.append(pts.bind(j, mini(j + strip, zs.size())))

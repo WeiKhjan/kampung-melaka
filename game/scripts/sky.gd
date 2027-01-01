@@ -166,6 +166,8 @@ func setup(camera: Camera3D) -> void:
 func _fit_shadows() -> void:
 	var half := minf(snappedf(cam.size * 0.66, 2.0) + 12.0, Terrain.N * 1.2 + 12.0)   # no deeper than the island itself
 	cam.near = 90.0 - half
+	if CamRig.reach > half:   # (the view is turned round, and a hill stands before it: it must not be cut open)
+		cam.near = 90.0 - minf(ceilf(CamRig.reach / 4.0) * 4.0, 84.0)
 	cam.far = 90.0 + half       # with an orthographic camera the shadow range follows the clip planes
 	sun.directional_shadow_max_distance = cam.far
 	var vs := cam.get_viewport().get_visible_rect().size

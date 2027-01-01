@@ -1131,6 +1131,19 @@ func _look_h(x: float, z: float) -> float:
 		h = lerpf(h, minf(h, cut), smoothstep(1.35, 0.6, w) * smoothstep(3.0, 3.4, s))
 	return h
 
+## How high the rocks stand that are models on the ground: the granite of Kinabalu and the limestone of Niah (0: none).
+func rock_h(x: float, z: float) -> float:
+	match site_id:
+		1:
+			var q := _loc(x, z)
+			return Props.granite_h(q.x, q.y) * _ms if q.x > 1.3 and q.x < 21.9 and q.y > 0.1 and q.y < 5.2 else 0.0
+		5:
+			var f := cliff_z(x)
+			return 0.0 if z > f or cave_at(x, z) < 1.0 and z > f - K else maxf(cliff_roof(x, z), cliff_top(x) * smoothstep(0.1, 1.6 * K, z))
+	return 0.0
+
+var rocks: Array[Vector4] = []   # the limestone hills of Langkawi: x, z, how wide, how high
+
 func _jungle_w(x: float, z: float) -> float:
 	return smoothstep(-0.4, 0.6, forest(x, z)) * (1.0 - _opened_w(x, z))
 
@@ -2660,10 +2673,21 @@ func _mist(list: Array) -> void:
 	var face := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
 	for e: Array in list:
 		xs.append(Transform3D(face.scaled_local(Vector3(e[3], e[4], 1.0)), Vector3(e[0], e[1], e[2])))
-	_banks.append([_multi(q, xs, false, [], _mark).multimesh, xs])
+	_banks.append([_multi(q, xs, false, [], _mark).multimesh, xs, m])
 
-var _banks: Array = []       # [MultiMesh, how they stand for the usual view]
+var _banks: Array = []       # [MultiMesh, how they stand for the usual view, what they are made of]
 var _banks_at := 0.0
+var _banks_way := Vector4.ZERO
+
+## The cloud that hangs behind a place in the usual view hangs before it when the view is turned: from close by it thins out there.
+## at: the place looked at, much: how much of it goes.
+func part_banks(at: Vector3, much: float) -> void:
+	var way := CamRig.toward() * much
+	var e := Vector4(at.x, at.z, way.x, way.y) if much > 0.0 else Vector4.ZERO
+	if e != _banks_way:
+		_banks_way = e
+		for b: Array in _banks:
+			(b[2] as ShaderMaterial).set_shader_parameter("aside", e)
 
 func _turn_banks() -> void:
 	_banks_at = CamRig.spin
@@ -2685,11 +2709,14 @@ func _landmarks_langkawi() -> void:
 		Props.karst(b, rng, p[2], p[3])
 		var w := _out(p[0], p[1])
 		snags.append(Vector3(w.x, w.y, float(p[2]) * _ms))
+		rocks.append(Vector4(w.x, w.y, float(p[2]) * _ms, float(p[3]) * _ms))
 		_foam_disc(w.x, w.y, Vector2(p[2], p[2]) * 3.3 * _ms, 2, WATER_Y + 0.045)
 	# the limestone range behind the bay
 	for p: Array in [[7.4, 1.8, 1.4, 5.6], [9.7, 1.5, 1.5, 6.8], [12.1, 1.7, 1.25, 5.2], [14.4, 1.4, 1.45, 6.1], [16.8, 1.7, 1.2, 4.4], [19.2, 1.4, 1.35, 5.4], [21.6, 1.6, 1.15, 4.3], [24.0, 1.4, 1.3, 5.0], [26.4, 1.7, 1.05, 3.6], [28.6, 1.4, 1.1, 3.9], [30.8, 1.7, 0.8, 2.5], [13.2, 3.3, 0.7, 2.6], [8.8, 3.5, 0.8, 3.1], [18.0, 3.2, 0.7, 2.3], [25.2, 3.3, 0.65, 2.1]]:
 		b.at(p[0], _lh(p[0], p[1]) * 0.6 - 0.1, p[1], rng.randf() * TAU)
 		Props.karst(b, rng, p[2], p[3], false)
+		var w := _out(p[0], p[1])
+		rocks.append(Vector4(w.x, w.y, float(p[2]) * _ms, (_lh(p[0], p[1]) * 0.6 + float(p[3])) * _ms))
 	# and a last stump of it, standing in the meadow
 	for k: Array in _knolls:
 		for e: Array in [[0.0, 0.0, 0.62, 2.0], [0.62, 0.3, 0.34, 1.0], [-0.35, 0.6, 0.26, 0.7]]:
