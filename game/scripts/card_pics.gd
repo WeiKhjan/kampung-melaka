@@ -225,7 +225,7 @@ static func _story(s: Stage, id: String) -> void:
 	var b := s.b
 	match id:
 		"kancil":
-			Props.canopy(b.at(-0.35, 0, -0.45, 0, 0.62), rng(4), 2.6)
+			Crowns.grow(b.at(-0.35, 0, -0.45, 0, 0.62), Crowns.Form.DOME, 2.6, 0.5, 0.0, rng(4))
 			b.reset()
 			_water(b.at(0.42, 0, 0.12), 0.7, 0.9)
 			b.reset()
@@ -462,7 +462,7 @@ static func _wild(s: Stage, id: String) -> void:
 			_branch(b)
 			_ape(b, false)
 		"durian_tree":
-			Props.tall_tree(b, rng(5), 3.4)
+			Crowns.grow(b, Crowns.Form.GIANT, 3.4, 0.4, 0.26, rng(5))
 			var r := rng(12)
 			for k in 12:
 				var a := r.randf() * TAU

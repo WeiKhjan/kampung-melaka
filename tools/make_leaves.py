@@ -55,7 +55,8 @@ class Bunch:
 
 
 def rosette(seed, n, ln, wide, full=0.75, droop=0.0, heart=0.42, curl=0.0, up=0.0):
-    """Leaves round a middle, the outer ones first and the inner ones over them."""
+    """Leaves round a middle, the outer ones first and the inner ones over them. They reach into the corners of their cell: what
+    is empty there has to be painted all the same, again and again, one bunch behind the other."""
     b = Bunch(seed)
     r = b.rng
     turn = r.uniform(0, 7)
@@ -65,8 +66,9 @@ def rosette(seed, n, ln, wide, full=0.75, droop=0.0, heart=0.42, curl=0.0, up=0.
         root = heart * s ** 0.7
         way = np.arctan2(np.sin(a) - droop, np.cos(a)) + r.uniform(-0.45, 0.45)
         l = ln * r.uniform(0.82, 1.12)
-        x, y = np.cos(a) * root, np.sin(a) * root + up
-        out = np.hypot(x + np.cos(way) * l, y + np.sin(way) * l)
+        square = (abs(np.cos(a)) ** 5 + abs(np.sin(a)) ** 5) ** -0.2
+        x, y = np.cos(a) * root * square, np.sin(a) * root * square + up
+        out = max(abs(x + np.cos(way) * l), abs(y + np.sin(way) * l))
         if out > 0.95:
             l *= 0.95 / out
         b.leaf(x, y, way, l, wide * r.uniform(0.85, 1.12), r.uniform(0.5, 0.86) * (1.06 - 0.16 * s), full, r.uniform(-curl, curl))
@@ -77,7 +79,7 @@ def spray(seed):
     """A twig with its leaves in two rows, thin enough to look through."""
     b = Bunch(seed)
     r = b.rng
-    for a in (0.5, 1.7, 2.7, 3.9, 5.2):
+    for a in (0.15, 0.85, 1.65, 2.4, 3.25, 4.0, 4.75, 5.5):
         pts = [(0, 0)]
         for k in range(1, 7):
             a += r.uniform(-0.12, 0.12)
@@ -85,7 +87,7 @@ def spray(seed):
         b.line(pts, 0.017, 0.3)
         for k in range(1, 7):
             for sg in (-1, 1):
-                b.leaf(*pts[k], a + sg * r.uniform(0.7, 1.05), r.uniform(0.24, 0.32) * (1 - 0.03 * k), 0.062, r.uniform(0.52, 0.86), 0.8)
+                b.leaf(*pts[k], a + sg * r.uniform(0.7, 1.05), r.uniform(0.25, 0.33) * (1 - 0.03 * k), 0.066, r.uniform(0.52, 0.86), 0.8)
         b.leaf(*pts[-1], a, 0.27, 0.06, 0.8)
     return b
 
@@ -109,7 +111,7 @@ def beard(seed):
 def heart(seed):
     """What is behind the leaves: full, with a leafy rim."""
     b = rosette(seed, 46, 0.34, 0.1, heart=0.66)
-    b.d = np.maximum(b.d, 0.72 - np.hypot(X, Y))
+    b.d = np.maximum(b.d, 0.76 - (np.abs(X) ** 3 + np.abs(Y) ** 3) ** (1 / 3))
     return b
 
 
@@ -137,8 +139,8 @@ def cell(b):
 
 
 SHEET = [
-    [rosette(3, 30, 0.46, 0.125, heart=0.52), rosette(8, 24, 0.54, 0.155, full=0.62, heart=0.44), rosette(5, 74, 0.27, 0.088, heart=0.7), rosette(6, 27, 0.78, 0.085, droop=0.8, heart=0.4, curl=0.16, up=0.26)],
-    [heart(11), beard(4), spray(9), rosette(12, 150, 0.24, 0.046, heart=0.74)],
+    [rosette(3, 44, 0.42, 0.135, heart=0.64), rosette(8, 36, 0.48, 0.165, full=0.62, heart=0.58), rosette(5, 100, 0.27, 0.094, heart=0.76), rosette(6, 44, 0.74, 0.092, droop=0.8, heart=0.6, curl=0.16, up=0.2)],
+    [heart(11), beard(4), spray(9), rosette(12, 190, 0.24, 0.052, heart=0.78)],
 ]
 
 if __name__ == "__main__":

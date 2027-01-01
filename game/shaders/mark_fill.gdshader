@@ -13,7 +13,7 @@ varying vec2 v_leaf;   // on a card of a crown: where on the sheet of leaves
 
 void vertex() {
 	// the sway of diorama_inc.gdshaderinc, so that the mark moves with its tree
-	v_leaf = UV2 + vec2(2.0, 0.0);
+	v_leaf = on_sheet(UV2);
 	bool card = UV2.x < -0.5;
 	if (card) {
 		VERTEX = card_middle(VERTEX, NORMAL, UV);
