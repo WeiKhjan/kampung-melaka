@@ -105,7 +105,7 @@ var code_note                 # once: would the player like a code for this kamp
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
-var compass: Compass                   # while the view is turned: one tap turns it back
+var compass                            # (no kind: Later, rule 2) while the view is turned: one tap turns it back
 var kui                       # the kampung's story: its chip below those, and its pages
 var _me_key := ""
 var build_grp := "border"

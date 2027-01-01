@@ -58,7 +58,7 @@ func place() -> void:
 	size = Vector2(s, s)
 	var x := ui._vp.x - 8.0 - ui._side.y - s
 	var y := ui._top_bottom + 6.0
-	var w: Walk = ui.main.walk
+	var w = ui.main.walk
 	var sheet := ui.sheet.get_global_rect() if ui.sheet.visible else Rect2()
 	if sheet.has_area() and ui._wide and sheet.position.x > ui._vp.x * 0.4:
 		x = sheet.position.x - 8.0 - s
