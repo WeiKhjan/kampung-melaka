@@ -155,12 +155,16 @@ static func berths(a: Agents, dt: float) -> void:
 			else:
 				u.berth_a = lerp_angle(u.berth_a, way, minf(1.0, dt * 0.4))
 		if a.g.run == null and by.size() > 1:   # (in a short run they face as they always did, so nobody goes round it)
-			by.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool: return fposmod(x.berth_a, TAU) < fposmod(y.berth_a, TAU))
+			for u: Agents.Unit in by:
+				u.berth_a = fposmod(u.berth_a, TAU)
+			by.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool: return x.berth_a < y.berth_a)
 			var room := minf(ASIDE, TAU * 0.92 / by.size())
 			for k in by.size():
 				var x: Agents.Unit = by[k]
 				var y: Agents.Unit = by[(k + 1) % by.size()]
-				var gap := fposmod(y.berth_a - x.berth_a, TAU)
+				# (less than nothing when the one behind has just pushed him past the next: taken round the ring that was a
+				# whole turn of room, and two stood in each other for as long as the fight went on)
+				var gap := y.berth_a - x.berth_a + (TAU if k == by.size() - 1 else 0.0)
 				if gap < room and x != y:
 					var go := minf((room - gap) * 0.5, dt * 1.6)
 					x.berth_a -= go
