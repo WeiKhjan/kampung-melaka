@@ -100,6 +100,17 @@ static func film(m: Node, specs: String) -> void:
 			m.walk.auto = Vector2(0, -0.6)
 			await _wait(m, 1.4)
 			m.walk.auto = Vector2.ZERO
+		if what == "boat":   # under sail on the sea
+			var bt: Boating = m.walk.boat
+			bt.lay()
+			u.pos = bt.bank(bt.pos)
+			bt.board()
+			bt._hop = 0.0
+			bt.pos = bt._fit(p, 0.4)
+			bt.sail = true
+			bt.up = 1.0
+			bt.yaw = deg_to_rad(float(q[3]))
+			await _wait(m, 2.0)
 		match what:
 			"sit":
 				m.walk._do("sit")
@@ -440,7 +451,7 @@ static func _looking(m: Node) -> void:
 	w.auto = Vector2.INF
 	_ok("walking on, the head comes back to level", level < 12.0, "%.0f degrees" % level)
 	w.eyes.widen(0.1)
-	var narrow := w.eyes.fov
+	var narrow: float = w.eyes.fov
 	w.eyes.widen(9.0)
 	_ok("the look can be narrowed and widened a little", narrow == EyeWalk.FOV_LEAST and w.eyes.fov == EyeWalk.FOV_MOST)
 	w.eyes.fov = EyeWalk.FOV
