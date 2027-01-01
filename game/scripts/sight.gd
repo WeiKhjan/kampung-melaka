@@ -76,7 +76,7 @@ func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, rw: float,
 	woods_r = lerpf(woods_r, size, 1.0 - exp(-dt * (5.0 if woods else 10.0)))
 	if not woods and woods_r < 0.04:
 		woods_r = 0.0
-	var view := Vector4(rig.target.x, rig.zoom, rig.target.z, CamRig.spin)
+	var view := Vector4(rig.target.x, rig.zoom, rig.target.z, rig.stance())
 	_again -= dt
 	if woods and view != _view and _again <= 0.0:   # (from below the ground: a tree that stands in the very middle is what one is looking at, and stays)
 		woods_at = rig.land_at(rig.vp_size() * 0.5) - Vector3(0, 0.5, 0)   # (on a hill the land seen is not where the view aims)

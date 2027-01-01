@@ -12,6 +12,7 @@ global uniform float fine_detail;
 uniform float storm = 0.0;
 uniform vec2 lightning = vec2(0.0); // horizontal position and strength of light within the clouds
 uniform vec2 shift = vec2(0.0);   // pans a little with the camera: parallax
+uniform float veil = 0.0;         // the view is turned round: below the land there lies mist, as about it, and not the blue
 uniform float span = 1.0;         // height of the view in world units
 
 float ridge(float x, float y, float seed) {
@@ -53,6 +54,9 @@ void fragment() {
 	}
 	float m = smoothstep(0.42, 0.78, n) * mix(1.0, 0.45, y);
 	c = mix(c, puff, m * cover);
+	if (veil > 0.0) {
+		c = mix(c, puff * vec3(0.9, 0.98, 1.07) * (0.74 + 0.3 * n), veil * smoothstep(0.3, 0.75, UV.y));
+	}
 	// Dense banks have dark undersides. Light spreads through the cloud from behind.
 	c *= 1.0 - storm * (0.1 + 0.46 * smoothstep(0.34, 0.7, n + 0.12 * b));
 	if (lightning.y > 0.0) {
