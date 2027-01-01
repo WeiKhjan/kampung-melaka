@@ -133,6 +133,8 @@ static func into(units: Array) -> Array:
 static func _gives(u: Agents.Unit) -> float:
 	if u.aboard or u.afloat or u.lying or u.fighter or u.dead or u.animal:
 		return 0.0
+	if u == Eyes.who:   # (through whose eyes one looks: the eyes stay where they are)
+		return 0.0
 	if u.led and u.director == null:   # the one the player walks
 		return 0.3
 	if u.seat == "stool" or u.state in ["work", "yard", "sleep", "ill_at"] or (u.beat != null and u.beat.seat == "stool"):
@@ -249,6 +251,8 @@ static func solve(pairs: Array) -> Dictionary:
 		if v.length_squared() <= 0.03 and hs[0][0].distance_squared_to(hs[1][0]) > 0.4:
 			continue   # (they stand, or go side by side, and not near enough even for two hats)
 		var far := need(e[0].node, e[0].node.get_meta(&"rig"), e[1].node, e[1].node.get_meta(&"rig"), e[0].gm == e[1] or e[1].gm == e[0])
+		if Eyes.who in e and far > 0.0:   # (nobody's face right before those eyes)
+			far += 0.14
 		if far > 0.0 and float(hs[0][2]) + float(hs[1][2]) > 0.0:
 			# somebody comes past somebody: both make way to the side, and begin before they are there
 			var side := Vector2.ZERO

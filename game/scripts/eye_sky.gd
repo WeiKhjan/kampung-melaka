@@ -7,7 +7,6 @@ extends RefCounted
 
 const CLEAR := 5.0            # tiles without any haze
 const CURVE := 1.55           # how long it stays thin after that
-const SHADE := 17.0           # so far there are shadows (Saver: two thirds): farther, and the near ones would have steps along their edges
 const SCATTER := 0.11         # how much of the sun's light the haze takes, toward it
 const DAY := Color(0.33, 0.56, 0.82)
 const DAY_MID := Color(0.54, 0.74, 0.90)
@@ -123,7 +122,7 @@ func apply(dt: float) -> void:
 	var vs := cam.get_viewport().get_visible_rect().size
 	dome.position = Vector3(0, 0, -(cam.far - 0.5))
 	dome.scale = Vector3(Eyes.tx, Eyes.ty, 1.0) * 2.1 * cam.far
-	var shade := SHADE * (0.66 if Prefs.low else 1.0)
+	var shade := Eyes.SHADE * (0.66 if Prefs.low else 1.0)
 	s.sun.directional_shadow_max_distance = shade
 	s.sun.directional_shadow_fade_start = 0.7
 	env.ambient_light_energy *= lerpf(1.12, 1.25, night)      # (under hats and eaves, as the usual view has it close by)

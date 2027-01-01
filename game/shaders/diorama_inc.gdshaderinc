@@ -139,6 +139,16 @@ void vertex() {
 	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * textureLod(dusk_map, v_wp.xz / map_size, 0.0).r * night_glow : 0.0;
 	v_night = night_glow > 0.01 && UV2.x > 5.5 && UV2.x < 6.5 ? night_glow * textureLod(lit_map, v_wp.xz / map_size, 0.0).r : night_glow;
 	wind_sway(VERTEX, NORMAL, v_wp, mat3(MODEL_MATRIX), UV, UV2, 1.0 - COLOR.a, TIME, wind_power);
+#ifdef DIORAMA_LEAF
+	if (PROJECTION_MATRIX[3][3] < 0.5) {   // (out of somebody's eyes, Eyes: what is right before them they bend aside)
+		vec3 off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
+		float d = length(off);
+		if (d < 0.5) {
+			mat3 m = mat3(MODEL_MATRIX);
+			VERTEX += ((off / max(d, 0.01) * vec3(1.0, 0.4, 1.0) * (0.5 - d)) * m) / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
+		}
+	}
+#endif
 #ifdef GRAVE
 	vec3 low = (grave_in * vec4(v_wp, 1.0)).xyz;
 	v_open = vec3(low.xz, low.y);

@@ -36,6 +36,14 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(mid, 1.0)).xyz;
 	vec3 nw = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	vec3 nv = mat3(VIEW_MATRIX) * nw;
+	float facing = nv.z;
+	float there = 1.0;
+	if (PROJECTION_MATRIX[3][3] < 0.5) {   // (out of somebody's eyes, Eyes: every crown is seen from its own side, and no leaf hangs right before them)
+		vec3 to = CAMERA_POSITION_WORLD - wp;
+		float d = length(to);
+		facing = dot(nw, to) / max(d, 0.001);
+		there = smoothstep(0.3, 0.7, d);
+	}
 	v_leaf = on_sheet(UV2);
 #ifdef SEE_HOLE
 	v_gone = see_haze.y > 0.0 ? hazed(MODEL_MATRIX[3].xyz, map_size) : 0.0;
@@ -52,7 +60,7 @@ void vertex() {
 	float nod = sin(TIME * 2.1 + ph * 7.0 + wp.y * 9.0) * 0.16 * k;
 	vec2 at = vec2(UV.x - UV.y * nod, UV.y + UV.x * nod) * size;
 	// (on the far side of the crown, where nobody sees it, it draws in: half of the leaves need no painting)
-	at *= smoothstep(-0.2, 0.1, nv.z);
+	at *= smoothstep(-0.2, 0.1, facing) * there;
 	if (dot(INV_VIEW_MATRIX[2].xyz, sun_key.xyz) > 0.9999) {   // (this is the sun looking)
 		// a bunch turned to the sun would cut straight through the same bunch as the player sees it, and leave half of it dark
 		move -= INV_VIEW_MATRIX[2].xyz * length(UV) * size;
@@ -76,7 +84,7 @@ void vertex() {
 	float lamp = night_glow > 0.01 ? textureLod(land_map, wp.xz / map_size, 0.0).g * textureLod(dusk_map, wp.xz / map_size, 0.0).r * night_glow : 0.0;
 	vec3 own = c * vec3(0.17, 0.2, 0.1) * day;
 	own += c * vec3(1.0, 0.6, 0.27) * lamp * (0.3 + 0.7 * lamp) * (1.0 - smoothstep(0.3, 1.5, wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
-	float edge = 1.0 - clamp(nv.z, 0.0, 1.0);
+	float edge = 1.0 - clamp(facing, 0.0, 1.0);
 	float toward = dot(nw, sun_key.xyz);
 	// a narrow warm edge where the crown turns to the sun
 	own += (c + 0.18) * vec3(1.0, 0.73, 0.36) * smoothstep(0.12, 0.88, toward) * edge * edge * sun_key.w * mix(0.66, 0.16, smoothstep(0.38, 0.88, sun_key.y)) * (1.0 + 0.9 * cloud_light.a);

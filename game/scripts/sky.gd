@@ -87,7 +87,7 @@ var backdrop: MeshInstance3D
 var cloud_noise: ImageTexture
 static var noise: ImageTexture        # the same, for what has no sky at hand (Smoke)
 var _back_mat: ShaderMaterial
-var through: EyeSky          # light and air for the picture out of somebody's own eyes
+var through                  # (EyeSky) light and air for the picture out of somebody's own eyes
 var dawn := 0.0              # 0..1 how much this is the misty hour after sunrise (Fx reads it)
 var gold := 0.0              # 0..1 low golden sun, morning or evening
 var noon := 0.0              # clear light at the top of the sun's arc

@@ -20,7 +20,7 @@ static var off := false                  # checks: as it was, for pictures to co
 
 ## The way `d`, turned no further from the camera than `most`: the shortest way round, so that what was at hand stays at their side.
 static func turn(d: Vector2, most: float) -> Vector2:
-	var cam := Eyes.usual()   # the way from the land to the camera, on the ground
+	var cam := CamRig.usual()   # the way from the land to the camera, on the ground
 	var ang := cam.angle_to(d)
 	if absf(ang) <= most:
 		return d
@@ -60,7 +60,7 @@ static func place(w, b: Game.Bld, u: Agents.Unit, d: Dictionary) -> Array:
 	var out: Array = []
 	var n := maxi(2, int(maxf(r.size.x, r.size.y) / 0.3))
 	# the two edges that face the camera: [the way out of the building there, which way to look: along it and a little back to it]
-	var cam := Eyes.usual()
+	var cam := CamRig.usual()
 	var edges: Array = []
 	for o: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)]:
 		var along := Vector2(o.y, o.x) if o.x + o.y > 0.0 else Vector2(-o.y, -o.x)

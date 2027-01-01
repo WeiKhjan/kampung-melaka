@@ -158,7 +158,7 @@ func follow(dt: float) -> void:
 		_job = {}
 		return
 	_still += dt
-	if _still < STILL or absf(angle_difference(_lies, _seen)) < 0.02:
+	if _still < STILL or absf(angle_difference(_lies, _seen)) < (0.25 if Eyes.on else 0.02):
 		return
 	if _seen == 0.0:
 		_show(_usual, toward(), 0.0)

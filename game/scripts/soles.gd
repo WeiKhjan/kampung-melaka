@@ -136,7 +136,7 @@ func _who(rig: CamRig, most: int) -> void:
 		var who: Node3D = one
 		var at := who.global_position
 		var d := at - xf.origin
-		if absf(d.dot(xf.basis.x)) > wide or absf(d.dot(xf.basis.y)) > high or not who.is_visible_in_tree() or who.is_queued_for_deletion() or who.get_viewport() != here:
+		if ((d.length_squared() > 196.0 or not Eyes.sees(at, 0.8)) if Eyes.on else (absf(d.dot(xf.basis.x)) > wide or absf(d.dot(xf.basis.y)) > high)) or not who.is_visible_in_tree() or who.is_queued_for_deletion() or who.get_viewport() != here:
 			continue
 		var p := Vector2(at.x, at.z)
 		var y := ag.ground_y(p)

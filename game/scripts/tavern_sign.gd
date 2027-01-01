@@ -70,7 +70,7 @@ func _process(_dt: float) -> void:
 	if _lang != L.lang:
 		_say()
 	# from far off the board grows a little, so that the words can still be read
-	rotation.y = PI * 0.25 - _turned + CamRig.spin
+	rotation.y = PI * 0.25 - _turned + (Eyes.was if Eyes.on else CamRig.spin)   # (a board does not turn with somebody's head)
 	var c := get_viewport().get_camera_3d()
 	if c != null and c.projection == Camera3D.PROJECTION_ORTHOGONAL:
 		var px := get_viewport().get_visible_rect().size.y / maxf(1.0, c.size)

@@ -59,7 +59,7 @@ const HELP_THANKS := 12.0    # seconds of work between the little signs that it 
 var _way := Vector2.ZERO
 var boat            # the sampan, and being out on the water in it
 var meet               # the panel of a talk, or of what there is to do at a building
-var eyes: Eyes              # the same walk seen out of the walker's own eyes
+var eyes: EyeWalk              # the same walk seen out of the walker's own eyes
 var view            # the nearer, lower view of a walk; view.closer(point) and view.back() are there for others
 var _deed := {}              # what is being done (Deeds) ...
 var _deed_b: Game.Bld        # ...and where
@@ -124,7 +124,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	meet = Meet.new(self)
 	boat = Boating.new(self)
 	view = WalkCam.new(self)
-	eyes = Eyes.new(self)
+	eyes = EyeWalk.new(self)
 	err_box = PanelContainer.new()
 	err_box.visible = false
 	err_box.mouse_filter = Control.MOUSE_FILTER_IGNORE

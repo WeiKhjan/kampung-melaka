@@ -45,8 +45,8 @@ static func put(m: Node, p: Vector2, yaw: float, pitch := -4.0) -> void:
 	look(m, yaw, pitch)
 
 static func look(m: Node, yaw: float, pitch: float) -> void:
-	var e: Eyes = m.walk.eyes
-	e._to_spin = Eyes._spin_of(Vector2.from_angle(PI * 0.5 - deg_to_rad(yaw)))
+	var e: EyeWalk = m.walk.eyes
+	e._to_spin = EyeWalk._spin_of(Vector2.from_angle(PI * 0.5 - deg_to_rad(yaw)))
 	e._to_pitch = deg_to_rad(pitch)
 	e._free = 0.0
 	if Eyes.on:

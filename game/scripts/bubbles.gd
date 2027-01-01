@@ -154,6 +154,8 @@ func _can(u: Agents.Unit, s: Vector2) -> bool:   # there to be seen, and well in
 
 ## Do they stand behind something from where the player looks?
 func hidden(u: Agents.Unit) -> bool:
+	if Eyes.on:
+		return w.eyes.behind(u)
 	return w.through != null and w.through.covered(u.node.global_position)
 
 func _look_at(u: Agents.Unit) -> void:
