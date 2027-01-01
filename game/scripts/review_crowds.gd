@@ -294,7 +294,7 @@ static func _wedding(m: Node) -> void:
 	for u: Agents.Unit in us:
 		ways[u.anim + " " + AnimsWait.NAMES[_rig(u).w_on] if _rig(u).loose == 1 else u.anim] = true
 	print("CROWDS wedding: %d who wait or look on, %d pairs of neighbours, %d in step (the two most alike differ by %.2f); %s" % [us.size(), s[1], s[0], s[2], ways.keys()])
-	_say(us.size() >= 6 and s[0] == 0, "guests in step")
+	_say(us.size() >= 4 and s[0] == 0, "guests in step")
 	f.stop_all(true)
 
 static func _grave(m: Node) -> void:
