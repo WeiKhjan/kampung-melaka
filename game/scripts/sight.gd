@@ -88,7 +88,7 @@ func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, rw: float,
 		RenderingServer.global_shader_parameter_set("see_at", see)
 	_was = see.w
 
-## A company takes more room than one villager. The graphics chip knows only one spot and how wide (diorama_inc.gdshaderinc, see_crown):
+## A company takes more room than one villager. The graphics chip knows only one spot and how wide (see_way.gdshaderinc):
 ## a tree behind that spot stays, and so does one before the last of a long row. So the spot moves back along the way to the
 ## eye to the hindmost of them, and the room grows until it holds them all.
 func _company(dt: float, d: Vector3) -> void:

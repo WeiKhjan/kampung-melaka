@@ -404,7 +404,7 @@ static func _told(mm: MultiMesh) -> Variant:
 	var mat := mm.mesh.surface_get_material(0) as ShaderMaterial
 	return mat.get_shader_parameter("see_crown") if mat != null else null
 
-## Has this tree stepped aside? Reckoned as the graphics chip does it (diorama_inc.gdshaderinc, see_crown): the two must agree.
+## Has this tree stepped aside? Reckoned as the graphics chip does it (see_way.gdshaderinc, crown_gone): the two must agree.
 func _aside(crown: Vector4, xf: Transform3D) -> bool:
 	if not sight.on or sight.wood_r <= 0.02:
 		return false
