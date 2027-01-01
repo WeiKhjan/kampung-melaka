@@ -1074,6 +1074,15 @@ void fragment() {
 		float r = min(small * 0.36, 0.016);
 		vec2 over = clamp(1.0 - to / r, 0.0, 1.0) * 0.7071 * smoothstep(0.4, 1.4, r / px);
 		g -= way * over / sqrt(1.0 - over * over);
+#ifndef DIORAMA_LEAF
+		// paving that lies in the land keeps its line, but the land creeps over it: earth, and grass in it here and there
+		if ((m == 4 || m == 42) && v_rim.x < 1.5 && small > 0.2 && v_wp.y < 0.05 && up > 0.95 && v_wp.y > 0.0) {
+			float creep = vnoise(v_wp.xz * 7.0);
+			float over_ = 1.0 - smoothstep(0.01, 0.05, min(to.x, to.y) - creep * 0.1 + 0.02);
+			c = mix(c, mix(vec3(0.33, 0.255, 0.165), lawn, smoothstep(0.45, 0.6, creep)), over_ * 0.85);
+			d = mix(d, 0.95, over_ * 0.7);
+		}
+#endif
 	}
 
 	// bend the normal by the pattern's slope (surface-gradient bump: no tangents or textures needed)

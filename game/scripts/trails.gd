@@ -9,7 +9,7 @@ const PX := 4                       # cells along a tile, as the pixels of Look'
 const SIDE := Terrain.N * PX
 const STEP := 0.02                  # what the way across one cell adds: some fifteen passes a day and the path shows
 const FADE := 0.995                 # what is left of it each time Look.WALK_EVERY has passed: half of it is gone in a day and a half
-const GONE := 0.02                  # the grass has closed over it
+const GONE := 0.004                 # the grass has closed over it
 const FULL := 0.56                  # as bare as a path becomes (land_map R): trodden through in the middle, grass still in it
 const MOST := 16000                 # cells at most, as a guard (a busy town treads some 5000, most of them hardly)
 ## Where things grow that nobody walks over.
@@ -51,15 +51,18 @@ func fade() -> void:
 			worn[k] = v
 	fresh = true
 
-## Lays the paths into the picture of the ground (RGBA8, SIDE wide): R is never made less. `shut`: one byte a tile, 1 where no path may be.
-func lay(into: PackedByteArray, shut: PackedByteArray) -> void:
+## Lays the paths into the picture of the ground (RGBA8, SIDE wide): R is never made less; hands it back. `shut`: one byte a tile, 1 where no path may be.
+func lay(into: PackedByteArray, shut: PackedByteArray) -> PackedByteArray:
 	fresh = false
 	for k: int in worn.keys():
 		@warning_ignore("integer_division")
 		if shut[(k / SIDE / PX) * Terrain.N + (k % SIDE) / PX] > 0:
 			worn.erase(k)   # (ground that has been tilled or paved since)
 			continue
-		into[k * 4] = maxi(into[k * 4], int(smoothstep(0.06, 0.5, float(worn[k])) * FULL * 255.0))
+		var v := float(worn[k])
+		if v > 0.06:
+			into[k * 4] = maxi(into[k * 4], int(smoothstep(0.06, 0.5, v) * FULL * 255.0))
+	return into
 
 ## As few letters as it takes: what can be seen, in eight steps, packed (about 2 KB for a town). "" when there is no path worth keeping.
 func to_save() -> String:

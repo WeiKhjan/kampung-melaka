@@ -111,11 +111,12 @@ func _process(dt: float) -> void:
 						trails.tread(u.pos, minf(way * PX, 2.0))
 				u.trod = u.pos
 	_walk_t += POLL
+	if absf(_walk_t - WALK_EVERY * 0.5) < 0.01:   # (not in the same frame as the repainting)
+		trails.fade()
 	if _walk_t > WALK_EVERY:
 		_walk_t = 0.0
 		for k in N * N:
 			_heat[k] *= 0.985
-		trails.fade()
 		_land_dirty = true
 	if sig != _sig or _dirty:
 		_sig = sig
@@ -254,8 +255,7 @@ func _paint_land() -> void:
 		trails.fresh = true
 	if not trails.fresh:
 		return
-	var all := _ground.duplicate()
-	trails.lay(all, _shut)
+	var all := trails.lay(_ground.duplicate(), _shut)
 	if all != _shown:
 		_shown = all
 		land_tex.update(Image.create_from_data(N * PX, N * PX, false, Image.FORMAT_RGBA8, all))
