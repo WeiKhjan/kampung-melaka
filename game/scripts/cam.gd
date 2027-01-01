@@ -83,6 +83,7 @@ var _leans := false            # the view is turned, and has been looked after
 var _mine := Vector3.INF       # where the player's own hand has brought the view: it stands on the land seen in the middle
 var _stood := Vector4.INF      # the view for which that land was found...
 var _on := Vector3.ZERO        # ...and the land
+var _from := Vector4.INF        # where the camera stood when reach and depth were worked out
 var _asked := Vector4.INF      # the view for which the hills were asked
 var _steep := 0.0              # what they said
 
@@ -213,6 +214,7 @@ func _process(dt: float) -> void:
 		depth = 0.0
 		_stood = Vector4.INF
 		_asked = Vector4.INF
+		_from = Vector4.INF
 	refresh()
 	if _web_tell:
 		JavaScriptBridge.eval("window.kmCam=[%f,%f,%f]" % [target.x, target.z, zoom])
@@ -250,10 +252,14 @@ func _over_hills(dt: float, own: bool) -> void:
 	refresh()
 	var s := vp_size()
 	var d := dir()
-	var up := cam.position.y - d.y * 90.0
-	reach = hills.reach(cam.position - d * 90.0, d, cam.size, cam.size * s.x / maxf(1.0, s.y)) * w
-	var flat := sqrt(1.0 - d.y * d.y)
-	depth = ((cam.size * 0.5 + up * flat) / d.y * flat + up * d.y + 4.0) * w   # (the plain at the upper edge of the picture, seen from a height)
+	var from := Vector4(cam.position.x, cam.position.y, cam.position.z, cam.size * s.x / maxf(1.0, s.y))
+	if from != _from:
+		_from = from
+		var up := cam.position.y - d.y * 90.0
+		reach = hills.reach(cam.position - d * 90.0, d, cam.size, from.w) * w
+		var flat := sqrt(1.0 - d.y * d.y)
+		depth = ((cam.size * 0.5 + up * flat) / d.y * flat + up * d.y + 4.0) * w   # (the plain at the upper edge of the picture, seen from a height)
+	RenderingServer.global_shader_parameter_set("see_dir", d)   # (Sight says it a picture early: what has stepped aside must not flicker)
 
 ## How much steeper than `usual` (radians) the hills before the place ask for, and those to either side of it that a little
 ## more turning would bring before it.
