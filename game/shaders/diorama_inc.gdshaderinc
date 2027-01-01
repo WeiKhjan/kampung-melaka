@@ -732,13 +732,13 @@ void fragment() {
 		c *= mix(vec3(0.85, 0.81, 0.83), vec3(1.06, 1.02, 1.03), id * 0.6 + straw * 0.4);
 		c *= mix(vec3(0.86, 0.88, 0.91), vec3(1.05, 1.01, 0.95), v_id);                 // no two roofs are of the same leaf
 		c *= mix(vec3(1.17, 1.1, 0.93), vec3(0.87, 0.87, 0.88), v_old.x);               // fresh leaf is golden, the rain greys it
-		// mended here and there: a few lengths of leaf from another year, with the ends of their bundles for an edge
-		vec2 mend = vec2((uv.x + (id - 0.5) * 0.07) * 2.3 + row * 0.31, floor(row * 0.5) + floor(v_id * 90.0));
-		float from = hash21(vec2(floor(mend.x), mend.y));
-		float shown = (0.25 + 0.75 * min(v_old.x * 1.6, 1.0)) * seen(2.3, px);
-		c = mix(c, c * vec3(1.24, 1.16, 0.94), step(0.87, from) * shown);                // newer
-		c = mix(c, c * vec3(0.66, 0.66, 0.68), step(from, 0.1) * shown);                // older, thin already
 		if (fine_detail > 0.5) {
+			// mended here and there: a few lengths of leaf from another year, with the ends of their bundles for an edge
+			vec2 mend = vec2((uv.x + (id - 0.5) * 0.07) * 2.3 + row * 0.31, floor(row * 0.5) + floor(v_id * 90.0));
+			float from = hash21(vec2(floor(mend.x), mend.y));
+			float shown = (0.25 + 0.75 * min(v_old.x * 1.6, 1.0)) * seen(2.3, px);
+			c = mix(c, c * vec3(1.24, 1.16, 0.94), step(0.87, from) * shown);                // newer
+			c = mix(c, c * vec3(0.66, 0.66, 0.68), step(from, 0.1) * shown);                // older, thin already
 			float patch_ = vnoise(uv * 1.3 + 7.0 + v_id * 23.0);
 			c *= 0.86 + 0.28 * patch_;
 			float wear = smoothstep(0.58, 0.86, vnoise(uv * vec2(1.7, 2.3) + v_id * 41.0));
@@ -1076,7 +1076,7 @@ void fragment() {
 		g -= way * over / sqrt(1.0 - over * over);
 #ifndef DIORAMA_LEAF
 		// paving that lies in the land keeps its line, but the land creeps over it: earth, and grass in it here and there
-		if ((m == 4 || m == 42) && v_rim.x < 1.5 && small > 0.2 && v_wp.y < 0.05 && up > 0.95 && v_wp.y > 0.0) {
+		if ((m == 4 || m == 42) && fine_detail > 0.5 && v_rim.x < 1.5 && small > 0.2 && v_wp.y < 0.05 && up > 0.95 && v_wp.y > 0.0) {
 			float creep = vnoise(v_wp.xz * 7.0);
 			float over_ = 1.0 - smoothstep(0.01, 0.05, min(to.x, to.y) - creep * 0.1 + 0.02);
 			c = mix(c, mix(vec3(0.33, 0.255, 0.165), lawn, smoothstep(0.45, 0.6, creep)), over_ * 0.85);

@@ -126,6 +126,23 @@ In the usual view nothing is drawn or reckoned for it: at the usual angle pictur
 
 Script time on a busy build machine: 1.4 milliseconds in a picture in which the view turns or moves while it is turned, 0.05 when it is turned and still, 0.01 in the usual view (which is what it was). How high the land and its trees rise (`Skyline`) is worked out once after the land has been made, 55 milliseconds spread over some hundred pictures. `--check=around` looks at places all over the twelve lands from seven sides and holds the turned view to all this.
 
+## Worn edges, paths in the grass, roofs that grow old
+
+All of it lies in meshes, maps and shaders that were drawn before. The dark patch under a plot of earth or grass is gone, so there are fewer draw calls. The same six plots and the land round them, 480 × 300, nobody about, before and after (shadows included):
+
+| Picture | Draw calls | Faces |
+|---|---:|---:|
+| Burial ground, close (zoom 5) | 243 → 237 | 1,010,297 → 1,010,445 |
+| Shadow-play stage, usual (11) | 313 → 307 | 1,231,311 → 1,231,587 |
+| Sports ground, usual (11) | 273 → 267 | 1,010,711 → 1,010,923 |
+| Market, far (22) | 372 → 366 | 1,512,356 → 1,512,648 |
+
+All models of the game together have 1.1 % more triangles (3,707,682 → 3,748,074): the wandering edges and the straw ends of the eaves.
+
+Texture reads: none more for a pixel. One more for a corner of leaf, boards and shingles of a building (how old it is). A screen full of one kind, milliseconds of work of the software renderer (steps of 1.7): leaf 71.7 → 75.0, boards 71.7 → 71.7, shingles 71.7 → 73.3, earth 68.3 → 70.0; on Saver leaf 58.3 → 58.3, boards 66.7 → 68.3, shingles 63.3 → 63.3, earth 65.0 → 63.3. Saver leaves out the mended patches, the moss and the earth that creeps over paving. No phone was measured.
+
+The paths (`Trails`) keep only the cells somebody has walked on, some 5,000 quarter tiles in a town of fifty after three days. They fade once in eight seconds (0.65 ms on a busy build machine) and are laid into the land map in another frame, where the repainting took 8.5 ms and takes 10.2 ms with 5,000 cells. They add about 2 KB to a save.
+
 ## Ground updates
 
 Footsteps and tree cover now reuse the building data. Only changes to the road layout or level trigger a new road texture. Unchanged land pixels skip the cubic resize and texture upload.
