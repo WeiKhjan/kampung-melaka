@@ -83,7 +83,7 @@ static func _leaves(hue: float, low: float, high: float, kinds: Array, size: flo
 static func puff(b: MB, c: Vector3, rad: Vector3, l: Leaves, rng: RandomNumberGenerator, share := 1.0) -> void:
 	var lod := Green._lod()
 	var n := maxi(3, int(l.many * share * [0.5, 1.0, 1.3, 1.8][lod + 1]))
-	var size: float = l.size * [1.27, 1.0, 0.88, 0.76][lod + 1]
+	var size: float = l.size * [1.15, 1.0, 0.88, 0.76][lod + 1]
 	var own := Green._own(rng)
 	var turn := own.randf() * TAU
 	var hc := l.tone(c.y, 0.35)
