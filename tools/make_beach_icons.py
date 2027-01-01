@@ -5,6 +5,7 @@
 
 The picture carries the game's title; the lettering is taken out first. Two cuts are made from it:
   the square icon (browser, Mac, the store, old Android)   the villagers and the sampan under the evening sky
+  the one a phone may cut to any shape (browser)           the wider scene below, to the very edge
   the Android adaptive layer (432 x 432)                   the same scene cut wider, with the villagers inside the
                                                            middle two thirds, which is all a launcher's mask shows
 Needs Pillow, numpy and opencv-python-headless.
@@ -67,6 +68,10 @@ soft[10:-10, 16:-16] = 1.0
 soft = cv2.GaussianBlur(soft, (31, 21), 0)[..., None]
 wide[y0:y1, x0:x1] = (sea * soft + wide[y0:y1, x0:x1] * (1 - soft)).astype(np.uint8)
 layer = cut(wide, 600, 395, 840)
+# The browser's installed game: the phone cuts a circle of four fifths of the side out of it, or anything larger. The same
+# scene, with nothing clear in it, cut so that this circle shows what the middle two thirds show on Android.
+save(cut(wide, 600 + 70, 395 + 70, 700), 512, "cloud", "public", "icon-maskable-512.png")
+save(square, 192, "cloud", "public", "icon-192.png")
 # Both layers have rounded corners and a little air round them. A launcher that cuts its own shape out of the middle
 # two thirds never comes near them: the clear part lies wholly outside that middle. A launcher that shows the layers
 # whole, uncut (some phones do), then shows a rounded square of the size of its neighbours, not a bare square.
