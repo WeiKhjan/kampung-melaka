@@ -93,9 +93,12 @@ static var mat_crown_see: ShaderMaterial
 static func both_sides(yes: bool) -> void:
 	if mat_solid == null or Stumble.all or not Stumble.plain.is_empty():
 		return
-	var s: Shader = load("res://shaders/diorama_both.gdshader" if yes else "res://shaders/diorama.gdshader")
+	if _sides.is_empty():   # (both are kept: let go of, they would be made anew at every change)
+		_sides = [mat_solid.shader, load("res://shaders/diorama_both.gdshader")]
 	for m: ShaderMaterial in [mat_solid, mat_fire, mat_cold]:
-		m.shader = s
+		m.shader = _sides[1 if yes else 0]
+
+static var _sides: Array[Shader] = []
 
 static func init_materials() -> void:
 	if mat_solid != null:
