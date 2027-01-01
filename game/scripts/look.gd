@@ -81,6 +81,14 @@ func bind(m: ShaderMaterial) -> void:
 func touch() -> void:
 	_dirty = true
 
+## How far the ground is trodden here, 0..1, the paths in the grass too (as the shaders of ground and grass were last told).
+func wear_at(p: Vector2) -> float:
+	var i := floori(p.x * PX)
+	var j := floori(p.y * PX)
+	if i < 0 or j < 0 or i >= N * PX or j >= N * PX or _shown.is_empty():
+		return 0.0
+	return _shown[(j * N * PX + i) * 4] / 255.0
+
 func _game() -> Game:
 	var m := get_parent().get_parent()
 	if m == null or not "game" in m:

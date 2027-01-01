@@ -998,6 +998,8 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 var turf          # the short grass of the lawns, seen from close by
 var outland: Outland  # and what lies beyond the edge of the land
 var _cut: MeshInstance3D     # the water's cut sides, as long
+var _water: MeshInstance3D
+var _water_laid: Array = []  # what its mesh is made of, until the water beyond the edge has joined it
 var _stand: MeshInstance3D   # the cut sides' stones and roots, and the wooden stand, until the land beyond is there
 signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
 var whole := false
@@ -1048,9 +1050,11 @@ func _ready() -> void:
 		11: Bengoh.build(self)
 	_build_slab_dressing()
 	_build_clearings()
-	if not Stumble.all and not Stumble.plain.has("outland"):   # (a phone that has fallen over it keeps the cut sides and the stand)
+	if not Stumble.all and not Stumble.plain.has("outland") and not Stumble.plain.has("water"):   # (a phone that has fallen over either keeps the cut sides and the stand: the older water knows nothing of a far side)
 		outland = Outland.new(self)
 		add_child(outland)
+	else:
+		_water_laid = []
 	whole = true
 	built.emit()
 
@@ -1391,22 +1395,17 @@ func _build_water() -> void:
 					var x := float(g % cnt) / res
 					@warning_ignore("integer_division")
 					var z := float(g / cnt) / res
-					v.append(Vector3(x, WATER_Y if not Gorge.on else WATER_Y - minf(1.6, Gorge.drop(x, z)), z))   # (it bends over the edge of a gorge)
+					var e := water_point(x, z, wd[g])
+					v.append(e[0])
 					nn.append(Vector3.UP)
-					var flow := smoothstep(SEA_Z + 0.6, SEA_Z - 2.2, z if _shores.is_empty() else SEA_Z + 1.0)
-					cc.append(Color(clampf(-wd[g] / 0.8 + 0.12, 0.0, 1.0), flow, _churn(x, z), 0.75 if _on_pond(x, z) else 1.0))
-					uv.append(Vector2(wd[g], 1.0 + (0.0 if _on_pond(x, z) else sea_w(x, z, wd[g]))))   # y: 1 = surface, + how much it is open sea
-					var mid := river_x(maxf(z, _s["z0"]) if not _riv.is_empty() else z)
-					if not _brook.is_empty() and z < _brook[2] and absf(x - brook_x(z)) < absf(x - mid):
-						mid = brook_x(z)
-					if not _seg_near.is_empty() and stream_dist(x, z) < 1.2:   # each arm runs its own way
-						uv2.append(Vector2(_st_side, _st_along))
-					else:
-						uv2.append(Vector2(x - mid, z))
+					cc.append(e[1])
+					uv.append(e[2])
+					uv2.append(e[3])
 			idx.append(at[quad[0]]); idx.append(at[quad[1]]); idx.append(at[quad[2]])
 			idx.append(at[quad[0]]); idx.append(at[quad[2]]); idx.append(at[quad[3]])
 	water_mat = _shader("res://shaders/water.gdshader")
-	_water_mesh(_array_mesh(v, nn, cc, uv, uv2, idx, water_mat))
+	_water = _water_mesh(_array_mesh(v, nn, cc, uv, uv2, idx, water_mat))
+	_water_laid = [v, nn, cc, uv, uv2, idx]
 	# glassy cut faces where the sea meets the block edge. Seen along the edge they drew a bright line on the open sea: they
 	# are a mesh of their own and go with the stand, once the sea beyond is there
 	v = PackedVector3Array()
@@ -1440,6 +1439,33 @@ func _build_water() -> void:
 				idx.append(i0); idx.append(i0 + 2); idx.append(i0 + 1); idx.append(i0); idx.append(i0 + 3); idx.append(i0 + 2)
 	if not idx.is_empty():
 		_cut = _water_mesh(_array_mesh(v, nn, cc, uv, uv2, idx, water_mat))
+
+## A point of the water's face, as its mesh carries it: where, and for the shader (water.gdshader says what is what) colour, uv, uv2.
+## On the map and beyond its edge.
+func water_point(x: float, z: float, wd: float) -> Array:
+	var flow := smoothstep(SEA_Z + 0.6, SEA_Z - 2.2, z if _shores.is_empty() else SEA_Z + 1.0)
+	var pond := _on_pond(x, z)
+	var mid := river_x(maxf(z, _s["z0"]) if not _riv.is_empty() else z)
+	if not _brook.is_empty() and z < _brook[2] and absf(x - brook_x(z)) < absf(x - mid):
+		mid = brook_x(z)
+	return [Vector3(x, WATER_Y if not Gorge.on else WATER_Y - minf(1.6, Gorge.drop(x, z)), z),   # (it bends over the edge of a gorge)
+		Color(clampf(-wd / 0.8 + 0.12, 0.0, 1.0), flow, _churn(x, z), 0.75 if pond else 1.0),
+		Vector2(wd, 1.0 + (0.0 if pond else sea_w(x, z, wd))),   # y: 1 = surface, + how much it is open sea
+		Vector2(_st_side, _st_along) if not _seg_near.is_empty() and stream_dist(x, z) < 1.2 else Vector2(x - mid, z)]   # (each arm runs its own way)
+
+## The water beyond the edge (Outland) becomes one piece with this: the sea is drawn in one go, by one shader, and nothing can show where
+## the map ends. `more` as _water_laid.
+func widen_water(more: Array) -> void:
+	if _water == null or _water_laid.is_empty():
+		return
+	var n := (_water_laid[0] as PackedVector3Array).size()
+	var idx: PackedInt32Array = _water_laid[5]
+	for k: int in more[5]:
+		idx.append(n + k)
+	for k in 5:
+		_water_laid[k] += more[k]
+	_water.mesh = _array_mesh(_water_laid[0], _water_laid[1], _water_laid[2], _water_laid[3], _water_laid[4], idx, water_mat)
+	_water_laid = []
 
 func _water_mesh(mesh: ArrayMesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

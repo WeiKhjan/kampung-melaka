@@ -64,8 +64,38 @@ static func _edge(m: Node) -> void:
 		if c is MeshInstance3D:
 			var b := (c as MeshInstance3D).mesh.get_aabb()
 			box = b if box.size == Vector3.ZERO else box.merge(b)
+	box = box.merge(t._water.mesh.get_aabb())   # (the open sea lies in the water's own mesh)
 	var n := float(Terrain.N)
 	_ok("it goes on on all four sides", box.position.x < -20.0 and box.position.z < -20.0 and box.end.x > n + 20.0 and box.end.z > n + 20.0, "%.0f..%.0f and %.0f..%.0f" % [box.position.x, box.end.x, box.position.z, box.end.z])
+	# and there is no hole in it: whatever lies near outside has land or water under it
+	var tris := PackedVector2Array()
+	for c: Node in o.get_children() + [t._water]:
+		if c is MeshInstance3D:
+			var mesh := (c as MeshInstance3D).mesh
+			for s_ in mesh.get_surface_count():
+				var ar := mesh.surface_get_arrays(s_)
+				var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+				var idx: Variant = ar[Mesh.ARRAY_INDEX]
+				for k in (v.size() if idx == null else (idx as PackedInt32Array).size()):
+					var q := v[k] if idx == null else v[idx[k]]
+					tris.append(Vector2(q.x, q.z))
+	var bare: Array = []
+	var asked := 0
+	for out: float in [3.3, 10.3, 25.3]:
+		for k in 40:
+			var d := Vector2.from_angle(k * TAU / 40.0 + 0.01)
+			var p := Vector2(n, n) * 0.5 + d / maxf(absf(d.x), absf(d.y)) * (n * 0.5 + out)
+			asked += 1
+			var under := false
+			for i in range(0, tris.size() - 2, 3):
+				if (tris[i].x < p.x and tris[i + 1].x < p.x and tris[i + 2].x < p.x) or (tris[i].x > p.x and tris[i + 1].x > p.x and tris[i + 2].x > p.x):
+					continue
+				if Geometry2D.point_is_inside_triangle(p, tris[i], tris[i + 1], tris[i + 2]):
+					under = true
+					break
+			if not under:
+				bare.append(p.round())
+	_ok("with no hole in it", bare.is_empty(), "%d places, bare: %s" % [asked, bare])
 	# along the edge itself: the heights of both must be the same, or a slit shows
 	var worst := 0.0
 	var seen := {}
@@ -75,10 +105,28 @@ static func _edge(m: Node) -> void:
 		for v: Vector3 in (c as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			if (absf(v.x) < 0.001 or absf(v.x - n) < 0.001 or absf(v.z) < 0.001 or absf(v.z - n) < 0.001) and v.x > -0.001 and v.z > -0.001 and v.x < n + 0.001 and v.z < n + 0.001:
 				seen[Vector2(v.x, v.z)] = true
-				var sea := Terrain.WATER_Y - (minf(1.6, Gorge.drop(v.x, v.z)) if Gorge.on else 0.0)
-				var h := t._look_h(v.x, v.z)
-				worst = maxf(worst, absf(v.y - (maxf(h, sea) if t.water_dist(v.x, v.z) < 0.0 else h)))
+				worst = maxf(worst, absf(v.y - t._look_h(v.x, v.z)))   # (the bed of the water too: one water lies over both)
 	_ok("no step at the edge", worst < 0.03 and seen.size() >= Terrain.N * Terrain.RES * 4, "%.3f at the most, %d points" % [worst, seen.size()])
+	# the water: the points along the edge belong to the map's part of its mesh and to the far one, at the same height and as deep
+	var arr := t._water.mesh.surface_get_arrays(0)
+	var wv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var wu: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var at := {}
+	for k in wv.size():
+		if absf(wv[k].x) < 0.001 or absf(wv[k].x - n) < 0.001 or absf(wv[k].z) < 0.001 or absf(wv[k].z - n) < 0.001:
+			var q := Vector2i(roundi(wv[k].x * 60.0), roundi(wv[k].z * 60.0))
+			if not at.has(q):
+				at[q] = []
+			(at[q] as Array).append(Vector3(wv[k].y, wu[k].x, wu[k].y))
+	var alone := 0
+	var apart := 0.0
+	for q: Vector2i in at:
+		var l: Array = at[q]
+		if l.size() < 2 and q.x >= 0 and q.y >= 0 and q.x <= int(n) * 60 and q.y <= int(n) * 60:
+			alone += 1
+		for e: Vector3 in l:
+			apart = maxf(apart, (e - (l[0] as Vector3)).length())
+	_ok("the water goes on over it in one piece", alone == 0 and apart < 0.002 and t._water.mesh.get_surface_count() == 1, "%d points along the edge, %d of them on one side only, %.4f apart" % [at.size(), alone, apart])
 	_ok("trees stand there", o.made > 200, str(o.made))
 	_ok("the wooden stand is gone", t._stand == null)
 

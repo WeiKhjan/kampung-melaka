@@ -181,8 +181,6 @@ func _aim(v: Vector2) -> void:
 		return
 	if g.terrain.water_mat != null:
 		g.terrain.water_mat.set_shader_parameter("glim_dir", v)
-	if g.terrain.outland != null:
-		g.terrain.outland._mat.set_shader_parameter("glim_dir", v)
 
 func _begin() -> Dictionary:
 	var n := Terrain.N * PX

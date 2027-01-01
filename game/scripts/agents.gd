@@ -271,6 +271,8 @@ func _ready() -> void:
 	if not HEADLESS:
 		add_child(Later.of("crowd_shade").new(self))
 		add_child(Later.of("soles").new(self))
+		add_child(Later.of("wake").new(self))
+		add_child(Later.of("eaves").new(self))
 
 func has_foe() -> bool:
 	return not foes.is_empty() or not raid.is_empty()
