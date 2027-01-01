@@ -17,7 +17,6 @@ static func install() -> void:
 		return
 	_done = true
 	Anim.ready()
-	Anim.register_item("boat_paddle", ModelsStage.mesh.bind("boat_paddle"), "r")
 	Anim.register_item("barrel_drum", ModelsStage.mesh.bind("barrel_drum"), "waist")
 	Anim.register_item("coconut", ModelsStage.mesh.bind("coconut"), "both")
 	Anim.register_item("mandarin", ModelsStage.mesh.bind("mandarin"), "prop")

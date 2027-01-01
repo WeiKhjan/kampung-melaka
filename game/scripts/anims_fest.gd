@@ -1893,7 +1893,7 @@ static func _grave_tend(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 		p[J.PROP_S] = Vector3.ONE * minf(1.0, 0.2 + c * 1.6)
 		p[J.PROP_R] = Vector3(0, gone * 1.6, 0)
 		var lift := Anim.bump(q, 0.65, 1.0) * 0.045
-		Anim.hand(p, R, Vector3(-0.08, 0.13, 0.12).lerp(Vector3(0.07 - st * 0.2 - gone * 0.03, 0.035 + lift, 0.215), on), ROOT, 0.35)
+		Anim.hand(p, R, Vector3(-0.105, 0.135, 0.145).lerp(Vector3(0.07 - st * 0.2 - gone * 0.03, 0.035 + lift, 0.215), on), ROOT, 0.35)
 		p[J.HND_R] = Vector3(0.4, 0, 0.5)
 		Anim.hand(p, L, rest_l, ROOT, 0.4)
 		p[J.CHEST] = Vector3(0.44, (0.5 - st) * 0.35 * on, 0)

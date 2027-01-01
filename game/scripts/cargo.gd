@@ -164,7 +164,7 @@ const DOWN_LEN := 0.4
 static func _install() -> void:
 	_anims = true
 	Anim.ready()
-	Anim.register("carry_back", {"fn": _carry_back, "len": 0.84, "stride": 0.2, "rate_max": 2.6, "pace": 0.42, "face": "calm"})
+	Anim.register("carry_back", {"fn": _carry_back, "len": 0.84, "stride": 0.2, "rate_max": 3.1, "pace": 0.42, "face": "calm"})
 	var ups := [_up_arms, _up_head, _up_pole, _up_shoulder, _up_back]
 	var downs := [_down_arms, _down_head, _down_pole, _down_shoulder, _down_back]
 	var bigs := [_big_arms, _big_head, _big_pole, _big_shoulder, _big_back]
