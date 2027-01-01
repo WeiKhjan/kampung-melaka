@@ -997,6 +997,7 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 
 var turf          # the short grass of the lawns, seen from close by
 var outland: Outland  # and what lies beyond the edge of the land
+var _cut: MeshInstance3D     # the water's cut sides, as long
 var _stand: MeshInstance3D   # the cut sides' stones and roots, and the wooden stand, until the land beyond is there
 signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
 var whole := false
@@ -1387,7 +1388,16 @@ func _build_water() -> void:
 						uv2.append(Vector2(x - mid, z))
 			idx.append(at[quad[0]]); idx.append(at[quad[1]]); idx.append(at[quad[2]])
 			idx.append(at[quad[0]]); idx.append(at[quad[2]]); idx.append(at[quad[3]])
-	# glassy cut faces where the sea meets the block edge
+	water_mat = _shader("res://shaders/water.gdshader")
+	_water_mesh(_array_mesh(v, nn, cc, uv, uv2, idx, water_mat))
+	# glassy cut faces where the sea meets the block edge. Seen along the edge they drew a bright line on the open sea: they
+	# are a mesh of their own and go with the stand, once the sea beyond is there
+	v = PackedVector3Array()
+	nn = PackedVector3Array()
+	cc = PackedColorArray()
+	uv = PackedVector2Array()
+	uv2 = PackedVector2Array()
+	idx = PackedInt32Array()
 	for e: Array in [[Vector3(0, 0, N), Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(0, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)], [Vector3(N, 0, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)]]:
 		var o: Vector3 = e[0]
 		var dir: Vector3 = e[1]
@@ -1411,11 +1421,15 @@ func _build_water() -> void:
 				idx.append(i0); idx.append(i0 + 1); idx.append(i0 + 2); idx.append(i0); idx.append(i0 + 2); idx.append(i0 + 3)
 			else:
 				idx.append(i0); idx.append(i0 + 2); idx.append(i0 + 1); idx.append(i0); idx.append(i0 + 3); idx.append(i0 + 2)
+	if not idx.is_empty():
+		_cut = _water_mesh(_array_mesh(v, nn, cc, uv, uv2, idx, water_mat))
+
+func _water_mesh(mesh: ArrayMesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	water_mat = _shader("res://shaders/water.gdshader")
-	mi.mesh = _array_mesh(v, nn, cc, uv, uv2, idx, water_mat)
+	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	return mi
 
 const RAPIDS := [14.4 * K, 21.4 * K, 25.0 * K]   # rows where the stream of Kinabalu tumbles over stones
 ## White water: below the falls and along the rapids.
@@ -3161,6 +3175,9 @@ func take_stand_away() -> void:
 	if _stand != null:
 		_stand.queue_free()
 		_stand = null
+	if _cut != null:
+		_cut.queue_free()
+		_cut = null
 
 ## Hide or restore the grass tufts on a tile (used when something is built or removed there).
 func set_tufts(i: int, j: int, on: bool) -> void:

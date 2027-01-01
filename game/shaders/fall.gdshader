@@ -9,7 +9,7 @@ global uniform float night_glow;
 varying vec2 seed;
 void vertex() { seed = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz; }
 void fragment() {
-	vec3 dim = mix(vec3(1.0), vec3(0.34, 0.42, 0.56), night_glow);
+	vec3 dim = mix(vec3(1.0), vec3(0.25, 0.34, 0.48), night_glow);
 	if (mode == 0) {
 		// Blue marks Bengoh's long drop. Broad currents break up into faster, finer whitewater.
 		vec2 flow = UV * (vec2(1.0) + vec2(0.9, 0.8) * COLOR.b);
@@ -41,7 +41,10 @@ void fragment() {
 			float u = fract(wave_clock(seed, TIME, 1.0));   // (the rocks stand a tile or two out: the wave is there at about a third of its time)
 			float hit = splash * waves * smoothstep(0.14, 0.3, u) * smoothstep(0.66, 0.34, u);
 			float o = 0.62 + 0.05 * sin(TIME * 1.1 + seed.x * 3.0) + (n - 0.5) * 0.7 + q.y * 0.08 + 0.13 * hit;
-			al = smoothstep(o + 0.12, o - 0.02, r) * (0.55 + 0.3 * smoothstep(0.35, 0.55, n) + 0.3 * hit);
+			// torn lace that thins out into the water, not a white plate under the rock
+			float cell = texture(noise_tex, q * 0.34 - seed * 0.21 + vec2(-TIME * 0.011, TIME * 0.016)).g;
+			float lace = smoothstep(0.42, 0.06, cell);
+			al = smoothstep(o + 0.1, o - 0.34, r) * (0.2 + 0.75 * lace + 0.3 * hit) * (0.75 + 0.25 * smoothstep(0.35, 0.55, n));
 		}
 		ALBEDO = vec3(0.95, 1.0, 1.0) * dim;
 		ALPHA = clamp(al, 0.0, 0.95);

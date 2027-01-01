@@ -22,9 +22,10 @@ const SPOT_MIN := 0.2               # how much light must lie before a place on 
 const CHECK := 2.0                  # seconds between looks at whether the lights have changed
 const LAMPS := 12                   # single lamps of one house that have a light of their own on the water...
 const LONG := 2.4                   # ...and how far it runs, tiles
-const LAMP_POWER := 0.34
+const LAMP_POWER := 0.6
 const WARM := Color(1.0, 0.72, 0.36)
-## The colour of some lights (the rest are lamp-warm): green on the mosque, red lanterns, the white of the harbour.
+## The colour of some lights (the rest are lamp-warm): green on the mosque, red lanterns, the white of the harbour (warmed by the
+## water itself: water.gdshader. These say as well where people come to look, and stay as they are).
 const TINT := {"masjid": Color(0.62, 1.0, 0.74), "tokong": Color(1.0, 0.34, 0.2), "kuil": Color(1.0, 0.82, 0.3), "istana": Color(1.0, 0.84, 0.48),
 	"pelabuhan": Color(0.86, 0.94, 1.0), "jeti": Color(0.86, 0.94, 1.0), "menara": Color(0.9, 0.95, 1.0), "hospital": Color(0.8, 0.95, 1.0),
 	"kedai_tuak": Color(1.0, 0.5, 0.26), "pasar": Color(1.0, 0.6, 0.3), "gawai": Color(1.0, 0.56, 0.3), "kaamatan": Color(1.0, 0.56, 0.3)}

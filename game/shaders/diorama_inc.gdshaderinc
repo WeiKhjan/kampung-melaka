@@ -1034,7 +1034,7 @@ void fragment() {
 	// sunlight thrown back up by the ground onto walls and the undersides of eaves
 	em += c * vec3(0.16, 0.11, 0.055) * (1.0 - smoothstep(-0.6, 0.7, up)) * (1.0 - smoothstep(0.2, 1.6, v_wp.y)) * day * (1.0 - 0.7 * wetness);
 	// lamplight from the houses near by: strongest low down, on whatever stands in it
-	em += c * d * vec3(1.0, 0.6, 0.27) * v_lamp * v_lamp * (1.0 - smoothstep(0.3, 1.5, v_wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
+	em += c * d * vec3(1.0, 0.6, 0.27) * v_lamp * (0.3 + 0.7 * v_lamp) * (1.0 - smoothstep(0.3, 1.5, v_wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
 
 	// rain: upward faces darken and turn glossy
 	float wet = wetness * smoothstep(-0.1, 0.6, up);

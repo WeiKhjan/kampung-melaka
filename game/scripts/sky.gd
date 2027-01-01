@@ -64,11 +64,16 @@ const KEYS := [
 
 const SUN_LOW := 16.0        # height of the sun at sunrise and sunset, degrees
 const SUN_HIGH := 63.0       # short shadows under the midday sun
-const HAZE_DAY := 0.24       # aerial haze on the far side of the view at noon
-const HAZE_DAWN := 0.42       # ... around sunrise
-const HAZE_DUSK := 0.40      # ... around sunset
-const HAZE_NIGHT := 0.3
-const HAZE_RAIN := 0.5
+# The haze on the far side of the view. Up to the middle of the picture there is none, and at its upper edge a quarter of these
+# (in rain half): the colours of the day stay fresh. What is thick is not this but the banks that drift over the low places (Fx).
+const HAZE_DAY := 0.11       # at noon a little less still
+const HAZE_DAWN := 0.30       # ... around sunrise
+const HAZE_DUSK := 0.20      # ... around sunset
+const HAZE_NIGHT := 0.16
+const HAZE_RAIN := 0.34
+const HAZE_FAR := 1.7        # all of it is there so far beyond the middle of the picture, in halves of its height
+const HAZE_CURVE := 3.0      # how long it keeps away from the middle...
+const HAZE_CURVE_RAIN := 1.7 # ...and in rain
 const RAIN_DROPS := 1000     # a third of that in the Saver setting
 const FIREFLIES := 150
 const BLUR_CLOSE := 2.1      # tilt-shift when watching one villager
@@ -118,7 +123,7 @@ func setup(camera: Camera3D) -> void:
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 88.0       # the point the camera looks at is 90 away
 	env.fog_depth_end = 112.0
-	env.fog_depth_curve = 1.32
+	env.fog_depth_curve = HAZE_CURVE
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -371,6 +376,7 @@ func apply(dt: float) -> void:
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.76, 0.85, 1.0), _flash * 0.55)
 	# the hour's air: one colour shared by the haze, the backdrop and the mist
 	dawn = 1.0 - smoothstep(0.03, 0.13, minf(absf(t - 0.03), absf(t - 1.03)))
+	env.ambient_light_energy *= 1.0 + 0.2 * dawn * (1.0 - gloom)   # (it was the grey veil that lit the shadows of the morning; now the air itself does)
 	gold = maxf(1.0 - smoothstep(0.03, 0.12, absf(t - 0.06)), 1.0 - smoothstep(0.04, 0.12, absf(t - 0.46)))
 	# Amber sunlight, skylight in the shade. Cloud cover cools both and closes the contrast.
 	var low_sun := gold * swap * (1.0 - gloom)
@@ -394,15 +400,12 @@ func apply(dt: float) -> void:
 	hz = lerpf(hz, HAZE_DAWN, dawn)
 	hz = lerpf(hz, HAZE_NIGHT, night * (1.0 - dawn))
 	env.fog_density = lerpf(hz - 0.04 * noon, HAZE_RAIN, gloom)
-	env.fog_height = lerpf(-0.6, 0.26, dawn)
+	env.fog_height = lerpf(-0.6, -0.3, dawn)   # (below the meadows: it fills the deep valleys and lies on no lawn)
 	env.fog_height_density = lerpf(0.16, 0.3, dawn)
-	env.fog_density += 0.05 * months.x + 0.035 * months.y   # damp air, dusty air
-	env.fog_height = lerpf(env.fog_height, 0.3, 0.3 * months.x)
+	env.fog_density += 0.04 * months.x + 0.03 * months.y   # damp air, dusty air
 	var hung: float = float(Terrain.site().get("mist", 0.0))   # a place where the cloud never quite lifts
 	if hung > 0.0:
-		env.fog_density = maxf(env.fog_density, lerpf(env.fog_density, HAZE_DAWN + 0.06, hung))
-		env.fog_height = lerpf(env.fog_height, 1.5, hung)
-		env.fog_height_density = lerpf(env.fog_height_density, 0.42, hung)
+		env.fog_density = maxf(env.fog_density, lerpf(env.fog_density, HAZE_DAWN + 0.04, hung * (1.0 - 0.5 * noon)))
 	var lin := air.srgb_to_linear()
 	RenderingServer.global_shader_parameter_set("sky_reflection", Vector3(air.r, air.g, air.b))
 	_back_mat.set_shader_parameter("top", Vector3(air.r, air.g, air.b) * 0.95)
@@ -473,8 +476,9 @@ func apply(dt: float) -> void:
 		# Fit the depth haze to the visible ground behind the subject. At street level the
 		# old fixed range put even the furthest visible house inside the clear foreground.
 		var run := cam.size * 0.5 / maxf(0.001, tan(-cam.rotation.x))
-		env.fog_depth_begin = 90.0 - minf(1.5, run * 0.05)
-		env.fog_depth_end = 90.0 + clampf(run * 1.16, 4.0, Terrain.N * 0.72)
+		env.fog_depth_begin = 90.0 - minf(0.5, run * 0.02)
+		env.fog_depth_end = 90.0 + clampf(run * HAZE_FAR, 5.0, Terrain.N * 0.95)
+		env.fog_depth_curve = lerpf(HAZE_CURVE, HAZE_CURVE_RAIN, gloom)   # (rain takes the distance first)
 		env.fog_height_density *= lerpf(0.4, 1.0, smoothstep(3.0, 9.0, zoom))   # keep faces clear when watching one villager
 		env.fog_height_density *= lerpf(1.0, 0.7 if Gorge.on else 0.22, smoothstep(22.0, 44.0, zoom))   # the whole island: the slab and its stand are solid, not half lost in fog
 		_draw_rain(dt, zoom)

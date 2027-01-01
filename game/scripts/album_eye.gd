@@ -597,7 +597,7 @@ func _aim() -> void:
 		var half := minf(_s.wide * 0.66 + 12.0, Terrain.N * 1.2 + 12.0)
 		_cam.near = dist - half
 		_cam.far = dist + half
-		env.fog_depth_end = dist + clampf(_s.wide * 0.5 / tan(asin(d.y)) * 1.16, 4.0, Terrain.N * 0.72)
+		env.fog_depth_end = dist + clampf(_s.wide * 0.5 / tan(asin(d.y)) * DaySky.HAZE_FAR, 5.0, Terrain.N * 0.95)
 	else:
 		var st := _stand(way(_best[1], _best[2]))
 		dist = (st[0] as Vector3).distance_to(st[1])
