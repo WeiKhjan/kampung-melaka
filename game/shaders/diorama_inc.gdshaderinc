@@ -198,13 +198,14 @@ void fragment() {
 	float px = max(0.00001, max(length(dux), length(duy)));
 	float bend = length(fwidth(NORMAL));         // > 0 on round things (posts, trunks, jars)
 	float day = 1.0 - night_glow * 0.8;
+	vec3 key = mat3(VIEW_MATRIX) * sun_key.xyz;
 
 	float d = 1.0;
 	vec2 g = vec2(0.0);
 	float rough = 0.9;
 	float metal = 0.0;
-	float spec = 0.25;
-	float shine = 0.0;       // strength of the painted studio-light reflection
+	float spec = 0.18;
+	float shine = 0.0;       // strength of reflected sky and ground
 	float rim = 0.1;         // soft light edge on round shapes
 	float coat = 0.0;        // a thin clear layer over the stuff: glaze, lacquer, polish, the water that stands on it after rain
 	vec3 em = vec3(0.0);
@@ -227,13 +228,17 @@ void fragment() {
 	}
 	dab = smoothstep(0.35, 0.68, a1.x * 0.62 + fine * 0.38);
 	d = mix(0.92, mix(0.8, 1.1, dab), 0.35 + 0.65 * leaf_seen);
-	g = -a1.yz * 0.5 * leaf_seen;
+	g = -a1.yz * 0.28 * leaf_seen;
 	// Single blades have a central vein and pairs of ribs sweeping up toward the tip.
 	if (UV2.y > 0.5 && fine_detail > 0.5 && px < 0.05) {
 		float across = abs(uv.x);
-		float midrib = 1.0 - smoothstep(0.003, 0.013 + px, across);
-		float rib = abs(fract(uv.y * 10.0 - across * 4.0) - 0.5);
-		d *= 1.0 + seen(10.0, px) * (0.32 * midrib + 0.1 * (1.0 - smoothstep(0.0, 0.18, rib)));
+		float midrib = 1.0 - smoothstep(0.003, 0.02 - 0.012 * uv.y + px, across);
+		float rib = abs(fract(uv.y * 16.0 - across * (3.5 + uv.y) + a1.x * 0.18) - 0.5);
+		float veins = seen(16.0, px) * (1.0 - smoothstep(0.0, 0.15 + px * 8.0, rib));
+		// Broad blades have a pale spine and fine parallel ribs, with less mottling between them.
+		d = mix(d, 0.95, 0.42);
+		d *= 1.0 + 0.28 * midrib * leaf_seen + 0.13 * veins;
+		c *= mix(vec3(1.0), vec3(1.35, 1.07, 0.94), midrib * leaf_seen);
 	}
 	}
 	// the year: what is green deepens in the wet months and pales toward gold in the dry ones, the grass more than
@@ -245,13 +250,15 @@ void fragment() {
 	vec3 patch_ = mix(vec3(0.64, 0.83, 1.07), vec3(1.11, 1.04, 0.78), patchy * 0.65 + dab * 0.35);
 	c *= soft ? mix(vec3(1.0), patch_, 0.12 + 0.6 * leafy) : patch_;   // (petals keep their colour clean)
 	c *= mix(0.9, 1.06, smoothstep(0.0, 1.7, v_wp.y));    // the crowns take the sun, the undergrowth stays in shade
-	rough = 0.62;
-	rim = 0.16;
-	BACKLIGHT = c * vec3(0.38, 0.34, 0.13) * (0.64 + 0.36 * dab);
+	// A cool, dense base with a lighter olive tint at the tips. Leave petals and rice alone.
+	vec3 tint = mix(vec3(0.064, 0.16, 0.105), vec3(0.65, 0.63, 0.27), dab * 0.6 + patchy * 0.4);
+	c = mix(c, tint, leafy * 0.19);
+	rough = mix(0.83, 0.7, dab); spec = 0.14; rim = 0.1;
+	BACKLIGHT = c * vec3(0.33, 0.29, 0.13) * (0.64 + 0.36 * dab);
 	// Thin grass and reeds transmit much more light than the dense crowns above.
 	float blade = 1.0 - smoothstep(0.18, 0.48, v_wp.y);
-	em += c * vec3(0.38, 0.38, 0.19) * blade * day;
-	if (soft) em += c * vec3(0.17, 0.2, 0.1) * day * (1.0 - blade);   // light finds its way in between small leaves
+	em += c * vec3(0.32, 0.29, 0.18) * blade * day;
+	if (soft) em += c * vec3(0.16, 0.16, 0.11) * day * (1.0 - blade);   // light finds its way in between small leaves
 #else
 	int m = int(v_mat + 0.5);
 	if (m == 54) { coat = 0.55; m = 2; }   // polished wood: timber under oil and wax
@@ -268,7 +275,7 @@ void fragment() {
 				if (rich && px < 0.012) warp = mix(0.5, rows(uv.x * 21.0 + weft).x, bs);   // (a line of noise: half the price of a field of it)
 			}
 			float over = 0.5;
-			d = 1.0 + (warp - 0.5) * 0.24 + (weft - 0.5) * 0.28;
+			d = 1.0 + (warp - 0.5) * 0.28 + (weft - 0.5) * 0.32;
 			g = vec2(warp - 0.5, weft - 0.5) * 0.3;
 			if (ts > 0.0) {
 				vec2 q = uv * 118.26 + (vec2(weft, warp) - 0.5) * 1.3;      // beaten up by hand: no thread runs quite straight
@@ -305,7 +312,7 @@ void fragment() {
 					c = mix(c, pale, lt * 0.9 * ps);
 				}
 			}
-			rough = 0.93; spec = 0.16; rim = 0.2;
+			rough = 0.95; spec = 0.1; rim = 0.16;
 		} else if (m == 26) { // silk: a close twill with a lustre that slides over the folds
 			float ts = seen(74.0, px);
 			float slub = 0.5;
@@ -314,19 +321,18 @@ void fragment() {
 			float sheen = vnoise(uv * vec2(9.0, 3.5) + 3.0);                // where the cloth was pressed it answers the light differently
 			d = 0.94 + 0.1 * sheen + (slub - 0.5) * 0.16 + (0.0833 - tw * tw) * 1.3 * ts;
 			g = vec2(-tw * 0.36 * ts) + vec2(sheen - 0.5, slub - 0.5) * vec2(0.24, 0.2);
-			rough = 0.42; spec = 0.45; shine = 0.07; rim = 0.3;
-		} else if (m == 27) { // hair, combed along v: many fine strands, and the soft band of light across the crown
+			rough = mix(0.67, 0.5, sheen); spec = 0.28; shine = 0.035; rim = 0.26;
+		} else if (m == 27) { // hair combed along v, loose strands catching the sun
 			float lock_ = rows(uv.x * 24.0 + uv.y * 0.6).x;
 			vec2 s = mix(vec2(0.5, 0.0), rows(uv.x * 64.0 + lock_ * 2.0), seen(56.0, px));
 			float fine = 0.5;
 			if (rich && px < 0.004) fine = mix(0.5, rows(uv.x * 170.0 + lock_ * 3.0).x, seen(130.0, px));
-			float strand = clamp(0.5 + (s.x - 0.5) * 1.0 + (fine - 0.5) * 0.7 + (lock_ - 0.5) * 0.12, 0.0, 1.0);
-			d = 0.5 + strand;
-			c += vec3(0.06, 0.05, 0.046) * strand * strand;                       // black hair is never quite black where it lies uppermost
-			g = vec2(s.y * 0.5 + (lock_ - 0.5) * 0.1, 0.0);
-			float band = 1.0 - smoothstep(0.0, 0.34, abs(up - 0.6 + (strand - 0.5) * 0.36));
-			em = (c * 0.85 + vec3(0.04, 0.037, 0.04)) * band * (0.25 + 1.0 * strand) * (0.25 + 0.75 * day);
-			rough = 0.55; spec = 0.35; rim = 0.22;
+			float strand = clamp(0.5 + (s.x - 0.5) * 0.63 + (fine - 0.5) * 0.86 + (lock_ - 0.5) * 0.12, 0.0, 1.0);
+			d = 0.68 + 0.64 * strand;
+			g = vec2(s.y * 0.24 + (lock_ - 0.5) * 0.09, 0.0);
+			float lit = smoothstep(-0.25, 0.95, dot(n0, key)) * sun_key.w;
+			c += vec3(0.046, 0.037, 0.032) * strand * (0.24 + lit * strand);
+			rough = mix(0.8, 0.63, strand); spec = 0.16; rim = 0.13;
 		} else if (m == 28) { // fur and hide: short fine hairs, all lying toward higher v, and a sheen that wanders over them
 			float hs = seen(52.0, px);
 			float lay = vnoise(uv * 5.0);
@@ -394,7 +400,7 @@ void fragment() {
 			d *= 1.0 - 0.22 * turn * turn;
 			if (v_rim.x > 0.5 && v_rim.x < 1.5) { vec2 to = min(uv, v_rim.yz - uv); d *= mix(0.8, 1.0, smoothstep(0.0, 0.02, min(to.x, to.y))); }
 			c *= mix(vec3(0.98, 0.98, 1.0), vec3(1.03, 1.0, 0.95), broad);
-			rough = 0.5; spec = 0.4; shine = 0.1; rim = 0.2;
+			rough = mix(0.59, 0.8, pale); spec = 0.23; shine = 0.05 * deep; rim = 0.14;
 		} else if (m == 32) { // unglazed clay: fine shallow rings of the wheel, grit, and the clouds left by the fire
 			vec2 q = v_rim.x > 2.5 ? vec2(0.0, length(uv)) : uv;
 			float cloud = vnoise(uv * 2.6 + 1.7);
@@ -430,7 +436,7 @@ void fragment() {
 				slope.y = -fv * 1.5 * ss;
 			}
 			g = culm ? slope.yx : slope;
-			rough = 0.42; spec = 0.45; shine = 0.1; rim = 0.24;
+			rough = mix(0.72, 0.57, fib); spec = 0.26; shine = 0.05; rim = 0.16;
 		} else if (m == 50) { // bark: long ridges split by furrows, plates across them, lichen. A sawn face (a disc) shows its year rings
 			float bs = seen(26.0, px);
 			if (v_rim.x > 2.5) {
@@ -464,15 +470,15 @@ void fragment() {
 		} else if (m == 51) { // the stem of a palm: a scar all round for every leaf it has dropped, with fine cracks between
 			float ps = seen(12.0, px);
 			float way = vnoise(vec2(uv.x * 7.0, uv.y * 3.0));
-			float t = uv.y * 12.0 + (way - 0.5) * 0.36;
+			float t = uv.y * 12.0 + (way - 0.5) * 0.58;
 			float ring = floor(t), f = t - ring;
 			float id = hash21(vec2(ring, 9.0));
 			float scar = (1.0 - smoothstep(0.0, 0.17, f)) + smoothstep(0.93, 1.0, f);
 			float crack = 0.5;
 			if (rich && px < 0.012) crack = mix(0.5, vnoise(vec2(uv.x * 52.0 + id * 9.0, uv.y * 13.0)), seen(52.0, px));
-			d = 0.98 + (crack - 0.5) * 0.34 + (0.07 - 0.44 * scar + 0.1 * smoothstep(0.5, 0.92, f) + (id - 0.5) * 0.16) * ps;
-			g = vec2(0.0, (scar * 0.5 - 0.12) * ps);
-			c *= mix(vec3(0.93, 0.97, 1.0), vec3(1.05, 1.0, 0.94), way);
+			d = 0.98 + (crack - 0.5) * 0.41 + (0.04 - 0.32 * scar + 0.08 * smoothstep(0.5, 0.92, f) + (id - 0.5) * 0.14) * ps;
+			g = vec2(0.0, (scar * 0.4 - 0.09) * ps);
+			c *= mix(vec3(0.84, 0.89, 0.84), vec3(1.07, 1.0, 0.91), way);
 			rough = 0.9; spec = 0.16; rim = 0.16;
 		} else if (m == 52) { // leafage: the crown behind the loose leaves, pointed leaves lapped over each other, their tips toward lower v
 			float ls = seen(25.0, px);
@@ -574,7 +580,7 @@ void fragment() {
 			c *= mix(vec3(0.94, 1.03, 0.88), vec3(1.06, 0.98, 0.98), cheek);
 			c = mix(c, c * 1.3 + 0.05, dotted * 0.45);
 			g = vec2(cheek - 0.5, bloom - 0.5) * 0.16;
-			rough = 0.36; spec = 0.45; shine = 0.16; rim = 0.3;
+			rough = mix(0.47, 0.69, bloom); spec = 0.28; shine = 0.07; rim = 0.16;
 		} else if (m == 40) { // trodden earth, garden soil, sand: crumbs and grit, a pebble here and there, paler where it is dry
 			float dry = vnoise(uv * 1.7 + 4.0);
 			float patch_ = vnoise(uv * 6.3);
@@ -634,11 +640,13 @@ void fragment() {
 			g = vec2(a1.y * 0.05, a1.z * 0.05 + (brush - 0.5) * 0.12);
 			rough = 0.88; spec = 0.18;
 		} else if (m == 55) { // lacquer: many thin coats rubbed smooth over wood; the grain still shows, and old lacquer has a net of hair cracks
-			float broad = vnoise(uv * vec2(3.0, 7.0) + 5.0);
+			vec3 brush = dnoise(uv * vec2(3.0, 7.0) + 5.0);
+			float broad = brush.x;
 			float gs = seen(24.0, px);
 			vec2 s = mix(vec2(0.5, 0.0), rows(uv.y * 30.0 + broad * 3.0), gs);
 			d = 0.95 + (broad - 0.5) * 0.2 + (s.x - 0.5) * 0.22;
-			g = vec2(0.0, s.y * 0.05);
+			// Carry the same brush strokes into the reflection, fixed to the wood as it turns.
+			g = brush.yz * vec2(0.055, 0.11) + vec2(0.0, s.y * 0.05);
 			if (rich && px < 0.012) {
 				vec3 k = dnoise(uv * vec2(17.0, 14.0) + broad * 2.0);
 				float crack = 1.0 - smoothstep(0.02, 0.08 + px * 14.0, abs(k.x - 0.5) / (0.3 + length(k.yz)));
@@ -674,10 +682,11 @@ void fragment() {
 		rough = 0.8;
 	} else if (m == 19) { // soft light returning through cheeks and ears beneath the brim
 		em = c * vec3(0.16, 0.095, 0.06) * (0.45 + 0.55 * day) * (1.0 - smoothstep(-0.45, 0.7, up));
-		// Scatter some direct daylight so a passing roof shadow is softer on faces.
-		em += c * vec3(0.18, 0.145, 0.12) * sun_key.w;
-		c *= 1.0 - 0.18 * sun_key.w;
-		rough = 0.78; spec = 0.16; rim = 0.14;
+		// Wrap the daylight around the face. Cool light from the sky balances the warm bounce below.
+		float wrap = smoothstep(-0.68, 0.95, dot(n0, key));
+		em += c * mix(vec3(0.42, 0.49, 0.55), vec3(0.82, 0.88, 0.9), wrap) * sun_key.w;
+		c *= 1.0 - 0.65 * sun_key.w;
+		rough = 0.88; spec = 0.1; rim = 0.1;
 	} else if (m == 20) { // granite, limestone, stream bed and exposed rock
 		// Continuous coordinates across the facets, even where a rock turns a corner.
 		vec2 strata = vec2(v_wp.x - v_wp.z * 0.71, v_wp.y + dot(v_wp.xz, vec2(0.14, 0.21)));
@@ -699,20 +708,30 @@ void fragment() {
 		c *= mix(vec3(1.0), vec3(0.52, 0.58, 0.61), tidemark);
 		rough = mix(0.88, 0.38, tidemark);
 	} else if (m == 1) { // thatch: courses of straw bundles with ragged tips
-		float bu = uv.x * 14.0;
+		float bu = uv.x * 14.0 + v_id * 7.0;
 		float bs = seen(14.0, px);
 		float course = seen(4.5, px);
 		float v = uv.y * 4.5;
-		if (bs > 0.0) v += (vnoise(vec2(uv.x * 28.0, 1.0)) - 0.5) * 0.32 * bs;
+		// Different lengths in each course. Let the bundles lean a little with the lay of the roof.
+		if (bs > 0.0) v += (vnoise(vec2(bu * 1.6, v + v_id)) - 0.5) * 0.55 * bs;
 		float row = floor(v), fr = v - row;
 		float id = mix(0.5, hash21(vec2(floor(bu + row * 0.37), row)), bs);
 		float ss = seen(30.0, px);
-		float straw = 0.5;
-		if (fine_detail > 0.5 && ss > 0.0) straw = mix(0.5, vnoise(vec2(uv.x * 62.0, uv.y * 7.0 + row * 9.0)), ss);
-		d = 0.86 + (id - 0.5) * 0.17 + (straw - 0.5) * 0.56;
+		vec3 fibre = vec3(0.5, 0.0, 0.0);
+		if (fine_detail > 0.5 && ss > 0.0) {
+			vec2 q = vec2(bu * 4.4 + (id - 0.5) * fr * 1.8, uv.y * 4.0 + row * 9.0);
+			fibre = mix(fibre, dnoise(q), ss);
+			// Single dry blades within the bundle, only while they still cover several pixels.
+			if (px < 0.004) {
+				float blade = rows(q.x * 2.3 + fibre.x * 0.6 + row * 17.0).x;
+				fibre.x += (blade - 0.5) * 0.64 * seen(142.0, px);
+			}
+		}
+		float straw = fibre.x;
+		d = 0.86 + (id - 0.5) * 0.24 + (straw - 0.5) * 0.59;
 		float tips = 1.0 - smoothstep(0.0, 0.18, fr);
-		d *= mix(0.925, 1.0 - 0.38 * smoothstep(0.5, 1.0, fr) + 0.21 * tips, course);
-		c *= mix(vec3(0.93, 0.98, 1.0), vec3(1.1, 1.01, 0.82), id * 0.6 + straw * 0.4);
+		d *= mix(0.925, 1.0 - 0.32 * smoothstep(0.5, 1.0, fr) + 0.12 * tips, course);
+		c *= mix(vec3(0.85, 0.81, 0.83), vec3(1.06, 1.02, 1.03), id * 0.6 + straw * 0.4);
 		c *= mix(vec3(0.86, 0.88, 0.91), vec3(1.05, 1.01, 0.95), v_id);                 // this roof was laid long ago, that one last month
 		if (fine_detail > 0.5) {
 			c *= 0.86 + 0.28 * vnoise(uv * 1.3 + 7.0 + v_id * 23.0);                    // old and new patches
@@ -720,18 +739,19 @@ void fragment() {
 			c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.94, 0.92, 0.86), wear * (0.5 - 0.3 * v_id));   // straw greyed by the rain
 		}
 		float bx = fract(bu + row * 0.37) - 0.5;
-		g = vec2(-bx * 0.8 * bs, (-0.22 + 1.12 * tips) * course);
-		rough = 0.82; rim = 0.14;
+		g = vec2(-bx * 0.56 * bs - fibre.y * 0.18, (-0.14 + 0.82 * tips) * course);
+		rough = 0.96; spec = 0.08; rim = 0.1;
 	} else if (m == 2 && px >= 0.072) { // planks smaller than two pixels
 		d = 0.89;
 		c *= mix(vec3(0.792, 0.824, 0.76), vec3(1.0), smoothstep(0.0, 0.6, v_wp.y));
-		rough = 0.72;
+		rough = 0.86;
 	} else if (m == 2) { // timber: planks with seams, grain and knots; round posts get grain along their length
 		bool post = bend > 0.006 && (v_rim.x < 0.5 || v_rim.x > 2.5);
 		vec2 q = post ? uv.yx : uv;
 		float v = q.y * 7.0;
 		float row = floor(v), fr = v - row;
-		float id = post ? 0.5 : hash21(vec2(row, 3.0));
+		// Vary the cut by board size, keeping the grain fixed to moving props.
+		float id = post ? 0.5 : hash21(vec2(row, 3.0 + v_rim.y * 5.0));
 		float ps = seen(7.0, px);
 		// one knot now and then; the grain flows around it
 		vec2 kc = vec2(q.x * 1.3 + id * 9.0, row);
@@ -739,10 +759,12 @@ void fragment() {
 		vec2 kd = vec2((fract(kc.x) - 0.3 - kh * 0.4) * 5.0, (fr - 0.35 - kh * 0.3) * 1.3);
 		float knot = (1.0 - smoothstep(0.0, 0.42, length(kd))) * step(0.55, kh) * ps * (post ? 0.0 : 1.0);
 		float gs = seen(23.0, px);
-		float grain = 0.5, fine = 0.5;
-		if (gs > 0.0) grain = mix(0.5, vnoise(vec2(q.x * 4.0 + id * 20.0, q.y * 46.0 + knot * 3.0)), gs);
-		if (fine_detail > 0.5 && px < 0.009 && coat < 0.01) fine = mix(0.5, vnoise(vec2(q.x * 11.0, q.y * 120.0)), seen(60.0, px));
-		d = mix(0.89, 0.92 + (id - 0.5) * 0.3, ps) + (grain - 0.5) * 0.36 + (fine - 0.5) * 0.16;
+		vec3 cut = vec3(0.5, 0.0, 0.0);
+		float crossgrain = q.y * 46.0 + knot * 3.0 + (id - 0.5) * q.x * 2.0;
+		if (gs > 0.0) cut = mix(cut, dnoise(vec2(q.x * 3.2 + id * 20.0, crossgrain)), gs);
+		float grain = cut.x, fine = 0.5;
+		if (fine_detail > 0.5 && px < 0.009 && coat < 0.01) fine = mix(0.5, vnoise(vec2(q.x * 9.0, crossgrain * 2.6 + grain)), seen(60.0, px));
+		d = mix(0.89, 0.92 + (id - 0.5) * 0.3, ps) + (grain - 0.5) * 0.42 + (fine - 0.5) * 0.2;
 		d *= 1.0 - 0.45 * smoothstep(0.1, 0.9, knot);
 		c *= mix(vec3(1.07, 0.99, 0.9), vec3(0.95, 1.0, 1.05), mix(0.5, fract(id * 7.3), ps));
 		if (!post) {
@@ -760,7 +782,9 @@ void fragment() {
 		// weathered toward the ground: damp, dark, a little green
 		float damp = 1.0 - smoothstep(0.0, 0.6, v_wp.y + (grain - 0.5) * 0.25);
 		c *= mix(vec3(1.0), vec3(0.74, 0.78, 0.7), damp * 0.8);
-		rough = 0.72;
+		float ridge = -cut.z * 0.13;
+		g += post ? vec2(ridge, 0.0) : vec2(0.0, ridge);
+		rough = mix(0.93, 0.79, grain);
 	} else if (m == 3) { // woven bamboo: split strips passing over and under
 		// twill weave: every strip runs over two, under two, stepping along by one
 		vec2 q = uv * 17.0;
@@ -777,7 +801,7 @@ void fragment() {
 		d = mix(0.86, s, ws) * (0.97 + strip * 0.12);
 		c *= mix(vec3(1.1, 0.96, 0.72), vec3(1.04, 0.96, 0.8), strip);
 		g = mix(vec2(-across * 0.9, -along * 0.4), vec2(-along * 0.4, -across * 0.9), over) * ws;
-		rough = 0.6; spec = 0.3;
+		rough = 0.8; spec = 0.16;
 	} else if (m == 4 && px >= 0.091) { // skip the nine-neighbour search beyond the last visible stone
 		d = 0.8;
 		rough = 0.78;
@@ -823,7 +847,7 @@ void fragment() {
 		c *= mix(vec3(0.84, 0.88, 0.92), vec3(1.05, 1.0, 0.94), v_id);
 		if (fine_detail > 0.5) c *= 0.9 + 0.2 * vnoise(uv * 0.9 + v_id * 20.0);
 		g = vec2(-x * 1.15, 0.8 - smoothstep(0.0, 0.12, fr)) * ts;
-		rough = mix(0.42, 0.8, moss); spec = 0.45; shine = 0.12 * (1.0 - moss);
+		rough = mix(0.67, 0.92, moss); spec = 0.21; shine = 0.04 * (1.0 - moss);
 	} else if (m == 6) { // windows and lanterns: dull panes by day, warm lamplight by night
 		float fl = 0.94 + 0.06 * sin(TIME * 2.1 + v_wp.x * 4.0 + v_wp.z * 7.0) * sin(TIME * 5.3 + v_wp.x * 9.0);
 		vec3 warm = c * mix(vec3(1.0), vec3(1.05, 0.86, 0.6), 0.75);
@@ -858,7 +882,7 @@ void fragment() {
 		g = a1.yz * 0.05 * seen(26.0, px);
 		c = mix(c, c * vec3(1.12, 0.95, 0.75), clamp((c.r - c.b) * 1.5, 0.0, 1.0));   // yellow metal turns to warm gold
 		d = 0.9 + 0.12 * a1.x;
-		rough = 0.3; metal = 0.35; spec = 0.7; shine = 0.8; rim = 0.3;
+		rough = 0.34; metal = 0.35; spec = 0.58; shine = 0.74; rim = 0.22;
 		em = c * 0.16 * day;   // (after dark next to nothing of its own: gold is no lamp)
 	} else if (m == 9) { // batik: wax-drawn flowers in a diamond lattice
 		vec2 q = uv * 9.0;
@@ -999,10 +1023,17 @@ void fragment() {
 		d = mix(0.93, mix(0.82, 1.08, chk) * (1.0 - 0.36 * smoothstep(0.28, 0.5, abs(across))) * (1.0 - 0.2 * smoothstep(0.25, 0.5, abs(along))), ps);
 		c = mix(c, c * vec3(0.82, 0.6, 0.5), dye * 0.4);
 		g = vec2(-across - along, across * (1.0 - 2.0 * chk) - along * (2.0 * chk - 1.0)) * 0.4 * ps;
-		rough = 0.62; spec = 0.35;
+		rough = 0.8; spec = 0.17;
 	} else if (m == 17) { // glazed ceramic; near-white glaze is painted blue-and-white
-		float pool = vnoise(uv * 8.0);
-		d = 0.92 + 0.14 * pool;
+		float pool = vnoise(uv * vec2(13.0, 6.0));
+		d = 0.89 + 0.2 * pool;
+		// Shallow throwing rings beneath the glaze. Keep the painted motif legible over them.
+		if (fine_detail > 0.5 && px < 0.009 && v_rim.x < 0.5) {
+			vec2 rings = rows(uv.y * 68.0 + pool * 0.6);
+			float detail = seen(68.0, px);
+			d += (rings.x - 0.5) * 0.12 * detail;
+			g.y = -rings.y * 0.065 * detail;
+		}
 		float white = max(smoothstep(0.76, 0.84, min(c.r, min(c.g, c.b))), step(0.5, UV2.y));
 		if (white > 0.0) {
 			float bv = uv.y * 6.0;                     // a painted band every sixth of a unit
@@ -1014,7 +1045,7 @@ void fragment() {
 			ink = max(ink, 1.0 - smoothstep(0.04, 0.04 + w, abs(abs(fb - 0.5) - 0.42)));  // border lines
 			c = mix(c, mix(vec3(0.1, 0.2, 0.52), vec3(0.24, 0.38, 0.72), pool), ink * white * 0.86 * seen(6.0, px));
 		}
-		rough = 0.12; spec = 0.6; shine = 0.38; rim = 0.3;
+		rough = mix(0.26, 0.18, pool); spec = 0.5; shine = 0.29; rim = 0.18;
 		coat = 1.0;
 	}
 #endif
@@ -1053,71 +1084,60 @@ void fragment() {
 	// lamplight from the houses near by: strongest low down, on whatever stands in it
 	em += c * d * vec3(1.0, 0.6, 0.27) * v_lamp * (0.3 + 0.7 * v_lamp) * (1.0 - smoothstep(0.3, 1.5, v_wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
 
-	// rain: upward faces darken and turn glossy
+	// Absorbent surfaces darken in rain. Only exposed, sealed surfaces hold a film of water.
 	float wet = wetness * smoothstep(-0.1, 0.6, up);
+	float film = 0.0;
 #ifndef DIORAMA_LEAF
 	if (m == 19) wet *= 0.25;
-	// the water stands on stone, tile, wood, metal and glaze; cloth, thatch, mats, hair, rope and earth drink it, and so do
-	// bark and the inside of a crown (a crown that shone like one great wet stone showed pale smears between its leaves)
+	// Trunks soak up rain along their sides. The crown stays matte beneath its outer leaves.
 	if (m >= 50 && m <= 52) { wet = max(wet * 0.6, m < 52 ? wetness * 0.55 : 0.0); }
-	else if (wet > 0.01 && m != 1 && m != 3 && m != 9 && m != 15 && m != 16 && m != 19 && m != 40 && m != 41 && (m < 23 || m > 29) && (m < 34 || m > 36))
-		coat = max(coat, wet * 0.7);
-#else
-	coat = 0.5 * wet * seen(16.0, px);   // leaves after rain
-#endif
-	c *= mix(1.0, 0.62, wet);
-	rough = mix(rough, 0.42, wet * 0.6);
-	spec = mix(spec, 0.35, wet);
-	shine += wet * 0.06 * (1.0 - step(0.0002, bend));
-#ifdef DIORAMA_LEAF
-	if (soft) shine = 0.0;   // a cushion of wet blades is dark, no window is seen in it
-#endif
-
-	c *= d * 1.06;
-	// painted studio light: a soft window reflected in shiny things, and a light edge on round ones
-	float facing = clamp(dot(n, VIEW), 0.0, 1.0);
-	if (shine > 0.0) {
-		vec3 r = reflect(-VIEW, n);
-		float box_ = smoothstep(0.62, 0.95, dot(r, vec3(-0.41, 0.82, 0.4)));
-		float ground_ = 1.0 - smoothstep(-0.7, 0.2, r.y);
-		float metallic = clamp(metal * 2.6, 0.0, 1.0);
-		em += mix(vec3(1.0, 0.98, 0.93), c * 1.7, metallic) * (box_ - ground_ * 0.12) * shine * day;
-		em = max(em, vec3(0.0));
-		// metal takes its colours from about it: the air of the hour above, the warm ground below
-		if (metal > 0.0) em += c * mix(vec3(0.34, 0.25, 0.13) * day, sky_reflection * 0.9, smoothstep(-0.25, 0.5, dot(r, up_v))) * metallic * shine * 0.3;
+	if (wet > 0.01) {
+		if (m == 5 || m == 6 || m == 8 || m == 17 || m == 30 || m == 37 || m == 38 || coat > 0.0)
+			film = wet;
+		else if (m == 4 || m == 20 || m == 42)
+			film = wet * smoothstep(0.32, 1.0, d);  // bare stone, less where moss has taken hold
+		else if (m == 2 || m == 13 || m == 14 || m == 33)
+			film = wet * 0.32;
 	}
-	// The clear coat lies smooth over the grain below: it hardly follows the pattern, and shows a small sharp light, the sky
-	// where it turns away from the eye, the sun, and after dark the lamps near by.
-	if (coat * fine_detail > 0.01) {   // (none of it on Saver)
-		vec3 nc = n0 * 3.0 + n;
-#ifndef DIORAMA_LEAF
-		if (m == 55) nc.xy += dnoise(uv * 5.0).yz * 0.16;   // laid on by hand: never dead flat
+#else
+	if (!soft) film = 0.65 * wet * seen(16.0, px);
 #endif
-		nc = normalize(nc);
+	coat = max(coat, film * 0.72);
+	c *= d * (1.03 - 0.37 * wet);
+	rough = mix(rough, min(rough, 0.38), film);
+	spec = mix(spec, max(spec, 0.35), film);
+	shine += film * 0.08;
+
+	// Reflections stay aligned with the horizon as the camera moves. Metals tint the reflected light.
+	float edge = 1.0 - clamp(dot(n, VIEW), 0.0, 1.0);
+	float grazing = edge * edge * edge;
+	if (shine > 0.0) {
+		float elevation = dot(reflect(-VIEW, n), up_v);
+		vec3 light = mix(vec3(0.23, 0.16, 0.09) * day, sky_reflection, smoothstep(-0.3, 0.65, elevation));
+		float metallic = clamp(metal * 2.6, 0.0, 1.0);
+		vec3 tint = mix(vec3(1.0), c * 1.45, metallic);
+		em += light * tint * shine * (0.14 + 0.42 * metallic + 0.48 * grazing);
+	}
+	// A smoother clear layer over the grain catches the sky at grazing angles and nearby lamps at night.
+	if (coat * fine_detail > 0.01) {
+		vec3 nc = normalize(n0 * 3.0 + n);
 		vec3 r = reflect(-VIEW, nc);
 		float turn = 1.0 - clamp(dot(nc, VIEW), 0.0, 1.0);
-		float sky_ = smoothstep(-0.1, 0.55, dot(r, up_v));
-		float window = 0.6 * smoothstep(0.93, 0.985, dot(r, vec3(-0.41, 0.82, 0.4)));
-		// and a tall one on the shoulder of a jar, where one looks for it (seen from above, the first lies under the lid)
-		window += 0.85 * smoothstep(0.17, 0.03, abs(nc.x + 0.36)) * smoothstep(-0.62, -0.12, nc.y) * smoothstep(0.24, -0.08, nc.y) * smoothstep(0.0002, 0.004, bend);
-#ifdef DIORAMA_LEAF
-		window = 0.0;   // (a leaf shows the sky, not a lamp of the studio)
-#endif
-		vec3 key = mat3(VIEW_MATRIX) * sun_key.xyz;
-		float glint = pow(max(dot(r, key), 0.0), 160.0) * sun_key.w;
-		float veil = 0.07 + 0.7 * turn * turn * turn;
+		float elevation = dot(r, up_v);
+		float sky_ = smoothstep(-0.24, 0.64, elevation);
+		float glint = sun_key.w > 0.0 ? pow(clamp(dot(r, key), 0.0, 1.0), 128.0) * sun_key.w : 0.0;
+		float veil = 0.105 + 0.61 * turn * turn * turn;
 #ifdef DIORAMA_LEAF
 		veil = min(veil, 0.2);
 #endif
-		c *= 1.0 - 0.16 * coat;                                   // seen through it the stuff is deeper in colour
-		em += (sky_reflection * veil * sky_ + vec3(1.0, 0.98, 0.93) * window * 0.62 * day + vec3(1.0, 0.86, 0.62) * glint * 0.9
-			+ vec3(1.0, 0.62, 0.28) * v_lamp * smoothstep(0.35, 0.0, abs(dot(r, up_v) - 0.12)) * (0.12 + veil)) * coat;
+		float lamps = v_lamp * (1.0 - smoothstep(0.0, 0.35, abs(elevation - 0.12)));
+		c *= 1.0 - 0.11 * coat;
+		em += (sky_reflection * veil * sky_ + vec3(1.0, 0.86, 0.62) * glint * 0.82
+			+ vec3(1.0, 0.62, 0.28) * lamps * (0.12 + veil)) * coat;
 	}
-	float edge = 1.0 - facing;
-	em += (c * 0.8 + 0.05) * edge * edge * edge * rim * (0.4 + 0.6 * up) * (0.35 + 0.65 * day) * step(0.0002, bend);
+	em += c * sky_reflection * grazing * rim * max(0.0, 0.42 + 0.58 * up) * step(0.0002, bend);
 	// A narrow warm edge on the sunward side of a silhouette. Leave flat walls alone.
 	if (fine_detail > 0.5) {
-		vec3 key = mat3(VIEW_MATRIX) * sun_key.xyz;
 		float rim_light = smoothstep(0.12, 0.88, dot(n, key)) * edge * edge * sun_key.w;
 		rim_light *= mix(1.0, 0.24, smoothstep(0.38, 0.88, sun_key.y));
 #ifdef DIORAMA_LEAF
@@ -1125,7 +1145,7 @@ void fragment() {
 #else
 		rim_light *= 0.40 * smoothstep(0.0002, 0.009, bend);
 #endif
-		em += (c + 0.18) * vec3(1.0, 0.73, 0.36) * rim_light;
+		em += (c + 0.09) * vec3(1.0, 0.76, 0.43) * rim_light;
 	}
 
 	// One light for all that grows: as the light goes, leaves and bark lose their own colours and draw together, as they do

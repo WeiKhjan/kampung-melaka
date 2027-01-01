@@ -349,19 +349,23 @@ static func coconut_palm(b: MB, rng: RandomNumberGenerator, h := 3.0) -> void:
 	var lean := _r(rng, 0.12, 0.3) * h
 	var fw := Vector3(cos(dir), 0, sin(dir))
 	var bark := _g("bda584")
-	var segs := 9
-	var prev := Vector3.ZERO
-	var top := Vector3.ZERO
-	for i in segs:
-		var t := float(i + 1) / segs
-		top = fw * lean * (1.0 - pow(1.0 - t, 2.0)) + Vector3.UP * h * t
-		var d := top - prev
-		var r0 := lerpf(0.1, 0.062, t) + (0.06 if i == 0 else 0.0)
-		# each ring flares a little over the one below
-		var from := b.mark()
-		b.cyl(lerpf(0.105, 0.066, t), r0 * 0.88, d.length() * 1.02, prev.x, prev.y, prev.z, bark.darkened(_r(rng, 0.0, 0.18)), MB.PALM, 6, Quaternion(Vector3.UP, d.normalized()).get_euler(), 0.42)
-		b.pattern(from, maxf(1.0, roundf(d.length() * 1.02 * 13.0)) / (d.length() * 1.02 * 12.0))   # whole rings on every piece
-		prev = top
+	# A continuous trunk, flared at the foot. Keep one random variation per section
+	# so the fronds and all the plants grown after this one keep their seeds.
+	var profile := PackedVector2Array([Vector2(0.14, 0.0), Vector2(0.112, h * 0.045)])
+	for i in 9:
+		var t := float(i + 1) / 9.0
+		profile.append(Vector2(lerpf(0.098, 0.059, t) + _r(rng, -0.004, 0.004), h * t))
+	var from := b.mark()
+	b.lathe(profile, 0, 0, 0, bark, MB.PALM, 6 if Props.lean > 1 else 12, Vector3.ZERO, 0.36, false)
+	# Bend the stem and its normals together. Its leaf scars now run unbroken up the curve.
+	var reach := b.base.basis * (fw * lean)
+	var up := b.base.basis.inverse().transposed().y / h
+	for k in range(from, b.solid.v.size()):
+		var t := up.dot(b.solid.v[k] - b.base.origin)
+		var normal := b.solid.n[k]
+		b.solid.v[k] += reach * t * (2.0 - t)
+		b.solid.n[k] = (normal - up * (2.0 * (1.0 - t) * normal.dot(reach))).normalized()
+	var top := fw * lean + Vector3.UP * h
 	b.sway = 0.9
 	var c0 := _g("3f7d2e")
 	var c1 := _g("8cb544")
@@ -1247,8 +1251,10 @@ static func basket(b: MB, x: float, y: float, z: float, fill := Color(-1, 0, 0))
 	# Turn back down inside the mouth so an empty basket has a visible hollow.
 	var fine := b.mark()
 	b.lathe(PackedVector2Array([Vector2(0.055, 0), Vector2(0.07, 0.025), Vector2(0.085, 0.098), Vector2(0.076, 0.098), Vector2(0.06, 0.028)]), x, y, z, MB.C("c8a468"), MB.WEAVE, 12, Vector3.ZERO, 0.25, false)
+	b.pattern(fine, 4.2)
+	var binding := b.mark()
 	b.torus(0.082, 0.009, x, y + 0.099, z, MB.C("9c6938"), MB.ROPE, 12, 4)
-	b.pattern(fine, 2.6)
+	b.pattern(binding, 2.6)
 	if fill.r < 0.0:
 		return
 	# A lower layer in shadow and a loose crown, all in one surface.
