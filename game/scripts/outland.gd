@@ -95,6 +95,15 @@ func about(x: float, z: float) -> float:
 	var c := j * w + i
 	return lerpf(lerpf(_tall[c], _tall[c + 1], u), lerpf(_tall[c + w], _tall[c + w + 1], u), v)
 
+## The points of the coarse ground beyond the first tile.
+func points() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for j in _axis.size():
+		for i in _axis.size():
+			if outside(_axis[i], _axis[j]) >= 1.0:
+				out.append(Vector3(_axis[i], _tall[j * _axis.size() + i], _axis[j]))
+	return out
+
 ## The last line of the coarse ground before this place.
 func _before(x: float) -> int:
 	var k := STEPS.size()

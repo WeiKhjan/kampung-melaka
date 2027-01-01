@@ -551,7 +551,10 @@ class Ground:   # the land and what lies beyond its edge, as they are drawn: ask
 						var a := j * W + i
 						h[a] = (h[a - j % FINE * W - i % FINE] + h[a + j % FINE * W + i % FINE]) * 0.5
 					elif not between and pass_ == 0:
-						h[j * W + i] = maxf(t.outland.high(x, z) if o > 0.0 else t._look_h(x, z), Terrain.WATER_Y if not Gorge.on else -99.0)
+						var y := t.outland.high(x, z) if o > 0.0 else t._look_h(x, z)
+						if z > 0.0 and o == 0.0 or not t.backs.is_empty():   # (the rocks are models that stand on it)
+							y = maxf(y, t.rock_h(x, absf(z)))
+						h[j * W + i] = maxf(y, Terrain.WATER_Y if not Gorge.on else -99.0)
 						top = maxf(top, h[j * W + i])
 
 	func high(x: float, z: float) -> float:
@@ -584,7 +587,7 @@ class Ground:   # the land and what lies beyond its edge, as they are drawn: ask
 		return Vector3.INF
 
 ## One look at a place as the camera really stands: what it is that is wrong with the picture ("" nothing).
-static func _seen(rig: CamRig, land: Ground, p: Vector2) -> String:
+static func _seen(rig: CamRig, land: Ground, p: Vector2, mist: bool) -> String:
 	var vp := rig.vp_size()
 	var d := rig.dir()
 	var it := Vector3(p.x, land.high(p.x, p.y) + 0.2, p.y)
@@ -597,16 +600,20 @@ static func _seen(rig: CamRig, land: Ground, p: Vector2) -> String:
 			return "seen"
 		s += 0.2
 	var from := func(at: Vector2) -> Vector3: return land.meet((rig.ray_at(vp * at)[0] as Vector3) - d * rig.cam.near, -d)
-	for at: Vector2 in [Vector2(0.4, 0.5), Vector2(0.6, 0.5), Vector2(0.5, 0.4), Vector2(0.5, 0.6)]:   # round about it
+	for at: Vector2 in [Vector2(0.45, 0.5), Vector2(0.55, 0.5), Vector2(0.5, 0.45), Vector2(0.5, 0.55)]:   # round about it (the first tile beyond the edge is still the land running out)
 		var hit: Vector3 = from.call(at)
-		if hit.y < 900.0 and Outland.outside(hit.x, hit.z) > 0.0 and (hit - it).dot(d) > 0.1 * rig.cam.size * Vector2(d.x, d.z).length() / d.y + 4.0:
+		if hit.y < 900.0 and Outland.outside(hit.x, hit.z) > 1.0 and (hit - it).dot(d) > 0.05 * rig.cam.size * Vector2(d.x, d.z).length() / d.y + 4.0:
 			return "free of the land beyond the edge"
 	for at: Vector2 in [Vector2(0.02, 0.98), Vector2(0.25, 0.98), Vector2(0.5, 0.98), Vector2(0.75, 0.98), Vector2(0.98, 0.98), Vector2(0.02, 0.75), Vector2(0.5, 0.75), Vector2(0.98, 0.75)]:
 		var hit: Vector3 = from.call(at)
 		if hit.y > 900.0:
 			return "whole: a hill is cut open"
-		if hit == Vector3.INF or Outland.outside(hit.x, hit.z) > EMPTY:
+		if not mist and (hit == Vector3.INF or Outland.outside(hit.x, hit.z) > EMPTY):
 			return "without emptiness below the land"
+	for at: Vector2 in [Vector2(0.02, 0.02), Vector2(0.5, 0.02), Vector2(0.98, 0.02)]:
+		var hit: Vector3 = from.call(at)
+		if hit != Vector3.INF and hit.y < 900.0 and Outland.outside(hit.x, hit.z) < EMPTY and (rig.cam.position - hit).dot(d) > rig.cam.far:
+			return "whole: the land behind is cut off"
 	return ""
 
 const EMPTY := 24.0   # so far beyond the edge the last of the land is lost in the haze
@@ -653,15 +660,15 @@ static func _hills(m: Node) -> void:
 				if not t.tile(i, j) in [Terrain.GRASS, Terrain.SAND, Terrain.JUNGLE, Terrain.CLEARED, Terrain.ORE, Terrain.ROCK]:
 					continue
 				var p := Vector2(i, j)
-				if t.rock_h(p.x, p.y) > t._look_h(p.x, p.y) + 0.3:   # (the top of a wall of rock is a model: nobody gets there)
-					continue
+				if [Vector2.ZERO, Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5)].any(func(q: Vector2) -> bool: return t.rock_h(p.x + q.x, p.y + q.y) > t._look_h(p.x, p.y) + 0.3):
+					continue   # (a wall of rock, or right against it: nobody gets there)
 				k += 1
 				for a in range(1, 8):
 					var zoom: float = [2.4, 4.0, 7.0, 11.0, 20.0][(k + a) % 5]
 					_stand_at(m, p, zoom, wrapf(a * PI * 0.25, -PI, PI))
 					looks += 1
 					steepest = maxf(steepest, rad_to_deg(asin(rig.dir().y)))
-					var what := _seen(rig, land, p)
+					var what := _seen(rig, land, p, m.sky._back_mat.get_shader_parameter("veil") == 1.0)
 					if what != "":
 						bad += 1
 						if not wrong.has(what):

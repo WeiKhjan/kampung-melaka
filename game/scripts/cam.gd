@@ -70,10 +70,11 @@ var _twisting := false
 # as it takes to see over them (Skyline), and it looks at the land itself where it aims, not at the plain beneath a hill.
 # In the usual view (spin 0) all of this is nothing, exactly.
 const TURNED := 0.35           # turned by so much (radians), it counts in full
-const STEEPEST := 1.48         # (radians) no steeper than this: right behind a wall of rock one looks nearly straight down
-const LEAN := 7.0              # how fast it follows...
-const LEAN_MOST := 1.4         # ...and never faster than this (radians a second)
+const STEEPEST := 1.55         # (radians) no steeper than this: right behind a wall of rock one looks nearly straight down
+const LEAN := 12.0             # how fast it follows...
+const LEAN_MOST := 2.5         # ...and never faster than this (radians a second)
 const AHEAD := 0.75            # a hill so far to the side (radians) begins to tell: when it comes before the place the view is over it already
+static var depth := 0.0        # and ends so far behind it (the same)
 static var reach := 0.0        # what is in the picture begins so far before the place looked at (DaySky._fit_shadows; 0: as usual)
 var hills: Skyline             # (set by Main)
 var tilt := 0.0                # so much steeper than usual (radians)
@@ -88,6 +89,7 @@ var _steep := 0.0              # what they said
 func _ready() -> void:
 	spin = 0.0
 	reach = 0.0
+	depth = 0.0
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.near = 1.0
@@ -198,13 +200,17 @@ func _process(dt: float) -> void:
 	if spin != 0.0 and hills != null:
 		_leans = true
 		_over_hills(dt, own)
+		if not hills.t.backs.is_empty():
+			hills.t.show_backs(spin)
 		hills.t.part_banks(target, turnedness() * smoothstep(24.0, 12.0, zoom))
 	elif _leans:   # (home again)
 		_leans = false
 		hills.t.part_banks(target, 0.0)
+		hills.t.show_backs(0.0)
 		tilt = 0.0
 		rise = 0.0
 		reach = 0.0
+		depth = 0.0
 		_stood = Vector4.INF
 		_asked = Vector4.INF
 	refresh()
@@ -225,7 +231,7 @@ func _over_hills(dt: float, own: bool) -> void:
 			_stand(w)
 			_stood = Vector4(target.x, zoom, target.z, spin)
 	else:
-		var h := w * maxf(hills.t._look_h(target.x, target.z), 0.0)
+		var h := w * maxf(hills.ground(target.x, target.z), 0.0)
 		rise = h if now or absf(h - rise) < 0.001 else lerpf(rise, h, 1.0 - exp(-dt * 5.0))
 	view = Vector4(target.x, zoom, target.z, spin)
 	var c := closeness()
@@ -243,7 +249,11 @@ func _over_hills(dt: float, own: bool) -> void:
 			tilt = to
 	refresh()
 	var s := vp_size()
-	reach = hills.reach(cam.position - dir() * 90.0, dir(), cam.size, cam.size * s.x / maxf(1.0, s.y)) * w
+	var d := dir()
+	var up := cam.position.y - d.y * 90.0
+	reach = hills.reach(cam.position - d * 90.0, d, cam.size, cam.size * s.x / maxf(1.0, s.y)) * w
+	var flat := sqrt(1.0 - d.y * d.y)
+	depth = ((cam.size * 0.5 + up * flat) / d.y * flat + up * d.y + 4.0) * w   # (the plain at the upper edge of the picture, seen from a height)
 
 ## How much steeper than `usual` (radians) the hills before the place ask for, and those to either side of it that a little
 ## more turning would bring before it.
@@ -252,10 +262,10 @@ func _slope(usual: float) -> float:
 	var way := toward()
 	var out := 0.0
 	for off: float in [0.0, -0.33, 0.33, -0.67, 0.67]:
-		var share := 1.0 - off * off
+		var share := 1.0 - absf(off * off * off)
 		var least := usual + out / share
 		if least < STEEPEST:
-			out = maxf(out, (atan(hills.over(at, way.rotated(off * AHEAD), minf(zoom * 0.12, 1.5) if off == 0.0 else 0.0, tan(least))) - usual) * share)
+			out = maxf(out, (atan(hills.over(at, way.rotated(off * AHEAD), minf(zoom * 0.12, 2.0) if off == 0.0 else 0.0, tan(least))) - usual) * share)
 	return out
 
 ## The aim slides along the line of sight up to the land seen in the middle of the picture: the picture stays what it is, but

@@ -11,17 +11,28 @@ const FINE := 2                # cells to a tile, in the map
 const W := Terrain.N * FINE
 const STEP := 0.75             # along the line of sight (tiles)...
 const FAR := 42.0              # ...so far
+const AT := 32.0               # the same in broad strokes, as far out as the land goes on: squares of...
+const BROAD := 4.0             # ...so many tiles
+const ACROSS := int((Terrain.N + 2.0 * AT) / BROAD)
 const ROOM := 0.3              # the line passes so high over the hills
 const WOOD := 3.5              # the trees on a hill, for the picture's sake
 
 var t: Terrain
 var _in := PackedFloat32Array()      # the highest ground in each cell of the map
+var _broad := PackedFloat32Array()   # the highest in each broad square
+var _whole := false                  # with what lies beyond the edge
 var _top := 0.0                      # and the highest of all
 
 func _init(land: Terrain) -> void:
 	t = land
 
+func _learn() -> void:
+	if _in.is_empty() or _whole != (t.outland != null and t.outland.ready_):   # (or the land beyond is there only now)
+		_build()
+
 func _build() -> void:
+	_whole = t.outland != null and t.outland.ready_
+	_top = 0.0
 	_in.resize(W * W)
 	_in.fill(-20.0)
 	for e: Array in t._ground.values():
@@ -39,20 +50,41 @@ func _build() -> void:
 	for r: Vector4 in t.rocks:
 		for j in range(maxi(0, int((r.y - r.z * 1.3) * FINE)), mini(W, int((r.y + r.z * 1.3) * FINE) + 1)):
 			for i in range(maxi(0, int((r.x - r.z * 1.3) * FINE)), mini(W, int((r.x + r.z * 1.3) * FINE) + 1)):
-				_put(i, j, r.w * smoothstep(r.z * 1.25, r.z * 0.6, Vector2((i + 0.5) / FINE - r.x, (j + 0.5) / FINE - r.y).length()))
-	for h in _in:
-		_top = maxf(_top, h)
-	_top = maxf(_top, Outland.TOP) + ROOM
+				_put(i, j, t.rock_h((i + 0.5) / FINE, (j + 0.5) / FINE))
+	_broad.resize(ACROSS * ACROSS)
+	_broad.fill(-20.0)
+	for j in W:
+		for i in W:
+			_spread((i + 0.5) / FINE, (j + 0.5) / FINE, _in[j * W + i])
+			if j < 8 * FINE and not t.backs.is_empty():   # (and the mountain that goes on beyond the edge)
+				_spread((i + 0.5) / FINE, (j + 0.5) / -FINE, _in[j * W + i])
+	if _whole:
+		for p in t.outland.points():
+			_spread(p.x, p.z, p.y)
+	for h in _broad:
+		_top = maxf(_top, h + ROOM)
 
-func _put(i: int, j: int, h: float) -> void:
-	if h > _in[j * W + i]:
-		_in[j * W + i] = h
+## The ground one looks at there, or the rock that stands on it.
+func ground(x: float, z: float) -> float:
+	return maxf(t._look_h(x, z), t.rock_h(x, z))
+
+func _spread(x: float, z: float, h: float) -> void:
+	var c := int((z + AT) / BROAD) * ACROSS + int((x + AT) / BROAD)
+	if h > _broad[c]:
+		_broad[c] = h
+
+func _put(i: int, j: int, h: float) -> void:   # (and beside it: rocks are ragged)
+	for k: int in [j * W + i, j * W + maxi(i - 1, 0), j * W + mini(i + 1, W - 1), maxi(j - 1, 0) * W + i, mini(j + 1, W - 1) * W + i]:
+		if h > _in[k]:
+			_in[k] = h
 
 ## How high it is there, in the map or beyond it.
 func high(x: float, z: float) -> float:
 	var n := float(Terrain.N)
 	var o := maxf(maxf(-x, x - n), maxf(-z, z - n))
-	if o > 0.0 and t.outland != null and t.outland.ready_:
+	if o > 0.0 and _whole:
+		if z < 0.0 and z > -8.0 and x > 0.5 and x < n - 0.5 and not t.backs.is_empty():   # (the mountain goes on there)
+			return maxf(t.outland.about(x, minf(z, -1.0)), high(x, -z))
 		if o >= 1.0:
 			return t.outland.about(x, z)
 		var b := Vector2(clampf(x, 0.0, n), clampf(z, 0.0, n))   # (over the first tile from the one to the other)
@@ -64,43 +96,46 @@ func high(x: float, z: float) -> float:
 	var c := j * W + i
 	return lerpf(lerpf(_in[c], _in[c + 1], u - i), lerpf(_in[c + W], _in[c + W + 1], u - i), w - j)
 
-## How steep the view has to be (a tangent) for the land at p, and what lies `wide` tiles to either side of it, to be seen from
+## How steep the view has to be (a tangent) for the land at p, and what lies `wide` tiles to either side of it and before it, to be seen from
 ## that side (`way`: on the ground, toward the camera). Never less than `least`.
 func over(p: Vector2, way: Vector2, wide: float, least: float) -> float:
-	if _in.is_empty():
-		_build()
+	_learn()
 	var side := Vector2(-way.y, way.x)
 	var n := Terrain.N - 0.5
 	var out := least
-	for u: float in ([0.0, -wide, wide] if wide > 0.0 else [0.0]):
-		var q := (p + side * u).clamp(Vector2(0.5, 0.5), Vector2(n, n))
-		var y := t._look_h(q.x, q.y)
-		var s := 1.0
+	for u: Vector2 in ([Vector2.ZERO, side * -wide, side * wide, way * wide] if wide > 0.0 else [Vector2.ZERO]):
+		var q := (p + u).clamp(Vector2(0.5, 0.5), Vector2(n, n))
+		var y := ground(q.x, q.y)
+		var s := 0.5
 		while s < FAR and out * s < _top - y:   # (beyond that nothing is high enough)
 			var h := high(q.x + way.x * s, q.y + way.y * s) - y
 			if h > 0.0:
 				out = maxf(out, (h + ROOM * smoothstep(0.2, 1.0, h)) / s)
-			s += STEP
+			s += STEP if s > 3.0 else 0.5 if s > 1.5 else 0.25   # (a wall of rock may stand right before it)
 	return out
 
 ## How far before the place looked at, along the line of sight, the first ground stands that is in the picture: the camera must
-## begin to see there (DaySky._fit_shadows). d: the direction to the camera, tall: the height of the picture in tiles.
+## begin to see there (DaySky._fit_shadows). d: the direction to the camera, tall, wide: the picture in tiles.
 func reach(p: Vector3, d: Vector3, tall: float, wide: float) -> float:
-	if _in.is_empty():
-		_build()
+	_learn()
 	var flat := Vector2(d.x, d.z)
 	var c := flat.length()
 	var way := flat / c
 	var side := Vector2(-way.y, way.x)
 	var out := 0.0
-	for u: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
-		var q := Vector2(p.x, p.z) + side * u * wide
-		var s := 1.0
-		while s < FAR and (_top + WOOD - p.y) * c - s * d.y > tall * -0.5:
-			var h := high(q.x + way.x * s, q.y + way.y * s) - p.y
+	var rows := ceili(wide / BROAD) + 1
+	for k in rows:
+		var q := Vector2(p.x, p.z) + side * (float(k) / (rows - 1) - 0.5) * wide
+		var s := 0.0
+		while (_top + WOOD - p.y) * c - s * d.y > tall * -0.5:
+			var i := int((q.x + way.x * s + AT) / BROAD)
+			var j := int((q.y + way.y * s + AT) / BROAD)
+			if i < 0 or j < 0 or i >= ACROSS or j >= ACROSS:
+				break
+			var h := _broad[j * ACROSS + i] - p.y
 			if h > 0.0:
 				h += WOOD * smoothstep(0.3, 2.0, h)
 			if h * c - s * d.y > tall * -0.5:   # (it stands higher than the lower edge of the picture)
-				out = maxf(out, s * c + h * d.y)
-			s += STEP * 2.0
+				out = maxf(out, (s + BROAD * 0.5) * c + h * d.y)
+			s += BROAD * 0.75
 	return out

@@ -169,11 +169,14 @@ func _fit_shadows() -> void:
 	if CamRig.reach > half:   # (the view is turned round, and a hill stands before it: it must not be cut open)
 		cam.near = 90.0 - minf(ceilf(CamRig.reach / 4.0) * 4.0, 84.0)
 	cam.far = 90.0 + half       # with an orthographic camera the shadow range follows the clip planes
+	if CamRig.depth > half:     # (and from up there one sees farther)
+		cam.far = 90.0 + ceilf(CamRig.depth / 4.0) * 4.0
 	sun.directional_shadow_max_distance = cam.far
 	var vs := cam.get_viewport().get_visible_rect().size
 	backdrop.position = Vector3(0, 0, -(cam.far - 0.5))
 	backdrop.scale = Vector3(cam.size * vs.x / maxf(1.0, vs.y), cam.size, 1.0) * 1.02
 	_back_mat.set_shader_parameter("span", cam.size)
+	_back_mat.set_shader_parameter("veil", CamRig.turnedness())
 	_back_mat.set_shader_parameter("shift", Vector2(cam.global_position.dot(CamRig.out(Vector3(1, 0, -1))), 0.0) * 0.004)
 
 func _make_backdrop() -> void:

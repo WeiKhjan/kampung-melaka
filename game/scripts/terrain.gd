@@ -1131,7 +1131,7 @@ func _look_h(x: float, z: float) -> float:
 		h = lerpf(h, minf(h, cut), smoothstep(1.35, 0.6, w) * smoothstep(3.0, 3.4, s))
 	return h
 
-## How high the rocks stand that are models on the ground: the granite of Kinabalu and the limestone of Niah (0: none).
+## How high the rocks stand that are models on the ground: the granite of Kinabalu, the limestone of Langkawi and Niah (0: none).
 func rock_h(x: float, z: float) -> float:
 	match site_id:
 		1:
@@ -1140,7 +1140,10 @@ func rock_h(x: float, z: float) -> float:
 		5:
 			var f := cliff_z(x)
 			return 0.0 if z > f or cave_at(x, z) < 1.0 and z > f - K else maxf(cliff_roof(x, z), cliff_top(x) * smoothstep(0.1, 1.6 * K, z))
-	return 0.0
+	var h := 0.0
+	for r: Vector4 in rocks:
+		h = maxf(h, r.w * smoothstep(r.z * 1.25, r.z * 0.6, Vector2(x - r.x, z - r.y).length()))
+	return h
 
 var rocks: Array[Vector4] = []   # the limestone hills of Langkawi: x, z, how wide, how high
 
@@ -2592,11 +2595,13 @@ func _landmarks_kinabalu() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 95
 	var rock := MB.new()
-	Props.granite(rock, rng)
+	var back := MB.new()
+	Props.granite(rock, rng, back)
 	_mark.add_child(rock.instance())
 	var b := MB.new()
 	_build_terraces(b, rng)
 	_mark.add_child(b.instance())
+	_behind([_mark.get_child(-2), back.instance(), _mark.get_child(-1)])
 	b = MB.new()
 	_place(b, rng, "rafflesia", 17.4, 8.3, 1.35)
 	_place(b, rng, "rafflesia", 11.0, 17.4, 1.15)
@@ -2609,6 +2614,32 @@ func _landmarks_kinabalu() -> void:
 	add_child(b.instance())
 	# cloud caught on the mountain's waist (landmark frame)
 	_mist([[4.0, 6.6, 5.0, 5.0, 2.2], [11.6, 6.4, 5.2, 6.5, 2.6], [17.4, 5.6, 5.0, 5.6, 2.2], [14.0, 8.2, 4.4, 4.4, 1.6], [8.6, 8.6, 4.6, 3.6, 1.3]])
+
+## What ends at the edge of the land and is never seen from behind in the usual view, a mountain, terraces: it goes on beyond the
+## edge as in a mirror, as the woods do (Outland). There only while the view is turned (CamRig.spin).
+var backs: Array[MeshInstance3D] = []
+
+func _behind(list: Array) -> void:
+	for e: MeshInstance3D in list:
+		for side: float in [1.0, -1.0]:
+			if side > 0.0 and e.get_parent() != null:   # (it stands there)
+				continue
+			var mi := MeshInstance3D.new()
+			mi.mesh = e.mesh
+			mi.scale.z = side
+			mi.visible = false
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_mark.add_child(mi)
+			backs.append(mi)
+		if e.get_parent() == null:
+			e.free()
+
+## Flat against the edge at first, and there in full when one comes to look from the side: nothing jumps up behind the mountain.
+func show_backs(a: float) -> void:
+	for mi in backs:
+		mi.visible = a != 0.0
+		if mi.scale.z < 0.0:
+			mi.scale.z = -lerpf(0.04, 1.0, smoothstep(0.3, 1.3, absf(a)))
 
 func _place(b: MB, rng: RandomNumberGenerator, what: String, x: float, z: float, s: float, ry := 0.0) -> void:
 	x *= K   # (the callers give positions on the land of 48 tiles)
