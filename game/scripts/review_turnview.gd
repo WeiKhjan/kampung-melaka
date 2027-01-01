@@ -315,6 +315,29 @@ static func _someone(g: Game) -> Agents.Unit:
 			return u
 	return g.agents.folk[0]
 
+## The middle of a piece of open ground nearest to the middle of the land: `r` tiles to every side without a trunk, a
+## building or water. Where somebody happens to stand there may be something in the way, and they walk along it.
+static func _open_ground(g: Game, r: int) -> Vector2:
+	var mid := Vector2(Terrain.N, Terrain.N) * 0.5
+	var best := Vector2.INF
+	for j in range(r + 1, Terrain.N - r - 1):
+		for i in range(r + 1, Terrain.N - r - 1):
+			var p := Vector2(i + 0.5, j + 0.5)
+			if best != Vector2.INF and p.distance_to(mid) >= best.distance_to(mid):
+				continue
+			var open := true
+			for dj in range(-r, r + 1):
+				for di in range(-r, r + 1):
+					var t := Vector2i(i + di, j + dj)
+					if g.occ.has(t) or g.terrain.has_trunk(t.x, t.y) or not g.terrain.buildable(t.x, t.y):
+						open = false
+						break
+				if not open:
+					break
+			if open:
+				best = p
+	return best
+
 static func _turned(m: Node) -> void:
 	var rig: CamRig = m.rig
 	var g: Game = m.game
@@ -414,9 +437,13 @@ static func _turned(m: Node) -> void:
 	m.walk.open(u)
 	m.walk.walk()
 	await _wait(m, 1.0)
+	var open := _open_ground(g, 2)
+	_ok("there is open ground to walk on", open != Vector2.INF, "%s" % open)
 	for deg: float in [100.0, 180.0]:
 		await _face(m, deg)
 		for way: Vector2 in [Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0), Vector2(0, 1)]:
+			u.pos = open
+			await _wait(m, 0.1)
 			var from := u.pos
 			m.walk.auto = way
 			await _wait(m, 0.7)
@@ -424,7 +451,8 @@ static func _turned(m: Node) -> void:
 			var d := Vector3(u.pos.x - from.x, 0, u.pos.y - from.y)
 			var bs := rig.cam.global_transform.basis
 			var s := Vector2(d.dot(bs.x), -d.dot(bs.y))
-			if d.length() > 0.3:   # (a wall in the way is another matter)
+			_ok("%.0f: the stick %s makes them walk" % [deg, way], d.length() > 0.3, "%.2f" % d.length())
+			if d.length() > 0.3:
 				_ok("%.0f: the stick %s leads there" % [deg, way], s.normalized().dot(way) > 0.8, "%s" % s.normalized())
 	await _face(m, 60.0)
 	var mid := vp * Vector2(0.72, 0.4)
