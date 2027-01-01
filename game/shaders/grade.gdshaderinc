@@ -39,7 +39,7 @@ vec3 grade(vec3 col, vec2 uv, vec2 pixel_size) {
 		float beam = vnoise(vec2(across * 7.0 + 3.0, TIME * 0.03)) * 0.62
 			+ vnoise(vec2(across * 19.0, TIME * 0.04 + 9.0)) * 0.38;
 		float reach = smoothstep(-0.16, 0.64, dot(p, to_sun));
-		col += (1.0 - col) * haze_col * (0.10 + 0.25 * smoothstep(0.35, 0.84, beam)) * reach * gold;
+		col += (1.0 - col) * haze_col * (0.03 + 0.17 * smoothstep(0.4, 0.86, beam)) * reach * gold;
 	}
 
 	float l = dot(col, vec3(0.3, 0.59, 0.11));
