@@ -202,7 +202,11 @@ func _look() -> void:
 			if x != _act and _flat(x.where()).distance_to(p) > SAME:
 				continue
 			for q: Festival.Part in x.parts:
-				if _fits(q.u) and not q.inside and q.u.pos.distance_to(p) < ABOUT:
+				if not _fits(q.u) or q.inside:
+					continue
+				# (whoever walks off to somewhere else is let go as soon as they have left the others: the picture would grow
+				# with every step they take, and then jump back)
+				if q.u.pos.distance_to(p) < (NEAR if q.mode == Festival.GO and q.goal.distance_to(p) > ABOUT else ABOUT):
 					who.append(q.u)
 		return
 	if _foe(_p):
