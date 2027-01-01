@@ -398,18 +398,9 @@ static func _stalk(b: MB, x: float, y: float, z: float, h: float, a: float) -> v
 	b.tube(PackedVector3Array([Vector3(x, y, z), Vector3(x, y + h * 0.7, z) + o * 0.12, Vector3(x, y + h, z) + o * 0.3]), 0.007, Color(0.72, 0.68, 0.3), MB.THATCH, 3, -1.0, 0.2, false)
 	b.tube(PackedVector3Array([Vector3(x, y + h, z) + o * 0.3, Vector3(x, y + h * 0.99, z) + o * 0.48, Vector3(x, y + h * 0.78, z) + o * 0.62]), 0.018, RICE, MB.THATCH, 4, 0.006)
 
-## Beaten earth with a worn, uneven edge that darkens into the grass.
+## Beaten earth with a worn, uneven edge (MB.soil).
 static func _ground(b: MB, x0: float, z0: float, x1: float, z1: float, col: Color) -> void:
-	for layer in 2:
-		var inset := 0.0 if layer == 0 else 0.07
-		var pts := PackedVector3Array()
-		for k in 20:
-			var a := TAU * k / 20.0
-			var c := Vector2(cos(a), sin(a))
-			c = c / pow(pow(absf(c.x), 7.0) + pow(absf(c.y), 7.0), 1.0 / 7.0)   # rounded rectangle
-			var j := 1.0 - 0.045 * Models._w_h(k, 31)
-			pts.append(Vector3((x0 + x1) * 0.5 + c.x * j * ((x1 - x0) * 0.5 - inset), 0.011 + 0.008 * layer, (z0 + z1) * 0.5 + c.y * j * ((z1 - z0) * 0.5 - inset)))
-		Models._w_poly(b, pts, col.darkened(0.24) if layer == 0 else col, MB.EARTH, Vector3.UP)
+	b.quad(x1 - x0, z1 - z0, (x0 + x1) * 0.5, 0.019, (z0 + z1) * 0.5, col, MB.EARTH)
 
 ## Woven mat lying flat, with a coloured border.
 static func _mat(b: MB, x: float, y: float, z: float, w: float, d: float, col: Color, edge: Color, ry := 0.0) -> void:

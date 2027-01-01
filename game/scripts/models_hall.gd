@@ -103,15 +103,11 @@ static func _star(b: MB, x: float, y: float, z: float, r: float, waist: float, n
 
 static func _square(b: MB, lvl: int) -> void:
 	if lvl == 1:
-		for layer in 2:   # beaten earth with worn, uneven edges
-			var pts := PackedVector3Array()
-			for k in 32:
-				var a := TAU * (k + 0.5) / 32.0
-				var e := Vector2(cos(a), sin(a))
-				e = e / pow(pow(absf(e.x), 16.0) + pow(absf(e.y), 16.0), 1.0 / 16.0) * (1.99 - 0.07 * layer - 0.05 * Models._w_h(k, 31))
-				pts.append(Vector3(2.0 + e.x, 0.01 + 0.007 * layer, 2.0 + e.y))
-			Models._w_poly(b, pts, EARTH.darkened(0.2) if layer == 0 else EARTH, MB.EARTH, Vector3.UP)
-		_ring(b, 2.0, 0.024, 2.9, 0.0, 0.86, 18, [EARTH.lightened(0.1)], MB.EARTH)   # trodden dancing circle
+		b.quad(3.94, 3.94, 2.0, 0.017, 2.0, EARTH, MB.EARTH)   # beaten earth
+		var ring := PackedVector3Array()   # trodden dancing circle
+		for k in 18:
+			ring.append(Vector3(2.0 + cos(TAU * k / 18.0) * 0.9, 0.021, 2.9 + sin(TAU * k / 18.0) * 0.9))
+		Models._w_poly(b, ring, EARTH.lightened(0.1), MB.EARTH, Vector3.UP)
 		for k in 16:   # ring of river pebbles
 			var a := TAU * (k + 0.3) / 16.0
 			b.cyl(0.022, 0.032, 0.02, 2.0 + cos(a) * 0.9, 0.018, 2.9 + sin(a) * 0.9, Models.STONEC.darkened(0.1 * (k % 3)), MB.DRESSED, 5)

@@ -739,6 +739,10 @@ func _ready() -> void:
 			await by("review_turn").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "homescreen":   # a phone's browser: the game on the home screen (ReviewHome)
+			await by("review_home").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "begin":
 			await by("review_begin").check(self)
 			get_tree().quit()
