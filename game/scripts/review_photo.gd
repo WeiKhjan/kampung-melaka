@@ -110,6 +110,21 @@ func _put(what: String) -> bool:
 	show.held = true
 	ui.tour_dip(0.0)
 	await _wait(6.0)
+	for k in 1200:   # (what stands before them is read a few thousandths of a second in each picture, by the clock: on a busy machine it may
+		if _parted():   # still be fading after that, and of a thing half gone every other grain is there, near the lens and so soft)
+			break
+		await m.get_tree().process_frame
+	return true
+
+## Has whatever stood before the people gone, or come back, altogether?
+func _parted() -> bool:
+	var t: SeeThrough = m.walk.through
+	if not SeeParts.idle():
+		return false
+	for x: SeeThrough.Wear in t.worn.values():
+		for k in range(1, x.map.n):
+			if x.gone[k] != (1.0 if x.held[k] > 0.0 else 0.0):
+				return false
 	return true
 
 ## Nothing moves, not even the camera, which has its own time; and it is drawn.
