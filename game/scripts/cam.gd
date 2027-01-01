@@ -1,10 +1,15 @@
 class_name CamRig
 extends Node3D
-## Isometric orthographic camera with drag-to-pan (a finger, or any button of the mouse), pinch / wheel zoom and tap detection.
+## Isometric orthographic camera with drag-to-pan (a finger, or a button of the mouse), pinch / wheel zoom and tap detection.
+## The usual view comes from one corner of the land (DIR). The player may turn it all the way round (`spin`): two fingers
+## twisted, the middle button or Shift and the right one dragged sideways, Q and E. home() glides back, by the shorter way;
+## so does whatever leads the view to an event. Whoever wants to know where the camera is on the ground asks toward(), and
+## what was laid out for the usual view is turned with out() and flat(). The angle is never saved.
 
 signal tapped(screen_pos: Vector2)
 signal dragged()
 signal touched()               # the player has zoomed (dragging says `dragged`)
+signal turned()                # the player has turned the view round
 
 const DIR := Vector3(1.0, 1.08, 1.0)
 const ZOOM_MIN := 2.4          # close enough to watch one villager at work
@@ -13,6 +18,7 @@ const FAR := 11.0              # from this zoom outward it looks down at the usu
 const LOW_Y := 0.6             # height of the view direction when close (DIR.y when far)
 const ZOOM_MAX := Terrain.N * 1.5   # enough room for the island's diagonal in portrait
 const ISLAND_CENTER := Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+static var spin := 0.0         # how far the view is turned round (radians, -PI..PI; 0: the usual one, exactly)
 var cam: Camera3D
 var target := Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.46)
 var zoom := 15.0
@@ -30,7 +36,7 @@ var _mid := Vector2.ZERO       # between the two fingers
 var _down := false
 var enabled := true
 var two_move := false          # two fingers also move the view, not only zoom (Laying: there one finger marks)
-var _pull := 0                 # the mouse button that holds the map: right or middle (the left one taps and may be marking)
+var _pull := 0                 # the mouse button that holds the map: the right one (the left one taps and may be marking)
 var keys := true               # off while the keyboard walks somebody
 # Walking as a villager (WalkCam sets these three; at rest, as everywhere outside walk mode, the view is what it always was).
 const WALK_Y := 0.5            # height of the view direction beside the one who is walked
@@ -38,8 +44,30 @@ var walk := 0.0                # 0 the usual view .. 1 down beside the one who i
 var tight := 1.0               # the picture is this much nearer than `zoom` says
 var aim := Vector3.ZERO        # the view looks this far beside `target`
 var front_row: Pentas           # an optional, temporary view from the audience
+const NOTCH := 1.46            # one notch of a wheel: nine of them from the closest look to the whole land
+var _wheel := -1.0             # the zoom the wheel is making for (-1: none): each notch adds to it, however fast they come
+var with_one := false          # the view is with somebody (Walk): it zooms toward them, not toward the pointer
+var land := Callable()         # how high the land is at (x, z) (set by Main)
+var _held := Vector3.ZERO      # ...that point of the land, found for this place of the screen and this view
+var _held_at := Vector2(-1, -1)
+var _held_view := Vector3.INF
+var _held_spin := 0.0
+var _hold := Vector2(-1, -1)   # the point of the screen under which the land stays put meanwhile
+
+const TWIST := 0.16            # (radians) two fingers turned less than that against each other only pinch: nothing turns by accident
+const SETTLE := 0.09           # let go so near the usual angle, the view settles into it
+const KEY_TURN := 1.7          # radians a second for Q and E
+var _back_from := 0.0          # gliding home: from this angle...
+var _back_t := -1.0            # ...so far on the way (0..1; -1: not going home)
+var _swing := 0                # the mouse button that turns the view
+var _key_v := 0.0
+var _twist := 0.0              # how far two fingers have turned since they came down
+var _twist_a := 0.0            # the way from the one to the other, last time
+var _twist_d := 0.0            # how far apart they came down
+var _twisting := false
 
 func _ready() -> void:
+	spin = 0.0
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.near = 1.0
@@ -65,16 +93,28 @@ func refresh() -> void:
 func closeness() -> float:
 	return smoothstep(FAR, CLOSE, zoom)
 
+## A direction of the usual view as it lies now that the view is turned: Vector3 (y up), or Vector2 (x, z) on the ground.
+static func out(v: Vector3) -> Vector3:
+	return v if spin == 0.0 else v.rotated(Vector3.UP, spin)
+
+static func flat(v: Vector2) -> Vector2:
+	return v if spin == 0.0 else v.rotated(-spin)
+
+## The way from the land to the camera, on the ground.
+static func toward() -> Vector2:
+	return flat(Vector2(0.70711, 0.70711))
+
 ## Direction from the scene to the camera: steep for the map, lower when close so faces and hands show under hats and eaves.
 func dir() -> Vector3:
 	var c := closeness()
-	return Vector3(DIR.x, lerpf(lerpf(DIR.y, LOW_Y, c), WALK_Y, walk * c), DIR.z).normalized()
+	return out(Vector3(DIR.x, lerpf(lerpf(DIR.y, LOW_Y, c), WALK_Y, walk * c), DIR.z).normalized())
 
 ## Close up the view aims at chest height, not at the feet.
 func lift() -> float:
 	return 0.28 * closeness()
 
 func focus(p: Vector3, z := -1.0) -> void:
+	_wheel = -1.0
 	_goal = Vector3(p.x, 0, p.z)
 	_has_goal = true
 	_slow = false
@@ -84,6 +124,7 @@ func focus(p: Vector3, z := -1.0) -> void:
 
 ## The same without a jump: the view travels there and the zoom follows, unhurried. A finger on the map ends it.
 func glide(p: Vector3, z := -1.0) -> void:
+	_wheel = -1.0
 	_goal = Vector3(p.x, 0, p.z)
 	_has_goal = true
 	_slow = true
@@ -104,6 +145,18 @@ func _process(dt: float) -> void:
 		if absf(zoom - _zoom_goal) < 0.003:
 			zoom = _zoom_goal
 			_zoom_goal = -1.0
+	if _wheel > 0.0:
+		var z := lerpf(zoom, _wheel, 1.0 - exp(-dt * 11.0))
+		if absf(z - _wheel) < 0.004 * _wheel:
+			z = _wheel
+			_wheel = -1.0
+		_zoom_to(z, _hold)
+	if _back_t >= 0.0:
+		_back_t = minf(1.0, _back_t + dt / lerpf(0.45, 1.1, absf(_back_from) / PI))
+		_turn_to(_back_from * (1.0 - smoothstep(0.0, 1.0, _back_t)), vp_size() * 0.5)
+		if _back_t >= 1.0:
+			spin = 0.0
+			_back_t = -1.0
 	if enabled and keys:
 		_keys(dt)
 	target.x = clampf(target.x, 2.0, Terrain.N - 2.0)
@@ -138,23 +191,187 @@ func screen_of(p: Vector3) -> Vector2:
 
 func _pan(delta: Vector2) -> void:
 	var upp := cam.size / vp_size().y
-	var right := Vector3(1, 0, -1).normalized()
-	var back := Vector3(-1, 0, -1).normalized()
+	var right := out(Vector3(1, 0, -1).normalized())
+	var back := out(Vector3(-1, 0, -1).normalized())
 	target += -right * delta.x * upp + back * delta.y * upp / dir().y
 	_has_goal = false
 	_zoom_goal = -1.0
+	if _wheel > 0.0:   # (the land has been moved under the pointer: the rest of the turn is about the middle)
+		_hold = Vector2(-1, -1)
 
-func _zoom_by(f: float) -> void:
+## As far out as one can go.
+func far_end() -> float:
 	var size := vp_size()
-	var limit := maxf(Terrain.N * 1.0625, ZOOM_MAX * minf(1.0, size.y / maxf(1.0, size.x)))
-	var previous := zoom
-	zoom = clampf(zoom * f, ZOOM_MIN, limit)
-	if _slow:
-		_has_goal = false   # a pinch takes control from the guided camera
+	return maxf(Terrain.N * 1.0625, ZOOM_MAX * minf(1.0, size.y / maxf(1.0, size.x)))
+
+## Nearer or farther at once by this much. `at`: the point of the screen under which the land stays where it is, the pointer or the
+## middle between two fingers (none, or while the view is with somebody: the middle of the picture).
+func _zoom_by(f: float, at := Vector2(-1, -1)) -> void:
+	_wheel = -1.0
+	_took(zoom * f)
+	_zoom_to(clampf(zoom * f, ZOOM_MIN, far_end()), at)
+
+## The same for a wheel: so many notches (+ farther), and the picture follows softly.
+func _turn(notches: float, at: Vector2) -> void:
+	var z := clampf((_wheel if _wheel > 0.0 else zoom) * pow(NOTCH, notches), ZOOM_MIN, far_end())
+	_wheel = z
+	_hold = at
+	_took(z)
+
+## The player's hand on the zoom: whatever led the view lets go.
+func _took(z: float) -> void:
+	if _slow or _zoom_goal > 0.0:
+		_has_goal = false
 	_zoom_goal = -1.0
 	touched.emit()
-	if previous < limit and zoom == limit:
+	if zoom < far_end() and z >= far_end():
+		var w := _wheel
 		focus(ISLAND_CENTER)
+		_wheel = w
+
+func _zoom_to(z: float, at: Vector2) -> void:
+	if at.x < 0.0 or with_one or _has_goal:
+		zoom = z
+		return
+	refresh()
+	var was := _under(at)
+	zoom = z
+	refresh()   # (the view tips a little as it comes down: only the picture itself tells where the point has gone)
+	var now := _at_height(at, was.y)
+	_keep(at, was, now)
+
+## The land at this point of the screen (once for a whole turn of the wheel, or of the view).
+func _under(at: Vector2) -> Vector3:
+	return _held if at == _held_at and _held_spin == spin and _held_view == Vector3(target.x, zoom, target.z) else land_at(at)
+
+## That land is moved back to where it was seen.
+func _keep(at: Vector2, was: Vector3, now: Vector3) -> void:
+	target += Vector3(was.x - now.x, 0, was.z - now.z)
+	refresh()
+	_held = was
+	_held_at = at
+	_held_spin = spin
+	_held_view = Vector3(target.x, zoom, target.z)
+
+# --- turning the view round ---
+
+## Turned to this angle; the land seen at `at` stays there (while the view is with somebody, or on its way: its own middle).
+func _turn_to(a: float, at: Vector2) -> void:
+	if with_one or _has_goal:
+		spin = wrapf(a, -PI, PI)
+		return
+	refresh()
+	var was := _under(at)
+	spin = wrapf(a, -PI, PI)
+	refresh()
+	_keep(at, was, _at_height(at, was.y))
+
+## Turned by the player, by so much: with the clock, the land turns with the clock on the screen.
+func turn_by(da: float, at := Vector2(-1, -1)) -> void:
+	_back_t = -1.0
+	_turn_to(spin + da, at if at.x >= 0.0 else vp_size() * 0.5)
+	turned.emit()
+
+## Back to the usual angle, by the shorter way (`now`: at once).
+func home(now := false) -> void:
+	_key_v = 0.0
+	if now:
+		spin = 0.0
+		_back_t = -1.0
+	elif spin != 0.0 and _back_t < 0.0:
+		_back_from = spin
+		_back_t = 0.0
+
+## The angle the view has, or is on its way to.
+func heading() -> float:
+	return spin if _back_t < 0.0 else 0.0
+
+## Turned to this angle at once (Moments, back from the sitting back).
+func face(a: float) -> void:
+	home(true)
+	spin = a
+
+func _settle() -> void:
+	if absf(spin) < SETTLE:
+		home()
+
+## Two fingers at a and b (`fresh`: they have just come down, or one of them is another). The view turns as they are twisted,
+## round the point between them; not before it is plain that they do more than pinch.
+func twist(a: Vector2, b: Vector2, fresh: bool) -> void:
+	var d := a.distance_to(b)
+	var way := (b - a).angle()
+	if fresh or d < 24.0:
+		_twist = 0.0
+		_twist_d = d
+		_twisting = false
+		_twist_a = way
+		return
+	var da := angle_difference(_twist_a, way)
+	_twist_a = way
+	if _twisting:
+		turn_by(da, (a + b) * 0.5)
+		return
+	_twist += da
+	_twisting = absf(_twist) > TWIST + 0.5 * absf(log(d / maxf(_twist_d, 1.0)))   # (fingers that pinch far turn a little, too)
+
+func untwist() -> void:
+	if _twisting:
+		_settle()
+	_twisting = false
+
+## The mouse turning the view: the middle button held, or Shift and the right one. True when the event was that.
+func swing(ev: InputEvent) -> bool:
+	if ev is InputEventMouseButton and ev.button_index in [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+		if ev.pressed and _swing == 0 and _pull == 0 and (ev.button_index == MOUSE_BUTTON_MIDDLE or ev.shift_pressed):
+			_swing = ev.button_index
+			return true
+		if not ev.pressed and _swing == ev.button_index:
+			_swing = 0
+			_settle()
+			return true
+	elif ev is InputEventMouseMotion and _swing > 0:
+		if not ev.button_mask & (1 << (_swing - 1)):   # (let go where nobody heard it)
+			_swing = 0
+			return false
+		turn_by(-ev.relative.x * TAU / maxf(vp_size().x, 640.0))   # (across the whole screen: once round. What is near goes with the hand)
+		return true
+	return false
+
+const TOPS := 16.0   # no hill is higher (14.5 in the mountains of Bengoh)...
+const DEEP := -9.0   # ...and no gorge deeper
+
+## The point of the land seen at a point of the screen: on a hill the slope there, not the plain beneath it.
+func land_at(sp: Vector2) -> Vector3:
+	if not land.is_valid():
+		return ground_at(sp)
+	# down the ray of sight to the first land it meets (a guess that is bettered never settles on a steep slope)
+	var over := TOPS
+	var under := DEEP
+	var y := TOPS
+	var gap := 0.0
+	while y > DEEP:
+		y -= maxf(0.15, gap * 0.2)   # (high over the land in longer steps)
+		gap = y - _land_under(_at_height(sp, y))
+		if gap <= 0.0:
+			under = y
+			break
+		over = y
+	if under <= DEEP:
+		return ground_at(sp)
+	for k in 7:
+		y = (over + under) * 0.5
+		if _land_under(_at_height(sp, y)) >= y:
+			under = y
+		else:
+			over = y
+	return _at_height(sp, under)
+
+func _land_under(p: Vector3) -> float:
+	return land.call(clampf(p.x, 0.0, Terrain.N), clampf(p.z, 0.0, Terrain.N))
+
+func _at_height(sp: Vector2, y: float) -> Vector3:
+	var r := ray_at(sp)
+	return (r[0] as Vector3) + (r[1] as Vector3) * (((r[0] as Vector3).y - y) / -(r[1] as Vector3).y)
 
 ## A keyboard: arrows or W A S D move the map, + and - zoom.
 func _keys(dt: float) -> void:
@@ -172,6 +389,13 @@ func _keys(dt: float) -> void:
 	if v != Vector2.ZERO:
 		_pan(v.normalized() * vp_size().y * 0.9 * dt)
 		dragged.emit()
+	var q := float(Input.is_physical_key_pressed(KEY_Q)) - float(Input.is_physical_key_pressed(KEY_E))
+	if q != 0.0 or _key_v != 0.0:
+		_key_v = move_toward(_key_v, q * KEY_TURN, dt * 9.0)
+		if _key_v != 0.0:
+			turn_by(_key_v * dt)
+		else:
+			_settle()
 	if Input.is_physical_key_pressed(KEY_EQUAL) or Input.is_physical_key_pressed(KEY_KP_ADD):
 		_zoom_by(pow(0.35, dt))
 	if Input.is_physical_key_pressed(KEY_MINUS) or Input.is_physical_key_pressed(KEY_KP_SUBTRACT):
@@ -216,15 +440,22 @@ func _web_gestures() -> void:
 	win.addEventListener("wheel", wheel, true)
 	_web_tell = str(JavaScriptBridge.eval("window.location.hash")) == "#cam"   # checks: the page can read where the view is
 	# Safari says a pinch in its own words
-	var last := [1.0]
+	var last := [1.0, 0.0, 0.0]
 	var g_start := JavaScriptBridge.create_callback(func(args: Array) -> void:
 		last[0] = 1.0
+		last[1] = 0.0
+		last[2] = 0.0
 		args[0].preventDefault())
 	var g_change := JavaScriptBridge.create_callback(func(args: Array) -> void:
 		var sc := maxf(0.05, float(args[0].scale))
 		args[0].preventDefault()
 		if enabled:
-			_zoom_by(last[0] / sc)
+			_zoom_by(last[0] / sc, get_viewport().get_mouse_position())
+			if _touches.is_empty():   # (a trackpad that says how far two fingers were twisted: Safari. A finger on glass is heard above)
+				last[2] += deg_to_rad(float(args[0].rotation)) - last[1]
+				if absf(last[2]) > TWIST:
+					turn_by(deg_to_rad(float(args[0].rotation)) - last[1], get_viewport().get_mouse_position())
+		last[1] = deg_to_rad(float(args[0].rotation))
 		last[0] = sc)
 	win.addEventListener("gesturestart", g_start, true)
 	win.addEventListener("gesturechange", g_change, true)
@@ -234,7 +465,7 @@ func _web_gestures() -> void:
 ## follows somebody (walking): there only the zoom is taken.
 func gesture(ev: InputEvent, can_pan: bool) -> bool:
 	if ev is InputEventMagnifyGesture:
-		_zoom_by(1.0 / clampf(ev.factor, 0.5, 2.0))
+		_zoom_by(1.0 / clampf(ev.factor, 0.5, 2.0), ev.position)
 		return true
 	if ev is InputEventPanGesture:
 		if can_pan:
@@ -251,19 +482,20 @@ func gesture(ev: InputEvent, can_pan: bool) -> bool:
 		if now - int(w[4]) < 250:
 			mine.append(w)
 	_web.clear()
-	if mine.is_empty():   # no page behind it: a plain wheel
+	if mine.is_empty():   # no page behind it: a plain wheel. A fast turn, or a wheel with a finer step, says how far (`factor`)
+		var much := clampf(ev.factor, 0.05, 4.0) if ev.factor > 0.0 else 1.0
 		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_by(0.9)
+			_turn(-much, ev.position)
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_by(1.1)
+			_turn(much, ev.position)
 		return true
 	for w: Array in mine:
 		var d := Vector2(w[0], w[1])
 		if w[2]:   # pinch
-			_zoom_by(exp(clampf(d.y, -60.0, 60.0) * 0.01))
+			_zoom_by(exp(clampf(d.y, -60.0, 60.0) * 0.01), ev.position)
 			_pad_until = now + 400
 		elif w[3] and now > _pad_until:   # a wheel's notch
-			_zoom_by(1.1 if d.y > 0.0 else 0.9)
+			_turn(signf(d.y) * clampf(roundf(absf(d.y) / 100.0), 1.0, 4.0), ev.position)
 		else:
 			_pad_until = now + 400
 			if can_pan:
@@ -279,8 +511,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_touches[ev.index] = ev.position
 		else:
 			_touches.erase(ev.index)
+			untwist()
 		if _touches.size() == 2:
 			var k := _touches.values()
+			twist(k[0], k[1], true)
 			_pinch_d = (k[0] as Vector2).distance_to(k[1])
 			_moved = true
 			_mid = ((k[0] as Vector2) + k[1]) * 0.5
@@ -290,16 +524,20 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var k := _touches.values()
 			var d := (k[0] as Vector2).distance_to(k[1])
 			if _pinch_d > 1.0 and d > 1.0:
-				_zoom_by(_pinch_d / d)
+				_zoom_by(_pinch_d / d, ((k[0] as Vector2) + k[1]) * 0.5)
 			_pinch_d = d
+			twist(k[0], k[1], false)
 			_moved = true
 			var mid: Vector2 = ((k[0] as Vector2) + k[1]) * 0.5
 			if two_move and mid != _mid:
 				_pan(mid - _mid)
 				dragged.emit()
 			_mid = mid
-	elif gesture(ev, true):
+	elif gesture(ev, true) or swing(ev):
 		pass
+	elif ev is InputEventKey:
+		if ev.pressed and not ev.echo and ev.physical_keycode == KEY_HOME:
+			home()
 	elif ev is InputEventMouseButton:
 		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
@@ -311,7 +549,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if _down and not _moved and Luck.ms() - _press_time < 600:
 					tapped.emit(ev.position)
 				_down = false
-		elif ev.button_index == MOUSE_BUTTON_RIGHT or ev.button_index == MOUSE_BUTTON_MIDDLE:
+		elif ev.button_index == MOUSE_BUTTON_RIGHT:
 			if ev.pressed:
 				_pull = ev.button_index
 			elif _pull == ev.button_index:

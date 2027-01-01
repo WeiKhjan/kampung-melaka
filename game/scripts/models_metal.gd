@@ -138,6 +138,7 @@ static func furnace(b: MB, x: float, z: float, r: float, tap: float, seg := 12) 
 	# the tap hole: a small glowing arch, a lip of clay under it
 	var old := Models._h_in(b, x, 0, z, PI * 0.5 - tap)
 	Models._c_arch(b, 0.1, 0.1, 0, 0.012, r * 1.0, Color(1.0, 0.5, 0.1), MB.FIRE)
+	b.flame(0, 0.014, r + 0.006, 0.045, 0.075, 2)
 	Models._c_archrim(b, 0.1, 0.1, 0, 0.012, r * 0.995, 0.014, BAKED, MB.CLAY)
 	b.box(0.05, 0.016, 0.07, 0, 0.0, r + 0.03, CLAY.darkened(0.1), MB.CLAY)
 	b.base = old

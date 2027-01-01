@@ -75,20 +75,21 @@ vec4 mirror(vec3 from, vec2 uv0, vec2 aside, mat4 view, mat4 proj, mat4 inv) {
 }
 #endif
 #include "shore.gdshaderinc"
+#include "water_look.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
 // Trace the reflected view back up through Look's tree and roof heights.
 // Soft silhouettes need only the existing tile map, even on a wide river.
 vec2 bank(vec2 p, vec2 slope, float height) {
-	vec2 q = p - slope * height;
-	vec2 edge = min(q, vec2(map_size) - q);
+	vec2 q = map_size - abs(map_size - abs(p - slope * height));   // (beyond the edge stand the trees of this side, as in a mirror: Outland)
 	vec2 heights = texture(land_map, q / map_size).ba * 5.0;
-	return smoothstep(vec2(height * 0.52), vec2(height + 0.24), heights)
-		* smoothstep(-0.1, 0.4, min(edge.x, edge.y));
+	return smoothstep(vec2(height * 0.52), vec2(height + 0.24), heights);
 }
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wave_ph = wave_clock(wp.xz, TIME, fine_detail);
 	float amp = mix(0.028 * surf, 0.004, COLOR.g) * (1.0 + 0.55 * precipitation);
+	vec2 rim = min(wp.xz, vec2(map_size) - wp.xz);
+	amp *= smoothstep(0.0, 3.0, min(rim.x, rim.y));   // at the edge of the map it lies level with the water beyond (Outland)
 	if (COLOR.a > 0.5 || UV.y > 0.5) VERTEX.y += (sin(TIME * 0.9 + wp.x * 0.7) + 0.5 * sin(TIME * 1.3 + wp.z * 1.7 - wp.x * 0.4)) * amp;
 }
 void fragment() {
@@ -115,20 +116,21 @@ void fragment() {
 		// the year: rivers and ponds run full and a little clouded in the wet months, low and clear in the dry ones
 		float full = (0.3 * season.x - 0.22 * season.y) * max(flow, pond);
 		float d = s + (b.r - 0.5) * 0.35 + full;
-		vec3 c = mix(shallow, middle, smoothstep(0.0, 0.75, d));
-		c = mix(c, deep, smoothstep(0.6, mix(3.6, 1.7, flow), d));
+		vec3 c = water_body(d, flow);
 		c *= 0.86 + 0.28 * mix(b.r, a.r, flow * 0.7);
-		// light web on the surface and current streaks
-		float web = smoothstep(0.13, 0.0, b.g + a.g * 0.35) * (0.3 + 0.5 * smoothstep(1.6, 0.1, s));
+		// a faint web of light on the surface (the strong one lies on the bed: ground.gdshader) and the paler lanes of the current
+		vec2 q = vec2(dot(INV_VIEW_MATRIX[0].xz, p), dot(normalize(INV_VIEW_MATRIX[2].xz), p));
+		vec4 ripple = fine_detail > 0.5 ? texture(noise_tex, q * vec2(0.12, 0.8) + vec2(0.0, TIME * 0.042)) : b;   // thin bands of wind across the view
+		float web = smoothstep(0.2, 0.0, b.g + a.g * 0.35) * (0.04 + 0.16 * smoothstep(1.6, 0.1, s));
 		web *= 1.0 - pond * 0.8;
-		float streak = smoothstep(0.6, 0.74, a.r + (b.r - 0.5) * 0.3) * flow * (0.4 + rapid * 0.5);
+		float streak = 0.75 * smoothstep(0.5, 0.82, a.r + (b.r - 0.5) * 0.3) * flow * (1.0 - pond * 0.8) * (0.4 + rapid * 0.5) * (0.3 + 0.7 * smoothstep(0.42, 0.62, ripple.r));
 		// foam: ragged lace at the waterline, crests rolling in from the sea, churn under the fall
 		float lap = mix(0.075 + 0.05 * sin(TIME * 0.9 + p.x * 0.7 + 1.2), 0.015, flow);
 		float lace = smoothstep(lap + 0.05, lap - 0.03, s + (b.r - 0.5) * 0.16 + (a.r - 0.5) * 0.08);
 		float f = fract(s * 0.62 + TIME * 0.11 + (b.r - 0.5) * 0.5 + sin(p.x * 0.35) * 0.2);
 		float roll = smoothstep(0.0, 0.03, f) * smoothstep(0.2, 0.05, f) * smoothstep(2.7, 0.7, s) * (1.0 - flow) * surf;
 		roll *= smoothstep(0.28, 0.52, a.r) * smoothstep(0.02, 0.16, b.g + 0.05);
-		lace *= 1.0 - pond * 0.75;
+		lace *= mix(1.0, 0.12 + 0.6 * smoothstep(0.44, 0.66, a.r), flow) * (1.0 - pond * 0.6);   // a river only laps, here and there
 		roll *= 1.0 - pond;
 		// ---- the sea beach: waves come in, whiten, break and run up the sand (shore.gdshaderinc; the sand does its half) ----
 		float sea = clamp(UV.y - 1.0, 0.0, 1.0) * (1.0 - pond) * step(0.01, waves);
@@ -151,14 +153,17 @@ void fragment() {
 			// the swell: a long light back with a dark hollow before it, far out no more than that
 			float back = smoothstep(-0.06, 0.12, behind) * smoothstep(1.0, 0.15, behind) * (1.0 - w.z) * smoothstep(WAVE_OUT + 1.1, WAVE_OUT + 0.5, s);
 			float hollow = smoothstep(-0.42, -0.08, behind) * smoothstep(0.03, -0.08, behind) * step(w.z, 0.0);
+			float born = smoothstep(0.0, 0.14, ph - wn);   // (it rises out of the sea: where one wave's number ends and the next begins there must be no step)
+			back *= born;
+			hollow *= born;
 			c = mix(c, mix(c, shallow, 0.7) * 1.15, back * (0.3 + 0.35 * near) * strength * sea);
 			c *= 1.0 - 0.26 * hollow * (0.4 + 0.6 * near) * strength * sea;
 			// its crest whitens as it nears: first a broken line, then a ragged white edge with torn water behind it
-			float crest = smoothstep(-0.03, 0.03, behind) * smoothstep(0.1 + 0.34 * near, 0.05, behind);
+			float crest = born * smoothstep(-0.03, 0.03, behind) * smoothstep(0.1 + 0.34 * near, 0.05, behind);
 			float torn = smoothstep(0.02, 0.14, behind) * smoothstep(0.25 + 1.1 * near, 0.12, behind) * lacy;
 			surf_w = max(crest * mix(lacy * 0.8, 1.0, near) * (0.34 + 0.66 * near), torn * sqrt(near)) * alive;
 			// what is left of the one before lies at the edge as scraps
-			surf_w = max(surf_w, smoothstep(0.5, 0.05, s + rag) * lacy * 0.55 * (1.0 - smoothstep(0.0, 0.5, ph - wn)) * step(w.z, 0.0));
+			surf_w = max(surf_w, smoothstep(0.5, 0.05, s + rag) * lacy * 0.55 * born * (1.0 - smoothstep(0.0, 0.5, ph - wn)) * step(w.z, 0.0));
 			surf_w *= (0.45 + 0.55 * strength) * sea * min(1.0, 0.55 + 0.6 * waves + 0.3 * precipitation);
 			thin = mix(1.0, smoothstep(0.03, 0.5, s + rag * 0.4), sea);
 			lace *= 1.0 - sea;
@@ -175,15 +180,11 @@ void fragment() {
 			vec3 eye = INV_VIEW_MATRIX[2].xyz;
 			vec2 slope = eye.xz / max(eye.y, 0.24);
 			// Thin bands of wind break up the silhouettes along the view direction.
-			vec2 across = INV_VIEW_MATRIX[0].xz;
-			vec2 patch_uv = vec2(dot(across, p), dot(eye.xz, p));
-			vec4 ripple = texture(noise_tex, patch_uv * vec2(0.12, 0.96) + vec2(0.0, TIME * 0.042));
 			vec2 bend = (ripple.ba - 0.5) * (0.52 + precipitation * 0.64) + g * 0.42;
 			slope += bend * 0.46;
 			vec2 base = p + bend;
 			vec2 near_bank = max(bank(base, slope, 0.31) * vec2(0.4, 0.94), bank(base, slope, 0.87) * vec2(0.68, 1.0));
-			vec2 far_bank = max(bank(base, slope, 1.45), bank(base, slope, 2.02));
-			far_bank = max(far_bank, bank(base, slope, 2.6) * 0.86);
+			vec2 far_bank = max(bank(base, slope, 1.55), bank(base, slope, 2.4) * 0.9);
 			vec2 silhouette = max(near_bank, far_bank) * (1.0 - 0.35 * precipitation);
 			open_sky = 1.0 - max(silhouette.x, silhouette.y);
 #ifdef MIRROR
@@ -217,33 +218,47 @@ void fragment() {
 			c += vec3(0.5) * ring * (1.0 - rt) * precipitation * (1.0 - high);
 		}
 		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), precipitation);
-		// after dark the water lies still and black, and the lights of the bank lie on it in long broken columns
+		// the hour of the low sun: the ripples that lean to the light take its colours, the water between them keeps its own
+		float low_sun = (1.0 - smoothstep(0.45, 0.8, sun_key.y)) * smoothstep(0.0, 0.3, sun_key.w) * (1.0 - precipitation);
+		vec3 evening = vec3(0.0);
+		if (low_sun > 0.01) {
+			vec4 l = water_low_sun(q, b.ba - 0.5, g.y, high);
+			float much = low_sun * open_sky * (1.0 - foam) * smoothstep(0.02, 0.6, s) * (1.0 - 0.6 * pond) * thin;
+			c *= 1.0 - l.a * much;
+			evening = l.rgb * 0.6 * much;
+		}
+		// after dark the water lies still and black, and the lights of the bank lie on it, broken by the ripples into soft glints
+		// that come and go: close together in the middle of a light, few and scattered at its edge
 		vec3 lit = vec3(0.0);
 		if (night_glow > 0.02) {
 			vec2 pe = vec2(-glim_dir.y, glim_dir.x);
 			float al = dot(p, glim_dir), ac = dot(p, pe);
-			vec4 r1 = texture(noise_tex, vec2(ac * 0.07, al * 0.55 - TIME * 0.035));   // thin ripples lying across the column, drifting
-			vec4 r2 = texture(noise_tex, vec2(ac * 0.045 + 0.37, al * 0.23 + TIME * 0.021));
-			float slide = (r1.r - 0.5) * 0.34 + (r2.g - 0.5) * 0.22;                    // each one slides the light sideways
+			vec2 way = (b.ba - 0.5) * 0.32;      // (no ripple lies quite straight)
+			vec4 r1 = texture(noise_tex, vec2(ac * 0.17, al * 0.5) + way + vec2(TIME * 0.007, -TIME * 0.031));
+			vec4 r2 = fine_detail > 0.5 ? texture(noise_tex, vec2(ac * 0.3 + 0.37, al * 0.78) - way.yx + vec2(-TIME * 0.011, TIME * 0.026)) : r1.grba;
+			float slide = (r1.r - 0.5) * 0.4 + (r2.g - 0.5) * 0.26;                    // each one slides the light sideways
 			vec4 gt = texture(glim_tex, (p + pe * slide) / glim_n);
-			float dash = 0.6 + 1.2 * smoothstep(0.36, 0.7, r1.g * 0.6 + r2.r * 0.4);
+			float facet = r1.g * 0.55 + r2.r * 0.45;
+			float much = clamp(max(gt.r, gt.g) * 1.5, 0.0, 1.0);
+			vec2 edge_ = mix(vec2(0.6, 0.52), vec2(0.38, 0.38), vec2(much, clamp(gt.a * 2.4, 0.0, 1.0)));
+			vec2 dash = mix(vec2(0.24, 0.1) + 1.9 * smoothstep(edge_, edge_ + 0.26, vec2(facet)), vec2(0.9), high);
 			// the lights lie on the water from the hour the lamps are lit until first light, not only in the dead of night;
 			// a shower breaks them up but does not put them out
 			float calm = (1.0 - foam) * mix(1.0, 0.5, precipitation) * smoothstep(0.1, 0.6, night_glow);
-			lit = gt.rgb * dash * 2.4 * calm;
-			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
+			lit = gt.rgb * mix(vec3(1.0), vec3(1.0, 0.66, 0.32), smoothstep(0.65, 0.85, min(gt.r, min(gt.g, gt.b)) / max(0.02, max(gt.r, max(gt.g, gt.b)))));   // (no lamp is white: they burn oil)
+			lit *= dash.x * 2.5 * calm;
+			lit += vec3(0.5, 0.66, 0.95) * gt.a * dash.y * 0.8 * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
 		}
 		ALBEDO = c * dim * (1.0 - shown.a);
-		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s + full)) * thin + foam * 0.55 * mix(1.0, thin, 0.5) + web * 0.2 * thin, 0.0, 0.97);
+		ALPHA = clamp(max(water_hides(s + full, flow) * thin, foam * 0.92 * mix(1.0, thin, 0.5)) + web * 0.2 * thin, 0.0, 1.0);
 		ALPHA = mix(ALPHA, 1.0, shown.a);
-		ROUGHNESS = mix(0.09 + 0.2 * high, 0.7, foam);
-		SPECULAR = (0.6 - 0.46 * high) * (1.0 - 0.9 * night_glow);
+		ROUGHNESS = mix(0.2 + 0.1 * high, 0.7, foam);
+		SPECULAR = (0.16 - 0.06 * high) * (1.0 - night_glow);
 		// sun and lamp glints that catch the bloom
-		if (fine_detail > 0.5) {
-			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
-			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * (1.0 - pond * 0.7) * open_sky;
+		if (fine_detail > 0.5 && night_glow < 0.9) {
+			EMISSION = vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.48, 0.68, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
 		}
-		EMISSION += lit + light + shown.rgb * shown.a;
+		EMISSION += lit + light + evening + shown.rgb * shown.a;
 		EMISSION += vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the foam catches the moon
 	}
 }

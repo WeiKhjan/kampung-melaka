@@ -51,7 +51,8 @@ for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/c
 | LACQUER | 55 | red and black lacquer over wood: litters, howdahs, shields, painted posts | glazed ware (GLAZE), wood painted once with lime or oil (WOOD) |
 | SKIN | 19 | faces and hands: no grain on them | everything else |
 
-STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, FLAME 18, CRAG 20 are as they were.
+STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, CRAG 20 are as they were. FIRE is embers, hot iron and the mouth of a stove; an open flame is laid with `b.flame(...)`
+(scripts/flames.gd) and is no kind of stuff.
 LEAF (100, and 101 for the rice) goes to the double-sided surface and stays the last. The ids 21 and 22 are left free.
 The small leaves, blades and petals of soft plants (`Green`, game/scripts/green.gd) are LEAF too, with UV2.y = 2: they are
 lit as the round body they grow on, whichever side of them is seen, and their UV runs -1..1 across and 0..1 along the leaf.

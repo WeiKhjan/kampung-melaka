@@ -26,7 +26,7 @@ var act := ""                # while walking: "" on foot, sit, eat, join, pet
 var act_t := 0.0
 var root: Control
 var card: PanelContainer
-var acts: HBoxContainer
+var acts: GridContainer      # what one can do here: one row if there is room, else more
 var stick: Control
 var word: Label              # what they are doing
 var say: Label               # what they are saying (Talk)
@@ -48,8 +48,6 @@ var _joy_at := Vector2.ZERO
 var _joy_v := Vector2.ZERO
 var _fingers := {}
 var _pinch := 0.0
-var _down := {}              # buildings lying low so as not to hide the one we are with
-var _down_t := 0.0
 var _seat: Array = []
 var _cat: Kin.Pet
 var _job: Game.Bld           # the workplace where a hand is being lent
@@ -117,7 +115,9 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	doing = Doing.new(self)
 	card = PanelContainer.new()
 	root.add_child(card)
-	acts = ui.hbox(10)
+	acts = GridContainer.new()
+	acts.add_theme_constant_override("h_separation", 10)
+	acts.add_theme_constant_override("v_separation", 10)
 	root.add_child(acts)
 	card.visible = false
 	meet = Meet.new(self)
@@ -313,6 +313,9 @@ func _process(dt_: float) -> void:
 			close()
 	if mode == "walk" and who.director != null:   # a festival has asked for them
 		leave()
+	rig.with_one = mode == "walk" or (mode == "follow" and _held <= 0.0)
+	if _glide:
+		rig._wheel = -1.0
 	_duck(dt)
 	_chatter(dt)
 	boat.frame(dt)
@@ -385,6 +388,14 @@ func _tour_move(goal: Vector3, dt: float) -> void:
 func _place() -> void:
 	var s := root.get_viewport_rect().size
 	card.reset_size()
+	var left := stick_home().x + R + 14.0   # (the thumb's place)
+	if acts.get_child_count() > 0:
+		var one := 0.0
+		for c in acts.get_children():
+			one = maxf(one, (c as Control).get_combined_minimum_size().x + 10.0)
+		acts.columns = clampi(int((s.x - left - 14.0 - ui._side.y + 10.0) / one), 2, maxi(2, acts.get_child_count()))
+	acts.reset_size()
+	acts.position = Vector2(s.x - acts.size.x - 14.0 - ui._side.y, s.y - acts.size.y - 16.0 - ui._inset_b)
 	var y := s.y - card.size.y - 10.0 - ui._inset_b
 	if mode != "walk" and ui.bar.visible:
 		y = ui.bar.position.y - card.size.y - 8.0
@@ -395,8 +406,11 @@ func _place() -> void:
 		card.position.x = clampf(meet.box.position.x - card.size.x - 8.0, 8.0, card.position.x)
 	elif mode == "walk" and not g.hayat.now(who).is_empty():   # their crossroads or their promise is on it: to the side, not in front of whoever is walking
 		card.position = Vector2(s.x - card.size.x - 14.0 - ui._side.y, ui._top_bottom + 8.0)
-	acts.reset_size()
-	acts.position = Vector2(s.x - acts.size.x - 14.0 - ui._side.y, s.y - acts.size.y - 16.0 - ui._inset_b)
+	elif mode == "walk" and s.x >= s.y * 1.2 and acts.visible and acts.get_child_count() > 0:   # between the thumb's place and what one can do, or if it is too wide for that, out of the way at the top
+		if card.size.x <= acts.position.x - 10.0 - left:
+			card.position.x = clampf(card.position.x, left, acts.position.x - 10.0 - card.size.x)
+		else:
+			card.position = Vector2(s.x - card.size.x - 14.0 - ui._side.y, ui._top_bottom + 8.0)
 	card.visible = not ui.hidden and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
 
 ## Portrait, name, community and what they are doing; on the card also where they work and live, with whom, and what
@@ -471,7 +485,7 @@ func _draw_card() -> void:
 				var r := ui.hbox(6)
 				col.add_child(r)
 				r.add_child(ui.icon(e[0], 18))
-				var what := ui.lbl(e[1], 15, UI.TEAK)
+				var what := ui.lbl(L.soft(e[1]), 15, UI.TEAK)
 				if ui.text_w(e[1], 15) > wide - 26.0:   # (whom they live with can be a long line: it goes on below)
 					what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 					what.custom_minimum_size = Vector2(wide - 26.0, 0)
@@ -517,7 +531,7 @@ func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
 		col.add_child(t)
 		col.add_child(ui.lbl(hy.about(u), 15, UI.INK, true))
 		for o: Dictionary in hy.options(u):
-			var b := ui.btn(hy.way(u, o), _choose.bind(str(o["id"])), 2, 17)
+			var b := ui.btn(L.soft(hy.way(u, o)), _choose.bind(str(o["id"])), 2, 17)
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.custom_minimum_size = Vector2(wide, UI.TOUCH)
 			col.add_child(b)
@@ -637,50 +651,20 @@ static func face_key(u: Agents.Unit) -> String:
 
 # ---------- nothing in the way ----------
 
-## Buildings between the camera and the one we are with get a round window to see them through (shaders: SEE_HOLE).
-## Only those buildings wear the windowed material, and they put it on before the window reaches them.
+## Whatever stands between the camera and the one we are with goes for as long as it does (Sight, SeeThrough).
 func _duck(dt: float) -> void:
 	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0
-	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8) * lerpf(1.0, rig.tight * 0.85, rig.walk)   # (walking, the picture is nearer: a smaller window does)
+	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8) * lerpf(1.0, rig.tight * 0.85, rig.walk)   # (walking, the picture is nearer: less will do)
 	_see_r = lerpf(_see_r, reach if on else 0.0, 1.0 - exp(-dt * 8.0))
 	if not on and _see_r < 0.03:
 		_see_r = 0.0
 	if on:
 		_see_p = who.node.global_position + Vector3(0, 0.3, 0)
-	sight.frame(dt, rig, on, _see_p, [[who.pos, who.sl]] if on else [], reach, _see_r)   # (from here on it may be an event's: EventCam)
-	_down_t -= dt
-	if _down_t <= 0.0 and (sight.on or sight.r == 0.0):
-		_down_t = 0.12 if not sight.event else 0.25
-		for b: Game.Bld in _down:
-			_down[b] = false
-		if sight.on:
-			var d := rig.dir()
-			var flat := Vector2(d.x, d.z)
-			var rise := d.y / flat.length()
-			var dir := flat.normalized()
-			var mid := Vector2(sight.at.x, sight.at.z)
-			for b in g.blds:
-				if b.id in ["jalan", "sawah", "pelita"] or b.mesh == null or b.mesh.mesh == null or b == sight.keep:
-					continue
-				var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
-				if c.distance_to(mid) > 8.0 + sight.wide:
-					continue
-				var bx := b.mesh.mesh.get_aabb()   # eaves and palm fronds reach out over the neighbours
-				var out := maxf(maxf(-bx.position.x, bx.end.x - b.w()), maxf(-bx.position.z, bx.end.z - b.d())) if absf(sin(b.rot)) < 0.1 else 0.3
-				var r := Rect2(b.i, b.j, b.w(), b.d()).grow(clampf(out, 0.0, 1.5))
-				for e: Array in sight.eyes:
-					if _hides(r, bx.end.y, e[0], e[1], dir, rise, sight.reach):
-						_down[b] = true
-						break
-		for b: Game.Bld in _down.keys():
-			var there: bool = b.node != null and is_instance_valid(b.node)
-			if there and _down[b]:
-				_wear(b, true)
-			else:
-				if there:
-					_wear(b, false)
-				_down.erase(b)
-	_part_trees(dt)
+	sight.frame(dt, rig, on, _see_p, [[who.pos, who.node.global_position.y]] if on else [], _see_r,
+		mode == "" and ui.title == null and ui.placing.is_empty() and not shy)   # (from here on it may be an event's: EventCam)
+	if through == null:
+		through = SeeThrough.new(g, rig, sight)
+	through.frame(dt)
 
 ## Does a building on this plot, so tall, stand before somebody at p0?
 static func _hides(r: Rect2, top: float, p0: Vector2, y0: float, dir: Vector2, rise: float, reach: float) -> bool:
@@ -695,77 +679,8 @@ static func _hides(r: Rect2, top: float, p0: Vector2, y0: float, dir: Vector2, r
 
 var _see_r := 0.0
 var _see_p := Vector3.ZERO
-var sight := Sight.new()     # the window itself, shared with the camera at an event
-
-## Puts the windowed materials on a building (or takes them off again). Asked again at every look, since an upgrade brings a new mesh.
-func _wear(b: Game.Bld, yes: bool) -> void:
-	for mi: MeshInstance3D in b.node.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null:
-			continue
-		for k in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(k)
-			if m == MB.mat_fire:
-				continue   # Fx looks after this one: lit or out
-			var over: Material = null
-			if yes and m == MB.mat_solid:
-				over = MB.mat_solid_see
-			elif yes and m == MB.mat_leaf:
-				over = MB.mat_leaf_see
-			if mi.get_surface_override_material(k) != over:
-				mi.set_surface_override_material(k, over)
-
-var _trees_t := 0.0
-var _trees_on := false
-var _tall := {}              # mesh -> its box
-
-## Trees between the camera and us get the same round window as the houses do.
-func _part_trees(dt: float) -> void:
-	_trees_t -= dt
-	if _trees_t > 0.0:
-		return
-	_trees_t = 0.2
-	var on := sight.on
-	if not on and (not _trees_on or sight.r > 0.0):   # (the window closes before the woods change back)
-		return
-	_trees_on = on
-	var want := {}
-	if on:
-		var d := rig.dir()
-		var flat := Vector2(d.x, d.z)
-		var rise := d.y / flat.length()
-		var dir := flat.normalized()
-		var side := Vector2(-dir.y, dir.x)
-		var mid := Vector2(sight.at.x, sight.at.z)
-		var c := a._tile(mid)
-		var more := ceili(sight.wide)
-		for j in range(maxi(c.y - 3 - more, 0), mini(c.y + 9 + more, Terrain.N)):
-			for i in range(maxi(c.x - 3 - more, 0), mini(c.x + 9 + more, Terrain.N)):
-				var key := j * Terrain.N + i
-				if not g.terrain.tufts.has(key) or not _grown(i, j):
-					continue
-				for e: Array in g.terrain.tufts[key]:
-					var mm: MultiMesh = e[0]
-					if want.has(mm) or mm.mesh == null:
-						continue
-					var xf: Transform3D = e[2]
-					var bx := _box(mm.mesh)
-					var sc := xf.basis.get_scale()
-					var h := bx.end.y * sc.y + xf.origin.y
-					var r := maxf(bx.size.x, bx.size.z) * 0.6 * sc.x
-					var v := Vector2(xf.origin.x, xf.origin.z) - mid
-					var s := v.dot(dir)
-					if h > 0.4 and s > -r and absf(v.dot(side)) < r + 1.4 + sight.wide and (s - r - sight.wide) * rise < h + 0.6:
-						want[mm] = true
-	g.terrain.open_woods(want)
-
-func _box(m: Mesh) -> AABB:
-	if not _tall.has(m):
-		_tall[m] = m.get_aabb()
-	return _tall[m]
-
-## Do the plants of this tile stand as they were made (nothing built there, nothing felled)?
-func _grown(i: int, j: int) -> bool:
-	return not g.occ.has(Vector2i(i, j)) and not g.terrain.is_cleared(i, j)
+var sight := Sight.new()     # who is to be seen: shared with the camera at an event
+var through: SeeThrough      # and what steps aside for them
 
 ## How far along a ray a plot is met (-1: never).
 static func _enter(r: Rect2, p: Vector2, d: Vector2) -> float:
@@ -835,6 +750,10 @@ func _tote(u: Agents.Unit) -> void:
 		u.pack = pk
 		u.pack_own = pk != ""
 
+var _slid := 1.0                 # which side they last went round something by
+var _push_t := 0.0               # seconds they have hardly got on
+var _held_way := Vector2.ZERO    # the way that is shut
+
 func _drive(u: Agents.Unit, dt: float) -> void:
 	u.state = "led"
 	u.node.visible = true
@@ -844,7 +763,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 		a._greeting(u, dt)
 		return
 	var v := _joy_v
-	var way := Vector2(v.x + v.y, v.y - v.x) * 0.70711   # right on the screen is (+x, -z), down is (+x, +z)
+	var way := CamRig.flat(Vector2(v.x + v.y, v.y - v.x) * 0.70711)   # right on the screen is (+x, -z), down is (+x, +z), as the view has been turned
 	if act != "":
 		if way.length() > 0.35 and act_t > 0.5 and play == null and act != "ride" and (act != "water" or g.water.let_go(self)):   # (a game in hand is not walked away from by a slip of the thumb, nor a boat on the water; out of the water one wades)
 			_rise()
@@ -868,14 +787,24 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 		_way = way.normalized()
 	if u.vel < 0.02:
 		u.anim = "idle"
+		_push_t = 0.0
+		_held_way = Vector2.ZERO
 		return
 	a._face(u, _way, dt)
+	if _held_way != Vector2.ZERO:   # something is in the way and there is no way along it: they stand, until the stick points elsewhere or the way is free
+		if _way.dot(_held_way) > 0.95 and _room(u.pos + _way * 0.05, _way, u.lift) < -0.5:
+			u.vel = 0.03
+			u.anim = "idle"
+			return
+		_held_way = Vector2.ZERO
+		_push_t = 0.0
+	var was := u.pos
 	var off := absf(angle_difference(u.node.rotation.y, a.yaw(_way)))
 	var mv := u.vel * dt * clampf(1.4 - off, 0.15, 1.0)
 	var y := u.lift
 	var done := false
 	var here := stand(u.pos, y) >= -0.5
-	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45]:
+	for turn: float in ([0.0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45] if _slid >= 0.0 else [0.0, -0.5, 0.5, -1.0, 1.0, -1.45, 1.45]):   # (on along the side they slide already, not to and fro)
 		var d := _way.rotated(turn)
 		var q := u.pos + d * mv * cos(turn * 0.8)
 		var f := _room(q, d, y)
@@ -884,9 +813,15 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 			if f > -0.5:
 				u.lift = f
 			done = true
+			if turn != 0.0:
+				_slid = turn
 			break
 	if not done:
 		u.vel = 0.0
+	# do they get anywhere? (a slow leaning along a wall counts for a while, so that one comes round a crate)
+	_push_t = maxf(0.0, _push_t - dt * 2.0) if (u.pos - was).dot(_way) > mv * 0.3 else _push_t + dt * (1.0 if done else 4.0)
+	if _push_t > 1.1:
+		_held_way = _way
 	if u.tipsy > 0 and done:   # tavern: the ground sways a little
 		_way = _way.rotated(sin(a.clock * 2.3) * dt * 0.9)
 	u.anim = "walk" if u.vel > 0.55 and done else ("stroll" if done else "idle")
@@ -1829,6 +1764,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if mode == "walk" and not ui.covered() and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > 0:
 			(acts.get_child(0) as Button).pressed.emit()
 			get_viewport().set_input_as_handled()
+		elif mode == "walk" and ev.physical_keycode == KEY_HOME:
+			rig.home()
 		return
 	if mode != "walk":
 		if ev is InputEventMagnifyGesture or (ev is InputEventMouseButton and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN)):
@@ -1847,11 +1784,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if _fingers.size() == 2:
 				var k := _fingers.values()
 				_pinch = (k[0] as Vector2).distance_to(k[1])
+				rig.twist(k[0], k[1], true)
 				if _joy_v.length() < 0.35:   # two fingers put down together: a pinch, not a walk
 					_joy = -1
 					_joy_v = Vector2.ZERO
 		else:
 			_fingers.erase(ev.index)
+			rig.untwist()
 			if ev.index == _joy:
 				_joy = -1
 				_joy_v = Vector2.ZERO
@@ -1866,7 +1805,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 				rig._zoom_by(_pinch / d)
 				_glide = false
 				view.pinched()
+				if play == null or not play.own_view:
+					rig.twist(k[0], k[1], false)
 			_pinch = d
+	elif (play == null or not play.own_view) and rig.swing(ev):
+		pass
 	elif rig.gesture(ev, false):   # wheel or pinch: the zoom is the player's again
 		_glide = false
 		view.pinched()
@@ -1886,16 +1829,20 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 
+## Where the stick waits for a thumb.
+func stick_home() -> Vector2:
+	var s := root.get_viewport_rect().size
+	return Vector2(R + 34.0 + ui._side.x, s.y - R - 40.0 - ui._inset_b)
+
 func _draw_stick() -> void:
 	if mode != "walk" or ui.hidden:
 		return
 	_draw_goal()
 	if meet.on() or (play != null and not play.stick):
 		return
-	var s := root.get_viewport_rect().size
-	var at := _joy_at if _joy != -1 else Vector2(R + 34.0 + ui._side.x, s.y - R - 40.0 - ui._inset_b)
+	var at := _joy_at if _joy != -1 else stick_home()
 	var k := 1.0 if _joy != -1 else 0.55
-	stick.draw_circle(at, R, Color(0.2, 0.12, 0.06, 0.28 * k))
+	stick.draw_circle(at, R, Color(0.2, 0.12, 0.06, 0.28 * k), true, -1.0, true)
 	stick.draw_arc(at, R, 0.0, TAU, 48, Color(1.0, 0.95, 0.84, 0.7 * k), 3.0, true)
-	stick.draw_circle(at + _joy_v * R, 24.0, Color(1.0, 0.95, 0.84, 0.85 * k))
+	stick.draw_circle(at + _joy_v * R, 24.0, Color(1.0, 0.95, 0.84, 0.85 * k), true, -1.0, true)
 	stick.draw_arc(at + _joy_v * R, 24.0, 0.0, TAU, 32, Color(0.42, 0.26, 0.15, 0.8 * k), 2.5, true)

@@ -798,6 +798,8 @@ func hidden(i: int, j: int, solemn := false) -> float:
 				h += [0.0, 1.0, 0.8, 0.5, 0.2][k] * (1.0 if q.x == q.y else 0.4)
 			elif g.terrain.tile(t.x, t.y) == Terrain.ROCK:
 				h += [0.0, 1.2, 1.0, 0.7, 0.3][k]
+			elif Gorge.on and Gorge.mast_at(t):   # the masts and ropes of a hanging bridge
+				h += [0.0, 1.4, 1.2, 0.8, 0.3][k]
 			elif g.terrain.tile(t.x, t.y) == Terrain.SAND:
 				h += 0.5 if k < 4 and float(Terrain.site().get("palms", 0.13)) > 0.1 else 0.1   # palms
 	return h

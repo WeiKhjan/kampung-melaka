@@ -27,6 +27,7 @@ var folk: Array = []          # or these
 var place := Vector3.INF
 var _low := false
 var _put: Array = []          # what has been put in the way
+var _whom: Agents.Unit        # ...of whom
 
 static func run(main: Node) -> void:
 	var r := ReviewEvent.new()
@@ -406,6 +407,15 @@ func _one(kind: String, tall: bool, way: int) -> void:
 					box = box.expand(rig.screen_of(q.u.node.global_position))
 		if kind == "fire":
 			box = box.expand(rig.screen_of(w))
+			# ...and its roof, which is what it is about: to be seen, in the picture
+			var it: Game.Bld = g.occ.get(Vector2i(Vector2(w.x, w.z).floor()))
+			if it != null and it.woe == "fire":
+				var roof := rig.screen_of(Vector3(w.x, maxf(0.5, g.haz._top(it) * 0.85), w.z))
+				box = box.expand(roof)
+				if not open.has_point(roof):
+					bad.append("%s: the burning roof is outside the picture (%s of %s)" % [what, roof.round(), open])
+			else:
+				bad.append(what + ": no house burns where the camera went")
 	var fill := maxf(box.size.x / open.size.x, box.size.y / open.size.y)
 	var line := "EVENTCAM %-16s zoom %.1f, %d people, %d in the free part, filling %d%% of it" % [what, rig.zoom, pp.size(), inside, int(fill * 100.0)]
 	if place != Vector3.INF:
@@ -545,6 +555,7 @@ func _drag(from: Vector2, by: Vector2) -> void:
 ## A tall tree and a house on the line between the camera and somebody.
 func _block(u: Agents.Unit, tree_at := 1.5, house_at := 2.6) -> void:
 	_unput()
+	_whom = u
 	var way := Vector2(0.70711, 0.70711)
 	# the tree: one of the forest's own, moved here
 	var t := g.terrain
@@ -560,7 +571,7 @@ func _block(u: Agents.Unit, tree_at := 1.5, house_at := 2.6) -> void:
 		for s: float in [0.0, -0.4, 0.4]:
 			var p := u.pos + way * (0.9 + k * 0.2) + Vector2(-way.y, way.x) * s
 			var q := Vector2i(p.floor())
-			if q.x < Terrain.N - 1 and q.y < Terrain.N - 1 and m.walk._grown(q.x, q.y) and p.distance_to(u.pos + way * tree_at) < best:
+			if q.x < Terrain.N - 1 and q.y < Terrain.N - 1 and m.walk.through._grown(q.x, q.y) and p.distance_to(u.pos + way * tree_at) < best:
 				best = p.distance_to(u.pos + way * tree_at)
 				spot = q
 				place_tree = p
@@ -591,10 +602,25 @@ func _block(u: Agents.Unit, tree_at := 1.5, house_at := 2.6) -> void:
 	b.node.add_child(b.mesh)
 	g.add_child(b.node)
 	g.blds.append(b)
+	# (a house goes only where it truly stands before them: a step nearer or farther until it does)
+	var th: SeeThrough = m.walk.through
+	var map := th.map_of(b)
+	SeeParts.finish(map)
+	for s: float in [0.0, -0.4, 0.4, -0.8, 0.8, -1.2]:
+		b.node.position = Vector3(b.i, 0, b.j) + Vector3(way.x, 0, way.y) * s
+		if _before(u, b) > 1:
+			break
 	_put.append(["house", b, func() -> void:
 		g.blds.erase(b)
-		m.walk._down.erase(b)
+		if th.worn.has(b):
+			th._undress(b)
 		b.node.queue_free()])
+
+## Which parts of this house stand before them (SeeParts.hit; more than 1: some part that can go).
+func _before(u: Agents.Unit, b: Game.Bld) -> int:
+	var th: SeeThrough = m.walk.through
+	var d := th._way()
+	return th._rays(b, th.map_of(b), u.node.global_position, d, Vector3(-d.z, 0, d.x), false)
 
 func _unput() -> void:
 	for e: Array in _put:
@@ -608,10 +634,13 @@ func _worn() -> Array:
 		if e[0] == "tree":
 			out[0] = "yes" if g.terrain._woods[e[1]][2] else "shut"
 		else:
-			var mi: MeshInstance3D = (e[1] as Game.Bld).mesh
-			var any := false
-			for k in mi.mesh.get_surface_count():
-				any = any or mi.get_surface_override_material(k) != null
+			var b: Game.Bld = e[1]
+			var x: SeeThrough.Wear = m.walk.through.worn.get(b)
+			var hid := _before(_whom, b)
+			var any := x != null and hid > 1
+			for k in range(1, x.map.n if x != null else 0):
+				if hid & (1 << k) and x.gone[k] < 0.9:   # every part of it that is before them has gone, and as a whole
+					any = false
 			out[1] = "yes" if any else "shut"
 	return out
 

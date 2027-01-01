@@ -271,6 +271,9 @@ class Rig extends RefCounted:
 	var body: MeshInstance3D   # the one welded mesh of the figure (Chars.redress changes it)
 	var head_top := 0.58   # where a load on the head stands
 	var head_s := 1.0      # children have bigger heads
+	var head_w := 0.165    # half the width of the head with whatever is on it (ElbowRoom)
+	var head_up := Vector3.UP   # and which way it is up
+	var head_at := Vector3(0, 0.432, 0)   # the middle of the head as it is held now, in the figure's own space
 	# the current animation
 	var anim := ""
 	var prev := ""
@@ -296,8 +299,28 @@ class Rig extends RefCounted:
 	var from_hip := Vector3.ZERO
 	# ground speed
 	var vel := 0.0
+	var goes := false      # somebody of the kampung (not a figure walking on the spot to be looked at): held up, they stand
+	var still := 0.0       # seconds they have walked without getting anywhere
+	var halt := 0.0        # 0 walking .. 1 standing
 	var px := 0.0
 	var pz := 0.0
+	# feet that stay where they were put (Tread): per foot how far it is from where the animation has it, and how far turned
+	var roams := false         # has been seen to go somewhere: not a figure in a picture, on a stage, in a boat
+	var small := 1.0           # setting off and stopping: the steps are so much shorter
+	var tread := false         # the rest holds since the last pose
+	var tr_err := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+	var tr_twist := PackedFloat32Array([0.0, 0.0])
+	var tr_foot := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])   # where it was drawn, in the world (y: over the ground)
+	var tr_z := PackedFloat32Array([0.0, 0.0])
+	var tr_step := -1          # standing: the foot that is being set right, and how far along that is
+	var tr_t := 0.0
+	var tr_borne := 0.0
+	var tr_pos := Vector3.ZERO
+	var tr_yaw := 0.0
+	var tr_vel := 0.0
+	var tr_anim := ""
+	var tr_lean := Vector3.ZERO   # forward, to the left, the head ahead of the turn
+	var lext := PackedFloat32Array([1.0, 1.0])   # stretch of the legs
 	# held things: per slot a mesh node (made on demand) and what it shows
 	var nodes: Array[MeshInstance3D] = [null, null, null, null, null, null, null, null, null]
 	var ids := PackedStringArray(["", "", "", "", "", "", "", "", ""])
@@ -517,6 +540,7 @@ static func _switch(r: Rig, anim: String, t: float) -> void:
 		push_warning("unknown animation " + anim)
 		ANIMS[anim] = ANIMS["idle"]
 	var s: Dictionary = ANIMS[anim]
+	var walked := r.stride > 0.0 and r.roams
 	if r.anim != "":   # remember where every joint is and ease out of it
 		r.blend = s["blend"]
 		r.from.resize(B.COUNT)
@@ -541,7 +565,10 @@ static func _switch(r: Rig, anim: String, t: float) -> void:
 	r.stride = s["stride"]
 	r.rate_max = s["rate_max"]
 	r.t0 = t
-	r.ph = fposmod(t * r.tempo, r.length) / r.length if r.loop else 0.0
+	if not (r.roams and r.stride > 0.0):
+		r.ph = fposmod(t * r.tempo, r.length) / r.length if r.loop else 0.0
+	elif not walked:   # setting off: with the left foot or the right, which leaves the ground now
+		r.ph = 0.5 if r.seed % 2 == 0 else 0.0
 	r.px = r.root.position.x
 	r.pz = r.root.position.z
 	_face_base(r)
@@ -575,6 +602,9 @@ static var _cam_w := 1.0
 static var _cam_h := 1.0
 static var _cam_px := 100.0      # pixels per unit
 static var _every := PackedInt32Array([1, 1, 1, 1])   # frames between poses: middling, small, out of sight, tiny
+
+static var _short := PackedInt32Array([1, 1, 1, 1, 1])  # the same as they are taken: more while the scripts are too slow; and the tall
+const TALL := 110.0       # pixels: whoever stands taller than this on the screen is posed in every picture, come what may
 
 # Smooth mode. People of middling size on the screen are posed about 30 times a second, small ones 22, tiny ones 15:
 # that halves the work, and is why a kampung on a screen that draws 60 pictures a second still moves like 30.
@@ -687,6 +717,14 @@ static func _pose_intervals(seconds: float) -> void:
 	# there is room. At 120 Hz every other frame already gives 60 poses/s.
 	if smooth and seconds > 1.0 / 110.0:
 		_every[0] = 1
+	# while the scripts are what is too slow (Turns), a pose in every picture is what everybody in the picture waits for: then
+	# those who are small on it move their limbs every second picture (they still go along in every one)
+	var share := Turns.now()
+	_short[0] = maxi(_every[0], 2 if share >= 3 else 1)
+	_short[1] = maxi(_every[1], 2 if share >= 2 else 1)
+	_short[2] = _every[2]
+	_short[3] = maxi(_every[3], mini(share, 3))
+	_short[4] = 2 if share >= 4 else 1
 
 ## Poses a figure at time t. lod 0 = everything; 1 = no face, gaze, wrists or cloth; 2 = as 1, renewed every third call;
 ## -1 = chosen from its size on the screen: everything for people taller than 70 pixels, everything at half rate down
@@ -709,14 +747,16 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 					var ev := 1
 					if absf(d.dot(_cam_x)) > _cam_w or absf(d.dot(_cam_y)) > _cam_h:
 						lod = 1
-						ev = _every[2]
+						ev = _short[2]
 					else:
 						var px := _cam_px * n.scale.y * 0.55
 						if px < 36.0:
 							lod = 1
-							ev = _every[1] if px > 20.0 else _every[3]
+							ev = _short[1] if px > 20.0 else _short[3]
 						elif px < 70.0:
-							ev = _every[0]
+							ev = _short[0]
+						elif px < TALL:
+							ev = _short[4]
 					if ev > 1 and (now + r.seed) % ev != 0:
 						return
 	elif lod < 0:
@@ -738,11 +778,21 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 		if dt > 0.0:
 			var v := sqrt(dx * dx + dz * dz) / dt
 			if v < 6.0:
-				r.vel = lerpf(r.vel, v, 1.0 - exp(-dt * 10.0))
+				r.vel = lerpf(r.vel, v, 1.0 - exp(-dt * (22.0 if r.roams else 10.0)))
 			var rate := 1.0 / r.length
-			if r.vel > 0.12:
+			r.small = 1.0
+			if r.roams:   # slowly: short steps rather than slow ones; turning on the spot is a step or two as well
+				var full := r.stride * n.scale.y
+				rate = clampf(r.vel / full + (absf(angle_difference(r.tr_yaw, n.rotation.y)) / dt * 0.3 if r.tread else 0.0), 0.6 * rate, r.rate_max * (1.0 + maxf(0.0, 1.0 - n.scale.y) * 0.9))
+				r.small = minf(1.0, r.vel / (full * rate))
+			elif r.vel > 0.12:
+				r.roams = n.is_inside_tree()
 				var sc := n.scale.y   # short legs take more steps
 				rate = clampf(r.vel / (r.stride * sc), rate * 0.5, r.rate_max * (1.0 + maxf(0.0, 1.0 - sc) * 0.9))
+			if r.goes:
+				r.still = r.still + dt if v < 0.04 else 0.0
+				r.halt = move_toward(r.halt, 1.0 if r.still > 0.2 and HALTS.has(anim) else 0.0, dt * 6.0)
+				rate *= 1.0 - r.halt
 			r.ph = fposmod(r.ph + rate * dt, 1.0)
 	else:
 		if r.vel > 0.0:
@@ -768,6 +818,8 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 		_keyed(r, p)
 	if r.has_fn:
 		r.fn.call(p, r, t, k)
+	if r.halt > 0.0 and r.stride > 0.0:
+		_halted(p, t, r.halt)
 	if r.sit >= 0 and r.can_sit:   # any standing animation can be played on a seat
 		var bend := p[J.CHEST]
 		p[J.HIPR] = Vector3.ZERO
@@ -782,10 +834,34 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 		p[J.HEAD].x -= 0.13
 	# an elder's walking stick: planted, leant on, laid across the knees (AnimsCore.stick); last, so that it holds whatever
 	# the animation did with that hand
+	var treads := r.roams and lod == 0 and r.sit < 0 and not r.lying and not bool(r.spec["seated"])
+	if treads:
+		Tread.tick(r, p, dt)
+	else:
+		r.tread = false
 	r.tip_on = -1
 	if r.stick != "" and (r.ids[0] == r.stick or r.ids[1] == r.stick):
 		AnimsCore.stick(p, r, t)
 	_solve(r, p, t, dt, lod)
+
+## The ways of walking that become standing when nothing moves: whoever is held up does not go on stepping on the spot.
+const HALTS := {"walk": 1, "stroll": 1, "run": 1, "walk_yawn": 1, "walk_brisk": 1, "walk_wipe": 1, "walk_tired": 1, "walk_hum": 1, "walk_look": 1, "child_skip": 1, "rain_walk": 1,
+	"carry": 1, "carry_head": 1, "carry_pole": 1, "carry_log": 1, "carry_back": 1, "carry_pair": 1, "tipsy_walk": 1, "hurt_walk": 1, "lamp_walk": 1, "torch_walk": 1, "guide_walk": 1,
+	"lantern_walk": 1, "procession": 1, "wade": 1, "wade_load": 1, "pail_run": 1, "cs_lalu": 1, "ry_walk": 1}
+
+static func _halted(p: PackedVector3Array, t: float, h: float) -> void:
+	var sh := sin(t * 0.8)
+	p[J.FOOT_L] = p[J.FOOT_L].lerp(Vector3.ZERO, h)
+	p[J.FOOT_R] = p[J.FOOT_R].lerp(Vector3.ZERO, h)
+	p[J.LEG_L] = p[J.LEG_L].lerp(Vector3(0, 0.2, 0.1), h)
+	p[J.LEG_R] = p[J.LEG_R].lerp(Vector3(0, 0.2, 0.1), h)
+	p[J.HIPS] = p[J.HIPS].lerp(Vector3(sh * 0.009, -0.004, 0), h)
+	p[J.HIPR] = p[J.HIPR].lerp(Vector3(0, 0, sh * 0.045), h)
+	p[J.CHEST] = p[J.CHEST].lerp(Vector3(0.02, 0, -sh * 0.07), h)
+	for j: int in [J.ARM_L, J.ARM_R]:
+		p[j].x = lerpf(p[j].x, 0.03, h * 0.85)
+	p[J.ELB_L].x = lerpf(p[J.ELB_L].x, 0.15, h * 0.85)
+	p[J.ELB_R].x = lerpf(p[J.ELB_R].x, 0.15, h * 0.85)
 
 ## Key poses: eased from one to the next.
 static func _keyed(r: Rig, p: PackedVector3Array) -> void:
@@ -843,6 +919,8 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 	sk.set_bone_pose_rotation(B.HEAD, qn)
 	var qg := qh * qc
 	var cg := hp + qh * (P_WAIST - P_HIP)
+	r.head_at = cg + qg * (P_NECK - P_WAIST + qn * Vector3(0, 0.12 * r.head_s, 0))
+	r.head_up = qg * (qn * Vector3.UP)
 	var holds := not r.active.is_empty()
 	# arms
 	for side in 2:
@@ -873,7 +951,7 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 			v = v / vl if vl > 0.0001 else Vector3(0, -1, 0)   # a hand right on the shoulder still needs a direction
 			var d := maxf(vl, 0.02)
 			if d > _ARM_MAX:
-				ext = minf(d / _ARM_MAX, 1.45)
+				ext = minf((d - 0.022) / (_ARM_MAX - 0.022), 2.3)   # (the hand itself stays as large as it is; wide heads keep people apart, and the arms are longer for it: ElbowRoom)
 				d = _ARM_MAX
 			var fl := 0.4072 - acos(clampf((d * d - _S2 - 2.0 * _A) / 0.0090087, -1.0, 1.0))
 			var c := cos(fl)
@@ -924,7 +1002,9 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 			v.y -= THIGH + SHIN
 		else:
 			v = qi * (v + Vector3(s * P_THIGH.x, ANKLE, 0) - hp) - Vector3(s * P_THIGH.x, 0, 0)
-		var d := clampf(v.length(), 0.03, 0.1076)
+		var d := v.length()
+		var ex := clampf(d / 0.1076, 1.0, Tread.GIVE) if r.tread else 1.0
+		d = clampf(d, 0.03, 0.1076)
 		v = v.normalized()
 		var kn := acos(clampf((d * d - _LEG2) / _LEGM, -1.0, 1.0))
 		var h := Vector3(0, -THIGH - SHIN * cos(kn), -SHIN * sin(kn)) / d
@@ -933,9 +1013,13 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 			q1 = Quaternion(v, -s * lg.z) * q1
 		var q2 := Quaternion(Vector3.RIGHT, kn)
 		var bo := B.THIGH_L + side * 3
-		if bw > 0.0:
+		if bw > 0.0 and not r.tread:
 			q1 = q1.slerp(r.from[bo], bw)
 			q2 = q2.slerp(r.from[bo + 1], bw)
+		if absf(ex - r.lext[side]) > 0.004:
+			r.lext[side] = ex
+			sk.set_bone_pose_position(bo + 1, Vector3(0, -THIGH * ex, 0))
+			sk.set_bone_pose_position(bo + 2, Vector3(0, -SHIN * ex, 0))
 		sk.set_bone_pose_rotation(bo, q1)
 		sk.set_bone_pose_rotation(bo + 1, q2)
 		var q3 := Quaternion(Vector3.UP, s * lg.y) * Quaternion(Vector3.RIGHT, lg.x)

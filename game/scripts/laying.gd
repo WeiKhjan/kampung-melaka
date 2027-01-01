@@ -61,6 +61,7 @@ var _look_t := 0.0
 var _was := 0
 var _new := {}               # tile -> when it was marked: its sign springs up
 static var _sign: Glyphs.Shape
+static var _sign_fine := 0.0
 
 func _init(u: UI) -> void:
 	ui = u
@@ -500,7 +501,8 @@ func land() -> Rect2:
 func draw(on_: Control) -> void:
 	if not tool:
 		return
-	if _sign == null:
+	if _sign == null or _sign_fine != Glyphs.fine():
+		_sign_fine = Glyphs.fine()
 		var p := Glyphs.Pen.new()
 		p.d(0, 2, 15.0, Color(0.1, 0.06, 0.04, 0.45))
 		p.d(0, 0, 15.0, Color("8a4a08"))
@@ -621,7 +623,7 @@ func light(hand: GuideHand, way: Dictionary) -> void:
 
 ## Has the view changed since this way was found?
 func moved(way: Dictionary) -> bool:
-	return ui.rig.target.distance_to(way["view"]) > 0.05 or absf(ui.rig.zoom - float(way["zoom"])) > 0.02 or way["vp"] != ui._vp
+	return ui.rig.target.distance_to(way["view"]) > 0.05 or absf(ui.rig.zoom - float(way["zoom"])) > 0.02 or way["vp"] != ui._vp or absf(CamRig.spin - float(way["spin"])) > 0.01
 
 ## Is the way still there: the view as it was, and nothing on it taken?
 func fits(way: Dictionary) -> bool:
@@ -643,6 +645,7 @@ func path(p: Vector3, reach := -1.0) -> Dictionary:
 		way["view"] = ui.rig.target
 		way["zoom"] = ui.rig.zoom
 		way["vp"] = ui._vp
+		way["spin"] = CamRig.spin
 	return way
 
 func _over_trees(p: Vector3, room: Rect2, reach: float) -> Dictionary:

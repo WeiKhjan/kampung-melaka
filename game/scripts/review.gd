@@ -2639,16 +2639,110 @@ static func check_fight(m: Node) -> void:
 	a.spawn_tiger()
 	var tiger: Agents.Unit = a.foes[0] if not a.foes.is_empty() else null
 	var leap := 0.0
+	var by := 0             # so many at it at once, those nearest to it, and two of them side by side
+	var near_ := 9.0
+	var side := 9.0
+	var thrust := 9.0       # how near a point comes to its hide as the blow lands
+	if tiger != null:   # held at bay, so that there is something to look at
+		var men_ := a._defenders().slice(0, 4)
+		tiger.hp = 900.0
+		tiger.hp_max = 900.0
+		tiger.pos = men_[0].pos + Vector2(1.6, 0.0)
+		for k in men_.size():
+			men_[k].hp = 9000.0
+			men_[k].pos = men_[0].pos + Vector2(0.0, 0.05 * k)   # all from one side: they have to spread out
 	w = 0.0
 	while w < 120.0 and not a.foes.is_empty():
 		w += await _frame(m)
 		if tiger != null and is_instance_valid(tiger.node) and not tiger.dead:
 			leap = maxf(leap, tiger.hop)
+			if w > 14.0:
+				tiger.hp = minf(tiger.hp, 40.0)
+			var at_it: Array = []
+			for u: Agents.Unit in a.guards + a.heroes:
+				if u.foe == tiger and u.state == "fight" and u.pos.distance_to(tiger.pos) < 0.7:
+					var d := Vector2(u.node.position.x - tiger.node.position.x, u.node.position.z - tiger.node.position.z)
+					near_ = minf(near_, d.length() - Fight.bulk(tiger, d) - Fight.CHEST * u.node.scale.y)
+					if u.swing > float(Fight.CONTACT[u.swing_kind]) - 0.05 and u.swing <= float(Fight.CONTACT[u.swing_kind]):
+						thrust = minf(thrust, absf(d.length() - Fight.bulk(tiger, d) - Fight.blade(u)))
+					for o: Agents.Unit in at_it:
+						if w > 4.0:
+							side = minf(side, Vector2(o.node.position.x - u.node.position.x, o.node.position.z - u.node.position.z).length())
+					at_it.append(u)
+			by = maxi(by, at_it.size())
+	print("FIGHT tiger: up to %d at it at once, none nearer to its hide than %.2f (want 0 or more), side by side %.2f or more, a thrust ended %.2f from the hide" % [by, near_, side, thrust])
+	if by < 2 or near_ < -0.01 or side < 0.2 or thrust > 0.15:
+		bad += 1
 	print("FIGHT tiger: gone after %.0f s, sprang %.2f high, its blows %d of them heavy %d; on its side %s" % [w, leap, s["landed"] - landed0, s["heavy"] - heavy0, "yes" if tiger != null and tiger.dead else "no (it got away)"])
 	if tiger == null or not a.foes.is_empty():
 		bad += 1
 	Engine.time_scale = 1.0
+	bad += _held_up(m)
 	print("FIGHT all well" if bad == 0 else "FIGHT %d wrong" % bad)
+
+## Whoever is held up stands: the one the player walks as, pushed against the walls and fences of the kampung from all sides,
+## either comes along them or stands still; and anybody whose feet get nowhere is drawn standing, not stepping on the spot.
+static func _held_up(m: Node) -> int:
+	var g: Game = m.game
+	var a = g.agents
+	var bad := 0
+	var u: Agents.Unit = null
+	for v: Agents.Unit in a.folk:
+		if v.age == 1 and v.role == "villager" and u == null:
+			u = v
+	m.walk.open(u)
+	m.walk.walk()
+	var stood := 0
+	var along := 0
+	var on_spot := 0
+	for b: Game.Bld in g.blds:
+		if stood + along + on_spot >= 60 or D.flat(b.id):
+			continue
+		for k in 4:
+			var d := Vector2.from_angle(k * PI * 0.5 + 0.2)
+			var at := Vector2(b.center().x, b.center().z) - d * 2.6
+			if m.walk.stand(at, 0.0) < -0.5:
+				continue
+			u.pos = at
+			u.lift = 0.0
+			u.vel = 0.0
+			u.state = "led"
+			m.walk._joy_v = Vector2(d.x - d.y, d.x + d.y) * 0.70711
+			for q in 150:   # five seconds against it
+				m.walk._drive(u, 1.0 / 30.0)
+			var was := u.pos
+			var steps := 0
+			for q in 45:
+				m.walk._drive(u, 1.0 / 30.0)
+				steps += int(u.anim != "idle")
+			if steps == 0:
+				stood += 1
+			elif u.pos.distance_to(was) > 0.12:
+				along += 1
+			else:
+				on_spot += 1
+	m.walk.leave()
+	m.walk.close()
+	# the figure itself: a second of walking, then a second held fast
+	var n := Chars.make("petani", 1, 1)
+	m.add_child(n)
+	Chars.set_person(n, 7)
+	var rg: Anim.Rig = n.get_meta(&"rig")
+	var moved := [0.0, 0.0]
+	for part in 2:
+		for q in 60:
+			var foot := rg.p[Anim.J.FOOT_L]
+			if part == 0:
+				n.position.x += 0.6 / 60.0
+			Chars.pose_lod(n, "walk", (part * 60 + q) / 60.0, 0)
+			if q > 30:
+				moved[part] += rg.p[Anim.J.FOOT_L].distance_to(foot)
+	n.queue_free()
+	print("FIGHT held up: walked against %d walls: stood %d, went along %d, stepped on the spot %d; the foot of a walker goes %.2f in half a second, of one who is held %.3f" % [stood + along + on_spot, stood, along, on_spot, moved[0], moved[1]])
+	if stood + along < 12 or stood < 1 or on_spot > 0 or moved[0] < 0.05 or moved[1] > 0.004:
+		print("bad: somebody who is held up goes on stepping on the spot")
+		bad += 1
+	return bad
 
 ## --check=wounded: warriors struck down go to a sick-bed for days, share the beds with the sick, sit it out far
 ## longer when there is none, and are not counted among the defenders meanwhile.
@@ -6536,6 +6630,48 @@ static func check_hazard(m: Node) -> void:
 	if hz.watch_for(roof) != null:
 		print("bad: an empty fire watch answers")
 		bad += 1
+	# 4b. the heavy rain helps where nobody of the fire watch is at hand: every fire is out sooner and some roofs come off
+	# unhurt; without the rain, and in a short run, all is as it was
+	var roofs: Array[Game.Bld] = []
+	for b in g.blds:
+		if hz.can_burn(b) and roofs.size() < 12:
+			roofs.append(b)
+	var lasts := func(b: Game.Bld, wet: bool) -> float:   # seconds until it is out
+		hz.strike(b)
+		var secs := 0.0
+		while not hz.fires.is_empty() and secs < 90.0:
+			g.sky.heavy = wet
+			g.sky.raining = wet
+			g.sky.rain_strength = 1.0 if wet else 0.0
+			hz._burn(hz.fires[0], 0.2)
+			secs += 0.2
+		return secs
+	var dry_secs := 0.0
+	var wet_secs := 0.0
+	var spared := 0
+	var slower := 0
+	for b in roofs:
+		var one: float = lasts.call(b, false)
+		b.woe = ""
+		var two: float = lasts.call(b, true)
+		spared += 1 if b.woe == "" else 0
+		b.woe = ""
+		dry_secs += one
+		wet_secs += two
+		slower += 1 if two > one - 1.0 else 0
+	g.run = Cabaran.new()
+	var run_dry: float = lasts.call(roofs[0], false)
+	roofs[0].woe = ""
+	var run_wet: float = lasts.call(roofs[0], true)
+	roofs[0].woe = ""
+	g.run = null
+	g.sky.heavy = false
+	g.sky.raining = false
+	g.sky.rain_strength = 0.0
+	print("HAZARD fire in heavy rain, no watch: %d roofs, out in %.0f s on average (dry %.0f s), %d unhurt, %d no sooner; in a short run %.1f s dry and %.1f s wet" % [roofs.size(), wet_secs / roofs.size(), dry_secs / roofs.size(), spared, slower, run_dry, run_wet])
+	if roofs.size() < 3 or slower > 0 or spared < 1 or not is_equal_approx(run_dry, run_wet):
+		print("bad: the heavy rain does not help against a fire, or it does in a short run")
+		bad += 1
 	# 5. pulling down a burning house ends its fire; a scorched roof and the next storm survive a save
 	hz.strike(roof)
 	var keep := g.blds.size()
@@ -9162,7 +9298,141 @@ static func check_waves(m: Node) -> void:
 	if sw < 0.85 or sw > 1.25:
 		print("bad: the surf swells by ", sw)
 		bad += 1
+	bad += await _water_and_air(m)
 	print("WAVES all well" if bad == 0 else "WAVES %d wrong" % bad)
+
+## The rest of `waves`: the water clear at the bank and deeper in colour all the way out, one text for the near and the far
+## sea and no dearer than it was, and the air: clear by day, in the middle of the picture always, mist in the low places.
+static func _water_and_air(m: Node) -> int:
+	var g: Game = m.game
+	var tr: Terrain = g.terrain
+	var bad := PackedStringArray()
+	# --- the two waters
+	var look := FileAccess.get_file_as_string("res://shaders/water_look.gdshaderinc")
+	var mirror := RegEx.create_from_string("(?s)#ifdef MIRROR.*?#endif")
+	var said := RegEx.create_from_string("//[^\\n]*")
+	var reads := {}
+	for n: String in ["water", "outland"]:
+		var code := said.sub(mirror.sub((load("res://shaders/%s.gdshader" % n) as Shader).code, "", true), "", true)
+		for f: String in ["water_body(", "water_hides(", "water_low_sun(", "water_sparks("]:
+			if not code.contains(f):
+				bad.append("%s.gdshader does not ask %s)" % [n, f])
+		for f: String in ["hint_screen_texture", "hint_depth_texture"]:
+			if code.contains(f):
+				bad.append("%s.gdshader reads the picture back (%s)" % [n, f])
+		reads[n] = code.count("texture(") + said.sub(look, "", true).count("texture(")
+	if int(reads["water"]) > 12 or int(reads["outland"]) > 13:   # (as many as before the water was made clear)
+		bad.append("the water reads more textures than it did: %s" % reads)
+	if tr.outland != null:
+		for k: String in ["shallow", "middle", "deep"]:
+			if tr.water_mat.get_shader_parameter(k) != tr.outland._mat.get_shader_parameter(k):
+				bad.append("near and far sea have not the same " + k)
+		if tr._cut != null and tr._stand == null:
+			bad.append("the cut sides of the water still stand in the open sea")
+	var hides: Array = [0.0, 1.0, 4.0].map(func(d: float) -> float: return _shader_says(look, "water_hides", {"d": d, "flow": 0.0}))
+	if float(hides[0]) > 0.15 or float(hides[1]) < 0.4 or float(hides[1]) > 0.75 or float(hides[2]) < 0.88:
+		bad.append("the water hides %s of its bed at the bank, one and four tiles out" % [hides])
+	var steps := 9.0
+	for n in Terrain.SITES.size():
+		var s: Dictionary = Terrain.SITES[n]
+		var last := 0.0
+		for d: float in [0.1, 1.5, 4.0, 10.0]:
+			var with := {"d": d, "flow": 0.0, "night_glow": 0.0}
+			for k: String in ["shallow", "middle", "deep"]:
+				if s.has(k):
+					with[k] = Vector3((s[k] as Color).r, (s[k] as Color).g, (s[k] as Color).b)
+				else:   # (a place without colours of its own has those written in the shader)
+					var at_ := tr.water_mat.shader.code.find("uniform vec3 " + k)
+					var own := tr.water_mat.shader.code.substr(tr.water_mat.shader.code.find("vec3(", at_) + 5).get_slice(")", 0).split_floats(",")
+					with[k] = Vector3(own[0], own[1], own[2])
+			var v: Vector3 = _shader_says(look, "water_body", with)
+			var l := v.dot(Vector3(0.3, 0.59, 0.11))
+			if last > 0.0:
+				steps = minf(steps, last / l)
+				if last < l * 1.1:
+					bad.append("the water of %s is no deeper %.1f tiles out" % [s["id"], d])
+			last = l
+	print("WATER hides %.2f, %.2f, %.2f of its bed at the bank, 1 and 4 tiles out; each step out at least %.2f times darker; %d and %d reads" % [hides[0], hides[1], hides[2], steps, reads["water"], reads["outland"]])
+	# --- the air, by the hour
+	var sky: DaySky = g.sky
+	var keep := [sky.t, sky.overcast, sky.rain_strength, sky.raining, sky.heavy, sky.next_rain, sky.wet, g.is_processing(), sky.cam.size]
+	g.set_process(false)
+	var hung := float(Terrain.site().get("mist", 0.0))
+	var top := {}
+	for size: float in [7.0, 14.0, 26.0]:
+		sky.cam.size = size
+		for hour: Array in [["noon", 0.27, 0.0], ["day", 0.38, 0.0], ["dusk", 0.5, 0.0], ["night", 0.85, 0.0], ["dawn", 0.03, 0.0], ["rain", 0.27, 1.0]]:
+			sky.raining = false
+			sky.rain_strength = hour[2]
+			sky.overcast = hour[2]
+			sky.next_rain = 100.0
+			sky.t = hour[1]
+			sky.apply(0.0)
+			var run := size * 0.5 / tan(-sky.cam.rotation.x)
+			var mid := _haze(sky.env, 90.0, 0.2)
+			var far := _haze(sky.env, 90.0 + run, 0.2)
+			var low := _haze(sky.env, 90.0, -4.0)
+			if size == 14.0:
+				top[hour[0]] = far
+				print("AIR %s: %.3f in the middle of the picture, %.3f at its far edge, %.3f in a deep valley" % [hour[0], mid, far, low])
+			if mid > 0.01:
+				bad.append("haze before what is looked at: %s, %.3f" % [hour[0], mid])
+			if far > ((0.05 if hour[0] in ["noon", "day"] else 0.22 if hour[0] == "rain" else 0.12) + 0.06 * hung):
+				bad.append("a veil over the far side of the picture: %s, %.3f" % [hour[0], far])
+			if size > 9.0 and low < 0.25:
+				bad.append("no mist in the deep valley: %s, %.3f" % [hour[0], low])
+	if float(top["dawn"]) < float(top["noon"]) * 1.5 or float(top["rain"]) < float(top["noon"]) * 2.0:
+		bad.append("the morning or the rain has no more air than noon")
+	sky.t = keep[0]
+	sky.overcast = keep[1]
+	sky.rain_strength = keep[2]
+	sky.raining = keep[3]
+	sky.heavy = keep[4]
+	sky.next_rain = keep[5]
+	sky.wet = keep[6]
+	sky.cam.size = keep[8]
+	sky.apply(0.0)
+	g.set_process(keep[7])
+	# the banks of mist lie low, and in the highlands at the feet of the hills
+	var at: PackedVector3Array = (m.fx as Fx)._banks.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var highest := 0.0
+	for p in at:
+		if p.x > 0.5 and p.z > 0.5 and p.x < Terrain.N - 0.5:
+			highest = maxf(highest, p.y - maxf(0.0, tr.height(p.x, p.z)))
+	print("MIST %d banks, the highest %.2f above the ground" % [at.size() / 4.0, highest])
+	if highest > 1.3:
+		bad.append("mist hangs in the air, not in the low places")
+	for w in bad:
+		print("bad: ", w)
+	return bad.size()
+
+## How much the haze covers at this distance from the eye and this height (as the engine reckons it).
+static func _haze(env: Environment, dist: float, y: float) -> float:
+	var z := smoothstep(env.fog_depth_begin, env.fog_depth_end, dist)
+	return maxf(pow(z, env.fog_depth_curve) * env.fog_density, 1.0 - exp(minf(0.0, (y - env.fog_height) * env.fog_height_density)))
+
+## What a small function of a shader text gives: its lines are sums this language can do as well.
+static func _shader_says(code: String, name_: String, with: Dictionary) -> Variant:
+	var body := code.substr(code.find(" " + name_ + "("))
+	body = body.substr(body.find("{") + 1)
+	body = body.substr(0, body.find("}"))
+	var known := with.duplicate()
+	for line in body.split(";", false):
+		line = line.strip_edges().replace("mix(", "lerp(").replace("vec3(1.0)", "Vector3(1, 1, 1)").replace(" vec3(", " Vector3(")
+		if line == "":
+			continue
+		var into := "return"
+		if line.begins_with("return "):
+			line = line.substr(7)
+		else:
+			into = line.get_slice(" = ", 0).get_slice(" ", line.get_slice(" = ", 0).get_slice_count(" ") - 1)
+			line = line.substr(line.find(" = ") + 3)
+		var e := Expression.new()
+		if e.parse(line, PackedStringArray(known.keys())) != OK:
+			print("bad: cannot reckon: ", line)
+			return 0.0
+		known[into] = e.execute(known.values())
+	return known.get("return", 0.0)
 
 
 ## --check=notes: the messages at the top, one at a time (Notes). Ten at once, on five shapes of screen (one with a camera

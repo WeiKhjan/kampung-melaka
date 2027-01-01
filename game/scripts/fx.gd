@@ -119,7 +119,7 @@ func _process(dt: float) -> void:
 	var mist_light := sky.env.fog_light_color.lerp(lit, 0.65).lightened(0.16 * day)
 	_mist.set_shader_parameter("tint", Vector3(mist_light.r, mist_light.g, mist_light.b))
 	var mist := maxf(sky.dawn * (0.61 - 0.33 * sky.rain_strength), wet * 0.21)
-	mist = maxf(mist, float(Terrain.site().get("mist", 0.0)) * (0.7 + 0.12 * sin(sky.t * TAU * 3.0)))   # (the highlands: at every hour)
+	mist = maxf(mist, float(Terrain.site().get("mist", 0.0)) * (0.8 + 0.12 * sin(sky.t * TAU * 3.0)) * (1.0 - 0.4 * sky.noon))   # (the highlands: at every hour, least at noon)
 	mist = maxf(mist, 0.17 * sky.months.x * (1.0 - 0.45 * sky.noon))   # the wet months (Year): a little of it hangs about all day
 	_mist.set_shader_parameter("amount", mist * lerpf(0.30, 0.82, smoothstep(3.0, 17.0, rig.zoom)))
 	_banks.visible = mist > 0.004
@@ -197,9 +197,12 @@ func _fire(b: Game.Bld) -> void:
 		return
 	var out := b.idle_reason in COLD
 	for k in b.mesh.mesh.get_surface_count():   # looked at every time: an upgrade or a look inside brings another mesh
-		var want: Material = MB.mat_cold if out and b.mesh.mesh.surface_get_material(k) == MB.mat_fire else null
+		var made := b.mesh.mesh.surface_get_material(k)
+		var want: Material = null
+		if out:
+			want = MB.mat_cold if made == MB.mat_fire else (Flames.cold() if made == Flames.lit() else null)
 		var has := b.mesh.get_surface_override_material(k)
-		if has != want and (has == null or has == MB.mat_cold):
+		if has != want and (has == null or has == MB.mat_cold or has == Flames.cold()):
 			b.mesh.set_surface_override_material(k, want)
 	if b.node.has_meta("smoke"):
 		var smoke: Variant = b.node.get_meta("smoke")
@@ -499,7 +502,8 @@ func _fly(dt: float, fair: bool) -> void:
 				var dir := Vector3(cos(a), 0, sin(a))
 				var h := 5.2 + f * 0.8
 				var lift := h / CamRig.DIR.y   # shift towards the camera so that they cross the middle of the screen
-				var mid := rig.target + Vector3(lift + _rng.randf_range(-2.5, 2.5), h, lift + _rng.randf_range(-2.5, 2.5))
+				var eye := CamRig.out(Vector3(lift, 0, lift))
+				var mid := rig.target + Vector3(eye.x + _rng.randf_range(-2.5, 2.5), h, eye.z + _rng.randf_range(-2.5, 2.5))
 				_from[f] = mid - dir * CROSSING
 				_to[f] = mid + dir * CROSSING
 				_go[f] = 0.0
@@ -657,15 +661,28 @@ func _make_mist() -> void:
 		for e: Vector3 in Gorge.along(1.5):
 			at.append(e + Vector3(_rng.randf_range(-0.8, 0.8), -_rng.randf_range(1.3, 3.0), _rng.randf_range(-0.8, 0.8)))
 			sz.append(_rng.randf_range(1.5, 2.3))
-	elif Terrain.site().has("mist"):   # banks of it over the whole valley and on the hills
+	elif Terrain.site().has("mist"):   # banks of it round the feet of the hills and in the folds between them; the tops stand clear
 		for z in range(2, int(Terrain.SEA_Z), 3):
 			for x in range(2, Terrain.N - 1, 3):
-				if _rng.randf() < 0.3:
-					continue
 				var px := x + _rng.randf_range(-1.2, 1.2)
 				var pz := z + _rng.randf_range(-1.2, 1.2)
-				at.append(Vector3(px, maxf(0.0, game.terrain.height(px, pz)) + _rng.randf_range(0.5, 1.5), pz))
+				var h := maxf(0.0, game.terrain.height(px, pz))
+				var over := 0.0                     # how high the hills about it rise over it
+				for way: Vector2 in [Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]:
+					over = maxf(over, game.terrain.height(px + way.x, pz + way.y) - h)
+				if _rng.randf() > (0.95 if over > 0.9 else 0.14):
+					continue
+				at.append(Vector3(px, h + _rng.randf_range(0.3, 0.8), pz))
 				sz.append(_rng.randf_range(1.5, 2.5))
+	for k in int(Terrain.N / 4.0) * 3:   # and beyond the edge of the land, where it is thickest
+		var along := (k % int(Terrain.N / 4.0)) * 4.0 + _rng.randf_range(0.0, 4.0)
+		var off := _rng.randf_range(0.5, 5.0)
+		@warning_ignore("integer_division")
+		var side := k / int(Terrain.N / 4.0)
+		var p: Vector3 = [Vector3(-off, 0, along), Vector3(along, 0, -off), Vector3(Terrain.N + off, 0, along)][side]
+		p.y = maxf(0.0, game.terrain.height(clampf(p.x, 0.5, Terrain.N - 0.5), clampf(p.z, 0.5, Terrain.N - 0.5))) * 0.8 + 0.6
+		at.append(p)
+		sz.append(_rng.randf_range(2.0, 3.0))
 	for k in int(Terrain.N / 2.25):   # and along the shore
 		at.append(Vector3(1.5 + k * 2.2, 0.3, Terrain.SEA_Z + _rng.randf_range(-0.4, 1.6)))
 		sz.append(_rng.randf_range(0.9, 1.6))

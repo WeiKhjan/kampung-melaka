@@ -157,7 +157,15 @@ func _go(dt: float) -> void:
 	var where: Callable = _todo[0]
 	var z := float(_todo[1])
 	_todo = []
-	if where.call() == Vector3.INF:
+	var p: Vector3 = where.call()
+	if p == Vector3.INF:
+		return
+	var act: Festival.Act = null
+	if g.fest != null:
+		for x: Festival.Act in g.fest.acts:
+			if x.where() != Vector3.ZERO and x.where().distance_to(p) < EventCam.SAME and (act == null or x.parts.size() > act.parts.size()):
+				act = x
+	if eye.left(p, act, EventCam.BESIDE if z == EVENT_ZOOM else 2.0):   # (the player was there and has gone: that is that. Trouble next door is another matter)
 		return
 	went += 1
 	eye.go(where, z)
@@ -179,7 +187,7 @@ func start_tour(itself := false) -> void:
 		return
 	touring = true
 	by_itself = itself
-	_home = [rig.target, rig.zoom]
+	_home = [rig.target, rig.zoom, CamRig.spin]
 	_back = false
 	if walk.mode != "":   # whoever was walked goes their own way again, a game in hand is put away, a card is shut
 		walk.close()
@@ -222,8 +230,10 @@ func go_home() -> void:
 		return
 	rig.target = _home[0]
 	rig.zoom = float(_home[1])
+	rig.face(float(_home[2]))
 	rig._has_goal = false
 	rig._zoom_goal = -1.0
+	rig._wheel = -1.0
 	_home = []
 
 ## Every touch, click, key and turn of the wheel, before anything else gets it (Main._input).
@@ -244,6 +254,9 @@ func heard(ev: InputEvent) -> void:
 	if not (press or moves):
 		return
 	if not touring:
+		if ev is InputEventKey and press and KEY_ESCAPE in [ev.physical_keycode, ev.keycode]:   # Esc, whatever else it shuts: the view is the player's
+			_touch = 0.0
+			eye.by_hand()
 		if finger and Engine.get_process_frames() - _eat <= 1:   # the same press, told a second time: for the map alone, too
 			main.get_viewport().set_input_as_handled()
 			rig._unhandled_input(ev)

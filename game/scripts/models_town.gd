@@ -17,7 +17,6 @@ const LAMPC := Models.LAMPC
 const STONEC := Models.STONEC
 const EARTH := Models.EARTH
 const LINEN := Color(0.95, 0.93, 0.86)
-const FLAME := Color(1.0, 0.62, 0.2)
 const CLAY := Color(0.62, 0.33, 0.2)
 const BRASS := Color(0.86, 0.62, 0.22)
 const TURMERIC := Color(0.93, 0.66, 0.16)
@@ -110,13 +109,13 @@ static func _sail(b: MB, x0: float, x1: float, zb: float, zf: float, yb: float, 
 static func _oil(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.box(0.007, 0.07 * s, 0.007, x, y - 0.07 * s, z, WD, MB.WOOD)
 	b.cyl(0.012 * s, 0.045 * s, 0.03 * s, x, y - 0.09 * s, z, BRASS, MB.GOLD, 6)
-	b.lathe(PackedVector2Array([Vector2(0.018, 0) * s, Vector2(0.036, 0.025) * s, Vector2(0.026, 0.065) * s]), x, y - 0.155 * s, z, FLAME, MB.GLOW, 6, Vector3.ZERO, 0.0)
+	b.flame(x, y - 0.153 * s, z, 0.03 * s, 0.075 * s, 1, 0, 0.0, 0.012, 0.0, true)
 	b.cyl(0.034 * s, 0.012 * s, 0.02 * s, x, y - 0.172 * s, z, BRASS, MB.GOLD, 6)
 
 ## Little oil lamp standing on a table or on the ground.
 static func _pelita(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.cyl(0.03 * s, 0.022 * s, 0.03 * s, x, y, z, CLAY, MB.CLAY, 5)
-	b.cyl(0.0, 0.02 * s, 0.06 * s, x, y + 0.03 * s, z, FLAME, MB.GLOW, 4, Vector3.ZERO, 0.0)
+	b.flame(x, y + 0.029 * s, z, 0.024 * s, 0.085 * s, 1, 0, 0.0, 0.012, 0.0, true)
 
 ## Tall lamp post of the walkways: carved post, roofed lamp house. Shares its look with the street lamp.
 static func _lamp(b: MB, x: float, z: float, h := 0.56, y := 0.0) -> void:
@@ -173,7 +172,8 @@ static func _cook(b: MB, x: float, y: float, z: float, s := 1.0, pot := Color(0.
 	for k in 3:
 		var a := TAU * k / 3.0 + 0.5
 		b.cyl(0.03 * s, 0.042 * s, 0.075 * s, x + cos(a) * 0.085 * s, y, z + sin(a) * 0.085 * s, STONEC.darkened(0.3), MB.DRESSED, 5)
-	b.lathe(PackedVector2Array([Vector2(0.06, 0) * s, Vector2(0.075, 0.03) * s, Vector2(0.02, 0.085) * s]), x, y + 0.005, z, Color(1.0, 0.5, 0.12), MB.FLAME, 6)
+	b.cyl(0.04 * s, 0.05 * s, 0.01 * s, x, y + 0.005, z, Color(1.0, 0.42, 0.1), MB.FIRE, 6)   # embers
+	b.flame(x, y + 0.01, z, 0.11 * s, 0.13 * s, 5, 1, 0.45 * s, y + 0.012)
 	b.lathe(PackedVector2Array([Vector2(0.05, 0) * s, Vector2(0.112, 0.055) * s, Vector2(0.1, 0.12) * s, Vector2(0.115, 0.14) * s]), x, y + 0.07 * s, z, pot, MB.GLAZE, 9)
 	b.cyl(0.09 * s, 0.09 * s, 0.006, x, y + 0.208 * s, z, food, MB.COL, 8)
 	b.smoke(x, y + 0.2 * s, z, Smoke.STEAM, 0.8 * s)
@@ -680,7 +680,7 @@ static func warung(b: MB, lvl: int) -> void:
 	# round the low tables on the mats: levels 1-2 tables (0.5, 1.6) and (1.46, 1.64), seats 0.28 to either side in x and
 	# 0.22 in front / behind (eight; skip the seat at x 0.78 and 1.18, next to the roti stand);
 	# level 3 tables (0.42, 1.6), (1.66, 1.58), seats 0.22 in front / behind (four). Counter stools from level 2:
-	# x 0.4 / 0.72 / 1.04, z 1.32, y 0.13, facing -z. Entrance: the whole front edge.
+	# x 0.34 / 0.76 / 1.04, z 1.32, y 0.13, facing -z. Entrance: the whole front edge.
 	var post: Color = [WD, Color(0.42, 0.25, 0.15), Color(0.2, 0.38, 0.42)][lvl - 1]
 	var trim: Color = [WL, Color(0.95, 0.82, 0.5), Color(0.95, 0.72, 0.3)][lvl - 1]
 	var ca: Color = [Color(0.8, 0.56, 0.26), Color(0.86, 0.36, 0.16), Color(0.72, 0.16, 0.16)][lvl - 1]
@@ -764,8 +764,8 @@ static func warung(b: MB, lvl: int) -> void:
 		b.cyl(0.018, 0.022, 0.92, x, 0.012, 0.12, post, MB.WOOD, 5)
 	_sail(b, 1.55, 1.97, 0.1, 0.56, 0.95, 0.8, 3, cb, ca, 0.03, true)
 	_cook(b, 1.72, 0.012, 1.24, 0.95, CLAY.darkened(0.2), Color(0.96, 0.82, 0.62))
-	for x: float in [0.4, 0.72, 1.04]:
-		_stool(b, x, 1.32, 0.13, [RED, TEAL, WM][int(x * 3.0) % 3])
+	for k in 3:   # (a hat's width apart)
+		_stool(b, [0.34, 0.76, 1.04][k], 1.32, 0.13, [TEAL, WM, RED][k])
 	for x: float in [0.08, 1.92]:
 		b.cyl(0.016, 0.022, 1.02, x, 0, 1.93, post, MB.WOOD, 5)
 		b.box(0.05, 0.03, 0.05, x, 1.02, 1.93, ROYAL, MB.GOLD)

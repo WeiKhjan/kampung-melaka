@@ -24,9 +24,14 @@ varying flat float v_night; // how far the lamps burn: night_glow, and 0 in a ho
 varying float v_lamp;      // lamplight reaching this spot from the houses around it
 varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
 #ifdef SEE_HOLE
-// Only on what stands between the camera and a followed villager (scripts/walk.gd): a round window opens in it.
-global uniform vec4 see_at;    // xyz: the villager's chest, w: radius of the window in tiles (0 = shut)
-global uniform vec3 see_dir;   // from the villager towards the camera
+// Only on what may stand between the camera and somebody one watches (scripts/see_through.gd): it goes as a whole, a roof, a
+// wall, a tree, softly, and nothing is ever cut in two.
+global uniform vec4 see_at;    // xyz: the chest of whoever is watched, w: how wide it is kept clear about them in tiles (0 = not at all)
+global uniform vec3 see_dir;   // from them towards the camera
+uniform float see_fade[64];    // a building: how far each of its parts has gone (their numbers are in CUSTOM0: SeeParts)
+uniform vec4 see_crown = vec4(0.0);   // a wild plant: how wide its crown is, how high it begins, how high it ends; w: 1
+uniform vec2 see_haze = vec2(0.0);     // a tree beyond the edge of the land (Outland): from how far out to how far it is lost in the haze
+varying flat float v_gone;
 #endif
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -76,6 +81,15 @@ float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px)
 #ifdef HANGING
 uniform vec4 hang = vec4(0.0);   // dip, sway, inverse free span, load bias
 #endif
+#ifdef GRAVE
+// An opening in the ground without cutting the ground (scripts/burial.gd): whatever lies below its mouth is drawn where the eye sees
+// it, but laid flat along the line of sight just above the grass, and only within the mouth. So it has depth from every side.
+uniform mat4 grave_in = mat4(1.0);          // from the world to the opening: its middle, on the ground
+uniform vec2 grave_half = vec2(0.13, 0.29);
+uniform float grave_deep = 0.21;
+const float LIP = 0.03;                     // its mouth lies so high above the ground (ModelsBurial.LIP)
+varying vec3 v_open;                        // where on the mouth it is seen, and how high above it or below
+#endif
 void vertex() {
 #ifdef BLOOM
 	// flowers set out for a feast (Year): each plant comes up in its own time as the day nears, and goes after it
@@ -89,10 +103,6 @@ void vertex() {
 	VERTEX.z += hang.y * free;
 #endif
 	v_mat = UV2.x;
-	if (UV2.x > 17.5 && UV2.x < 18.5) {   // a free-standing flame: drawn as fire, and gone altogether when the fire is out
-		v_mat = 7.0;
-		if (fire_on < 0.04) VERTEX = vec3(0.0);
-	}
 	v_rim = vec3(0.0);
 	if (UV2.y < 0.0) {
 		float e = -UV2.y;
@@ -103,6 +113,32 @@ void vertex() {
 		v_rim = vec3(q, ab * ab * 8.0);
 	}
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SEE_HOLE
+	v_gone = 0.0;
+	if (see_haze.y > 0.0) {
+		vec2 beyond = max(max(-MODEL_MATRIX[3].xz, MODEL_MATRIX[3].xz - map_size), vec2(0.0));
+		v_gone = smoothstep(see_haze.x, see_haze.y, length(beyond));
+	}
+	// (only in the player's own flat view: its shadow stays, and it stands in the photographs of the album, taken from elsewhere)
+	if (PROJECTION_MATRIX[3][3] > 0.5 && dot(INV_VIEW_MATRIX[2].xyz, see_dir) > 0.9995) {
+		if (see_crown.w < 0.5) {
+			v_gone = see_fade[int(CUSTOM0.r * 255.0 + 0.5)];
+		} else if (see_at.w > 0.02) {
+			// the whole plant is judged by where it stands: does its crown reach into the way from there to the eye?
+			float size = length(MODEL_MATRIX[1].xyz);
+			float wide = see_crown.x * size, low = see_crown.y * size, top = see_crown.z * size;
+			vec3 to = MODEL_MATRIX[3].xyz - see_at.xyz;
+			float flat_ = length(see_dir.xz), rise = see_dir.y / flat_;
+			vec2 way = see_dir.xz / flat_;
+			float s = dot(to.xz, way), side = abs(to.x * way.y - to.z * way.x);
+			float clear = see_at.w * mix(0.25, 0.8, smoothstep(0.5, 1.2, top));   // (a bush only right before them)
+			float high = 0.35 + 0.35 * clear;
+			float in_way = min(min(clear + wide - side, s + wide - 0.25), min(to.y + top + high - max(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low));
+			float trunk = min(min(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise);   // its trunk right before them
+			v_gone = max(v_gone, smoothstep(0.0, 0.3, max(in_way, trunk)) * smoothstep(0.02, 0.5, see_at.w));
+		}
+	}
+#endif
 	v_id = hash21(floor(NODE_POSITION_WORLD.xz * 4.0 + 0.5) * 0.37 + 1.7);
 	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * textureLod(dusk_map, v_wp.xz / map_size, 0.0).r * night_glow : 0.0;
 	v_night = night_glow > 0.01 && UV2.x > 5.5 && UV2.x < 6.5 ? night_glow * textureLod(lit_map, v_wp.xz / map_size, 0.0).r : night_glow;
@@ -117,32 +153,47 @@ void vertex() {
 			0.0, cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01);
 		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
 	}
+#ifdef GRAVE
+	vec3 low = (grave_in * vec4(v_wp, 1.0)).xyz;
+	v_open = vec3(low.xz, low.y);
+	vec3 eye = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : normalize(CAMERA_POSITION_WORLD - v_wp);
+	float k = 0.07;   // (a little nearer, before the blades of grass that stood there)
+	if (low.y < LIP - 0.0005) {
+		vec3 to = mat3(grave_in) * eye;
+		float up = (LIP - 0.008 * clamp((LIP - low.y) / (LIP + grave_deep), 0.0, 1.0) - low.y) / max(0.001, to.y);   // (what lies deeper stays behind)
+		v_open.xy += to.xz * up;
+		k += up;
+	}
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * eye * k;
+#endif
 }
 
 void fragment() {
 #ifdef SEE_HOLE
-	float brim = 1.0;      // the cut edge stands in a soft shade, so that it reads as a cut and not as a hole
-	if (see_at.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {   // (for the player's own flat view: not in the photographs of the album, which are taken from elsewhere)
-		vec3 sv = v_wp - see_at.xyz;
-		float along = dot(sv, see_dir);
-		float off = length(sv - see_dir * along);
-		// what stands nearer than they do, but never the floor they stand on
-		float in_front = smoothstep(0.28, 0.34, along) * smoothstep(-0.215, -0.2, sv.y);
-		float open = (1.0 - smoothstep(see_at.w * 0.92, see_at.w, off)) * in_front;
-		// a fine even grain (interleaved gradient noise) instead of a visible grid
-		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-		if (open > grain * 0.98 + 0.01) {
-			discard;
-		}
-		brim = mix(1.0, mix(0.5, 1.0, smoothstep(see_at.w * 0.9, see_at.w * 0.9 + 0.32, off)), in_front);
+	// a fine still grain (interleaved gradient noise) while it comes and goes, instead of a visible grid
+	if (v_gone > 0.0 && v_gone > fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) * 0.98 + 0.01) {
+		discard;
 	}
 #endif
 	vec3 c = COLOR.rgb;
+#ifdef GRAVE
+	if (v_open.z < LIP - 0.001) {
+		if (any(greaterThan(abs(v_open.xy), grave_half))) {
+			discard;
+		}
+		c *= mix(1.0, 0.72, smoothstep(0.0, grave_deep * 0.8, -v_open.z));   // the light does not reach far down
+	}
+#endif
 	vec2 uv = UV;
 	vec3 n0 = normalize(NORMAL);
 	vec3 up_v = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float up = dot(n0, up_v);
+#ifdef GRAVE
+	vec3 true_v = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;   // (where it is, not where it is laid)
+	vec3 dpx = dFdx(true_v), dpy = dFdy(true_v);
+#else
 	vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX);
+#endif
 	vec2 dux = dFdx(uv), duy = dFdy(uv);
 	float px = max(0.00001, max(length(dux), length(duy)));
 	float bend = length(fwidth(NORMAL));         // > 0 on round things (posts, trunks, jars)
@@ -644,14 +695,14 @@ void fragment() {
 		float runoff = vnoise(v_wp.xz * 3.2 + v_wp.y * vec2(0.24, -0.17));
 		d = 0.78 + 0.24 * band + 0.15 * runoff;
 		if (fine_detail > 0.5) {
-			vec3 grain = dnoise((v_wp.xz + v_wp.y * vec2(0.57, -0.83)) * 12.0);
-			float micro = seen(12.0, grit_px);
+			vec3 grain = dnoise((v_wp.xz - v_wp.y * vec2(0.66, 0.75)) * 26.0);   // (laid so that it is not drawn out on the sides one sees)
+			float micro = seen(26.0, grit_px);
 			float grit = (grain.x - 0.5) * micro;
 			float seam = abs(fract(strata.y * 1.85 + band * 0.46 + grit * 0.16) - 0.5);
-			d *= 1.0 + grit * 0.36 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
-			float moss = smoothstep(0.43, 0.76, runoff + grit * 0.37 + band * 0.2) * smoothstep(-0.08, 0.86, up);
+			d *= 1.0 + grit * 0.62 - 0.26 * (1.0 - smoothstep(0.0, 0.07, seam)) * seen(6.0, grit_px);
+			float moss = smoothstep(0.46, 0.62, (runoff + grit * 0.7 + band * 0.2) * smoothstep(-0.3, 0.7, up));   // in tufts with an edge, not a green haze
 			c *= mix(vec3(1.0), vec3(0.53, 0.74, 0.35), moss * UV2.y);
-			g = -grain.yz * 0.19 * micro;
+			g = -grain.yz * 0.17 * micro;
 		}
 		float tidemark = 1.0 - smoothstep(-0.06, 0.12, v_wp.y + 0.07 * (runoff - 0.5));
 		c *= mix(vec3(1.0), vec3(0.52, 0.58, 0.61), tidemark);
@@ -832,7 +883,7 @@ void fragment() {
 		c = mix(c, c * vec3(1.12, 0.95, 0.75), clamp((c.r - c.b) * 1.5, 0.0, 1.0));   // yellow metal turns to warm gold
 		d = 0.9 + 0.12 * a1.x;
 		rough = 0.34; metal = 0.35; spec = 0.58; shine = 0.74; rim = 0.22;
-		em = c * 0.16 * (0.4 + 0.6 * day);
+		em = c * 0.16 * day;   // (after dark next to nothing of its own: gold is no lamp)
 	} else if (m == 9) { // batik: wax-drawn flowers in a diamond lattice
 		vec2 q = uv * 9.0;
 		vec2 f = fract(q) - 0.5;
@@ -1031,13 +1082,15 @@ void fragment() {
 	// sunlight thrown back up by the ground onto walls and the undersides of eaves
 	em += c * vec3(0.16, 0.11, 0.055) * (1.0 - smoothstep(-0.6, 0.7, up)) * (1.0 - smoothstep(0.2, 1.6, v_wp.y)) * day * (1.0 - 0.7 * wetness);
 	// lamplight from the houses near by: strongest low down, on whatever stands in it
-	em += c * d * vec3(1.0, 0.6, 0.27) * v_lamp * v_lamp * (1.0 - smoothstep(0.3, 1.5, v_wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
+	em += c * d * vec3(1.0, 0.6, 0.27) * v_lamp * (0.3 + 0.7 * v_lamp) * (1.0 - smoothstep(0.3, 1.5, v_wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
 
 	// Absorbent surfaces darken in rain. Only exposed, sealed surfaces hold a film of water.
 	float wet = wetness * smoothstep(-0.1, 0.6, up);
 	float film = 0.0;
 #ifndef DIORAMA_LEAF
 	if (m == 19) wet *= 0.25;
+	// Trunks soak up rain along their sides. The crown stays matte beneath its outer leaves.
+	if (m >= 50 && m <= 52) { wet = max(wet * 0.6, m < 52 ? wetness * 0.55 : 0.0); }
 	if (wet > 0.01) {
 		if (m == 5 || m == 6 || m == 8 || m == 17 || m == 30 || m == 37 || m == 38 || coat > 0.0)
 			film = wet;
@@ -1074,6 +1127,9 @@ void fragment() {
 		float sky_ = smoothstep(-0.24, 0.64, elevation);
 		float glint = sun_key.w > 0.0 ? pow(clamp(dot(r, key), 0.0, 1.0), 128.0) * sun_key.w : 0.0;
 		float veil = 0.105 + 0.61 * turn * turn * turn;
+#ifdef DIORAMA_LEAF
+		veil = min(veil, 0.2);
+#endif
 		float lamps = v_lamp * (1.0 - smoothstep(0.0, 0.35, abs(elevation - 0.12)));
 		c *= 1.0 - 0.11 * coat;
 		em += (sky_reflection * veil * sky_ + vec3(1.0, 0.86, 0.62) * glint * 0.82
@@ -1092,10 +1148,28 @@ void fragment() {
 		em += (c + 0.09) * vec3(1.0, 0.76, 0.43) * rim_light;
 	}
 
-#ifdef SEE_HOLE
-	c *= brim;
-	em *= brim;
+	// One light for all that grows: as the light goes, leaves and bark lose their own colours and draw together, as they do
+	// for the eye. (Bark is paler than a leaf by day; left so, trunks stood out of the dark crowns like posts of pink stone,
+	// and the yellower crowns glowed among the others when the people beside them were in the dusk already.)
+	float late = smoothstep(0.36, 0.8, night_glow);
+#ifndef DIORAMA_LEAF
+	if (m < 50 || m > 52) late = 0.0;
 #endif
+	if (late > 0.0) {
+		float grey = dot(c, vec3(0.3, 0.59, 0.11));
+#ifdef DIORAMA_LEAF
+		vec3 dusk_ = vec3(0.66, 0.92, 0.82) * grey * (1.0 - 0.45 * grey);
+		c = mix(c, dusk_, late * (soft ? 0.45 : 0.72));
+		BACKLIGHT *= 1.0 - 0.8 * late;
+		em = mix(em, vec3(dot(em, vec3(0.3, 0.59, 0.11))), late * 0.5 * (1.0 - v_lamp));
+#else
+		if (m == 52) c = mix(c, vec3(0.66, 0.92, 0.82) * grey * (1.0 - 0.45 * grey), late * 0.72);
+		else {
+		vec3 dusk_ = vec3(0.6, 0.62, 0.5) * grey / (1.0 + 3.4 * grey);   // (the pale trunks most of all)
+		c = mix(c, dusk_, late * 0.85);
+		}
+#endif
+	}
 	NORMAL = n;
 	ALBEDO = c;
 	ROUGHNESS = rough;

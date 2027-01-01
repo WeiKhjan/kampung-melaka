@@ -6,7 +6,7 @@ extends RefCounted
 ## the ponds and the sea goes under for a while, the workshops standing there wait until it is dry again, and the
 ## fields it covered bear more for the next days (the silt). In the same rain lightning may set a roof alight: the
 ## neighbours come running with water. With a staffed fire watch (bomba) in reach the fire is out before it has done
-## anything; without one the roof is scorched and is mended with a little wood. Nobody is hurt and nothing is lost.
+## anything; without one the rain often puts it out in time, or else the roof is scorched and is mended with a little wood. Nobody is hurt and nothing is lost.
 ##
 ## Game owns one (g.haz): Game._step calls tick(), Game._new_day calls new_day(). Switched off in Settings
 ## (Prefs.hazards) no new storm is called; one that has begun runs its course.
@@ -21,6 +21,7 @@ const REACH := 3.0              # tiles from open water that go under at the hig
 const HIGH := 0.05              # ground higher than this (a rise, a hill) stays dry
 const BURN := 48.0              # seconds a roof burns if nobody comes (see Rescue for who shortens it, and by how much)
 const SCORCH_AFTER := 30.0      # a roof that burns longer than this is scorched, unless the fire watch is at it
+const RAIN := [0.35, 1.2]       # how much faster a fire goes out in the heavy rain itself, by where it burns: often it alone saves the roof
 const EVAC_AT := 0.8            # share of the flood's height at which the sampans come out
 const MEND := 40.0              # seconds to mend a scorched roof
 const SILT := 0.25              # more from a field the flood has covered
@@ -36,9 +37,10 @@ class Fire:
 	var watch: Game.Bld          # the fire watch that answered, or null
 	var near := false            # ...and is near enough to be there before the roof is harmed, come what may
 	var act: Festival.Act
-	var node: Node3D
+	var node: HouseFire
 	var splash := 0.0
 	var age := 0.0               # seconds it has burnt
+	var wet := 0.0               # how much the rain did to it
 
 var g: Game
 var next_in := -1              # days until a storm is called (-1: not set yet)
@@ -287,8 +289,7 @@ func _show() -> void:
 		_sheet = MeshInstance3D.new()
 		_sheet.mesh = _sheet_mesh()
 		_sheet_mat = ShaderMaterial.new()
-		var sh := Shader.new()
-		sh.code = SHEET
+		var sh := _shader(SHEET)
 		_sheet_mat.shader = sh
 		_sheet.material_override = _sheet_mat
 		_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -296,6 +297,15 @@ func _show() -> void:
 	_sheet.visible = level > 0.0
 	_sheet.position.y = lerpf(0.004, 0.07, clampf(level, 0.0, 1.0))
 	_sheet_mat.set_shader_parameter("reach", level * REACH)
+
+## The shaders written here, each made once: the graphics driver takes its time over a new one, and the picture waits.
+static var _made := {}
+static func _shader(code: String) -> Shader:
+	if not _made.has(code):
+		var sh := Shader.new()
+		sh.code = code
+		_made[code] = sh
+	return _made[code]
 
 const SHEET := "shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -416,7 +426,7 @@ func strike(at: Game.Bld = null) -> bool:
 	f.left = BURN
 	b.woe = "fire"
 	fires.append(f)
-	_flames(f, top)
+	_flames(f)
 	_call_out(f)
 	g.stats["fires"] = int(g.stats.get("fires", 0)) + 1
 	var name := L.t("b_" + b.id)
@@ -460,16 +470,23 @@ func _burn(f: Fire, dt: float) -> void:
 			rate += Rescue.TEAM * (1.0 + Rescue.hero(g))
 	elif team > 0:
 		rate += Rescue.HERO_ALONE * (1.0 + Rescue.hero(g))
+	if g.run == null and g.sky.heavy:   # the long rain beats it down, one roof more than another (not in a short run, whose results stay)
+		var by := rain_on(b) * g.sky.rain_strength * smoothstep(3.0, 9.0, f.age)
+		rate += by
+		f.wet += by * dt
 	f.left -= dt * rate
 	f.splash -= dt
 	if hands > 0 and f.splash <= 0.0:
 		f.splash = randf_range(1.6, 3.0)
 		g.sound.emit("pour_water", b.center())
 	if f.node != null and is_instance_valid(f.node):
-		var k := clampf(f.left / 8.0, 0.25, 1.0)   # dying down at the end
-		f.node.scale = Vector3(k, k, k)
+		f.node.led(clampf(f.left / (24.0 if f.wet > 0.0 else 8.0), 0.25, 1.0), g.sky.rain_strength * (1.0 if g.sky.heavy else 0.6), dt)   # (dying down at the end, and all the while where the long rain works on it)
 	if f.left <= 0.0:
 		_out(f, true)
+
+## How much the heavy rain helps at this roof on this day (its own small dice: the kampung's luck is not touched).
+func rain_on(b: Game.Bld) -> float:
+	return lerpf(RAIN[0], RAIN[1], float(posmod(hash([b.i, b.j, g.day]), 1000)) / 999.0)
 
 func _out(f: Fire, done: bool) -> void:
 	fires.erase(f)
@@ -482,9 +499,7 @@ func _out(f: Fire, done: bool) -> void:
 		else:
 			g.fest._close(act)
 	if f.node != null and is_instance_valid(f.node):
-		for c in f.node.get_children():
-			if c is CPUParticles3D:
-				c.emitting = false
+		f.node.put_out()
 		var n := f.node
 		g.get_tree().create_timer(3.0).timeout.connect(func() -> void:
 			if is_instance_valid(n):
@@ -502,7 +517,7 @@ func _out(f: Fire, done: bool) -> void:
 		b.woe = ""
 		saved += 1
 		g.stats["fires_saved"] = int(g.stats.get("fires_saved", 0)) + 1
-		g.toast.emit(L.t("fire_saved", [L.t("b_" + b.id)]) + ("\n" + L.t("spirit_fire", [came]) if came >= 8 else ""), 0)
+		g.toast.emit(L.t("fire_rained" if f.watch == null and f.wet > 8.0 else "fire_saved", [L.t("b_" + b.id)]) + ("\n" + L.t("spirit_fire", [came]) if came >= 8 else ""), 0)
 	else:
 		b.woe = "scorch"
 		b.woe_t = 0.0
@@ -569,84 +584,13 @@ func _bolt(top: Vector3) -> void:
 		if is_instance_valid(root):
 			root.queue_free())
 
-func _flames(f: Fire, top: float) -> void:
-	if Agents.HEADLESS or f.b.node == null:
+func _flames(f: Fire) -> void:
+	if Agents.HEADLESS or f.b.node == null or f.b.mesh == null or f.b.mesh.mesh == null:
 		return
-	var b := f.b
-	var root := Node3D.new()
-	root.position = Vector3(D.B[b.id]["w"] * 0.5, top * 0.74, D.B[b.id]["d"] * 0.5)
-	var spread := Vector3(D.B[b.id]["w"] * 0.32, 0.1, D.B[b.id]["d"] * 0.3)
-	var body := _puffs(46 if not Prefs.low else 18, 0.95, spread, 0.9, [0.9, 1.7],
-		[Color(1.0, 0.82, 0.25, 0.95), Color(0.98, 0.42, 0.08, 0.9), Color(0.6, 0.1, 0.03, 0.0)], false)
-	root.add_child(body)
-	var heart := _puffs(24 if not Prefs.low else 10, 0.7, spread * 0.75, 0.6, [0.8, 1.3],
-		[Color(1.0, 0.97, 0.7, 0.9), Color(1.0, 0.75, 0.25, 0.7), Color(1.0, 0.4, 0.1, 0.0)], true)
-	heart.position.y = 0.05
-	root.add_child(heart)
-	var smoke := _puffs(22 if not Prefs.low else 9, 3.4, spread * 0.8, 1.1, [0.7, 1.1],
-		[Color(0.13, 0.12, 0.12, 0.0), Color(0.17, 0.16, 0.16, 0.72), Color(0.34, 0.33, 0.32, 0.0)], false)
-	smoke.position.y = 0.7
-	root.add_child(smoke)
-	# the flames themselves: tongues of fire that lick up out of the thatch
-	var n := 7 if not Prefs.low else 4
-	for k in n:
-		var t := MeshInstance3D.new()
-		t.mesh = _tongue()
-		var u := (k + 0.5) / n - 0.5
-		var h := randf_range(0.5, 0.78) * (1.15 if k % 2 == 0 else 0.8)
-		t.scale = Vector3(randf_range(0.26, 0.36), h, randf_range(0.26, 0.36))
-		t.position = Vector3(u * 2.0 * spread.x + randf_range(-0.08, 0.08), h * 0.5 - 0.22, (0.55 if k % 2 == 0 else -0.55) * spread.z * randf_range(0.2, 1.0))
-		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(t)
-	if not Prefs.low:
-		var lamp := OmniLight3D.new()
-		lamp.light_color = Color(1.0, 0.55, 0.2)
-		lamp.light_energy = 2.4
-		lamp.omni_range = 4.5
-		lamp.shadow_enabled = false
-		lamp.position.y = 0.3
-		root.add_child(lamp)
-	b.node.add_child(root)
-	f.node = root
+	f.node = HouseFire.new(f.b.mesh.mesh)
+	f.b.mesh.add_child(f.node)
 
-const TONGUE := "shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
-varying float up;
-void vertex() {
-	up = clamp(VERTEX.y + 0.5, 0.0, 1.0);   // 0 at the root of the flame, 1 at its tip
-	float t = TIME * 7.0 + MODEL_MATRIX[3].x * 3.1 + MODEL_MATRIX[3].z * 5.7 + MODEL_MATRIX[0].x * 40.0;
-	VERTEX.x += sin(t + up * 5.0) * 0.3 * up;
-	VERTEX.z += cos(t * 0.8 + up * 4.0) * 0.24 * up;
-	VERTEX.y += (sin(t * 1.3) * 0.14 + 0.08) * up;
-}
-void fragment() {
-	// (linear colours: yellow at the root, orange, a dark red tip)
-	vec3 c = mix(vec3(1.0, 0.5, 0.05), vec3(1.0, 0.17, 0.01), smoothstep(0.0, 0.45, up));
-	ALBEDO = mix(c, vec3(0.5, 0.035, 0.005), smoothstep(0.45, 1.0, up));
-}
-"
-
-static var _tongue_mesh: Mesh
-
-static func _tongue() -> Mesh:
-	if _tongue_mesh == null:
-		var c := CylinderMesh.new()
-		c.top_radius = 0.0
-		c.bottom_radius = 0.5
-		c.height = 1.0
-		c.radial_segments = 7
-		c.rings = 4
-		c.cap_top = false
-		c.cap_bottom = false
-		var m := ShaderMaterial.new()
-		var sh := Shader.new()
-		sh.code = TONGUE
-		m.shader = sh
-		c.material = m
-		_tongue_mesh = c
-	return _tongue_mesh
-
-func _puffs(amount: int, life: float, box: Vector3, size: float, speed: Array, cols: Array, glow: bool) -> CPUParticles3D:
+static func puffs(amount: int, life: float, box: Vector3, size: float, speed: Array, cols: Array, glow: bool) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.amount = amount
 	p.lifetime = life

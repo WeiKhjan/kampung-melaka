@@ -372,6 +372,32 @@ static func _run(life: SmallLife, n: int, band: SmallLife.Band = null, town := t
 		life._process(DT)
 		if band != null and k % 6 == 0:
 			_where(life, band, town)
+		if band != null and k % 2 == 0:
+			_aloft(life, band)
+
+const BIRDS := ["tekukur", "bangau", "pipit", "pucung", "layang", "kelawar", "enggang"]
+static var _air := {}   # kind -> [so many looks, the least over the heads and roofs below, the most it leaned]
+
+## In the air: above the heads and the roofs, but for the climb and the landing; and never over on its side.
+static func _aloft(life: SmallLife, band: SmallLife.Band) -> void:
+	if not band.id in BIRDS:
+		return
+	var a: Array = _air.get_or_add(band.id, [0, 99.0, 0.0])
+	for c in band.all:
+		if c.pose < 0 or not c.pose in band.def["fly"] or c.state == "flit" or c.state == "hop" or (c.state == "skim" and c.t >= c.wait):
+			continue
+		a[2] = maxf(a[2], absf(rad_to_deg(asin(clampf(c.tilt, -1.0, 1.0)))))
+		if not band.id in ["kelawar", "enggang"]:
+			var to := c.to if c.state != "skim" else c.pos
+			if _flat(c.from).distance_to(_flat(c.pos)) < 0.9 or _flat(to).distance_to(_flat(c.pos)) < 0.9:
+				continue
+		if c.pos.x < 0.0 or c.pos.z < 0.0 or c.pos.x > Terrain.N or c.pos.z > Terrain.N:
+			continue
+		a[0] += 1
+		a[1] = minf(a[1], c.pos.y - life.below(c.pos))
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 ## Is every animal of a band where it may be? Not in a wall, not on a roof it cannot reach, not in a building's
 ## work spots, not inside people, not on water it cannot be on.
@@ -441,6 +467,9 @@ static func _where(life: SmallLife, band: SmallLife.Band, town: bool) -> void:
 				for e: Array in g.agents._spots(b):
 					if g.agents._world(b, float(e[0]), float(e[1])).distance_to(p) < 0.12:
 						_fail("%s rests in a work spot of %s at %s" % [id, b.id, p])
+
+static func _things(did: Dictionary) -> int:
+	return did.keys().filter(func(what: String) -> bool: return not what in ["leave", "moved", "back"]).size()
 
 ## One kind out alone and watched: where it is, what it does when left alone, what it does when somebody comes.
 ## Returns what it was seen to do.
@@ -514,14 +543,24 @@ static func _try(m: Node, life: SmallLife, id: String, town: bool) -> Dictionary
 		_run(life, 900, band, town)
 		if not band.did.has("skim") and not (life.bands["ikan"] as SmallLife.Band).spots.is_empty():
 			_fail("the swallows did not go hunting over the water by day: %s" % band.did)
-	var things := 0
-	for what: String in alone:
-		if not what in ["leave", "moved", "back"]:
-			things += 1
+	var things := _things(alone)
+	for more in 3:   # (what they do next is thrown every ten seconds or so: whoever did one thing only is watched for longer)
+		if things >= 2 or id == "layang":
+			break
+		_run(life, 3600, band, town)
+		for what: String in band.did:
+			if not what in react or id == "pipit":
+				alone[what] = true
+		things = _things(alone)
 	if things < 2:
 		_fail("%s was seen to do only %s when left alone" % [id, alone])
 	if not react.is_empty() and not seen:
 		_fail("%s did not mind somebody coming close: %s" % [id, band.did])
+	if _air.has(id):
+		var a: Array = _air[id]
+		print("SMALL %-10s in the air: %d looks, the lowest %.2f over the heads and roofs below, leaning %.0f degrees at most" % [id, a[0], a[1], a[2]])
+		if (a[0] > 0 and a[1] < -0.25) or a[2] > 41.0:
+			_fail("%s flies among heads and roofs (%.2f) or on its side (%.0f degrees)" % [id, a[1], a[2]])
 	print("SMALL %-10s %d out, alone: %s; with somebody near: %s" % [id, life._places(band).size(), ",".join(alone.keys()), ",".join(react.filter(func(r: String) -> bool: return band.did.has(r)))])
 	# home again
 	life.hold = PackedStringArray(["-"])

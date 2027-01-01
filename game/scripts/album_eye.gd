@@ -319,13 +319,13 @@ func _survey() -> void:
 	for j in range(maxi(c.y - 9, 0), mini(c.y + 10, Terrain.N)):
 		for i in range(maxi(c.x - 9, 0), mini(c.x + 10, Terrain.N)):
 			var key := j * Terrain.N + i
-			if not g.terrain.tufts.has(key) or not walk._grown(i, j):
+			if not g.terrain.tufts.has(key) or not walk.through._grown(i, j):
 				continue
 			for e: Array in g.terrain.tufts[key]:
 				var mm: MultiMesh = e[0]
 				if mm.mesh == null:
 					continue
-				var bx: AABB = (e[2] as Transform3D) * walk._box(mm.mesh)
+				var bx: AABB = (e[2] as Transform3D) * walk.through._box(mm.mesh)
 				if bx.end.y > 0.55:
 					_tree(bx)
 
@@ -542,7 +542,7 @@ func _open() -> void:
 	_vp.size = size()
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.positional_shadow_atlas_size = 0
-	_vp.msaa_3d = Viewport.MSAA_DISABLED if Prefs.low else ScreenCare.edges(Viewport.MSAA_4X)
+	_vp.msaa_3d = Viewport.MSAA_DISABLED if Prefs.low or Stumble.off.has("bloom") else ScreenCare.edges(Viewport.MSAA_4X)
 	_vp.gui_disable_input = true
 	_vp.handle_input_locally = false
 	_cam = Camera3D.new()
@@ -554,7 +554,7 @@ func _open() -> void:
 	_back.layers = LAYER
 	_back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cam.add_child(_back)
-	if not Prefs.low:   # the same finish as on the screen (post.gdshader)
+	if not Prefs.low and not Stumble.off.has("finish"):   # the same finish as on the screen (post.gdshader)
 		var cl := CanvasLayer.new()
 		var cr := ColorRect.new()
 		cr.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -597,7 +597,7 @@ func _aim() -> void:
 		var half := minf(_s.wide * 0.66 + 12.0, Terrain.N * 1.2 + 12.0)
 		_cam.near = dist - half
 		_cam.far = dist + half
-		env.fog_depth_end = dist + clampf(_s.wide * 0.5 / tan(asin(d.y)) * 1.16, 4.0, Terrain.N * 0.72)
+		env.fog_depth_end = dist + clampf(_s.wide * 0.5 / tan(asin(d.y)) * DaySky.HAZE_FAR, 5.0, Terrain.N * 0.95)
 	else:
 		var st := _stand(way(_best[1], _best[2]))
 		dist = (st[0] as Vector3).distance_to(st[1])
@@ -671,6 +671,8 @@ func on_screen(s: Subject) -> Rect2:
 	var at := (box.get_center() - size_ * 0.5 - Vector2(0, size_.y * 0.05)).clamp(free.position, free.end - size_)
 	var pic := Rect2(at, size_)
 	if not pic.grow(-size_.y * 0.03).encloses(box):
+		return Rect2()
+	if ui.compass.visible and pic.intersects(ui.compass.get_global_rect()):
 		return Rect2()
 	for e: Array in m.walk.bubbles.says:   # somebody is saying something in the middle of it: a little later
 		if is_instance_valid(e[1]) and (e[1] as Control).visible and pic.intersects((e[1] as Control).get_global_rect()):

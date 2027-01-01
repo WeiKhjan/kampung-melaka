@@ -104,6 +104,8 @@ func _init() -> void:
 	if _bind == null:
 		_bind = skel.create_skin_from_rest_transforms()
 	root.scale = Vector3.ONE * BIG
+	root.set_meta(&"shade_size", Vector2(2.0, 3.1))
+	root.add_to_group(&"afoot")   # (Soles)
 	root.add_child(skel)
 	hide = _part(_mesh_hide())
 	dress = _part(_mesh_dress())
@@ -118,7 +120,8 @@ func _part(m: ArrayMesh) -> MeshInstance3D:
 	mi.skin = _bind
 	mi.custom_aabb = AABB(Vector3(-0.7, -0.2, -0.95), Vector3(1.4, 2.1, 2.3))   # room for every pose
 	skel.add_child(mi)
-	mi.skeleton = NodePath("..")
+	if not Stumble.off.has("bones"):
+		mi.skeleton = NodePath("..")
 	return mi
 
 ## With its cloths and the seat, or bare (going to bathe).

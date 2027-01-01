@@ -34,8 +34,7 @@ static func _v(a: Array) -> PackedVector3Array:
 	return PackedVector3Array(a)
 
 static func _flame(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.0015, 0) * s, Vector2(0.0065, 0.008) * s, Vector2(0.004, 0.02) * s, Vector2(0.0005, 0.032) * s]), x, y, z, Color(1.0, 0.72, 0.25), MB.FIRE, 6)
-	b.sph(0.0035 * s, x, y + 0.008 * s, z, Color(1.0, 0.95, 0.7), MB.GLOW, Vector3.ONE, 5, 3)
+	b.flame(x, y - 0.002 * s, z, 0.013 * s, 0.045 * s, 1, 0, 0.0, 0.012, 0.0, true)
 
 ## A pair of red candles on their bamboo spikes, stuck in the earth before a tomb, and a pot of joss sticks between.
 static func _candles(b: MB) -> void:

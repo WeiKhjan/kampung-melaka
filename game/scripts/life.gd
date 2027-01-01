@@ -699,6 +699,7 @@ const DOING := {
 	"tale_tell": "do_tale", "tale_hear": "do_tale_hear", "tale_laugh": "do_tale_hear", "lap_hold": "do_tale_hear", "lap_sleep": "do_sleep",
 	"st_unroll": "do_st_unroll", "st_measure": "do_st_measure", "st_offer": "do_st_offer", "st_tie": "do_st_tie", "st_show": "do_st_show",   # at the cloth stall (ClothStall)
 	"reap_ears": "do_harvest",
+	"shelter_sit": "do_shelter", "leaf_wait": "do_leaf",   # out of the rain (Dry)
 }
 
 static func doing(u) -> String:

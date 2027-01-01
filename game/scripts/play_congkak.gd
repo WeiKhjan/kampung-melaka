@@ -336,7 +336,7 @@ func _draw() -> void:
 		var c: Vector2 = _rects[at][0]
 		var up := Vector2(0, -(_rects[at][2] as float) * 0.9)
 		var fs := 26 if _tall else 16
-		board.draw_circle(c + up, fs * 0.8, Color(UI.INK, 0.82))
+		board.draw_circle(c + up, fs * 0.8, Color(UI.INK, 0.82), true, -1.0, true)
 		var n := str(hand)
 		var w_ := font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		board.draw_string(font, c + up + Vector2(-w_ * 0.5, fs * 0.36), n, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.CREAM)
@@ -344,7 +344,7 @@ func _draw() -> void:
 ## A hole in the wood: round, or long where the screen is upright.
 func _hollow(c: Vector2, r: float, ry: float, col: Color, rim := Color(0, 0, 0, 0)) -> void:
 	if absf(ry - r) < 0.5 and rim.a == 0.0:
-		board.draw_circle(c, r, col)
+		board.draw_circle(c, r, col, true, -1.0, true)
 	else:
 		board.draw_style_box(ui.sbox(col, int(r), rim, 3 if rim.a > 0.0 else 0, 0), Rect2(c - Vector2(r, ry), Vector2(r, ry) * 2.0))
 
@@ -355,9 +355,9 @@ func _seeds(c: Vector2, r: float, ry: float, n: int, pit: int, house: bool) -> v
 		var a := k * 2.39996 + pit
 		var d := sqrt((k + 0.5) / (24.0 if house else 12.0)) * (r - sr - 1.0)
 		var q := c + Vector2(cos(a) * d, sin(a) * d * ry / r)
-		board.draw_circle(q + Vector2(0.7, 1.0), sr, Color(0, 0, 0, 0.3))
-		board.draw_circle(q, sr, HUES[(k + pit * 3) % HUES.size()])
-		board.draw_circle(q - Vector2(sr, sr) * 0.3, sr * 0.3, Color(1, 1, 1, 0.55))
+		board.draw_circle(q + Vector2(0.7, 1.0), sr, Color(0, 0, 0, 0.3), true, -1.0, true)
+		board.draw_circle(q, sr, HUES[(k + pit * 3) % HUES.size()], true, -1.0, true)
+		board.draw_circle(q - Vector2(sr, sr) * 0.3, sr * 0.3, Color(1, 1, 1, 0.55), true, -1.0, true)
 
 # ---------- the end of it ----------
 

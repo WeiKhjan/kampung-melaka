@@ -141,6 +141,7 @@ static func _by_the_trees(m: Node, move: bool) -> void:
 		m.ui._update_ghost()
 	else:
 		g.terrain.show_marks(trees)
+		g.terrain.bold_marks(true)
 		m.ui.open_info(best)
 	await _wait(m, 0.5)
 	m.rig._has_goal = false

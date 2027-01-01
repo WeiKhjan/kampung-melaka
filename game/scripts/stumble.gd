@@ -1,11 +1,18 @@
 class_name Stumble
 extends RefCounted
 ## A game that falls over while it starts, on a phone nobody here can look at. Every step of the start is written down before
-## it is taken (user://start.json) and struck out when the kampung stands. If the last start did not get that far, this one
-##   - goes gently: the picture is the one of Saver;
-##   - does without the shader that was being handed to the graphics driver when it fell: the one of build 229, which phones
-##     have run for long, stands in for it (shaders/known), and if that falls too, a plain one of a few lines;
-##   - says so, with what the phone itself noted about the fall, to be copied and sent (StumbleCard).
+## it is taken (user://start.json) and struck out when the kampung stands. The first drawing of the land is many such steps
+## ("draw ground", "draw trees" ...: FirstLight). If the last start did not get that far, this one is another one, and every
+## further fall takes it a step down the ladder (_down), so that the game opens by the fourth start at the latest:
+##   1  gently: the picture is the one of Saver, and the engine's store of ready-made shaders is emptied. A shader that fell while it was
+##      handed to the graphics driver is replaced at once by that of build 229, which phones have run for long (shaders/known), and if
+##      that falls too by a plain one of a few lines. Shadows, the finish and the bloom, if it was one of them, are simply left out
+##   2  the same piece of the drawing again: its shaders are the known ones (a plain one where there is none), the time after that plain
+##   3  a third fall in a row, or a second one that no piece can be blamed for: everything plain, no shadows, fog, bloom or finish, half the size
+##   4  even so: the piece is not drawn
+## What got it in is kept as long as this build is used, and the player reads what the phone itself noted about the fall, to be copied
+## and sent (StumbleCard). An update begins at the top again, but gently if the build before it fell, and two steps at a time.
+## The player's kampung is never touched, and nothing here changes a phone that has not fallen.
 ## After an update the shaders that the engine had stored ready-made are thrown away once: they are made again anyway, and
 ## stale ones are a known way for a graphics driver to fall.
 ##
@@ -16,12 +23,29 @@ const STAMP := "res://baked/build.json"
 const CACHE := "user://shader_cache"
 const DIR := "res://shaders/"
 const KNOWN := "res://shaders/known/"
+## The pieces of the first drawing that can be drawn otherwise, and the shaders that paint them ("diorama": all of its cuts).
+const PAINT := {
+	"ground": ["ground", "patch", "turf", "outland"],
+	"water": ["water", "fall"],
+	"trees": ["diorama"],
+	"houses": ["diorama", "contact", "flag_cloth", "pool", "smoke", "blaze", "diorama_grave"],
+	"people": ["diorama", "blaze", "soles"],
+	"small things": ["fx_smoke", "fx_splash", "fx_sunbeams", "fx_wing", "fx_rain", "smoke", "pool", "contact", "blaze", "splash"],
+	"sky": ["backdrop"],
+}
+const EXTRA := ["bloom", "shadows", "finish"]   # ...and those that a picture can do without
 
 static var on := OS.has_feature("mobile") or "--stumble" in OS.get_cmdline_user_args()
 static var fell := 0             # so many starts in a row did not reach the end
 static var at := ""              # where the last one was when it ended
 static var plain := {}           # shaders that do not go down well with this phone -> 1: the known one, 2: the plain one; as long as this build is used
+static var off := {}             # what is left out, as long: EXTRA, "fog", "size" (drawn at half the size), "bones" (people do not bend), "no <piece>"
+static var all := false          # everything plain
 static var gentle := false
+static var card := false         # there is something to tell the player
+static var _hard := 0            # so many of the falls in a row were at something that is drawn
+static var _tries := {}          # piece -> how often this build fell there
+static var _after := false       # the build before this one fell, and this one has not stood yet
 static var _kept: Array = []     # (what stands in for them, and those handed over: held, or they would be read again)
 static var _here := {}
 
@@ -33,6 +57,9 @@ static func _read() -> Dictionary:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
 	return d if d is Dictionary else {}
 
+static func _dict(d: Dictionary, k: String) -> Dictionary:
+	return d[k] if d.get(k) is Dictionary else {}
+
 ## The very first thing.
 static func begin() -> void:
 	if not on:
@@ -42,6 +69,11 @@ static func begin() -> void:
 	fell = 0
 	at = ""
 	plain = {}
+	off = {}
+	all = false
+	_hard = 0
+	_tries = {}
+	_after = false
 	if int(was.get("n", -1)) != n:
 		_sweep(CACHE)
 		if was.is_empty() and _old_fell():   # (a build from before this file existed: its log tells)
@@ -50,22 +82,83 @@ static func begin() -> void:
 			for id in shaders():   # it does not say where: all the known ones at once, so that this start gets through
 				if FileAccess.file_exists(KNOWN + id + ".gdshader"):
 					plain[id] = 1
+		elif str(was.get("at", "")) != "" or bool(was.get("all", false)) or not _dict(was, "plain").is_empty() or not _dict(was, "off").is_empty() or not _dict(was, "tries").is_empty():
+			_after = true   # it is told nothing about it: the update may well be what mends it
+			_hard = 1
 	else:
 		at = str(was.get("at", ""))
 		fell = int(was.get("fell", 0)) + 1 if at != "" else 0
-		if was.get("plain") is Dictionary:
-			plain = was["plain"]
-		if at.begins_with("shader "):
-			var id := at.trim_prefix("shader ")
-			var next := mini(int(plain.get(id, 0)) + 1, 2)
-			if next == 1 and not FileAccess.file_exists(KNOWN + id + ".gdshader"):
-				next = 2
-			for k in (shaders() if id.begins_with("diorama") else PackedStringArray([id])):   # (these are one shader in six cuts)
-				if k == id or k.begins_with("diorama"):
-					plain[k] = next if FileAccess.file_exists(KNOWN + k + ".gdshader") else 2   # (one that build 229 did not have yet)
-	gentle = fell > 0
-	_here = {"n": n, "fell": fell, "at": "begin", "plain": plain}
+		plain = _dict(was, "plain")
+		off = _dict(was, "off")
+		all = bool(was.get("all", false))
+		_tries = _dict(was, "tries")
+		_hard = int(was.get("hard", 0))
+		_after = bool(was.get("after", false))
+		if at.begins_with("shader ") or at.begins_with("draw ") or at == "light":
+			_hard += 1
+			_down()
+	gentle = fell > 0 or _after
+	card = fell > 0
+	_here = {"n": n, "fell": fell, "at": "begin", "plain": plain, "off": off, "all": all, "hard": _hard, "tries": _tries, "after": _after}
 	_write()
+
+## One step down the ladder, for what was being drawn when it fell.
+static func _down() -> void:
+	_sweep(CACHE)
+	_sweep_driver()
+	var piece := at.trim_prefix("draw ") if at.begins_with("draw ") else ""
+	if at.begins_with("shader "):
+		_plainer(at.trim_prefix("shader "), 2)
+	elif piece in EXTRA:
+		off[piece] = 1
+	elif PAINT.has(piece):
+		_tries[piece] = int(_tries.get(piece, 0)) + 1
+		if int(_tries[piece]) + int(_after) >= 2:
+			for id: String in PAINT[piece]:
+				_plainer(id, 2)
+	var again := int(_tries.get(piece, 0)) >= 2
+	if all:
+		if PAINT.has(piece):
+			off["no " + piece] = 1
+	elif _hard >= 3 or (_hard >= 2 and not at.begins_with("shader ") and not PAINT.has(piece) and not piece in EXTRA):
+		all = true
+		for k: String in ["shadows", "finish", "fog"]:
+			off[k] = 1
+		if not off.has("bloom"):   # (a smaller picture needs the same kind of buffer as the bloom: not if that is what fell)
+			off["bloom"] = 1
+			off["size"] = 1
+		if again and piece == "people":
+			off["bones"] = 1
+		elif again and piece in ["small things", "sky"]:   # (not all of it is painted by our own shaders, and it is not missed)
+			off["no " + piece] = 1
+
+## The known shader in the place of this one, or if that is what fell, the plain one.
+static func _plainer(id: String, most: int) -> void:
+	var next := mini(int(plain.get(id, 0)) + 1, most)
+	if next == 1 and not FileAccess.file_exists(KNOWN + id + ".gdshader"):
+		next = 2
+	for k in (shaders() if id.begins_with("diorama") else PackedStringArray([id])):   # (these are one shader in six cuts)
+		if k == id or k.begins_with("diorama"):
+			plain[k] = next if FileAccess.file_exists(KNOWN + k + ".gdshader") else 2   # (one that build 229 did not have yet)
+
+## What this phone goes without, for the report and for Diag; "" when it is nothing.
+static func ladder() -> String:
+	var l := PackedStringArray()
+	if gentle:
+		l.append("gently" + (" after an update" if _after else ""))
+	if all:
+		l.append("everything plain")
+	elif not plain.is_empty():
+		var words := {1: PackedStringArray(), 2: PackedStringArray()}
+		for id: String in plain:
+			words[clampi(int(plain[id]), 1, 2)].append(id)
+		if not words[1].is_empty():
+			l.append("known: " + " ".join(words[1]))
+		if not words[2].is_empty():
+			l.append("plain: " + " ".join(words[2]))
+	if not off.is_empty():
+		l.append("off: " + ", ".join(PackedStringArray(off.keys())))
+	return " · ".join(l)
 
 ## Did the run before this one end while the loading screen was still up?
 static func _old_fell() -> bool:
@@ -96,6 +189,8 @@ static func whole() -> void:
 	if on and not _here.is_empty() and _here["at"] != "":
 		_here["at"] = ""
 		_here["fell"] = 0
+		_here["hard"] = 0
+		_here["after"] = false
 		_write()
 
 ## Tests: --fall=<step> really brings the program down there (never in what is published).
@@ -114,7 +209,7 @@ static func shaders() -> PackedStringArray:
 ## Hands one shader to the driver, or a plain one in its place. From then on every load() of it gives this one.
 static func ready_shader(id: String) -> void:
 	var path := DIR + id + ".gdshader"
-	var level := int(plain.get(id, 0))
+	var level := 2 if all else int(plain.get(id, 0))
 	if level == 2:
 		var s := Shader.new()
 		s.code = stand_in(id, FileAccess.get_file_as_string(path))
@@ -139,55 +234,118 @@ static func stand_in(id: String, code: String) -> String:
 		return "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(0.0); }\n"
 	if id == "water":
 		return "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(0.1, 0.36, 0.42); ROUGHNESS = 0.4; }\n"
-	if id == "ground" or id.begins_with("diorama"):
-		return "shader_type spatial;\nrender_mode cull_disabled;\nvoid fragment() { ALBEDO = pow(COLOR.rgb, vec3(2.2)); ROUGHNESS = 0.9; }\n"
-	if id in ["flag_cloth", "wayang", "fx_wing", "backdrop"]:
+	if id == "ground" or id.begins_with("diorama"):   # (a third of the colour shines by itself: the fine ones let the light round the corners)
+		var road := ["uniform sampler2D path_map : repeat_disable, filter_linear, hint_default_black;\nuniform float map_size = 48.0;\nvarying vec2 at;\nvoid vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz / map_size; }\n",
+			"	c = mix(c, vec3(0.2, 0.13, 0.07), smoothstep(0.1, 0.35, texture(path_map, at).r) * step(0.5, COLOR.a));\n"] if id == "ground" else ["", ""]
+		return "shader_type spatial;\nrender_mode cull_disabled;\n%svoid fragment() {\n	vec3 c = pow(COLOR.rgb, vec3(2.2)) * 1.4;\n%s	ALBEDO = c;\n	EMISSION = c * 0.35;\n	ROUGHNESS = 0.9;\n}\n" % road
+	if id == "flag_cloth":
+		return "shader_type spatial;\nrender_mode cull_disabled;\nuniform sampler2D flag : source_color, repeat_disable;\nvoid fragment() { ALBEDO = UV2.x > 0.5 ? vec3(0.42, 0.31, 0.17) : texture(flag, UV).rgb; ROUGHNESS = 0.9; }\n"
+	if id in ["wayang", "fx_wing", "backdrop"]:
 		return "shader_type spatial;\nrender_mode cull_disabled;\nvoid fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 0.9; }\n"
+	if id == "blaze":   # a still tongue of one colour: a fire that is not there at all would leave lamps with nothing on them
+		return "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled, world_vertex_coords;\nuniform float heat = 1.0;\nuniform float flare = 0.0;\nuniform float loose = 1.0;\nuniform float thin = 0.0;\nuniform float wild = 0.0;\nvoid vertex() {\n	vec2 h = COLOR.rg * COLOR.rg * length(MODEL_MATRIX[1].xyz) * step(UV2.y, 0.5) * (COLOR.a < 0.5 ? 1.0 : heat);\n	VERTEX += INV_VIEW_MATRIX[0].xyz * (UV.x * 2.0 - 1.0) * h.x * 0.5 * (1.0 - UV.y) + vec3(0.0, UV.y * h.y * 1.5, 0.0);\n}\nvoid fragment() { ALBEDO = mix(vec3(1.0, 0.7, 0.25), vec3(1.0, 0.3, 0.05), UV.y); }\n"
 	return "shader_type spatial;\nrender_mode unshaded, shadows_disabled;\nvoid fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }\n"
 
 ## Empties the engine's own store of ready-made shaders (nothing else lies there).
 static func _sweep(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
 	for d in DirAccess.get_directories_at(dir):
 		_sweep(dir + "/" + d)
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir + "/" + f)
+
+## ...and the one that Android keeps for the graphics driver, in this app's own folder (a cache: Android may empty it at any time as well).
+## What the driver has read of it already is still used by this start.
+static func _sweep_driver() -> void:
+	if OS.get_name() != "Android":
+		return
+	var parts := OS.get_user_data_dir().split("/", false)   # /data/user/0/<app>/files, or /data/data/<app>/files
+	if parts.size() < 3:
+		return
+	for home: String in ["/data/user_de/0/", "/data/user/0/"]:
+		var dir := home + parts[-2] + "/code_cache"
+		if not DirAccess.dir_exists_absolute(dir):
+			continue
+		for d in DirAccess.get_directories_at(dir):
+			if "shaders_cache" in d:
+				_sweep(dir + "/" + d)
+		for f in DirAccess.get_files_at(dir):
+			if "shaders_cache" in f:
+				DirAccess.remove_absolute(dir + "/" + f)
 
 # ---------- what to send ----------
 
 ## Everything that may say why, as text. `ask`: ask Android as well (not when that itself was the last thing done).
 static func report(ask := true) -> String:
 	var l := PackedStringArray()
-	l.append("Kampung Malaysia %d · fell %d · at: %s" % [build(), fell, at])
+	l.append("Kampung Malaysia %s (%d, %s) · fell %d · at: %s" % [ProjectSettings.get_setting("application/config/version"), build(), kind(), fell, at])
 	l.append("%s %s · %s · %s" % [OS.get_name(), OS.get_version(), OS.get_model_name(), OS.get_processor_name()])
 	l.append("%s · %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
-	if not plain.is_empty():
-		l.append("plain: %s" % [plain])
+	l.append(memory())
+	l.append("this start: %s" % ladder())
 	if ask and OS.get_name() == "Android":
-		l.append_array(_ends())
+		l.append_array(_ends(Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null))
 		l.append_array(_logcat())
 	l.append_array(_log())
 	return "\n".join(l)
 
-## Why Android says the last runs ended (Android 11 and later).
-static func _ends() -> PackedStringArray:
+## Where this copy is from: "store" or "apk" (the download).
+static func kind() -> String:
+	return "store" if OS.has_feature("store") else ("apk" if OS.get_name() == "Android" else "download")
+
+static func memory() -> String:
+	var m := OS.get_memory_info()
+	var mb := func(k: String) -> String: return "%d MB" % (int(m.get(k, 0)) >> 20) if int(m.get(k, -1)) > 0 else "?"
+	return "memory: %s, free %s, to be had %s" % [mb.call("physical"), mb.call("free"), mb.call("available")]
+
+## Why Android says the last runs ended (Android 11 and later). In a published build a call to Java that goes wrong says nothing and
+## gives null, so every step is looked at, and what stood in the way is said in one line.
+## Never call a method of Java that has the name of one of the engine's own (get, set, call ...): in a published build the engine's
+## own is taken, and that gives null too. list.get(0) did, and so the reports until 1.0.1 held nothing from Android.
+static func _ends(runtime: Object) -> PackedStringArray:
+	var why: Array[String] = []
 	var out := PackedStringArray()
-	if not Engine.has_singleton("AndroidRuntime"):
-		return out
-	var activity: Variant = Engine.get_singleton("AndroidRuntime").getActivity()
-	var manager: Variant = activity.getSystemService("activity") if activity != null else null
-	var list: Variant = manager.getHistoricalProcessExitReasons(activity.getPackageName(), 0, 3) if manager != null else null
-	if list == null:
-		return out
-	for k in mini(int(list.size()), 3):
-		var e: Variant = list.get(k)
-		if e != null:
+	var activity: Variant = _java(runtime, "getActivity", [], why)
+	var manager: Variant = _java(activity, "getSystemService", ["activity"], why)
+	var app: Variant = _java(activity, "getPackageName", [], why)
+	var list: Variant = _java(manager, "getHistoricalProcessExitReasons", [app, 0, 3], why)
+	var ends: Variant = _java(list, "toArray", [], why)
+	if ends is Array:
+		if ends.is_empty():
+			why.append("its list is empty")
+		for k in mini(ends.size(), 3):
+			var e: Variant = ends[k]
+			var no: Array[String] = []
+			out.append("end %d: reason %s, status %s, memory %s kB, %s" % [k, _java(e, "getReason", [], why), _java(e, "getStatus", [], no), _java(e, "getPss", [], no), _java(e, "getDescription", [], no)])
 			if k == 0:
-				var tomb: Variant = e.getTraceInputStream()   # (Android 12 and later: the whole note about the crash)
-				var raw: Variant = tomb.readAllBytes() if tomb != null else null
+				var tomb: Variant = _java(e, "getTraceInputStream", [], no)   # (Android 12 and later: the whole note about the crash)
+				var raw: Variant = _java(tomb, "readAllBytes", [], no) if tomb != null else null
 				if raw is PackedByteArray:
 					out.append_array(tomb_lines(raw))
-			out.append("end %d: reason %s, status %s, memory %s kB, %s" % [k, e.getReason(), e.getStatus(), e.getPss(), e.getDescription()])
+				else:
+					out.append("(no note about the crash: %s)" % ("; ".join(PackedStringArray(no)) if not no.is_empty() else "Android has none"))
+	if not why.is_empty():
+		out.append("Android does not say how it ended: %s" % why[0])
 	return out
+
+## Calls `method`; null and a word in `why` when that is not possible. (Once something has gone wrong, what hangs on it is not tried.)
+static func _java(o: Variant, method: String, args: Array, why: Array[String]) -> Variant:
+	if o == null or not o is Object:
+		if why.is_empty():
+			why.append("nothing to ask for %s" % method)
+		return null
+	if o.has_method("has_java_method") and not o.has_java_method(method):
+		why.append("there is no %s" % method)
+		return null
+	var got: Variant = (o as Object).callv(method, args)
+	var wrong: Variant = Engine.get_singleton("JavaClassWrapper").get_exception() if Engine.has_singleton("JavaClassWrapper") else null
+	if wrong != null:
+		why.append("%s: %s" % [method, str(wrong.toString()).left(200)])
+		return null
+	if got == null and why.is_empty() and method != "getDescription":
+		why.append("%s gave nothing" % method)
+	return got
 
 ## The words in Android's own note about a crash, which is not plain text: what it was ended for, and the names of what was running.
 static func tomb_lines(raw: PackedByteArray) -> PackedStringArray:
@@ -209,11 +367,35 @@ static func tomb_lines(raw: PackedByteArray) -> PackedStringArray:
 			from = -1
 	return out
 
-## An app may read its own lines of the system's log: the note about a crash is among them.
+## An app may read its own lines of the system's log: the note about a crash is among them, and what the graphics driver said.
 static func _logcat() -> PackedStringArray:
 	var got: Array = []
-	OS.execute("/system/bin/logcat", ["-d", "-b", "crash", "-t", "150", "-v", "brief"], got, true)
-	return crash_lines(str(got[0]) if not got.is_empty() else "")
+	var code := OS.execute("/system/bin/logcat", ["-d", "-b", "crash", "-t", "150", "-v", "brief"], got, true)
+	var text := str(got[0]) if not got.is_empty() else ""
+	var out := crash_lines(text)
+	if not out.is_empty():
+		return out
+	out.append("Android's log has no crash: exit %d, %d letters%s" % [code, text.length(), ": " + text.strip_edges().get_slice("\n", 0).left(120) if text.strip_edges() != "" else ""])
+	got.clear()
+	OS.execute("/system/bin/logcat", ["-d", "-t", "1500", "-v", "brief"], got, true)
+	out.append_array(driver_lines(str(got[0]) if not got.is_empty() else ""))
+	return out
+
+## Of all the lines, those of the graphics driver and of what ends a program.
+static func driver_lines(text: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for line in text.split("\n"):
+		var s := line.strip_edges()
+		if s.length() < 3 or s[1] != "/" or not s[0] in "WEF":
+			continue
+		var from := s.substr(2).get_slice("(", 0).to_lower()
+		for w: String in ["adreno", "gsl", "kgsl", "egl", "gles", "vulkan", "mali", "libc", "debug", "gralloc", "godot"]:
+			if w in from:
+				s = s.left(200)
+				if not s in out:
+					out.append(s)
+				break
+	return out.slice(maxi(0, out.size() - 25))
 
 static func crash_lines(text: String) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -225,10 +407,19 @@ static func crash_lines(text: String) -> PackedStringArray:
 				break
 	return out.slice(maxi(0, out.size() - 60))   # the last one is the one that matters
 
-## The end of what the engine wrote in the run before this.
+## What the engine wrote in the run before this: its errors, and the end.
 static func _log() -> PackedStringArray:
+	var errors := PackedStringArray()
 	var out := PackedStringArray()
 	for line in _last_log().split("\n", false):
-		if line.strip_edges() != "" and not line.strip_edges().begins_with("at:"):
-			out.append(line.left(200))
-	return out.slice(maxi(0, out.size() - 14))
+		var s := line.strip_edges()
+		if s == "" or s.begins_with("at:"):
+			continue
+		out.append(line.left(200))
+		if "ERROR" in s and errors.size() < 8 and not line.left(200) in errors:
+			errors.append(line.left(200))
+	out = out.slice(maxi(0, out.size() - 14))
+	for e in errors:
+		if not e in out:
+			out.insert(0, e)
+	return out

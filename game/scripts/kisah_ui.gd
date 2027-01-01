@@ -93,7 +93,7 @@ func open() -> void:
 	v.add_child(ui.lbl(ks.ask(c), 19, UI.MAROON, true))
 	for w in 2:
 		var way := w
-		var b := ui.btn(ks.way_label(c, w), func() -> void:
+		var b := ui.btn(L.soft(ks.way_label(c, w)), func() -> void:
 			if is_instance_valid(dim):
 				dim.queue_free()
 			ks.pick(way)

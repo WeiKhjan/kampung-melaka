@@ -75,3 +75,17 @@ A personal account opened after 13 November 2023 must first run a **closed test 
   one more reason to begin here, and to **set the key of step 1 before more people install the present APK**, which is still signed with a throwaway test key.
   2027 年起所有国家的安卓手机都会要求应用的制作者经过 Google 验证，自己放出去的 APK 也一样。所以请尽早设好第 1 步的密钥。
 - The first part of the bundle may be 200 MB; the game is about 83 MB.
+
+## 7. Sending updates without uploading by hand (optional)
+
+Google can let the workflow in by itself. There is **no key and no password**: each time, GitHub vouches that it is this workflow of this
+repository on `main`, and Google gives it a pass for an hour. It can only reach the test tracks; going public stays your button in the Play Console.
+
+1. In [Google Cloud Shell](https://shell.cloud.google.com) run `tools/android/play_login.sh` of this repository:
+   `curl -fsSL https://raw.githubusercontent.com/WeiKhjan/kampung-melaka/main/tools/android/play_login.sh | bash`. It prints an email address and one line.
+2. Play Console > Users and permissions > Invite new users: that email address; under *App permissions* add Kampung Malaysia with
+   *View app information* and *Release apps to testing tracks* only.
+3. GitHub > Settings > Secrets and variables > Actions > **Variables** > New repository variable: `GOOGLE_PLAY_LOGIN`, with that one line.
+4. Actions > Google Play bundle > Run workflow > *only test the login*. It lists the tracks and changes nothing.
+
+From then on: *make it and send it to the closed test*. What the testers read as "What's new" is in `whats-new/`, one file for each language, 500 letters at most.

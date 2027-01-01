@@ -1,21 +1,23 @@
 class_name Sight
 extends RefCounted
-## The round window through whatever stands before the people one is watching (shaders: SEE_HOLE). There is one window and
-## this is the only place that sets it, for the two who ask for it:
+## Who is to be seen, whatever stands before them: the one place that says so, for those who ask for it:
 ##   * Walk, every frame, for the villager who is followed or walked (frame);
-##   * EventCam, for the people of an event the camera has been taken to (show, hide).
-## Whoever is followed or walked goes first. The window never jumps from the one to the other: it shuts, and opens again.
-## Walk._duck then puts the windowed material on the houses and trees concerned, going by what is written here.
+##   * EventCam, for the people of an event the camera has been taken to (show, hide);
+##   * and with nobody to watch, the ground one looks at when the view has come down close over the forest (woods).
+## Whoever is followed or walked goes first. It never jumps from the one to the other: it shuts, and opens again.
+## SeeThrough then lets the roofs, walls and trees go that are in the way, going by what is written here.
 
-const NEAR := 0.7            # for an event: how near to somebody's line of sight a house must be to be in the way
+const LEAVES := 7.0          # nearer than this the crowns over the ground one looks at go
 
 var on := false              # there is somebody to be seen
-var at := Vector3.ZERO       # the middle of the window: chest height
-var r := 0.0                 # its radius (0: shut)
+var at := Vector3.ZERO       # the middle of them: chest height
+var r := 0.0                 # how far about them it is kept clear of trees (0: shut)
 var eyes: Array = []         # those to be seen: [where they stand (Vector2), how high]
-var reach := 0.0             # how near the line of sight to them a house must be to be in the way
-var wide := 0.0              # the window is this much wider than one for a single villager
+var wide := 0.0              # this much wider than for a single villager
 var keep: Game.Bld           # never opened: the house the event is about (a roof on fire)
+var woods := false           # nobody to be seen: the ground under the crowns
+var woods_at := Vector3.ZERO
+var woods_r := 0.0
 var event := false           # it is an event's just now
 var _want := false           # an event asks for it...
 var _at := Vector3.ZERO      # ...here
@@ -25,6 +27,8 @@ var _er := 0.0
 var _keep: Game.Bld
 var _ramp := 1.0
 var _was := 0.0
+var _view := Vector4.INF     # the view for which woods_at was found
+var _again := 0.0
 
 ## The people of an event: the middle of them, how wide a window takes them all in, and [where, how high] for each.
 func show(p: Vector3, size: float, who: Array, but: Game.Bld = null) -> void:
@@ -38,7 +42,7 @@ func hide() -> void:
 	_want = false
 
 ## Every frame, from Walk: `on_` somebody is followed or walked, who stands at p; `rw` the radius for them, already eased.
-func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, reach_: float, rw: float) -> void:
+func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, rw: float, wood := false) -> void:
 	var ev := _want and not on_ and rig.zoom < 9.0
 	_er = lerpf(_er, _size if ev else 0.0, 1.0 - exp(-dt * 8.0))
 	if not ev and _er < 0.03:
@@ -48,21 +52,33 @@ func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, reach_: fl
 		event = ev
 		_ramp = 0.0 if (_er if ev else rw) > 0.3 else 1.0   # (it has been waiting: open from nothing)
 		other = false
-	_ramp = minf(1.0, _ramp + dt * 4.0)
+	_ramp = minf(1.0, _ramp + dt * 4.0) if woods_r <= 0.0 else 0.0   # (the woods close first)
+	var r_was := r
 	on = (ev if event else on_) and not other
 	r = (_er if event else rw) * _ramp
 	if other:   # still shutting for the one before
-		r = lerpf(_was, 0.0, 1.0 - exp(-dt * 10.0))
+		r = lerpf(r_was, 0.0, 1.0 - exp(-dt * 10.0))
 		if r < 0.03:
 			r = 0.0
 	if on:
 		at = _at if event else p
 		eyes = _eyes if event else who
-		reach = NEAR if event else reach_
 		wide = maxf(0.0, _size - 1.2) if event else 0.0
 		keep = _keep if event else null
-	if on or r > 0.0:
-		RenderingServer.global_shader_parameter_set("see_dir", rig.dir())
-	if on or r > 0.0 or _was > 0.0:
-		RenderingServer.global_shader_parameter_set("see_at", Vector4(at.x, at.y, at.z, r))
-	_was = r
+	# over the forest, with nobody to watch
+	woods = wood and not on and not _want and r <= 0.0 and rig.zoom < LEAVES
+	var size := rig.zoom * 0.42 * smoothstep(LEAVES, LEAVES - 1.5, rig.zoom) if woods else 0.0
+	woods_r = lerpf(woods_r, size, 1.0 - exp(-dt * (5.0 if woods else 10.0)))
+	if not woods and woods_r < 0.04:
+		woods_r = 0.0
+	var view := Vector4(rig.target.x, rig.zoom, rig.target.z, CamRig.spin)
+	_again -= dt
+	if woods and view != _view and _again <= 0.0:   # (from below the ground: a tree that stands in the very middle is what one is looking at, and stays)
+		woods_at = rig.land_at(rig.vp_size() * 0.5) - Vector3(0, 0.5, 0)   # (on a hill the land seen is not where the view aims)
+		_view = view
+		_again = 0.1
+	RenderingServer.global_shader_parameter_set("see_dir", rig.dir())
+	var see := Vector4(at.x, at.y, at.z, r) if woods_r <= 0.0 else Vector4(woods_at.x, woods_at.y, woods_at.z, woods_r)
+	if see.w > 0.0 or _was > 0.0:
+		RenderingServer.global_shader_parameter_set("see_at", see)
+	_was = see.w

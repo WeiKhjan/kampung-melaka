@@ -1334,9 +1334,9 @@ const T := {
 	"book_goods": ["珍宝", "Treasures", "Khazanah"],
 	"book_miles": ["里程", "Milestones", "Pencapaian"],
 	"book_finds": ["渔获", "Catches", "Tangkapan"],
-	"book_finds_d": ["以村民的身份走动时：在水边可以钓鱼，地上的东西可以捡起来。每一种都有自己的地方、时辰和季节。", "While walking as a villager: fish wherever there is water, and pick up what lies on the ground. Each kind has its place, its hour and its season.", "Semasa berjalan sebagai penduduk: memancing di mana-mana ada air, dan kutip apa yang ada di tanah. Setiap jenis ada tempat, waktu dan musimnya."],
+	"book_finds_d": ["以村民的身份走走：水边可以钓鱼，地上的东西可以捡起来。", "Walk as a villager: fish by the water, pick up what lies on the ground.", "Berjalan sebagai penduduk: memancing di tepi air, kutip apa yang ada di tanah."],
 	"book_empty": ["这里还什么都没写。", "Nothing written here yet.", "Belum ada apa-apa tercatat."],
-	"book_cards_d": ["建房子、过节、迎来新族群、听老人讲故事，都会添上新的一页。点一下就能读。", "Building, keeping feasts, welcoming new communities and the elders' evening tales each add a page. Tap one to read it.", "Membina, menyambut perayaan, menerima kaum baru dan cerita orang tua menambah halaman baru. Sentuh untuk membaca."],
+	"book_cards_d": ["建房子、过节、迎来新族群、听老人讲故事，都会添上新的一页。", "Building, feasts, new communities and the elders' tales each add a page.", "Membina, perayaan, kaum baru dan cerita orang tua menambah halaman baru."],
 	"book_goods_d": ["和来港的商船做买卖，船长有时会留下一件远方的礼物。", "Trade with the ships that call, and now and then a captain leaves a gift from far away.", "Berdaganglah dengan kapal yang singgah; sesekali nakhoda meninggalkan hadiah dari jauh."],
 	"book_miles_d": ["不用赶，甘榜慢慢长大，自然会走到。", "No hurry. The kampung reaches these in its own time.", "Tak perlu tergesa-gesa. Kampung akan sampai juga pada waktunya."],
 	"cg_building": ["建筑", "Buildings", "Bangunan"],
@@ -1780,4 +1780,62 @@ const T := {
 	"al_sure": ["确定删除？", "Delete it?", "Padam?"],
 	"al_self": ["相册自己拍", "Album keeps itself", "Album isi sendiri"],
 	"soft_back": ["背景虚化", "Soft background", "Latar kabur lembut"],
+	# the guide to living here as one of the villagers (TutorWalk)
+	"res_offer": ["当村民怎么玩", "How to be a villager", "Cara jadi penduduk"],
+	"res_tap": ["来当一回村民！点一位", "Be a villager! Tap somebody", "Jom jadi penduduk! Ketik seorang"],
+	"res_own": ["你的村民%s在这里，点一点", "%s, your villager: tap here", "%s, watak anda: ketik di sini"],
+	"res_walk": ["点「%s」，由你来走", "Tap %s to walk as them", "Ketik %s untuk jadi dia"],
+	"res_stick": ["用拇指推一推，就会走", "Push with your thumb to walk", "Tolak dengan ibu jari untuk jalan"],
+	"res_keys": ["按 W A S D 走路", "Walk with W A S D", "Berjalan dengan W A S D"],
+	"res_to": ["走到%s身边", "Walk up to %s", "Dekati %s"],
+	"res_greet": ["点「%s」，打个招呼", "Tap %s to say hello", "Ketik %s untuk menyapa"],
+	"res_say": ["选一句话说说", "Pick something to say", "Pilih apa nak dikatakan"],
+	"res_shut": ["聊够了，点这里", "Talked enough? Tap here", "Cukup berbual? Ketik di sini"],
+	"res_go": ["往%s走走", "Stroll to the %s", "Jalan ke %s"],
+	"res_look": ["点「%s」，看能做什么", "Tap %s to see what to do", "Ketik %s, lihat apa boleh dibuat"],
+	"res_deed": ["选一样来做", "Pick something to do", "Pilih sesuatu untuk dibuat"],
+	"res_back": ["点「%s」，回去看甘榜", "Tap %s to see the kampung", "Ketik %s untuk lihat kampung"],
+	"res_close": ["把这张卡收起来", "Now put this card away", "Kini tutup kad ini"],
+	"res_mine": ["%s是你的了，随时点这里", "%s is yours: tap here", "%s watak anda: ketik di sini"],
+	"res_end": ["就这样，慢慢逛吧！", "That's all. Take your time!", "Itu sahaja. Jalan-jalanlah!"],
+	"do_leaf": ["在蕉叶下躲雨", "Standing under a banana leaf", "Berteduh di bawah daun pisang"],
+	"tv_wet": ["下雨", "rain", "hujan"],
+	"tv_at_wet": ["%s，雨中的%s", "%s, rain at the %s", "%s, hujan di %s"],
+	"tv_fields_wet": ["%s，雨中的田野", "%s, rain on the fields", "%s, hujan di sawah ladang"],
+	"tv_fire": ["%s着火了", "Fire at the %s", "%s terbakar"],
+	"tv_fire_hands": ["%s着火了，大家提水来救", "Fire at the %s: everybody helps with water", "%s terbakar: semua membantu membawa air"],
+	"tv_scorch": ["%s的屋顶烧焦了，正等着修好", "The %s, its roof still to be mended", "%s, bumbungnya sedang menunggu dibaiki"],
+	"tv_flood": ["%s泡在水里", "High water at the %s", "Air naik di %s"],
+	"tv_evac": ["舢板去接被水困住的人", "Sampans fetch people from the high water", "Sampan menjemput orang yang terkepung air"],
+	"fire_rained": ["大雨浇灭了%s的火，毫发无损", "The heavy rain put out the fire at the %s, and no harm done", "Hujan lebat memadamkan api di %s, tiada kerosakan"],
+	# the cards of the book of culture
+	"card_more": ["多读一点", "Read more", "Baca lagi"],
+	"card_see": ["去看看", "Show me", "Tunjukkan"],
 }
+
+# ---------- where a line of Chinese may be broken ----------
+
+## An app that is given out has no tables of where words end (4 MB more, for the engine): there a line is broken only at
+## a space, and Chinese has none. So a sentence with a foreign name in it, "印度煎饼（roti canai）是用……", was broken in the middle
+## of the name with half the line left empty. Between Chinese signs this puts the mark of no width that says "here too",
+## not before a full stop or a closing bracket and not after an opening one. The editor has the tables: there nothing is done.
+static var soften := OS.has_feature("template")   # (checks set it)
+const NOT_BEFORE := "，。、；：！？）》」”’…—·%,.;:!?)]"
+const NOT_AFTER := "（《「“‘—·([$"
+
+static func soft(text: String) -> String:
+	if not soften:
+		return text
+	var out := ""
+	var n := text.length()
+	var from := 0
+	for k in range(1, n):
+		var a := text.unicode_at(k - 1)
+		var b := text.unicode_at(k)
+		if (a < 0x2e80 and b < 0x2e80) or a <= 0x20 or b <= 0x20 or a == 0x200b or b == 0x200b or (a >= 0x30 and a <= 0x39):
+			continue
+		if NOT_BEFORE.contains(text[k]) or NOT_AFTER.contains(text[k - 1]):
+			continue
+		out += text.substr(from, k - from) + char(0x200b)
+		from = k
+	return text if from == 0 else out + text.substr(from)

@@ -275,6 +275,7 @@ func _see(tiles: Array) -> void:
 	free = free.grow(-10.0)
 	if free.size.x < 60.0 or free.size.y < 60.0:
 		return
+	ui.rig.home()
 	# the plan as it lies on the screen, in the land's own measure: across, and down (the camera looks from the corner)
 	var tilt := CamRig.DIR.normalized().y
 	var lo := Vector2(INF, INF)

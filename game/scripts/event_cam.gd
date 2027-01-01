@@ -9,8 +9,10 @@ extends RefCounted
 ##     Follow, a crowd as far off as it takes. Where nobody is (yet), as far as whoever sent the camera says.
 ##     A note about a place, not about people, shows the place, and whoever stands about it.
 ##   * HOW LONG: it stays with them as they move, until it is over; then the window shuts and the view rests where it is.
-##     A drag, a pinch, a tap on the map, a panel or another card, following somebody, or the camera being sent
+##     A drag, a pinch, a tap on the map, Esc, a panel or another card, following somebody, or the camera being sent
 ##     elsewhere, and it lets go at once.
+##   * GONE IS GONE: whoever takes the view away by hand has done with this event. Its later scenes, the same event at
+##     another place, do not call the camera back (left; asked by Moments). A note that is pressed always goes there.
 ## It never starts by itself: when the camera goes anywhere, and whether it may (Prefs.auto_cam), is up to Moments.
 
 const NEAREST := 3.6         # one person, as Follow...
@@ -46,6 +48,7 @@ var _aim := Vector3.INF            # where the camera is sent, and how near
 var _zoom := 0.0
 var _seen := false                 # the window has been set for these people
 var _least := 0.0                  # never nearer than this (the director's groups and journeys: Programme)
+var _clock := 0.0                  # the player's own seconds
 var _cast: Array = []              # these people and nobody else (the director knows whom it shows)
 
 func _init(m: Node) -> void:
@@ -53,9 +56,9 @@ func _init(m: Node) -> void:
 	g = m.game
 	rig = m.rig
 	ui = m.ui
-	rig.dragged.connect(let_go)
-	rig.touched.connect(let_go)
-	rig.tapped.connect(func(_at: Vector2) -> void: let_go())
+	rig.dragged.connect(by_hand)
+	rig.touched.connect(by_hand)
+	rig.tapped.connect(func(_at: Vector2) -> void: by_hand())
 
 ## Off to an event: `where` is the place now, at any time it is asked (Vector3.INF: it is over).
 func go(where: Callable, zoom: float, least := 0.0, cast: Array = []) -> void:
@@ -81,7 +84,44 @@ func go(where: Callable, zoom: float, least := 0.0, cast: Array = []) -> void:
 	_aim = Vector3.INF
 	_seen = false
 	_had = _panel()
+	rig.home()   # what goes on there is laid out for the usual angle
 	tick(0.0)
+
+const LEFT := 240.0          # seconds for which an event that has been left is not gone back to
+const BESIDE := 6.0          # so near the place of it, what comes next belongs to it
+var _left: Array = []        # [where it was, which event ("": a mere place), when]
+
+## Which event a scene belongs to: the day's feast, wedding or funeral with all its scenes, a story that is told, or itself alone.
+func _event(act: Festival.Act) -> String:
+	if act == null:
+		return ""
+	var f: Festival = g.fest
+	if act.own:
+		return "%d/%s/%s" % [g.day, f.today.get("id", ""), "" if f.events.now.is_empty() else "%s %s %s" % [f.events.now["kind"], f.events.now["comm"], f.events.now["home"]]]
+	return "%d/%s" % [g.day, act.topic] if act.topic != "" else "scene %d" % act.get_instance_id()
+
+## The player has taken the view away.
+func by_hand() -> void:
+	if not on:
+		return
+	var p := _place()
+	_left.append([_flat(p if p != Vector3.INF else _p), _event(_act), _clock])
+	if _left.size() > 6:
+		_left.pop_front()
+	let_go()
+
+## Has the player done with what is going on there? `act`: the scene it is about, if it is one. The same event is known by its
+## name wherever it has gone; what has no name by its place. Another event at the same house is another event.
+func left(p: Vector3, act: Festival.Act = null, beside := BESIDE) -> bool:
+	_left = _left.filter(func(e: Array) -> bool: return _clock - float(e[2]) < LEFT)
+	var it := _event(act)
+	for e: Array in _left:
+		if it != "" or e[1] != "":
+			if it == e[1]:
+				return true
+		elif (e[0] as Vector2).distance_to(_flat(p)) < beside:
+			return true
+	return false
 
 ## The view is the player's again: the camera stops where it is and the window shuts.
 func let_go() -> void:
@@ -110,6 +150,7 @@ func _panel() -> String:
 	return ""
 
 func tick(dt: float) -> void:
+	_clock += dt
 	if not on:
 		return
 	var open := _panel()
@@ -210,9 +251,10 @@ func _look() -> void:
 # ---------- how near ----------
 
 ## Where the camera looks from at this zoom (CamRig.dir, ahead of time).
-static func _dir(z: float) -> Vector3:
+static func _dir(z: float, turned := 0.0) -> Vector3:
 	var c := smoothstep(CamRig.FAR, CamRig.CLOSE, z)
-	return Vector3(CamRig.DIR.x, lerpf(CamRig.DIR.y, CamRig.LOW_Y, c), CamRig.DIR.z).normalized()
+	var d := Vector3(CamRig.DIR.x, lerpf(CamRig.DIR.y, CamRig.LOW_Y, c), CamRig.DIR.z).normalized()
+	return d if turned == 0.0 else d.rotated(Vector3.UP, turned)
 
 ## The part of the screen that nothing lies over. It only ever shrinks while one is there: a note that fades does not move the view.
 func _free() -> Rect2:
@@ -263,6 +305,8 @@ func _frame(dt: float) -> void:
 	var z := _ask
 	var box := Rect2()
 	var d := rig.dir()
+	if rig.heading() != CamRig.spin:   # on its way back to the usual angle: as it will be
+		d = _dir(rig.zoom, rig.heading())
 	var right := Vector3.UP.cross(d).normalized()
 	var up := d.cross(right)
 	var lows: Array[float] = []
@@ -273,10 +317,10 @@ func _frame(dt: float) -> void:
 		box = Rect2(_p.dot(right), _p.dot(up) + 0.3 * up.y, 0, 0)
 	else:
 		if fire != null:   # and the roof it is all about
-			pts.append(Vector3(_p.x, 0.5, _p.z))
+			pts.append(Vector3(_p.x, maxf(0.5, g.haz._top(fire) * 0.85), _p.z))
 		z = clampf(_zoom if _seen else 5.0, least, FARTHEST)
 		for round_ in 2:   # (how near it is decides how steep it looks down, and that how much room they take)
-			d = _dir(z)
+			d = _dir(z, rig.heading())
 			up = d.cross(right)
 			while true:
 				box = _box(pts, right, up)
@@ -286,14 +330,14 @@ func _frame(dt: float) -> void:
 					break
 				var far := 0   # too wide for one picture: without whoever is furthest off
 				var m := box.get_center()
-				for k in pts.size():
+				for k in (pts.size() if fire == null else pts.size() - 1):   # (never the roof)
 					if Vector2(pts[k].dot(right), pts[k].dot(up)).distance_to(m) > Vector2(pts[far].dot(right), pts[far].dot(up)).distance_to(m):
 						far = k
 				pts.remove_at(far)
 			z = clampf(z, least, FARTHEST)
 	if only:
 		z = minf(_ask, PLACE if b == null else BUILDING)
-		d = _dir(z)
+		d = _dir(z, rig.heading())
 		up = d.cross(right)
 		if not pts.is_empty():
 			box = _box(pts, right, up)

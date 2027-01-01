@@ -298,8 +298,8 @@ void fragment() {
 		if (wd < -0.2) {
 			float c1 = texture(noise_tex, p * 0.23 + TIME * vec2(0.012, 0.009)).g;
 			float c2 = texture(noise_tex, p * 0.29 - TIME * vec2(0.011, 0.013) + 0.37).g;
-			float web = smoothstep(0.2, 0.0, min(c1, c2) + abs(c1 - c2) * 0.35);
-			c += vec3(0.36, 0.4, 0.3) * web * smoothstep(-0.2, -0.45, wd) * (1.0 - night_glow * 0.8);
+			float web = smoothstep(0.24, 0.0, min(c1, c2) + abs(c1 - c2) * 0.35);
+			c += vec3(0.2, 0.22, 0.17) * web * smoothstep(-0.2, -0.6, wd) * (1.0 - night_glow * 0.8);
 		}
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(bump.x, 0.0, bump.y) * -0.55);
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);

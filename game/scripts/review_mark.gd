@@ -285,10 +285,12 @@ static func check(m: Node) -> int:
 	await _mouse(m, MOUSE_BUTTON_LEFT, mid, mid + Vector2(90, 0))
 	_ok("the left button marks", g.marked.size() >= 2 and rig.target.distance_to(view) < 0.01)
 	n = g.marked.size()
-	for button: int in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
-		view = rig.target
-		await _mouse(m, button, mid, mid + Vector2(90, 0))
-		_ok("button %d moves the view and marks nothing" % button, rig.target.distance_to(view) > 0.5 and g.marked.size() == n)
+	view = rig.target
+	await _mouse(m, MOUSE_BUTTON_RIGHT, mid, mid + Vector2(90, 0))
+	_ok("the right button moves the view and marks nothing", rig.target.distance_to(view) > 0.5 and CamRig.spin == 0.0 and g.marked.size() == n)
+	await _mouse(m, MOUSE_BUTTON_MIDDLE, mid, mid + Vector2(90, 0))
+	_ok("the middle button turns the view and marks nothing", absf(CamRig.spin) > 0.3 and g.marked.size() == n)
+	rig.home(true)
 	ui.cancel_place()
 	g.marked.clear()
 	g._show_marks()

@@ -151,11 +151,13 @@ class Loft:
 		return Vector3(-_r.x * sin(a), 0, 0) + _up * (_r.y * cos(a))
 
 	func normal(u: float, a: float) -> Vector3:
-		if u > 0.999 or u < 0.001:   # closed ends face along the spine
+		if u != _u:
 			_ring(u)
-			if _r.x < 0.006:
-				return _d.normalized() * (1.0 if u > 0.5 else -1.0)
-		var v := pa(u, a).cross(pu(u, a))
+		if (u > 0.999 or u < 0.001) and _r.x < 0.006:   # closed ends face along the spine
+			return _d.normalized() * (1.0 if u > 0.5 else -1.0)
+		var ca := cos(a)
+		var sa := sin(a)
+		var v := (Vector3(-_r.x * sa, 0, 0) + _up * (_r.y * ca)).cross(_d + Vector3(_rd.x * ca, 0, 0) + _up * (_rd.y * sa))   # (pa and pu)
 		return v.normalized() if v.length() > 0.0000001 else _d.normalized() * (1.0 if u > 0.5 else -1.0)
 
 	## u at which the surface at angle a reaches height y (upright lofts only).
@@ -172,16 +174,27 @@ class Loft:
 
 	static func _vert(b: MB, p: Vector3, nn: Vector3, col: Color, uv: Vector2, mat: float, shade: float) -> void:
 		var q := b.solid
+		var k := 1.0 - shade * (0.5 - nn.y * 0.5)
 		q.v.append(b.base * p)
 		q.n.append((b.base.basis * nn).normalized())
-		q.c.append(b._shaded(col, 1.0 - shade * (0.5 - nn.y * 0.5)))
+		q.c.append(Color(col.r * k, col.g * k, col.b * k, 1.0 - b.sway))   # (MB._shaded)
 		q.uv.append(uv)
 		q.uv2.append(Vector2(mat, 0))
 
 	static func _tri(b: MB, i: int, j: int, k: int) -> void:
-		var v := b.solid.v
-		if v[i].distance_squared_to(v[j]) > 1e-7 and v[j].distance_squared_to(v[k]) > 1e-7 and v[i].distance_squared_to(v[k]) > 1e-7:
-			b._face(b.solid, i, j, k)
+		var q := b.solid
+		var v := q.v
+		var vi := v[i]
+		var vj := v[j]
+		var vk := v[k]
+		if vi.distance_squared_to(vj) > 1e-7 and vj.distance_squared_to(vk) > 1e-7 and vi.distance_squared_to(vk) > 1e-7:
+			q.idx.append(i)   # (as MB._face does it)
+			if (vk - vi).cross(vj - vi).dot(q.n[i] + q.n[j] + q.n[k]) < 0.0:
+				q.idx.append(k)
+				q.idx.append(j)
+			else:
+				q.idx.append(j)
+				q.idx.append(k)
 
 	## The widest reach of the rings: how many sides the surface needs to look round (see MB.many).
 	func _wide(b: MB, seg: int) -> int:
@@ -1103,22 +1116,31 @@ class Weld:
 	func add(b: MB, part: int, off := Vector3.ZERO, side := 0) -> void:
 		var q := b.solid
 		var i0 := v.size()
-		var who := PackedInt32Array()   # which mark a vertex belongs to
-		who.resize(q.v.size())
-		who.fill(-1)
-		for m in Chars._marks.size():
-			for i in range(int(Chars._marks[m][0]), int(Chars._marks[m][1])):
-				who[i] = m
-		for i in q.v.size():
-			var p := q.v[i]
-			v.append(p + off)
-			_bind(part, p, side, Chars._marks[who[i]] if who[i] >= 0 else [])
+		var many := q.v.size()
+		if Chars._marks.is_empty():
+			for p in q.v:
+				v.append(p + off)
+				_bind(part, p, side, [])
+		else:
+			var who := PackedInt32Array()   # which mark a vertex belongs to
+			who.resize(many)
+			who.fill(-1)
+			for m in Chars._marks.size():
+				for i in range(int(Chars._marks[m][0]), int(Chars._marks[m][1])):
+					who[i] = m
+			for i in many:
+				var p := q.v[i]
+				v.append(p + off)
+				_bind(part, p, side, Chars._marks[who[i]] if who[i] >= 0 else [])
 		n.append_array(q.n)
 		c.append_array(q.c)
 		uv.append_array(q.uv)
 		uv2.append_array(q.uv2)
-		for i in q.idx:
-			idx.append(i0 + i)
+		var k0 := idx.size()
+		idx.append_array(q.idx)
+		if i0 > 0:
+			for k in range(k0, idx.size()):
+				idx[k] += i0
 		Chars._marks = []
 
 	func _put(b0: int, w0: float, b1 := 0, w1 := 0.0, b2 := 0, w2 := 0.0, b3 := 0, w3 := 0.0) -> void:
@@ -1137,7 +1159,8 @@ class Weld:
 		var k := 1.0 - sw
 		match part:
 			ON_HEAD:
-				_put(Anim.B.HEAD, k, sb, sw)
+				bones.append(Anim.B.HEAD); bones.append(sb); bones.append(0); bones.append(0)
+				wts.append(k); wts.append(sw); wts.append(0.0); wts.append(0.0)
 			ON_ARM:
 				var o := Anim.B.UARM_L + side * 3
 				var f := smoothstep(-0.05, -0.086, p.y)
@@ -1174,6 +1197,10 @@ class Weld:
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, MB.mat_solid)
 		im.generate_lods(60.0, 60.0, [])
 		return im.get_mesh()
+
+## Has this figure (without an outfit set) been made already?
+static func known(kind: String, variant: int, age: int) -> bool:
+	return _cache.has("%s:%d:%d" % [kind, posmod(variant, VillageDress.count(kind, age)), age])
 
 ## The welded figure of a kind in one of its looks. garb: an outfit set worn instead of the dress of the kind
 ## (Outfits; "" = none). who: whose face and skin it is, when the kind is the dress of a trade put on by somebody of
@@ -1309,6 +1336,7 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	for p in h.solid.v:
 		if p.x * p.x + p.z * p.z < 0.0036:
 			crown = maxf(crown, p.y)
+	var wide := _head_wide(h)
 	w.add(h, ON_HEAD, Anim.P_NECK)
 	for side in 2:
 		var s := 1.0 - 2.0 * side
@@ -1337,9 +1365,20 @@ static func _meshes(kind: String, variant: int, age := 1, garb := "", who := "")
 	_bm = MB.COTTON
 	_cm = MB.COTTON
 	var d := {"mesh": w.build(), "scale": cs.get("scale", 1.0), "crown": Anim.P_NECK.y + crown - 0.012, "skirt": cs["cut"] in ["robe", "sarong", "veshti"], "female": girl, "rest": cs.get("rest", ""),
-		"set": garb != "", "me": me, "look": variant, "skin": skin, "grade": Outfits.grade(garb)}
+		"set": garb != "", "me": me, "look": variant, "skin": skin, "grade": Outfits.grade(garb), "wide": wide}
 	_cache[key] = d
 	return d
+
+## Half the width of a head with its hair and its hat: how far it reaches to the sides all round (ElbowRoom). A pigtail, a feather or
+## the corner of a cloth that stands out on one side does not count.
+static func _head_wide(h: MB) -> float:
+	var far := PackedFloat32Array()
+	far.resize(24)
+	for p in h.solid.v:
+		var k := int((atan2(p.z, p.x) + PI) / TAU * 24.0) % 24
+		far[k] = maxf(far[k], sqrt(p.x * p.x + p.z * p.z))
+	far.sort()
+	return maxf(far[15], 0.15)
 
 ## What the clothes of somebody are made of: plain cotton for nearly everybody, some of it woven in stripes or checks
 ## in tones of its own colour, always the same for the same look; silk for the robes of the well-to-do. (Batik and
@@ -2087,7 +2126,7 @@ static func _folk_item(b: MB, id: String) -> void:
 		"lamp":   # brass plate with a burning lamp, flowers and a bell-shaped cup
 			b.lathe(PackedVector2Array([Vector2(0.002, 0.004), Vector2(0.06, 0.006), Vector2(0.078, 0.02), Vector2(0.074, 0.022), Vector2(0.055, 0.012), Vector2(0.002, 0.01)]), 0.012, 0.012, 0.045, BRASS.lightened(0.1), MB.GOLD, 12)
 			b.lathe(PackedVector2Array([Vector2(0.018, 0.0), Vector2(0.008, 0.014), Vector2(0.026, 0.032), Vector2(0.028, 0.038), Vector2(0.004, 0.034)]), 0.012, 0.022, 0.045, GOLD, MB.GOLD, 8)
-			_limb(b, [Vector3(0.012, 0.055, 0.045), Vector3(0.012, 0.072, 0.045), Vector3(0.012, 0.105, 0.045)], [0.008, 0.013, 0.001], Color(1.0, 0.62, 0.16), MB.FIRE, 6)
+			b.flame(0.012, 0.055, 0.045, 0.02, 0.07)
 			for k in 6:
 				var a := TAU * k / 6.0
 				_ball(b, 0.0125, 0.012 + cos(a) * 0.05, 0.028, 0.045 + sin(a) * 0.05, [C_SAFFRON, JASMINE, MB.C("e83a50")][k % 3], MB.COL, Vector3(1, 0.7, 1), 5, 3)
@@ -2305,6 +2344,7 @@ static func _wear(rg: Anim.Rig, m: Dictionary, kind: String, variant: int, age: 
 	rg.skirt = m["skirt"]
 	rg.female = m["female"]
 	rg.head_top = m["crown"]
+	rg.head_w = float(m.get("wide", 0.165)) * (1.14 if age == 0 else 1.0)
 	rg.folk = cs.get("folk", "")
 	rg.rest = "idle"
 	rg.own = ""
@@ -2357,6 +2397,7 @@ static func _stick(rg: Anim.Rig, grade: int, variant: int) -> String:
 ## particular, and no stick (a portrait).
 static func set_person(n: Node3D, pid: int) -> void:
 	var rg: Anim.Rig = n.get_meta(&"rig")
+	rg.goes = true
 	if rg.pid == pid:
 		return
 	rg.pid = pid
@@ -2427,7 +2468,8 @@ static func make(kind: String, variant := 0, age := 1, garb := "", who := "") ->
 	mi.skin = _skin
 	mi.custom_aabb = AABB(Vector3(-0.6, -0.2, -0.6), Vector3(1.2, 1.3, 1.2))   # room for every pose
 	sk.add_child(mi)
-	mi.skeleton = NodePath("..")
+	if not Stumble.off.has("bones"):   # (a phone that falls over them: people who glide, but a kampung that opens)
+		mi.skeleton = NodePath("..")
 	rg.body = mi
 	# The figure itself casts no shadow: with a big head and hat on short legs, the shadow that mattered was the hat's,
 	# and it fell a body's width away from the feet with nothing joining the two (the owner: "the shadow can move
@@ -2446,6 +2488,7 @@ static func make(kind: String, variant := 0, age := 1, garb := "", who := "") ->
 	root.scale = Vector3(s, s, s)
 	root.set_meta("s", s)
 	root.set_meta("rig", rg)
+	root.add_to_group(&"afoot")   # (a soft shade lies under them: Soles)
 	return root
 
 ## What "@own", "@weapon", "@tool" and "@load" mean for a person.
@@ -2585,11 +2628,11 @@ static func _part(root: Node3D, mesh: Mesh, p := Vector3.ZERO, shadow := true) -
 # legs: hip height. front / back: leg positions [half-spacing, z]. head: pivot of the head and neck.
 # graze: how far the head comes down when feeding. big: enlarged heads keep them cute.
 const ANIMALS := {
-	"rusa": {"legs": 0.215, "front": [0.048, 0.125], "back": [0.05, -0.135], "head": Vector3(0, 0.32, 0.17), "tail": Vector3(0, 0.315, -0.215), "graze": 1.25, "step": 0.55, "big": 1.2},
-	"kancil": {"legs": 0.11, "front": [0.028, 0.055], "back": [0.031, -0.062], "head": Vector3(0, 0.155, 0.078), "tail": Vector3(0, 0.16, -0.104), "graze": 0.75, "step": 0.6, "big": 1.32},
-	"harimau": {"legs": 0.17, "front": [0.078, 0.165], "back": [0.074, -0.185], "head": Vector3(0, 0.3, 0.215), "tail": Vector3(0, 0.29, -0.285), "graze": 0.4, "step": 0.55, "big": 1.14},
-	"ayam": {"legs": 0.062, "front": [0.024, 0.0], "back": [], "head": Vector3(0, 0.105, 0.04), "tail": Vector3(0, 0.115, -0.055), "graze": 1.25, "step": 0.7, "big": 1.25},
-	"kerbau": {"legs": 0.17, "front": [0.082, 0.17], "back": [0.082, -0.175], "head": Vector3(0, 0.325, 0.235), "tail": Vector3(0, 0.33, -0.265), "graze": 0.75, "step": 0.42, "big": 1.08},
+	"rusa": {"legs": 0.215, "front": [0.048, 0.125], "back": [0.05, -0.135], "head": Vector3(0, 0.32, 0.17), "tail": Vector3(0, 0.315, -0.215), "graze": 1.25, "step": 0.55, "big": 1.2, "shade": [0.7, 1.3]},
+	"kancil": {"legs": 0.11, "front": [0.028, 0.055], "back": [0.031, -0.062], "head": Vector3(0, 0.155, 0.078), "tail": Vector3(0, 0.16, -0.104), "graze": 0.75, "step": 0.6, "big": 1.32, "shade": [0.4, 0.65]},
+	"harimau": {"legs": 0.17, "front": [0.078, 0.165], "back": [0.074, -0.185], "head": Vector3(0, 0.3, 0.215), "tail": Vector3(0, 0.29, -0.285), "graze": 0.4, "step": 0.55, "big": 1.14, "shade": [0.9, 1.6]},
+	"ayam": {"legs": 0.062, "front": [0.024, 0.0], "back": [], "head": Vector3(0, 0.105, 0.04), "tail": Vector3(0, 0.115, -0.055), "graze": 1.25, "step": 0.7, "big": 1.25, "shade": [0.36, 0.42]},
+	"kerbau": {"legs": 0.17, "front": [0.082, 0.17], "back": [0.082, -0.175], "head": Vector3(0, 0.325, 0.235), "tail": Vector3(0, 0.33, -0.265), "graze": 0.75, "step": 0.42, "big": 1.08, "shade": [1.0, 1.65]},
 }
 
 class Beast extends RefCounted:
@@ -2892,6 +2935,8 @@ static func make_animal(kind: String, bare := false) -> Node3D:
 	bs.head = _part(root, m["head"], sp["head"])
 	bs.tail = _part(root, m["tail"], sp["tail"])
 	root.set_meta("beast", bs)
+	root.set_meta(&"shade_size", Vector2(sp["shade"][0], sp["shade"][1]))   # how wide and how long the soft shade under it is, against a person's (Soles)
+	root.add_to_group(&"afoot")
 	return root
 
 ## Gait and idling of an animal; moving is its speed (0 = standing).

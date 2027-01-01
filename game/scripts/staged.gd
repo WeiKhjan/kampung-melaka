@@ -31,7 +31,6 @@ extends RefCounted
 ##   A thing that goes from hand to hand: pass_on(giver, taker, slot, slot, item) at the second when their hands meet
 ##   (between(a, b) is the point for both).
 
-const FLAME := Color(1.0, 0.62, 0.18)
 
 static func put_mesh(to: Node3D, m: Mesh, at := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -72,41 +71,14 @@ static func puffs(to: Node3D, at: Vector3, n: int, size: float, rise: float, spe
 ## Flames at given places as one mesh: each [foot, half width, height]; every one flickers in its own time, and by night
 ## each lays a soft round of light on the ground (blaze.gdshader). `floor_y` is where that ground is.
 static func flames(list: Array, floor_y := 0.012, reach := 0.24) -> ArrayMesh:
-	var v := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var uv2 := PackedVector2Array()
-	var col := PackedColorArray()
-	var idx := PackedInt32Array()
-	var box := AABB()
-	for k in list.size() * 2:
-		var e: Array = list[k % list.size()]
-		var pool := k >= list.size()
-		var at: Vector3 = e[0]
-		var size := Vector2(e[1], float(e[2]) * 0.5)
-		if pool:
-			at.y = floor_y + 0.001 * (k % 3)
-			size = Vector2.ONE * reach * clampf(float(e[2]) / 0.08, 0.0, 1.0)
-		var i0 := v.size()
-		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-			v.append(at)
-			uv.append(c)
-			uv2.append(Vector2(fposmod(k * 0.618 + 0.13, 1.0), 3.0 if pool else 0.0))
-			col.append(Color(size.x, size.y, 0.0))
-		idx.append_array([i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3])
-		var b := AABB(at - Vector3(reach, 0.02, reach), Vector3(reach * 2.0, 0.3, reach * 2.0))
-		box = b if k == 0 else box.merge(b)
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_COLOR] = col
-	arr[Mesh.ARRAY_TEX_UV] = uv
-	arr[Mesh.ARRAY_TEX_UV2] = uv2
-	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	m.surface_set_material(0, JossFire.plain())
-	m.custom_aabb = box
-	return m
+	var p := Flames.Pack.new()
+	if reach > 0.0:   # (under the flames: drawn first)
+		for e: Array in list:
+			var at: Vector3 = e[0]
+			p.pool(Vector3(at.x, floor_y, at.z), reach * clampf(float(e[2]) / 0.08, 0.0, 1.0))
+	for e: Array in list:
+		p.tongue(e[0], e[1], e[2])
+	return p.onto(ArrayMesh.new(), Flames.lit())
 
 # ---------- the things ----------
 
@@ -204,7 +176,7 @@ class Fire extends Node3D:
 		_bed = Staged.put_mesh(self, Staged.ember_mesh())
 		_bed.scale = Vector3(wide, 1, wide)
 		_wood = Staged.put_mesh(self, wood)
-		_mat = JossFire.blaze()
+		_mat = Flames.blaze()
 		_fl = Staged.put_mesh(self, JossFire.flames(tongues, wide, tall, 3 if Prefs.low else 8), Vector3(0, foot, 0))
 		_fl.material_override = _mat
 		if Prefs.low:

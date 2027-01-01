@@ -64,6 +64,9 @@ class GlyphTex extends Texture2D:   # (Later: this class is built on elsewhere, 
 	var px := 32
 	var col := Glyphs.INK
 
+	func _init() -> void:
+		Later.of("glyphs")._all.append(self)
+
 	func _get_width() -> int:
 		return px
 
@@ -99,12 +102,19 @@ class Shape:
 		RenderingServer.canvas_item_add_triangle_array(ci, ix, Transform2D(0.0, at) * pts, c)
 
 ## The drawing tools: everything is given in grid units (0..24) and lands in `out`, s pixels to the unit.
+##
+## The canvas is stretched to the screen, three times on a phone, and nothing there smooths the edges (ScreenCare), so every
+## outline brings its own soft rim. Two things keep it clean at any size: the rim is one pixel OF THE SCREEN wide (Glyphs.fine),
+## and it is one unbroken band. Where the rims of two strokes lie on one another they add up, and an outline put together of
+## short strokes and round dots had a tooth at every joint.
 class Pen:
-	const SOFT := 1.25       # pixels over which an edge fades out
+	const FAT := 0.55        # pixels of the canvas by which every shape is fuller than its outline: strokes keep their weight
+	const BLUNT := 0.7       # a bend sharper than this (radians) gets a round corner, a gentler one a plain joint
 	var out := Shape.new()
 	var s := 1.0
 	var k := Glyphs.INK      # outline colour
 	var w := 1.9             # outline width, grid units
+	var fade := 1.0 / Glyphs.fine()   # how wide the rim is, in pixels of the canvas
 
 	func _p(x: float, y: float) -> Vector2:
 		return Vector2(x, y) * s
@@ -115,37 +125,82 @@ class Pen:
 			out.append(_p(a[i], a[i + 1]))
 		return out
 
-	func _disc(at: Vector2, rad: float, c: Color) -> void:
-		var n := clampi(int(8.0 + rad * 2.0), 10, 48)
-		var b := out.pts.size()
+	## The same points without those that lie on one another.
+	static func _clean(pts: PackedVector2Array, closed: bool) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for q in pts:
+			if out.is_empty() or out[-1].distance_squared_to(q) > 0.0004:
+				out.append(q)
+		while closed and out.size() > 2 and out[0].distance_squared_to(out[-1]) <= 0.0004:
+			out.remove_at(out.size() - 1)
+		return out
+
+	## So many straight pieces make a turn of that angle look round on the screen.
+	func _steps(rad: float, turn: float) -> int:
+		return maxi(1, ceili(absf(turn) / clampf(2.0 * acos(1.0 - minf(0.12 * fade / maxf(rad, 0.1), 0.5)), 0.09, 0.6)))
+
+	## One piece of a band along an edge: from a to b, pushed out along na and nb from `i` (full) to `o` (clear, or full too).
+	func _strip(a: Vector2, na: Vector2, b: Vector2, nb: Vector2, i: float, o: float, c: Color, c1: Color) -> void:
+		var n := out.pts.size()
+		out.pts.append_array(PackedVector2Array([a + na * i, b + nb * i, a + na * o, b + nb * o]))
+		out.cols.append_array(PackedColorArray([c, c, c1, c1]))
+		out.ix.append_array(PackedInt32Array([n, n + 1, n + 3, n, n + 3, n + 2]))
+
+	## A pie round `at` from the direction `n0`, turning by `turn`: full up to r, then the rim.
+	func _pie(at: Vector2, n0: Vector2, turn: float, rad: float, c: Color) -> void:
 		var clear := Color(c, 0.0)
+		var m := _steps(rad, turn)
+		var b := out.pts.size()
 		out.pts.append(at)
 		out.cols.append(c)
-		for i in n:
-			var v := Vector2.from_angle(i * TAU / n)
+		for i in m + 1:
+			var v := n0.rotated(turn * i / m)
 			out.pts.append(at + v * rad)
-			out.pts.append(at + v * (rad + SOFT))
+			out.pts.append(at + v * (rad + fade))
 			out.cols.append(c)
 			out.cols.append(clear)
-			var p := b + 1 + i * 2
-			var q := b + 1 + (i + 1) % n * 2
-			out.ix.append_array(PackedInt32Array([b, p, q, p, p + 1, q + 1, p, q + 1, q]))
+			if i > 0:
+				var q := b + 1 + i * 2
+				out.ix.append_array(PackedInt32Array([b, q - 2, q, q - 2, q - 1, q + 1, q - 2, q + 1, q]))
 
-	## A straight stroke, soft along both sides.
-	func _bar(from: Vector2, to: Vector2, lw: float, c: Color) -> void:
-		if from.is_equal_approx(to):
+	func _disc(at: Vector2, rad: float, c: Color) -> void:
+		_pie(at, Vector2.RIGHT, TAU, maxf(rad + FAT - fade * 0.5, 0.05), c)
+
+	## A stroke through all the points as one band, with round ends and corners.
+	func _stroke(raw: PackedVector2Array, half: float, c: Color, closed: bool) -> void:
+		var pts := _clean(raw, closed)
+		var m := pts.size()
+		var h := maxf(half + FAT - fade * 0.5, 0.05)
+		if m < 2:
+			if m == 1:
+				_disc(pts[0], half, c)
 			return
-		var v := (to - from).normalized().orthogonal()
-		var b := out.pts.size()
+		closed = closed and m > 2
+		var segs := m if closed else m - 1
+		var nor := PackedVector2Array()
+		for i in segs:
+			nor.append((pts[(i + 1) % m] - pts[i]).normalized().orthogonal())
+		# how the band stands at the beginning and at the end of every piece
+		var n0 := nor.duplicate()
+		var n1 := nor.duplicate()
+		for i in range(0 if closed else 1, m if closed else m - 1):
+			var e := posmod(i - 1, segs)
+			var turn := nor[e].angle_to(nor[i])
+			if absf(turn) < BLUNT:
+				n0[i] = (nor[e] + nor[i]) / (1.0 + nor[e].dot(nor[i]))
+				n1[e] = n0[i]
+			else:   # round on the outer side; on the inner one the two pieces lie on one another
+				_pie(pts[i], nor[e] * signf(turn), turn, h, c)
 		var clear := Color(c, 0.0)
-		for h: float in [-lw * 0.5 - SOFT, -lw * 0.5, lw * 0.5, lw * 0.5 + SOFT]:
-			out.pts.append(from + v * h)
-			out.pts.append(to + v * h)
-			var cc := c if absf(h) <= lw * 0.5 else clear
-			out.cols.append(cc)
-			out.cols.append(cc)
-		for i: int in [0, 2, 4]:
-			out.ix.append_array(PackedInt32Array([b + i, b + i + 1, b + i + 3, b + i, b + i + 3, b + i + 2]))
+		for i in segs:
+			var a := pts[i]
+			var b := pts[(i + 1) % m]
+			_strip(a, n0[i], b, n1[i], -h, h, c, c)
+			_strip(a, n0[i], b, n1[i], h, h + fade, c, clear)
+			_strip(a, n0[i], b, n1[i], -h, -h - fade, c, clear)
+		if not closed:
+			_pie(pts[0], nor[0], -PI, h, c)
+			_pie(pts[m - 1], nor[-1], PI, h, c)
 
 	## Filled disc.
 	func d(x: float, y: float, r: float, c: Color) -> void:
@@ -153,34 +208,50 @@ class Pen:
 
 	## Filled polygon from a flat list x0, y0, x1, y1...
 	func f(a: Array, c: Color) -> void:
-		var pts := _pts(a)
+		var pts := _clean(_pts(a), true)
+		var m := pts.size()
+		if m < 3:
+			return
 		var b := out.pts.size()
-		var tri := Geometry2D.triangulate_polygon(pts)
 		out.pts.append_array(pts)
-		for i in pts.size():
+		for i in m:
 			out.cols.append(c)
-		for i in tri:
+		for i in Geometry2D.triangulate_polygon(pts):
 			out.ix.append(b + i)
-		for i in pts.size():   # softens the edge
-			_bar(pts[i], pts[(i + 1) % pts.size()], 1.0, c)
+		# the rim, all round it
+		var round_ := 0.0
+		for i in m:
+			round_ += pts[i].cross(pts[(i + 1) % m])
+		var way := signf(round_)
+		var nor := PackedVector2Array()
+		for i in m:
+			nor.append((pts[(i + 1) % m] - pts[i]).normalized().orthogonal() * way)
+		var n0 := nor.duplicate()
+		var n1 := nor.duplicate()
+		var h := maxf(FAT - fade * 0.5, 0.0)
+		for i in m:
+			var e := posmod(i - 1, m)
+			var turn := nor[e].angle_to(nor[i])
+			if turn * way > BLUNT:   # a corner that stands out
+				_pie(pts[i], nor[e], turn, maxf(h, 0.001), c)
+			else:
+				n0[i] = ((nor[e] + nor[i]) / maxf(1.0 + nor[e].dot(nor[i]), 0.3)).limit_length(2.0)
+				n1[e] = n0[i]
+		for i in m:
+			var q := pts[(i + 1) % m]
+			if h > 0.0:
+				_strip(pts[i], n0[i], q, n1[i], 0.0, h, c, c)
+			_strip(pts[i], n0[i], q, n1[i], h, h + fade, c, Color(c, 0.0))
 
 	## Stroked path with round ends and corners.
 	func pl(a: Array, c: Color, lw := -1.0, closed := false) -> void:
-		if lw < 0.0:
-			lw = w
-		var pts := _pts(a)
-		if closed:
-			pts.append(pts[0])
-		for i in pts.size() - 1:
-			_bar(pts[i], pts[i + 1], lw * s, c)
-		for q in pts:
-			_disc(q, lw * s * 0.5, c)
+		_stroke(_pts(a), (w if lw < 0.0 else lw) * s * 0.5, c, closed)
 
 	func l(x0: float, y0: float, x1: float, y1: float, c: Color, lw := -1.0) -> void:
 		pl([x0, y0, x1, y1], c, lw)
 
 	func _arc_pts(x: float, y: float, rx: float, ry: float, a0: float, a1: float) -> Array:
-		var n := maxi(4, int(absf(a1 - a0) / 12.0))
+		var n := maxi(4, int(absf(a1 - a0) / 9.0))
 		var out := []
 		for i in n + 1:
 			var a := deg_to_rad(lerpf(a0, a1, float(i) / n))
@@ -212,8 +283,8 @@ class Pen:
 	func _rr(x: float, y: float, ww: float, hh: float, rad: float) -> Array:
 		var out := []
 		for q: Array in [[x + ww - rad, y + rad, -90.0], [x + ww - rad, y + hh - rad, 0.0], [x + rad, y + hh - rad, 90.0], [x + rad, y + rad, 180.0]]:
-			for i in 5:
-				var an := deg_to_rad(float(q[2]) + i * 22.5)
+			for i in 7:
+				var an := deg_to_rad(float(q[2]) + i * 15.0)
 				out.append(float(q[0]) + cos(an) * rad)
 				out.append(float(q[1]) + sin(an) * rad)
 		return out
@@ -256,10 +327,30 @@ class Pen:
 		db(x, y, 3.5 * sc, head)
 
 static var _shapes := {}
+static var _fine := 0.0
+static var _all: Array[GlyphTex] = []
+
+## Pixels of the screen to one of the canvas. When that has changed (a window drawn larger, a phone unfolded) everything is
+## drawn afresh, also what stands in controls that did not change their size.
+static func fine() -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	var now := clampf(tree.root.get_final_transform().get_scale().x, 0.5, 8.0) if tree != null and tree.root != null else 1.0
+	if absf(now - _fine) > 0.01:
+		var first := _fine == 0.0
+		_fine = now
+		_shapes.clear()
+		if not first:
+			_again.call_deferred()
+	return _fine
+
+static func _again() -> void:
+	for t in _all:
+		t.emit_changed()
 
 ## Puts the picture `name` in a rectangle. `sketch` is what draws it with a Pen; done once for each size and outline colour.
 static func paint(ci: RID, rect: Rect2, name: String, col: Color, modulate := Color.WHITE, sketch := _sketch) -> void:
 	var side := minf(rect.size.x, rect.size.y)
+	fine()
 	var key := "%s|%.2f|%s|%d" % [name, side, col.to_html(), sketch.hash()]
 	var sh: Shape = _shapes.get(key)
 	if sh == null:
@@ -677,20 +768,20 @@ static func _sketch(p: Pen, name: String, col: Color) -> void:
 
 static func _heart(cx: float, cy: float, sc: float) -> Array:
 	var out := []
-	for i in 28:
-		var t := i * TAU / 28.0
+	for i in 48:
+		var t := i * TAU / 48.0
 		out.append(cx + 16.0 * pow(sin(t), 3.0) * sc)
 		out.append(cy - (13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)) * sc)
 	return out
 
 static func _moon(cx: float, cy: float, r: float) -> Array:
 	var out := []
-	for i in 15:   # the outer limb
-		var an := deg_to_rad(55.0 + i * 250.0 / 14.0)
+	for i in 31:   # the outer limb
+		var an := deg_to_rad(55.0 + i * 250.0 / 30.0)
 		out.append(cx + cos(an) * r)
 		out.append(cy + sin(an) * r)
-	for i in 13:   # the inner curve, back to the start
-		var an := deg_to_rad(282.0 - i * 204.0 / 12.0)
+	for i in 25:   # the inner curve, back to the start
+		var an := deg_to_rad(282.0 - i * 204.0 / 24.0)
 		out.append(cx + r * 0.42 + cos(an) * r * 0.8)
 		out.append(cy + sin(an) * r * 0.8)
 	return out

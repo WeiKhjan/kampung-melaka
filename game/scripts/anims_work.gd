@@ -534,10 +534,7 @@ static func _item(id: String) -> ArrayMesh:
 			for k in 6:
 				b.sph(0.02, 0.13 + 0.018 * (k % 3), 0.01 + 0.016 * (k / 3), 0.13 + 0.02 * (k % 2), Color(0.16, 0.14, 0.14), MB.STONE, Vector3.ONE, 5, 4, 0.4, k)
 		"flame":   # tongues of fire standing on y = 0, 0.1 tall
-			for k in 5:
-				var a := k * TAU / 5.0
-				var q := 0.022 if k else 0.0
-				b.tube(PackedVector3Array([Vector3(cos(a) * q, 0, sin(a) * q), Vector3(cos(a) * q * 1.3, 0.03, sin(a) * q * 1.3), Vector3(cos(a) * q * 0.5, 0.075 if k else 0.1, sin(a) * q * 0.5)]), 0.019, Color(1.0, 0.62, 0.16) if k else Color(1.0, 0.82, 0.36), MB.FIRE, 5, 0.002)
+			b.flame(0, 0, 0, 0.045, 0.13, 5, 2)
 		"tin_ladle":   # long iron ladle of molten tin
 			b.tube(PackedVector3Array([Vector3(0, -0.075, 0), Vector3(0, 0.06, 0), Vector3(0, 0.125, 0.0)]), 0.0075, iron, MB.IRON, 5)
 			b.tube(PackedVector3Array([Vector3(0, -0.085, 0), Vector3(0, -0.02, 0)]), 0.0115, wood, MB.WOOD, 6)
@@ -705,7 +702,7 @@ static func _item(id: String) -> ArrayMesh:
 				b.tube(PackedVector3Array([Vector3(cos(a) * 0.15, 0.012, sin(a) * 0.15), Vector3(cos(a) * 0.02, 0.022, sin(a) * 0.02)]), 0.013, dark, MB.WOOD, 5)
 			for k in 6:
 				var a := TAU * k / 6.0
-				b.tube(PackedVector3Array([Vector3(cos(a) * 0.045, 0.01, sin(a) * 0.045), Vector3(cos(a) * 0.065, 0.04, sin(a) * 0.065), Vector3(cos(a) * 0.062, 0.075, sin(a) * 0.062)]), 0.018, Color(1.0, 0.6, 0.16), MB.FIRE, 5, 0.002)
+				b.flame(cos(a) * 0.055, 0.01, sin(a) * 0.055, 0.032, 0.1, 1, 0, 0.4 if k == 0 else 0.0, 0.006)
 			b.lathe(PackedVector2Array([Vector2(0.03, 0.055), Vector2(0.1, 0.085), Vector2(0.148, 0.14), Vector2(0.155, 0.15), Vector2(0.143, 0.149), Vector2(0.125, 0.125)]), 0, 0, 0, iron.darkened(0.25), MB.GOLD, 16)
 			b.cyl(0.127, 0.127, 0.003, 0, 0.122, 0, Color(0.42, 0.2, 0.09), MB.GLAZE, 16)
 			for k in 8:
@@ -908,9 +905,9 @@ static func _item(id: String) -> ArrayMesh:
 			for k in 9:
 				var a := TAU * k / 9.0 + 0.2
 				var h := 0.034 + 0.014 * (k % 3)
-				b.tube(PackedVector3Array([Vector3(cos(a) * 0.068, 0.066, sin(a) * 0.068), Vector3(cos(a) * 0.078, 0.066 + h * 0.5, sin(a) * 0.078), Vector3(cos(a) * 0.074, 0.066 + h, sin(a) * 0.074)]), 0.0115, Color(1.0, 0.62, 0.16) if k % 2 else Color(1.0, 0.42, 0.1), MB.FIRE, 5, 0.0015)
+				b.flame(cos(a) * 0.073, 0.066, sin(a) * 0.073, 0.022, h * 1.5)
 			for s: float in [-1.0, 0.0, 1.0]:
-				b.tube(PackedVector3Array([Vector3(s * 0.022, 0.012, -0.082), Vector3(s * 0.03, 0.045, -0.104), Vector3(s * 0.026, 0.085 - absf(s) * 0.02, -0.1)]), 0.015, Color(1.0, 0.62, 0.16), MB.FIRE, 5, 0.002)
+				b.flame(s * 0.024, 0.014, -0.095, 0.027, 0.1 - absf(s) * 0.02)
 		"cradle_frame":   # beam at y 0.52 on two pairs of legs
 			for s: float in [-1.0, 1.0]:
 				for z: float in [-0.08, 0.08]:

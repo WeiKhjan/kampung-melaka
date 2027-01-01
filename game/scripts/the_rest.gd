@@ -11,5 +11,5 @@ static func all() -> Array:
 		Bonds, EventCam, AnimsArmour, ArmourScene, Rescue, PenBeast, Moving, Kisah, UI, Firsts, SmallLife, AnimsCourt,
 		AnimsOuting, Outing, AnimsStall, Market, AnimsBegin, Beginnings, SportDay, Felling, Tutor, MarketRaft, Laying,
 		AnimsSights, Notes, PlayCongkak, ModelsRest, PlayWau, AnimsGrill, AnimsMarket, Glimmer, AnimsPen, Ways, Crowd,
-		Orders, StillWater, CrowdShade,
+		Orders, StillWater, CrowdShade, Soles, TutorWalk, CardPics, CardView, BookCards, CardLines,
 	]

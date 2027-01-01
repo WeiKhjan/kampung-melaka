@@ -665,7 +665,7 @@ func _hear(pos: Vector3) -> Vector2:
 	g *= lerpf(1.0, 0.15, smoothstep(0.15, 0.7, _zt))   # close by every stroke is clear; the whole island at once is a faint blend
 	var vs := get_viewport().get_visible_rect().size
 	var half_w := maxf(1.0, 0.5 * _zoom * maxf(1.0, vs.x / maxf(1.0, vs.y)))
-	return Vector2(g, clampf(d.dot(RIGHT) / half_w, -1.0, 1.0))
+	return Vector2(g, clampf(d.dot(CamRig.out(RIGHT)) / half_w, -1.0, 1.0))
 
 func _read_rig() -> void:
 	if rig == null or not is_instance_valid(rig):
@@ -917,7 +917,7 @@ func _music_step(dt: float) -> void:
 				continue
 		_loud(tr.p, linear_to_db(maxf(1.0e-4, sin(tr.vol * PI * 0.5) * gain)) + MUSIC_DB + tr.db)
 
-const SAME_DB := 0.02          # a loop this near to as loud as it should be is left alone
+const SAME_DB := 0.1          # a loop this near to as loud as it should be is left alone
 var set_loud := 0              # how often a sounding loop was made louder or softer (checks)
 
 ## Makes a sounding loop as loud as it should be; one that is so already is left alone. Every setting, also of the

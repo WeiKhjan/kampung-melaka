@@ -59,6 +59,10 @@ func _ready() -> void:
 	Prefs.load_all()
 	Desk.start()
 	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
+	_turns_ok = _measure_speed and arg("check") == "" and Luck.steady == 0.0
+	Turns.reset()
+	Ahead.reset()
+	Turns.force = int(arg("turns", "0"))   # checks: --turns=N: whoever is out of sight waits N pictures for their turn (Turns)
 	Diag.note("start, %s, window %s" % [RenderingServer.get_video_adapter_name(), get_window().size])
 	if arg("lang") != "":
 		L.lang = int(arg("lang"))
@@ -120,13 +124,14 @@ func _ready() -> void:
 		await thumbs.render_icon(arg("icon"))
 		get_tree().quit()
 		return
-	if arg("bake") == "thumbs":   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
+	if arg("bake") in ["thumbs", "cards"]:   # build step: the interface's pictures, drawn once and shipped (Thumbs.bake)
 		# The land in the window is not drawn meanwhile: every page waits four pictures of it, and without a graphics
 		# card each of those took seconds. And the day stands still: every picture in the same afternoon light, however
 		# long the drawing takes (the windows of a picture drawn after dusk were lit, and the wind was that of its hour).
 		get_viewport().disable_3d = true
 		set_process(false)
-		var good: bool = await thumbs.bake()
+		var good: bool = arg("bake") == "cards" or await thumbs.bake()
+		good = await Later.of("card_pics").bake(thumbs, arg("only")) and good   # and the large ones of the book (CardPics)
 		get_tree().quit(0 if good else 1)
 		return
 	await thumbs.build()
@@ -192,6 +197,7 @@ func _ready() -> void:
 	album = AlbumWatch.new(self)   # pictures of what is special, taken by itself (--album: on in checks and for pictures all the same)
 	album.on = arg("album") != "" or (arg("bot") == "" and arg("shot") == "" and arg("speed") == "" and arg("check") == "")
 	rig.tapped.connect(_on_tap)
+	rig.land = func(x: float, z: float) -> float: return terrain._look_h(x, z)
 	feel = Feel.new()   # what is built or gathered gives a little: a bounce, dust, a sound, a buzz
 	add_child(feel)
 	feel.setup(self)
@@ -213,9 +219,13 @@ func _ready() -> void:
 	else:
 		ui.show_title()
 		ui.show_trouble()
+	if paced and Stumble.on:   # on a phone the land is drawn for the first time piece by piece, each written down
+		await FirstLight.draw(self)
 	Stumble.step("light")
 	if paced:
 		get_viewport().disable_3d = false   # the land is drawn for the first time, once, still under the cover: the one long piece that cannot be cut
+		if Warm.wanted():   # in a browser: whatever is drawn later is drawn once now
+			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	_stood()
 	for placed: String in arg("placed").split(",", false):   # stand: --placed=balak,jeti: there at once and paid for, on a good plot, with whoever is free
@@ -626,6 +636,14 @@ func _ready() -> void:
 			await by("review_guide").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "resident":   # the guide to living here as a villager (ReviewResident)
+			await by("review_resident").check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "picbook":
+			await by("review_picbook").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "buildcard":
 			await by("review_card").check(self)
 			get_tree().quit()
@@ -672,6 +690,14 @@ func _ready() -> void:
 			return
 		if arg("check") == "raya":   # the last nights of Ramadan, the morning of Raya, the shares of Haji (ReviewRaya)
 			await by("review_raya").check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "feet":   # planted feet that stay put, the soft shade under everybody (ReviewFeet)
+			await by("review_feet").check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "close":   # heads, hats and faces that stay out of one another, benches, the edges of the icons (ReviewClose)
+			await by("review_close").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "taboh":   # the day of Gawai: the four players, guests at the ladder, one dancer at a time (ReviewTaboh)
@@ -786,8 +812,20 @@ func _ready() -> void:
 			await by("review_album").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "thrift":   # people taking turns where the scripts are too slow (ReviewThrift)
+			await by("review_thrift").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "photo":   # the soft background of photographs (ReviewPhoto)
 			await by("review_photo").check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "sight":   # nothing stands in the way of the view (ReviewView)
+			await by("review_view").check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "around":   # the view is turned round, and back (ReviewTurnview)
+			await by("review_turnview").check(self)
 			get_tree().quit()
 			return
 		if arg("photo") != "":   # review: --photo=person|place|feast|album-...: a photograph sharp and with its soft background
@@ -835,6 +873,18 @@ func _ready() -> void:
 			await by("review_sultan").strip(self, arg("shot"))
 			get_tree().quit()
 			return
+		if arg("close") != "":   # review: people from close by: a funeral, the pails at a fire, a landing (ReviewClose)
+			await by("review_close").picture(self, arg("close"))
+			get_tree().quit()
+			return
+		if arg("ground") != "":   # review: people who stand and walk on that ground (ReviewFeet)
+			await by("review_feet").ground(self, arg("ground"))
+			get_tree().quit()
+			return
+		if arg("feet") != "":   # review: somebody who sets off, turns and stops, as a strip (ReviewFeet)
+			await by("review_feet").strip(self, arg("feet"))
+			get_tree().quit()
+			return
 		if arg("mat") != "":   # review: the night of the long mat, moment by moment (ReviewMat)
 			await by("review_mat").strip(self, arg("mat"), arg("shot"))
 			get_tree().quit()
@@ -869,6 +919,14 @@ func _ready() -> void:
 			return
 		if arg("outline") != "":
 			await by("review_outline").pictures(self, arg("outline"))
+			get_tree().quit()
+			return
+		if arg("sight") != "":   # review: what stands in the way of the view (ReviewSight)
+			await by("review_sight").pictures(self, arg("sight"))
+			get_tree().quit()
+			return
+		if arg("around") != "":   # review: places from all sides, the view turned round (ReviewTurnview)
+			await by("review_turnview").pictures(self, arg("around"))
 			get_tree().quit()
 			return
 		if arg("film") != "":
@@ -980,7 +1038,7 @@ func _speed_check() -> void:
 		_fps_n = 0
 		_slow = 0
 		return
-	if _scale_step(gap * 0.000001, Anim.wanted_fps()):
+	if not Stumble.off.has("bloom") and _scale_step(gap * 0.000001, Anim.wanted_fps()):   # (off: this phone keeps its own size)
 		get_viewport().scaling_3d_scale = RENDER_SCALES[_auto_scale]
 	_fps_n += 1
 	var secs := (now - _fps_from) / 1000000.0
@@ -995,6 +1053,22 @@ func _speed_check() -> void:
 	apply_quality()
 	ui.notes.news(L.t("auto_low"), 0)
 	Prefs.save_all()
+
+var _turns_ok := false
+var _pic_at := 0         # the picture before this one (usec)...
+var _pic_people := 0     # ...and what Agents.prof stood at
+
+## Whether those nobody sees are thought through less often (Turns): only in a player's own kampung on a screen.
+func _judge_turns() -> void:
+	var now := Time.get_ticks_usec()
+	var gap := now - _pic_at
+	_pic_at = now
+	var people := Agents.prof - _pic_people
+	_pic_people = Agents.prof
+	Turns.allowed = _turns_ok and playing and not _bot and game.run == null
+	Turns.judge(gap * 0.000001, people * 0.000001, Anim.wanted_fps(), Prefs.low)
+	if Ahead.wanted():
+		Ahead.tick(game, minf(gap * 0.000001, 0.2))
 
 ## Art review mode: models in rows under the real light, no world and no interface.
 func _sheet() -> void:
@@ -1022,6 +1096,10 @@ func _sheet() -> void:
 		await RenderingServer.frame_post_draw
 	if arg("shot") != "":
 		get_viewport().get_texture().get_image().save_png(arg("shot"))
+		for k in int(arg("frames", "0")):   # --frames=N --every=S: a film strip of it, as in the village
+			await get_tree().create_timer(float(arg("every", "0.5")), true, false, true).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(arg("shot").replace(".png", "_%d.png" % (k + 1)))
 	get_tree().quit()
 
 ## Settle a new kampung at place n: swap the land if it is another one, then start from nothing. The kampung that was
@@ -1065,6 +1143,8 @@ func found(n: int) -> bool:
 	if paced:
 		process_mode = Node.PROCESS_MODE_INHERIT
 		get_viewport().disable_3d = false
+		if Warm.wanted():
+			await Warm.up(self, get_viewport().get_camera_3d(), terrain)
 		Loading.done()
 	if left != "":
 		ui.notes.news(L.t("cloud_left", [Cloud.pretty(left)]), 0)
@@ -1257,8 +1337,8 @@ func _stood() -> void:
 	for k in 20:
 		await get_tree().process_frame
 	Stumble.whole()
-	Diag.note("start whole, fps limit %d%s" % [Engine.max_fps, (", gently, without: %s" % [Stumble.plain] if Stumble.gentle or not Stumble.plain.is_empty() else "")])
-	if "--stumble" in OS.get_cmdline_user_args():
+	Diag.note("start whole, fps limit %d%s" % [Engine.max_fps, (", " + Stumble.ladder() if Stumble.ladder() != "" else "")])
+	if "--stumble" in OS.get_cmdline_user_args() and arg("shot") == "":
 		get_tree().quit()
 
 ## Back to the player's own kampung (a run that is not over waits where it was left).
@@ -1279,16 +1359,22 @@ func apply_quality() -> void:
 	_healthy = 0.0
 	_frame_cost = 0.0
 	_retry = 12.0
-	sky.sun.shadow_enabled = not low
-	sky.post_layer.visible = not low
+	var no := Stumble.off   # (what this phone falls over: empty everywhere else)
+	sky.sun.shadow_enabled = not low and not no.has("shadows")
+	sky.post_layer.visible = not low and not no.has("finish")
+	sky.env.fog_enabled = not no.has("fog")
 	fx.set_low(low)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low else ScreenCare.edges(Viewport.MSAA_2X)
-	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low or no.has("bloom") else ScreenCare.edges(Viewport.MSAA_2X)
+	get_viewport().scaling_3d_scale = 0.5 if no.has("size") else (0.75 if low and not no.has("bloom") else 1.0)
 
 func _process(dt: float) -> void:
 	_cloud_tick(dt)
 	sky.apply(dt)
 	_speed_check()
+	if game != null:
+		_judge_turns()
+	if game != null and playing:
+		game.glim.follow(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if moments != null:
 		moments.tick(minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016)
 	if album != null:
@@ -1355,7 +1441,7 @@ func _on_tap(sp: Vector2) -> void:
 	if bt != null and not ui.sheet.visible and (bt.state != "moor" or game.agents.pick_person(sp, rig) == null):
 		sfx.play("tap")
 		var c: Array = game.boats.card(bt)
-		ui.show_card(c[0], c[1], c[2])
+		Later.of("card_view").show_page(ui, {"icon": "perahu", "name": c[0], "line": c[1], "body": "", "extra": c[2]})
 		return
 	var man = game.agents.pick_person(sp, rig)
 	if small != null and not ui.sheet.visible and small.tap(sp, man):   # an animal (and nobody nearer to the finger): its name in a small line

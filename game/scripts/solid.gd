@@ -11,7 +11,7 @@ const HEAD := 8             # free slices a grown-up needs above the feet
 const STEP := 0.17          # the highest step taken without climbing
 
 const ON_WATER := ["jeti", "pelabuhan", "pangkalan"]
-const DECKS := ["ikan_bakar"]   # their floors run out over the water as well, but no boat lands there
+const DECKS := ["ikan_bakar", "wakaf"]   # their floors run out over the water as well, but no boat lands there
 
 class Grid:
 	var w := 0
@@ -21,6 +21,7 @@ class Grid:
 	var bits := PackedInt32Array()
 	var tops := PackedFloat32Array()
 	var sea := 99                       # for a deck: from this row on there is water beside it, where nobody walks
+	var benches := 0.0                  # whatever is higher than this on the deck is furniture: one walks round it
 	var ready := false
 	var mesh: ArrayMesh
 	var surf := 0
@@ -51,6 +52,8 @@ static func _grid(b, key: String, as_seen: bool) -> Grid:
 	g.h = int(ceil((b.plan().y + (1.0 if b.id in ON_WATER or b.id in DECKS else 0.0)) / CELL))   # a pier runs out beyond its plot
 	if b.id in DECKS:
 		g.sea = int(round(b.plan().y / CELL))
+	if b.id == "wakaf":
+		g.benches = 0.33
 	g.gw = g.w + 2 * ROUND
 	g.gh = g.h + 2 * ROUND
 	g.bits.resize(g.gw * g.gh)
@@ -101,18 +104,20 @@ static func work(ms := 3.0) -> void:
 		var end := mini(tri + 900, ix.size())
 		var w := g.gw
 		var h := g.gh
+		var bits := g.bits   # (the same arrays, not copies: looked up once instead of at every corner)
+		var tops := g.tops
 		var marks := 0   # a few large triangles (a roof, a deck) can take longer than hundreds of small ones: look at the clock again
 		while tri < end and marks < 500:
 			var a := vs[ix[tri]]
 			var b := vs[ix[tri + 1]]
 			var c := vs[ix[tri + 2]]
 			tri += 3
-			if a.y > 1.8 and b.y > 1.8 and c.y > 1.8:
+			if (a.y > 1.8 and b.y > 1.8 and c.y > 1.8) or (a.y < 0.029 and b.y < 0.029 and c.y < 0.029):
 				continue
 			var ab := (b - a).abs()
 			var ac := (c - a).abs()
 			if ab.x + ab.y + ab.z > 0.11 or ac.x + ac.y + ac.z > 0.11:
-				marks += _fill(g, a, b, c)
+				marks += _fill(bits, tops, w, h, a, b, c)
 				continue
 			var p := (a + b + c) * 0.33333
 			if p.y < 0.03 or p.y >= 1.8:
@@ -122,31 +127,38 @@ static func work(ms := 3.0) -> void:
 			if x >= 0 and z >= 0 and x < w and z < h:
 				var q := z * w + x
 				var s := int(p.y / SLICE)
-				g.bits[q] |= 1 << s
-				if p.y > g.tops[q * TALL + s]:
-					g.tops[q * TALL + s] = p.y
+				bits[q] |= 1 << s
+				if p.y > tops[q * TALL + s]:
+					tops[q * TALL + s] = p.y
 		g.tri = tri
 
 ## Marks every cell a large triangle passes through. Returns how many points of it were looked at.
-static func _fill(g: Grid, a: Vector3, b: Vector3, c: Vector3) -> int:
+static func _fill(bits: PackedInt32Array, tops: PackedFloat32Array, w: int, h: int, a: Vector3, b: Vector3, c: Vector3) -> int:
 	var lo := minf(a.y, minf(b.y, c.y))
 	var hi := maxf(a.y, maxf(b.y, c.y))
 	if hi < 0.03 or lo > TALL * SLICE:
 		return 0
 	var n := clampi(int(ceil(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / 0.06)), 1, 80)
+	var ab := b - a
+	var ac := c - a
 	for i in n + 1:
+		var a1 := a + ab * (float(i) / n)
 		for j in n + 1 - i:
-			var p := a + (b - a) * (float(i) / n) + (c - a) * (float(j) / n)
+			var p := a1 + ac * (float(j) / n)
+			if p.y < 0.03:
+				continue
 			var s := int(p.y / SLICE)
-			if p.y < 0.03 or s >= TALL:
+			if s >= TALL:
 				continue
 			var x := floori(p.x / CELL) + ROUND
 			var z := floori(p.z / CELL) + ROUND
-			if x < 0 or z < 0 or x >= g.gw or z >= g.gh:
+			if x < 0 or z < 0 or x >= w or z >= h:
 				continue
-			var q := z * g.gw + x
-			g.bits[q] |= 1 << s
-			g.tops[q * TALL + s] = maxf(g.tops[q * TALL + s], p.y)
+			var q := z * w + x
+			var at := q * TALL + s
+			if p.y > tops[at]:   # (the slice is marked together with the first height in it)
+				bits[q] |= 1 << s
+				tops[at] = p.y
 	return (n + 1) * (n + 2) / 2
 
 ## The height of the floor at a point of the plot for someone whose feet are at `feet`; -1 where they cannot stand.
@@ -270,7 +282,7 @@ static func _ways(g: Grid) -> void:
 	for z in g.gh:
 		for x in g.gw:
 			var f := g.level[z * g.gw + x]
-			if f < 0.0 and g.low[z * g.gw + x] >= 0.05:   # under a low porch only if there is no other way
+			if f < 0.0 and g.low[z * g.gw + x] >= 0.05 and g.benches == 0.0:   # under a low porch only if there is no other way
 				g.star.set_point_weight_scale(Vector2i(x, z) - Vector2i(ROUND, ROUND), 14.0)
 				continue
 			if f < 0.0:
@@ -283,7 +295,9 @@ static func _ways(g: Grid) -> void:
 					var nz := z + dz
 					var e := g.level[nz * g.gw + nx] if nx >= 0 and nz >= 0 and nx < g.gw and nz < g.gh else 0.0
 					rise = maxf(rise, (0.3 if dx == 0 or dz == 0 else 0.2) if e < 0.0 else absf(e - f))   # close to a wall or a post; a step
-			if rise > 0.05:
+			if g.benches > 0.0 and f > g.benches:   # nobody climbs over the benches of a landing to get by
+				g.star.set_point_solid(Vector2i(x, z) - Vector2i(ROUND, ROUND), true)
+			elif rise > 0.05:
 				g.star.set_point_weight_scale(Vector2i(x, z) - Vector2i(ROUND, ROUND), 1.0 + rise * 14.0)
 
 ## The floor at a point of the building for someone walking there.

@@ -826,7 +826,7 @@ static func _sawah(b: MB) -> void:
 	b.box(0.38, 0.2, 0.03, 1.5, 0.08, 2.91, WL, MB.WOOD)
 	b.box(0.03, 0.28, 0.035, 1.5, 0.2, 2.935, WD, MB.WOOD)
 	b.torus(0.06, 0.012, 1.5, 0.5, 2.92, W_IRON, MB.IRON, 8, 3, Vector3(PI * 0.5, 0, 0))
-	b.quad(0.36, 0.12, 1.5, 0.095, 2.95, Color(0.6, 0.8, 0.85), MB.PADDY)
+	b.quad(0.36, 0.12, 1.5, 0.095, 2.95, Color(0.22, 0.37, 0.39), MB.PADDY)
 	# (the plough buffalo and the egret on its back are alive: see Kerbau)
 	for k in 5:   # sheaves stacked on the front bund
 		var x := 0.95 - (k % 3) * 0.14 + (0.07 if k > 2 else 0.0)
@@ -861,9 +861,9 @@ static func _sawah(b: MB) -> void:
 		_w_bar(b, Vector3(3.0, 0.0, wz + sz), Vector3(3.0, wy, wz), 0.022, WD)
 		_w_bar(b, Vector3(2.76, 0.0, wz + sz), Vector3(2.76, wy, wz), 0.022, WD)
 	b.box(0.13, 0.05, 0.7, 2.72, 0.84, wz + 0.2, WM, MB.WOOD, Vector3(0.1, 0, 0))
-	b.box(0.08, 0.012, 0.66, 2.72, 0.89, wz + 0.2, Color(0.6, 0.82, 0.88), MB.PADDY, Vector3(0.1, 0, 0))
+	b.box(0.08, 0.012, 0.66, 2.72, 0.89, wz + 0.2, Color(0.2, 0.35, 0.37), MB.PADDY, Vector3(0.1, 0, 0))
 	_w_bar(b, Vector3(2.72, 0, wz + 0.45), Vector3(2.72, 0.82, wz + 0.45), 0.02, WD)
-	_w_bar(b, Vector3(2.72, 0.84, wz + 0.56), Vector3(2.66, 0.05, wz + 0.66), 0.018, Color(0.75, 0.9, 0.95), 4, 0.03, MB.COL)
+	b.tube(PackedVector3Array([Vector3(2.72, 0.872, wz + 0.53), Vector3(2.715, 0.85, wz + 0.585), Vector3(2.7, 0.74, wz + 0.635), Vector3(2.68, 0.45, wz + 0.665), Vector3(2.67, 0.05, wz + 0.675)]), 0.019, Color(0.62, 0.78, 0.82), MB.PADDY, 5)   # it bends over the lip and falls
 	# little shrine to the rice spirit Semangat Padi
 	b.box(0.16, 0.34, 0.16, 0.1, 0.23, 2.9, RED.darkened(0.05), MB.WOOD)
 	b.box(0.09, 0.13, 0.02, 0.1, 0.33, 2.985, GLOWC, MB.GLOW, Vector3.ZERO, 0.0)
@@ -1157,9 +1157,10 @@ static func _jeti(b: MB) -> void:
 	_w_oar(b, Vector3(1.42, 0.0, 0.92), Vector3(1.4, 0.62, 0.86))
 	_w_oar(b, Vector3(1.48, 0.0, 0.84), Vector3(1.4, 0.58, 0.74))
 	_w_coil(b, 1.22, 0.235, 2.72, 0.07)
-	# rods propped at the end of the jetty
+	# rods propped at the end of the jetty, each on a short stake
 	for s: float in [0.0, 1.0]:
-		_w_bar(b, Vector3(1.32 - s * 0.64, 0.24, 2.8), Vector3(1.55 - s * 1.05, 0.66, 3.2), 0.01, BAMBOO, 3, 0.004, MB.COL)
+		_w_bar(b, Vector3(1.32 - s * 0.64, 0.24, 2.8), Vector3(1.55 - s * 1.05, 0.66, 3.2), 0.007, BAMBOO, 4, 0.003, MB.BAMBOO)
+		_w_bar(b, Vector3(1.4 - s * 0.77, 0.1, 2.93), Vector3(1.4 - s * 0.77, 0.38, 2.93), 0.012, WD, 4, 0.01)
 		_w_bar(b, Vector3(1.55 - s * 1.05, 0.66, 3.2), Vector3(1.58 - s * 1.1, -0.06, 3.26), 0.003, LIME, 3, -1.0, MB.COL)
 	if LV < 3:
 		Props.pelita(b, 0.7, 1.46, 0.62)   # stand: by the walkway, clear of whoever casts the net at the end
@@ -1276,6 +1277,8 @@ static func _pemburu(b: MB) -> void:
 	for k in 5:
 		b.extrude(PackedVector2Array([Vector2(-0.025, 0), Vector2(0.025, 0), Vector2(0.038, -0.1), Vector2(0, -0.15), Vector2(-0.038, -0.1)]), 0.025, 1.56 + k * 0.08, 0.41, 1.9, Color(0.68, 0.24, 0.16).darkened(0.12 * (k % 2)), MB.LEATHER)
 	b.box(0.36, 0.05, 0.07, 1.72, 0.015, 1.92, Color(1.0, 0.42, 0.12), MB.FIRE)
+	for k in 4:
+		b.flame(1.6 + 0.08 * k, 0.055, 1.925, 0.035, 0.07 + 0.02 * (k % 2), 1, 0, 0.4 if k == 1 else 0.0)
 	b.smoke(1.7, 0.06, 1.92, Smoke.HEARTH, 0.4, 0.9)
 	b.at(0.24, 0, 1.78, 0.25)
 	for s: float in [-1.0, 1.0]:
@@ -3533,10 +3536,9 @@ static func _w_blades(b: MB, x: float, y: float, z: float, n: int, h: float, k: 
 		Bodies.leave(b)
 	b.sway = still
 
-## Flames: two nested teardrops.
-static func _w_flame(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
-	b.lathe(PackedVector2Array([Vector2(0.045, 0) * s, Vector2(0.065, 0.05) * s, Vector2(0.032, 0.14) * s, Vector2(0.002, 0.23) * s]), x, y, z, Color(1.0, 0.45, 0.1), MB.FLAME, 5)
-	b.lathe(PackedVector2Array([Vector2(0.03, 0) * s, Vector2(0.045, 0.05) * s, Vector2(0.002, 0.15) * s]), x + 0.03 * s, y, z + 0.03 * s, Color(1.0, 0.8, 0.25), MB.FLAME, 5)
+## A fire of a few tongues, 0.25 x s high; `floor_y`: how high the ground under it lies, for its light.
+static func _w_flame(b: MB, x: float, y: float, z: float, s := 1.0, floor_y := 0.014) -> void:
+	b.flame(x, y - 0.01 * s, z, 0.085 * s, 0.3 * s, 4, 3 if s > 0.65 else 1, 0.62 * sqrt(s), floor_y)
 
 ## Campfire: ring of stones, crossed logs and flames.
 static func _w_fire(b: MB, x: float, z: float, s := 1.0) -> void:
@@ -3547,7 +3549,7 @@ static func _w_fire(b: MB, x: float, z: float, s := 1.0) -> void:
 	for k in 3:
 		var a := TAU * k / 3.0 + 0.4
 		_w_bar(b, Vector3(x + cos(a) * 0.12 * s, 0.02, z + sin(a) * 0.12 * s), Vector3(x - cos(a) * 0.02, 0.1 * s, z - sin(a) * 0.02), 0.018 * s, W_BARK, 4, -1.0, MB.WOOD, true)
-	_w_flame(b, x, 0.03, z, s)
+	b.flame(x, 0.02, z, 0.13 * s, 0.34 * s, 7, 5, 0.85 * s, 0.022)
 	b.smoke(x + 0.02 * s, 0.03 + 0.17 * s, z, Smoke.HEARTH, 0.55 * s, 0.8)
 
 ## Fire basket on a pole.
@@ -4622,7 +4624,8 @@ static func _c_burner(b: MB, x: float, z: float, tiers: int, tile: Color) -> voi
 		b.cyl(r + 0.02, r + 0.02, 0.022, 0, h - 0.02, 0, ROYAL, MB.GOLD, 6)
 		var ap := r * 0.87   # flat face of the hexagon
 		if k == 0:
-			_c_arch(b, 0.13, 0.17, 0, 0.03, ap + 0.004, Color(1.0, 0.42, 0.1), MB.FIRE)
+			_c_arch(b, 0.13, 0.17, 0, 0.03, ap + 0.004, Color(0.86, 0.24, 0.05), MB.FIRE)
+			b.flame(0, 0.032, ap + 0.012, 0.06, 0.14, 3, 1, 0.45, -0.066)
 			_c_archrim(b, 0.13, 0.17, 0, 0.03, ap + 0.004, 0.015, C_WHITE, MB.LIMEWASH)
 		else:
 			_h_card(b, 0.07, 0.08, 0, 0.05, ap + 0.004, LAMPC, MB.GLOW)
@@ -4854,7 +4857,7 @@ static func _c_vilakku(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.075, 0) * s, Vector2(0.07, 0.02) * s, Vector2(0.02, 0.07) * s, Vector2(0.028, 0.12) * s, Vector2(0.013, 0.16) * s, Vector2(0.013, 0.26) * s, Vector2(0.03, 0.29) * s, Vector2(0.014, 0.32) * s, Vector2(0.078, 0.37) * s, Vector2(0.02, 0.38) * s, Vector2(0.026, 0.42) * s, Vector2(0.003, 0.48) * s]), x, y, z, ROYAL, MB.GOLD, 7, Vector3.ZERO, 0.15)
 	for k in 5:
 		var a := TAU * k / 5.0 + 0.3
-		b.cyl(0.0, 0.013 * s, 0.05 * s, x + cos(a) * 0.066 * s, y + 0.375 * s, z + sin(a) * 0.066 * s, Color(1.0, 0.62, 0.16), MB.FLAME, 4)
+		b.flame(x + cos(a) * 0.066 * s, y + 0.372 * s, z + sin(a) * 0.066 * s, 0.02 * s, 0.075 * s, 1, 0, 0.3 * s if k == 0 else 0.0)
 
 ## Gilded water-pot finial (kalasam).
 static func _c_kalasam(b: MB, x: float, y: float, z: float, s := 1.0, seg := 6) -> void:
@@ -5180,7 +5183,8 @@ static func _c_tukang(b: MB) -> void:
 		b.box(0.05, 0.035, 0.045, ux + cos(a) * 0.013 * k, fy + 0.27, uz + sin(a) * 0.013 * k, Color(1.0, 0.5, 0.12) if k % 3 else Color(0.17, 0.14, 0.14), MB.FIRE if k % 3 else MB.COL, Vector3(0.2, a, 0.2))
 	_w_flame(b, ux, fy + 0.28, uz, 0.7)
 	old = _h_in(b, ux, fy, uz, PI * 0.25)
-	_c_arch(b, 0.15, 0.13, 0, 0.02, 0.22, Color(1.0, 0.42, 0.08), MB.FIRE)
+	_c_arch(b, 0.15, 0.13, 0, 0.02, 0.22, Color(0.9, 0.28, 0.05), MB.FIRE)
+	b.flame(0, 0.022, 0.228, 0.065, 0.11, 3)
 	_c_archrim(b, 0.15, 0.13, 0, 0.02, 0.216, 0.018, Color(0.55, 0.32, 0.22), MB.COL)
 	b.base = old
 	# red-hot blade resting on the coals
@@ -5847,8 +5851,10 @@ static func _c_lombong(b: MB) -> void:
 	b.lathe(PackedVector2Array([Vector2(0.17, 0), Vector2(0.175, 0.1), Vector2(0.13, 0.24), Vector2(0.075, 0.34), Vector2(0.075, 0.5), Vector2(0.092, 0.53)]), ux, 0.01, uz, Color(0.76, 0.42, 0.28), MB.PLASTER, 10)
 	b.torus(0.155, 0.013, ux, 0.17, uz, W_IRON, MB.IRON, 10, 3)
 	b.cyl(0.07, 0.07, 0.006, ux, 0.54, uz, Color(1.0, 0.36, 0.08), MB.FIRE, 7)
+	b.flame(ux, 0.543, uz, 0.06, 0.13, 3, 2)
 	old = _h_in(b, ux, 0.01, uz, PI * 0.25)
-	_c_arch(b, 0.14, 0.14, 0, 0.01, 0.185, Color(1.0, 0.42, 0.08), MB.FIRE)
+	_c_arch(b, 0.14, 0.14, 0, 0.01, 0.185, Color(0.9, 0.28, 0.05), MB.FIRE)
+	b.flame(0, 0.012, 0.193, 0.06, 0.12, 3, 0, 0.45, 0.004)
 	_c_archrim(b, 0.14, 0.14, 0, 0.01, 0.18, 0.018, Color(0.55, 0.32, 0.22), MB.COL)
 	b.base = old
 	b.smoke(ux, 0.54, uz, Smoke.FURNACE, 0.8)

@@ -22,6 +22,32 @@ Representative frames from the merged cinematic build (`ec6e89a`) and this revis
 
 At island scale almost every plant is visible. The savings there come from fewer draw calls. The close views also skip substantial geometry. In a separate check, the renderer drew the same frozen instant twice, first with culling enabled and then with all standing plants submitted. All nine pairs matched pixel for pixel on this renderer.
 
+## The browser: people take turns, and nothing is made ready during play
+
+In a browser everything runs on one thread, and the scripts take one and a half times to twice as long as in the app. Chromium with a software renderer, 896 × 504, full quality, the drawing itself left out (it says nothing about a real graphics chip): milliseconds of the main thread for one picture. Both builds were measured in turn, three runs of 20 seconds each, the middle one of the three. **Other programs were running on the machine: the same graphics calls took between 4 and 8 ms. Differences under a fifth mean nothing:** so Saver is not proven to be faster on average, and the small kampung is not faster, perhaps a millisecond slower. (In its six runs the visitors' figures were still made every 1.6 seconds, not every six.)
+
+| | Before | After |
+|---|---:|---:|
+| Big town, average (three runs) | 60.0 (51–66) | 38.3 (35–48) |
+| Big town, 95th percentile | 95 | 62 |
+| Big town, of it the people | 24.0 | 12.7 |
+| Big town on Saver, average | 42.5 (41–45) | 38.3 (36–40) |
+| Big town on Saver, of it the people | 23.2 | 14.3 |
+| Small kampung, average (six runs) | 15.7 (12–19) | 16.8 (13–20) |
+| Small kampung, average over two minutes (one run) | 14.1 | 15.3 |
+| Small kampung, stops over 100 ms in the first two minutes, dusk among them (one run) | 12, the longest 527 ms | 4, the longest 175 ms |
+| Small kampung, programs linked after the start (the same run) | 37 | 0 |
+| **From opening to playing (the same run)** | **24 s** | **35 s** |
+
+- **Turns** (`turns.gd`): only when the pictures come too slowly and it is the people who take the time. Then those out of the picture, or only a few pixels tall, are thought through every second to fourth picture, with the time in between saved up. Never in checks, in the automatic player's game or in a Cabaran run. `--turns=N` forces it; the check `thrift` compares the same town with and without.
+- **Paths, piles, floor maps and figures** do the same work with less: seeded games end the same to the letter.
+- **Behind the loading screen** (`warm.gd`, browsers only) everything that would be drawn for the first time later is drawn once, by day and by lamplight. That is what makes the start longer. How much longer on a real graphics chip is not known.
+- **The next visitors' figures** (`ahead.gd`, browsers only) are made one at a time, one every six seconds; each is one picture of some 60 ms.
+- **Tried and left out:** what people carry gathered into common draws. Of 70 to 80 things in view most were the only one of their kind, and the draw calls hardly fell.
+- **Still there:** music and the sounds of a place are unpacked when first heard (80 to 150 ms); figures dressed for a festival (80 to 160 ms).
+
+The aims were 28 ms for the big town and 11 ms for the small one. Neither was reached. No phone and no real graphics chip was measured.
+
 ## Light on water, glaze and wet stone
 
 What the mirror in the water (`still_water.gd`), the clear coat, the film of water after rain and the lamps in damp air cost, and what pays for them. The big demo town, seed 835, 896 × 504, llvmpipe; work of the processor for one picture, the best of three. Other programs were running: differences under a tenth mean nothing.
@@ -39,11 +65,26 @@ What the mirror in the water (`still_water.gd`), the clear coat, the film of wat
 
 - **The shadows of all people are one draw** (`crowd_shade.gd`). Each figure casts its shadow with an unseen ball; they were a hundred draws of the same ball.
 - **The mirror** draws nothing twice: a spot of still water looks up its own column of the picture. A spot of water reads the depth at most 15 times and the picture 4 times. With the same water without it, in one run at 1280 × 720: +4 % work at the harbour, +5 % at the bridge. A second, mirrored picture of a quarter the size was measured beside it: +10 % and +16 %, and 184 and 280 draw calls more (218 to 402, 285 to 565). It needs a copy of the picture and its depth, which phones have to write out in the middle of a frame, so the water wears that shader only with water at 8 or more of 81 places of the screen, nearer than zoom 30, never on Saver; it goes when the picture has to be drawn coarser to keep up, and after the second time it stays away.
+- **The water's own look** (`water_look.gdshaderinc`, one text for the water of the map and the water beyond its edge): 12 texture reads are written in `water.gdshader` and 13 in `outland.gdshader`, as many as before; a spot of the sea by day makes one fewer, in Saver fewer still. No draw call more. `--check=waves` counts them.
 - **The clear coat** is one more branch, with no texture read. `test_surfaces.gd --against` with the older shader in the town: +1.4 %, +1.6 % and -2.1 % at zoom 3, 8 and 16.
 - **After rain** the ground works out one reflection more; no texture read.
 - **Lamps in damp air** use the cards that were there, up to 1.8 times as wide in heavy rain. In dry air they are a tenth wider.
 
 No phone was measured.
+
+## Feet that hold, and the soft shade under people and things
+
+The same town (`test_rendering.gd --bench=1 --demo=city`, seed 835) without and with them. One draw holds the shade of all the people and animals. The shades of posts, pots, baskets, walls and stones lie in the one patch every building on land had already; only what stands over the water has a patch it had not before.
+
+| View | Draw calls before | After | Primitives before | After |
+|---|---:|---:|---:|---:|
+| Town square | 691 | 696 | 2,323,344 | 2,325,100 |
+| Town close-up | 403 | 405 | 1,590,877 | 1,591,247 |
+| Night market | 789 | 798 | 2,524,393 | 2,527,375 |
+| River | 326 | 330 | 2,420,490 | 2,420,920 |
+| Whole settled island | 1,007 | 1,014 | 2,533,018 | 2,537,534 |
+
+Script time on the build machine (`--check=feet` prints it): holding the feet takes 6 of the 70 microseconds of posing one person in full; who is small in the picture is posed without it. The shades of 25 people take 37 microseconds in a frame, and looking who is in the picture up to another 106 in a few frames four times a second. From zoom 11 outward there is none of it. Saver draws one soft patch under each person, as before. What the larger patches cost the graphics chip of a phone has not been measured.
 
 ## Ground updates
 

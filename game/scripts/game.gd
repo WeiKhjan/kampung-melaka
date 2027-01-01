@@ -73,6 +73,9 @@ class Bld:
 	var leaves: Array = []    # a family house: the two leaves of its door (MeshInstance3D), which swing
 	var ajar := 0.0           # how far they stand open, 0..1
 	var ajar_t := 0.0         # seconds for which somebody still holds them open
+	var unit_at := -1         # what SiteStock.unit and good gave when nothing had changed since (Game.stamp)
+	var unit_n := 0.0
+	var unit_r := ""
 	func w() -> int:          # tiles taken on the map, along x and z
 		return D.B[id]["w"] if turn % 2 == 0 else D.B[id]["d"]
 	func d() -> int:
@@ -103,6 +106,7 @@ var tours: Tours                 # the visitors who come to walk the route of th
 var glim = Later.of("glimmer").new(self)    # the lights of the kampung on the water after dark
 
 var res := {}
+var stamp := 0                # goes up with every step and whenever goods, hands or recipes change: what has been worked out holds as long as it stands still
 var cap := 250
 var blds: Array[Bld] = []
 var occ := {}
@@ -147,6 +151,7 @@ var heroes := {}
 var quest := 0
 var quest_ok := false
 var guide := ""               # the step of the first guide this kampung is at (Tutor); "": none
+var guide_me := ""            # ...and of the one to living here as a villager (TutorWalk): "" not spoken of yet, "wait" due, a step, "done"
 var stats := {"hunts": 0, "tigers": 0, "trades": 0, "raids": 0, "upgrades": 0, "meals": 0, "keris": 0, "served": 0, "cured": 0}
 var comm := {}                # villagers by community: {community id: count}; the counts add up to pop
 var tcomm := {}               # how many of each community are warriors
@@ -404,6 +409,7 @@ func add(r: String, n: float, at = null) -> float:
 			_full_t = 90.0
 			toast.emit(L.t("storage_full"), 1)
 	res[r] = after
+	stamp += 1
 	var got := after - before
 	if at != null and got >= 1.0:
 		floater.emit(at, "+%d" % int(round(got)), r)
@@ -768,17 +774,12 @@ func _make_node(b: Bld) -> void:
 		b.node.add_child(b.rice)
 	Kerbau.settle(self, b)   # the buffalo of a field or a pen
 	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
-	if not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id):
+	# (and the posts, pots, baskets, walls and stones on it each in one of their own: all in the one mesh)
+	var whole: bool = not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id)
+	var under := _contact_mesh(b.mesh.mesh, plan, whole) if not b.id in ["jalan", "sawah"] else null   # (there are many fields: no draw more for each)
+	if under != null:
 		var cs := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = plan + Vector2(1.1, 1.1)
-		var cm := ShaderMaterial.new()
-		cm.shader = _contact_shader()
-		cm.set_shader_parameter("half_size", plan * 0.5)
-		cm.render_priority = -1
-		pm.material = cm
-		cs.mesh = pm
-		cs.position = Vector3(plan.x * 0.5, CONTACT_Y, plan.y * 0.5)
+		cs.mesh = under
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
 	var glow := glow_of(b.id)
@@ -865,6 +866,56 @@ static func _contact_shader() -> Shader:
 
 static var _pool_material: ShaderMaterial
 ## Ground spill and all the halos share one draw per lit building and one mesh per model.
+static var _contact_mat: ShaderMaterial
+
+## The soft shade under a building (`whole`) and round the foot of everything that stands in it (MB.stands); null: there is none.
+static func _contact_mesh(model: Mesh, plan: Vector2, whole: bool) -> ArrayMesh:
+	if model.has_meta(&"shade"):
+		return model.get_meta(&"shade")
+	var stands: PackedFloat32Array = model.get_meta(&"stands", PackedFloat32Array())
+	var verts := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for k in range(-6 if whole else 0, stands.size(), 6):
+		var at := Vector3(plan.x * 0.5, CONTACT_Y, plan.y * 0.5)
+		var half := plan * 0.5
+		var turn := 0.0
+		var soft := 0.55
+		if k >= 0:
+			at = Vector3(stands[k], stands[k + 1] + 0.005, stands[k + 2])
+			half = Vector2(stands[k + 3], stands[k + 4])
+			turn = stands[k + 5]
+			soft = clampf(0.03 + minf(half.x, half.y) * 0.7, 0.04, 0.11)
+		var n := verts.size()
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p := q * (half + Vector2(soft, soft))
+			var o := p.rotated(turn)
+			verts.append(at + Vector3(o.x, 0, o.y))
+			uv.append(p)
+			uv2.append(half)
+			cols.append(Color(soft, 0.0 if k < 0 else 1.0, 0.0))
+		idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+	var shade: ArrayMesh = null
+	if not verts.is_empty():
+		if _contact_mat == null:
+			_contact_mat = ShaderMaterial.new()
+			_contact_mat.shader = _contact_shader()
+			_contact_mat.render_priority = -1
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
+		arrays[Mesh.ARRAY_COLOR] = cols
+		arrays[Mesh.ARRAY_INDEX] = idx
+		shade = ArrayMesh.new()
+		shade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		shade.surface_set_material(0, _contact_mat)
+	model.set_meta(&"shade", shade)
+	return shade
+
 static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 	if model.has_meta(&"pool"):
 		return model.get_meta(&"pool")
@@ -1050,6 +1101,8 @@ func _raise(b: Bld) -> void:
 	if b.id == "istana":
 		HallFlag.hoist(b)   # the flag goes up its new staff
 		story.note("era", ["e:%d" % b.lvl])
+		if b.lvl == 2 and guide_me == "" and run == null:   # time to be shown how to live here as one of the villagers (TutorWalk)
+			guide_me = "wait"
 	if b.id == "istana" and b.lvl == 5 and not won:
 		won = true
 		celebrate.emit()
@@ -1188,6 +1241,7 @@ func _resettle_folk(b: Bld) -> void:
 ## Works out everything that follows from the buildings and the people. `layout` is false when only people
 ## changed (a newcomer, a worker moved): the walking grid and the delivery routes are then left alone.
 func recompute(layout := true) -> void:
+	stamp += 1
 	pop_cap = 0
 	cap = 250
 	troop_cap = 0
@@ -1320,6 +1374,7 @@ func has_wine() -> bool:
 
 ## Fewer villagers than jobs (someone left or became a warrior): take workers off, food producers last.
 func _fit_workers() -> void:
+	stamp += 1
 	var avail := maxi(0, pop - troops)
 	var total := 0
 	for b in blds:
@@ -1447,14 +1502,24 @@ func food_days() -> float:
 ## time the stores would last that long even if nothing at all were brought in: that is soon said (only the kitchens
 ## that use food up are gone through), and only when it is not so, the whole town is.
 func food_lasts(days: float) -> bool:
-	var most := pop * D.EAT * rule("eat")   # what is eaten and used up at the most
-	for id: String in _kitchens():
-		for b: Bld in ways.kind(id):
-			if b.workers > 0:
-				most += day_rate(b) / maxf(1.0, batch(b)) * float(_uses_food[id])
-	if food() > days * most * DaySky.DAY_LEN / 60.0 * 1.001:
+	if _eaten_at != stamp:
+		_eaten_at = stamp
+		_eaten_net = INF
+		_eaten = pop * D.EAT * rule("eat")   # what is eaten and used up at the most
+		for id: String in _kitchens():
+			for b: Bld in ways.kind(id):
+				if b.workers > 0:
+					_eaten += day_rate(b) / maxf(1.0, batch(b)) * float(_uses_food[id])
+	var have := food()
+	if have > days * _eaten * DaySky.DAY_LEN / 60.0 * 1.001:
 		return true
-	return food_days() >= days
+	if _eaten_net == INF:
+		_eaten_net = food_net()
+	return (99.0 if _eaten_net >= 0.0 else have / (-_eaten_net * DaySky.DAY_LEN / 60.0)) >= days   # (= food_days() >= days)
+
+var _eaten_at := -1      # ...as it was worked out at that `stamp`
+var _eaten := 0.0
+var _eaten_net := INF
 
 static var _uses_food := {}   # the workshops that use up food -> how much of it for one batch at the most
 static func _kitchens() -> Dictionary:
@@ -1814,6 +1879,7 @@ func stock_put(b: Bld, r: String, n: float) -> float:
 	var got := clampf(stock_cap(b, r) - stock_of(b, r), 0.0, n)
 	if got > 0.0:
 		b.stock[r] = stock_of(b, r) + got
+		stamp += 1
 	return got
 
 ## Take goods out of the building's stock; returns what was there to take.
@@ -1823,6 +1889,7 @@ func stock_take(b: Bld, r: String, n: float) -> float:
 		b.stock[r] = stock_of(b, r) - got
 		if float(b.stock[r]) < 0.01:
 			b.stock.erase(r)
+		stamp += 1
 	return got
 
 ## A workshop good is known once a building that makes it stands or some of it is in the stores. Any other good is
@@ -1981,6 +2048,7 @@ func pickup(from: Bld, r: String, n: float) -> float:
 	if D.is_store(from.id):
 		var got := minf(n, float(res.get(r, 0.0)))
 		res[r] = float(res.get(r, 0.0)) - got
+		stamp += 1
 		if got > 0.0:
 			changed.emit()
 		return got
@@ -2042,7 +2110,7 @@ func idle_reason(b: Bld) -> String:
 	if def.get("fell", false) and b.no_tree:
 		return "no_tree"
 	var r := out_res(b)
-	if r != "" and def.has("cycle") and stock_of(b) >= stock_cap(b) - 0.01:
+	if r != "" and def.has("cycle") and stock_of(b, r) > 0.0 and stock_of(b, r) >= stock_cap(b) - 0.01:   # (nothing there: no need to work out how much there may be)
 		if r == "air" and homewater.on() and def.has("enough") and float(res[r]) >= float(def["enough"]):
 			return "enough"   # plenty in the stores and the Well's own jars full: it waits for the homes to come and take it
 		return "store_full" if (r != "emas" and float(res[r]) >= cap - 0.5) else "stock_full"
@@ -2799,7 +2867,9 @@ func _process(dt: float) -> void:
 	var n := clampi(int(ceil(dt / 0.2)), 1, 4) if dt > 0.1 else 1
 	var h := minf(dt / n, 0.2)
 	for k in n:
+		stamp += 1
 		_step(h)
+		stamp += 1
 		agents.tick(h)
 		moving.tick(h)
 		customs.tick(h)
@@ -2848,13 +2918,16 @@ func _step(dt: float) -> void:
 	_hungry_t -= dt
 	# production
 	var rainy := 1.2 if sky.raining else 1.0
+	var share := Turns.now() if run == null else 1
+	var pic := Engine.get_process_frames()
 	for b in blds:
 		var def: Dictionary = D.B[b.id]
 		# work goes on only while workers are at their posts (not at night, not while they carry goods away)
 		# and stops when the site's own stock is full
 		if b.slots > 0:
-			b.idle_reason = idle_reason(b)
-			b.hint = work_hint(b) if b.idle_reason == "" else ""
+			if share <= 1 or (pic - b.uid) % share == 0:   # (a slow machine asks them in turns: Turns)
+				b.idle_reason = idle_reason(b)
+				b.hint = work_hint(b) if b.idle_reason == "" else ""
 			b.fetch_t -= dt
 		if def.has("cycle") and b.eff > 0.0 and b.woe == "" and stock_of(b) < stock_cap(b) - 0.01 and b.idle_reason != "enough":
 			# a workshop takes the ingredients for a batch out of its own stock when it starts one
@@ -3213,6 +3286,8 @@ func save_text() -> String:
 		d["better"] = mid
 	if guide != "":
 		d["guide"] = guide
+	if guide_me != "":
+		d["guide_me"] = guide_me
 	if run == null and not stall.days.is_empty():   # (nobody has bought a set of clothes: the save is as it always was)
 		d["dress"] = stall.to_save()
 	if not logs.lying.is_empty():
@@ -3339,6 +3414,7 @@ func _load_from(d: Dictionary) -> bool:
 			heroes[h] = int(d["heroes"][h])
 	quest = _quest_from(d)
 	guide = str(d.get("guide", ""))
+	guide_me = str(d.get("guide_me", ""))
 	for s: String in d["stats"]:
 		stats[s] = int(d["stats"][s])
 	day = int(d.get("day", 1))

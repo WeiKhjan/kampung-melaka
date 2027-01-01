@@ -10,7 +10,7 @@ const WEAVE := 3.0
 const STONE := 4.0
 const TILE := 5.0
 const GLOW := 6.0
-const FIRE := 7.0
+const FIRE := 7.0        # embers, hot iron, the mouth of a stove (an open flame: flame(), below)
 const GOLD := 8.0
 const CLOTH := 9.0
 const PADDY := 10.0
@@ -21,7 +21,7 @@ const CARVE := 14.0     # pierced floral wood carving (kerawang)
 const SONGKET := 15.0   # rich cloth with gold-thread motifs
 const PANDAN := 16.0    # fine two-tone woven mat
 const GLAZE := 17.0     # glossy glazed ceramic
-const FLAME := 18.0     # a free-standing flame: drawn like FIRE, and not drawn at all while the building's fire is out
+# (18 was a flame made of cones. Now a flame is a living one: flame(), below)
 const SKIN := 19.0      # soft reflected light on faces, no painted grain
 const CRAG := 20.0     # weathered bedrock and boulders
 # The fine surfaces: what each is for, and how large its pattern is, stands in docs/SURFACES.md (21 and 22 are left free)
@@ -62,14 +62,17 @@ class Buf:
 	var idx := PackedInt32Array()
 
 var solid := Buf.new()
-var fire := Buf.new()     # FIRE and FLAME, when split_fire: a surface of its own, so that one building's fires can go out
+var fire := Buf.new()     # FIRE, when split_fire: a surface of its own, so that one building's fires can go out
 var split_fire := false
 var bodies: MB = null     # the plain forms of the plants of a building, for the map of its ways, and where in the
 var cuts := PackedInt32Array()   # indices each belongs (Bodies)
 var _lamps := PackedInt32Array()   # start of each glowing primitive in the solid buffer
 var leaf := Buf.new()
 var base := Transform3D.IDENTITY
+var _flames: Array = []  # where it burns, see flame()
+var _shines: Array = []  # ...and where that is a lamp whose light hangs in the night air: like _lamps
 var _smokes: Array = []  # where it smokes: [place, kind, size, strength, ahead], see smoke()
+var _stands: Array = []  # what stands on something in a building: [middle of its foot, half its width and depth, turn, height], see stands()
 var _walls: Array = []   # large upright boxes of this mesh, see _join
 var grain := 1.0   # how fine the kinds from COTTON on are drawn on a lathe, tube, torus or cyl (figures: 1.6, as Chars.Loft)
 var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitives
@@ -78,7 +81,7 @@ static var mat_solid: ShaderMaterial
 static var mat_leaf: ShaderMaterial
 static var mat_fire: ShaderMaterial        # the fire surface of a building (the same shader as mat_solid)...
 static var mat_cold: ShaderMaterial        # ...and what Fx puts over it when the fire is out
-static var mat_solid_see: ShaderMaterial   # the same two with a window in them, for what hides a followed villager
+static var mat_solid_see: ShaderMaterial   # the same two for what may step aside (SeeThrough)
 static var mat_leaf_see: ShaderMaterial
 
 static func init_materials() -> void:
@@ -142,7 +145,7 @@ func pattern(from: int, k := 1.0, turned := false, back := false) -> MB:
 func _buf(mat: float) -> Buf:
 	if mat == GLOW:
 		_lamps.append(solid.v.size())
-	if split_fire and (mat == FIRE or mat == FLAME):
+	if split_fire and mat == FIRE:
 		return fire
 	return leaf if mat >= LEAF else solid
 
@@ -231,6 +234,8 @@ func box(w: float, h: float, d: float, x: float, y: float, z: float, col: Color,
 	var t := _xf(Vector3(x, y, z), rot)
 	var hw := w * 0.5
 	var hd := d * 0.5
+	if split_fire:
+		_stand(t, hw, hd, h)
 	var k := 1.0 - shade
 	var dark := Color(col.r * k, col.g * k, col.b * k, 1.0 - sway)
 	var lite := Color(col.r, col.g, col.b, 1.0 - sway)
@@ -316,6 +321,8 @@ func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Colo
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var rm := maxf(rt, rb)
+	if split_fire:
+		_stand(t, rb, rb, h)
 	if mat < LEAF and not (mat == TILE and seg < 9) and not (seg == 6 and rm >= 0.16) and not (seg == 8 and rm >= 0.3):
 		seg = many(rm, seg)
 	var k := 1.0 - shade
@@ -418,6 +425,8 @@ func sph(r: float, x: float, y: float, z: float, col: Color, mat := COL, sc := V
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), Vector3.ZERO)
 	var m2 := Vector2(mat, 0)
+	if split_fire and y < r * sc.y + 0.01 and y > r * sc.y * -0.7:   # a stone, half in the ground
+		_stand(t.translated_local(Vector3(0, -y, 0)), r * sc.x * 0.92, r * sc.z * 0.92, y + r * sc.y)
 	if rough == 0.0 and mat < LEAF:
 		var fine := many(r * maxf(sc.x, sc.z), seg)
 		rings = maxi(rings, mini(fine * 5 / 8, rings + 4))
@@ -592,6 +601,17 @@ func smoke(x: float, y: float, z: float, kind: int, size := 1.0, strong := 1.0, 
 	_smokes.append([base * Vector3(x, y, z), kind, size * base.basis.y.length(), strong, ahead])
 	return self
 
+## Here a flame burns, its foot at (x, y, z): `n` living tongues within `wide`, up to `tall` high (Flames). With `sparks`, so many fly up
+## from it at a time. `pool`: how far the light it lays on the ground by night reaches (0: none), that ground at `floor_y` (as given: the
+## foot of whatever is being built). `trail`: how far it streams back from whoever carries it. `shines`: it is a lamp, and its light hangs
+## in the night air about it as about anything of GLOW.
+func flame(x: float, y: float, z: float, wide: float, tall: float, n := 1, sparks := 0, pool := 0.0, floor_y := 0.012, trail := 0.0, shines := false) -> MB:
+	var k := base.basis.y.length()
+	_flames.append([base * Vector3(x, y, z), wide * k, tall * k, n, sparks, pool * k, trail, base * Vector3(x, floor_y, z), shines])
+	if shines:
+		_shines.append([base * Vector3(x, y + tall * 0.4, z), tall * k, Color(0.8, 0.49, 0.14)])
+	return self
+
 ## Adds one triangle between existing vertices, wound so that it faces the way their normals point.
 func _face(b: Buf, ia: int, ib: int, ic: int) -> void:
 	var g := (b.v[ic] - b.v[ia]).cross(b.v[ib] - b.v[ia])
@@ -614,6 +634,9 @@ func lathe(profile: PackedVector2Array, x: float, y: float, z: float, col: Color
 	var rmax := 0.0
 	for p in profile:
 		rmax = maxf(rmax, p.x)
+	if split_fire and not profile.is_empty():
+		var foot := profile[0] if profile[0].y <= profile[-1].y else profile[-1]
+		_stand(t.translated_local(Vector3(0, foot.y, 0)), maxf(foot.x, rmax * 0.7), maxf(foot.x, rmax * 0.7), absf(profile[-1].y - profile[0].y))
 	if refine and mat < LEAF and not (mat == TILE and seg < 9):
 		seg = many(rmax, seg)
 		if rmax > 0.03:
@@ -669,6 +692,10 @@ func tube(pts: PackedVector3Array, r0: float, col: Color, mat := COL, seg := 5, 
 	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var m2 := Vector2(mat, 0)
+	if split_fire and pts.size() > 1:
+		for e: Array in [[pts[0], pts[1]], [pts[-1], pts[-2]]]:
+			if e[1].y - e[0].y > 0.05:   # (a post, whichever end it was begun at)
+				_stand(_xf(e[0], Vector3.ZERO), r0, r0, e[1].y - e[0].y)
 	if mat < LEAF:
 		seg = many(maxf(r0, r1), seg)
 		if seg > 3 and maxf(r0, r1) > 0.006:
@@ -920,18 +947,66 @@ func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color
 				_face(solid, c0, c0 + 1 + q, c0 + 2 + q)
 	return self
 
+## Something of a building stands here, upright or nearly so.
+func _stand(t: Transform3D, hw: float, hd: float, h: float) -> void:
+	var s := t.basis.y.length()
+	if h * s > 0.004 and t.basis.y.y > 0.85 * s and t.origin.y < 0.7:
+		_stands.append([t.origin, Vector2(hw, hd) * s, atan2(t.basis.x.z, t.basis.x.x), h * s])
+
+const STANDS := 72   # so many soft shades under the things of one building
+
+## The feet of what stands on the ground or on a floor of the building, six numbers each: the middle, half the width and the
+## depth, the turn. Game lays a small soft shade round each of them.
+func stands() -> PackedFloat32Array:
+	var floors: Array = []
+	for e: Array in _stands:   # (boards and slabs too)
+		if e[1].x * e[1].y > 0.004:
+			floors.append(e)
+	var out := PackedFloat32Array()
+	var seen := {}
+	for e: Array in _stands:
+		var at: Vector3 = e[0]
+		var half: Vector2 = e[1]
+		if e[3] < 0.035 or maxf(half.x, half.y) < 0.012 or minf(half.x, half.y) > 0.55:   # a twig; a whole floor (the patch under the building is its shade)
+			continue
+		var y := maxf(at.y, 0.0)
+		if at.y > 0.05:   # (lower than that it can only be the ground, or paving)
+			y = -1.0
+			for f: Array in floors:
+				var top: float = f[0].y + f[3]
+				if absf(top - at.y) < 0.014 and f[1].x * f[1].y > half.x * half.y * 1.2:
+					var d := Vector2(at.x - f[0].x, at.z - f[0].z).rotated(-f[2])
+					if absf(d.x) < f[1].x and absf(d.y) < f[1].y:
+						y = maxf(y, top)
+			if y < 0.0:
+				continue
+		var spot := Vector3i((Vector3(at.x, y, at.z) * 25.0).round())   # (a pot is often two or three forms, one in the other)
+		if seen.has(spot):
+			var o: int = seen[spot]
+			out[o + 3] = maxf(out[o + 3], half.x)
+			out[o + 4] = maxf(out[o + 4], half.y)
+			continue
+		if seen.size() >= STANDS:
+			break
+		seen[spot] = out.size()
+		out.append_array([at.x, y, at.z, half.x, half.y, e[2]])
+	return out
+
 func is_empty() -> bool:
-	return solid.v.is_empty() and leaf.v.is_empty() and fire.v.is_empty()
+	return solid.v.is_empty() and leaf.v.is_empty() and fire.v.is_empty() and _flames.is_empty()
 
 func build() -> ArrayMesh:
 	if _walls.size() > 1:
 		_join()
 	_walls = []
 	var mesh := ArrayMesh.new()
+	if not _stands.is_empty():
+		mesh.set_meta(&"stands", stands())
+		_stands = []
 	# Keep just the centre, size and colour of each lamp for the night air.
 	# Read these before upload so no mesh data has to come back from the GPU.
-	if not _lamps.is_empty():
-		var lights := []
+	if not _lamps.is_empty() or not _shines.is_empty():
+		var lights := _shines
 		for i in _lamps.size():
 			var start := _lamps[i]
 			var end := _lamps[i + 1] if i + 1 < _lamps.size() else solid.v.size()
@@ -945,6 +1020,7 @@ func build() -> ArrayMesh:
 			lights.append([bounds.get_center(), bounds.get_longest_axis_size(), solid.c[start]])
 		mesh.set_meta(&"lights", lights)
 		_lamps.clear()
+		_shines = []
 	var kinds := PackedInt32Array()   # what each surface is: solid, leaf, fire
 	for pair in [[solid, mat_solid], [leaf, mat_leaf], [fire, mat_fire]]:
 		var b: Buf = pair[0]
@@ -961,6 +1037,10 @@ func build() -> ArrayMesh:
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, pair[1])
+	if not _flames.is_empty():
+		kinds.append(2)
+		Flames.add_to(mesh, _flames)
+		_flames = []
 	if bodies != null:
 		mesh.set_meta(&"bodies", [kinds, cuts, bodies.solid.v, bodies.solid.idx, bodies.leaf.v, bodies.leaf.idx])
 		bodies = null

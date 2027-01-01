@@ -105,6 +105,7 @@ var code_note                 # once: would the player like a code for this kamp
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
+var compass                            # (no kind: Later, rule 2) while the view is turned: one tap turns it back
 var kui                       # the kampung's story: its chip below those, and its pages
 var _me_key := ""
 var build_grp := "border"
@@ -160,7 +161,7 @@ func sbox(bg: Color, radius := 14, border := Color(0, 0, 0, 0), bw := 0, pad := 
 	return s
 
 func lbl(text: String, size := 22, col := INK, wrap := false) -> Label:
-	var l := Label.new()
+	var l: Label = SoftLabel.new() if wrap and L.soften else Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
@@ -641,6 +642,7 @@ func go_see(p: Vector3, z := 6.5, where := Callable()) -> void:
 
 var tour_btn: Button
 var tour_cap: Label
+var danger: DangerSign      # a fire or a flood elsewhere, while the interface is hidden
 
 const FAINT := 0.5          # the few buttons left while sitting back keep out of the picture
 
@@ -702,7 +704,7 @@ func sit_up() -> void:
 
 ## Is this place of the screen on one of the few buttons left while sitting back?
 func on_watch(at: Vector2) -> bool:
-	return watch_box.visible and watch_box.get_global_rect().grow(6.0).has_point(at)
+	return (watch_box.visible and watch_box.get_global_rect().grow(6.0).has_point(at)) or (danger != null and danger.has(at))
 
 func tour_caption(text: String) -> void:
 	if tour_cap.text != text:
@@ -934,6 +936,7 @@ func rebuild() -> void:
 	eye_btn = ibtn("close", _back_to_play, 1)
 	eye_btn.modulate.a = FAINT
 	watch_box.add_child(eye_btn)
+	danger = DangerSign.new(self)
 	tour_cap = lbl("", 24, CREAM)
 	tour_cap.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
 	tour_cap.add_theme_constant_override("outline_size", 5)
@@ -980,10 +983,13 @@ func rebuild() -> void:
 	_me_key = ""
 	kui = KisahUI.new(self)
 	pui = RepaveUI.new(self)
+	compass = Compass.new(self)   # (over the map and its chips, under the pages and the title)
+	root.add_child(compass)
+	root.move_child(compass, hud.get_index() + 1)
 	var guide_was = tutor
 	tutor = Later.of("tutor").new(self, tutor != null and tutor.on)
 	if guide_was != null:
-		tutor._offer_t = guide_was._offer_t   # (an offer still up is up again after a turn of the screen)
+		tutor.take_over(guide_was)
 	news = UpdateNote.new(self)
 	code_note = CodeNote.new(self)
 
@@ -1097,16 +1103,16 @@ func _draw_dial() -> void:
 	var r := 18.0
 	var t: float = g.sky.t
 	var night: float = g.sky.night
-	dial.draw_circle(c, r, Color("9ad2ee").lerp(Color("f0a868"), clampf(1.0 - absf(night - 0.4) * 2.5, 0.0, 1.0) * 0.8).lerp(Color("232f58"), smoothstep(0.45, 1.0, night)))
+	dial.draw_circle(c, r, Color("9ad2ee").lerp(Color("f0a868"), clampf(1.0 - absf(night - 0.4) * 2.5, 0.0, 1.0) * 0.8).lerp(Color("232f58"), smoothstep(0.45, 1.0, night)), true, -1.0, true)
 	var by_day := t < 0.5
 	var a := PI * (1.0 - (t if by_day else t - 0.5) / 0.5)
 	var p := c + Vector2(cos(a) * 11.0, 5.0 - sin(a) * 13.0)
 	if by_day:
-		dial.draw_circle(p, 5.2, Color("ffd24a"))
+		dial.draw_circle(p, 5.2, Color("ffd24a"), true, -1.0, true)
 		dial.draw_arc(p, 5.2, 0, TAU, 20, Color("e39a1c"), 1.2, true)
 	else:
-		dial.draw_circle(p, 4.8, Color("f6ecc0"))
-		dial.draw_circle(p + Vector2(2.4, -1.4), 4.0, Color("232f58"))
+		dial.draw_circle(p, 4.8, Color("f6ecc0"), true, -1.0, true)
+		dial.draw_circle(p + Vector2(2.4, -1.4), 4.0, Color("232f58"), true, -1.0, true)
 	var land := PackedVector2Array()
 	var a0 := asin(8.0 / r)
 	for k in 13:
@@ -1184,6 +1190,7 @@ func _layout() -> void:
 	bar.reset_size()
 	bar.position = Vector2((s.x - bar.size.x) * 0.5, s.y - bar.size.y - m - ins.y)
 	_place_sheet()
+	_clear_edge()
 	if place_bar.visible:
 		place_bar.reset_size()
 		place_bar.position = Vector2((s.x - place_bar.size.x) * 0.5, s.y - place_bar.size.y - m - ins.y)
@@ -1201,6 +1208,16 @@ func _layout() -> void:
 			_draw_sites()
 		elif cab_picking and (s.x > s.y) != _pick_wide:
 			rui.show_picker(_pick_back)
+
+## What lies at the edge of the screen (the quest, the day's feast, the orders) lies under an open sheet, and one that
+## is half covered by it is not seen at all: a cut word above a panel is only unrest.
+func _clear_edge() -> void:
+	var at := sheet.get_global_rect() if sheet.visible else Rect2()
+	for c: Control in [quest_box, order_box, me_box, kui.chip, fui.box if fui != null else null]:
+		if c != null:
+			var off := at.has_area() and c.visible and at.intersects(c.get_global_rect())
+			c.modulate.a = 0.0 if off else 1.0
+			c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if off else Control.MOUSE_BEHAVIOR_INHERITED   # (what is not seen is not pressed)
 
 ## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
 ## heads keeps out from under them.)
@@ -1222,6 +1239,8 @@ func _sheet_w() -> float:
 		return minf(full, 1060.0)
 	if sheet_kind == "book" and BookUI.tab == "album" and _wide and not g.album.pics.is_empty():   # an open book: a picture on either side
 		return minf(full, 820.0)
+	if sheet_kind == "book" and BookUI.tab in ["cards", "goods", "finds"] and _wide:   # pictures side by side
+		return minf(full, 660.0)
 	return minf(full, 440.0 if _wide else 720.0)
 
 func _sheet_max_h() -> float:
@@ -1406,7 +1425,10 @@ func _reflow() -> void:
 		root.add_child(card)
 		root.move_child(card, bubble_layer.get_index())
 	if not page.is_empty():
-		kui.again(page)
+		if page[0] == "book":
+			Later.of("card_view").again(self)
+		else:
+			kui.again(page)
 
 func _back_up(kind: String, b: Game.Bld, had_title: bool, was_pick: bool, was_cab: bool, was_list: bool, was_pop: String, had_modal: bool, typed: String) -> void:
 	if had_title:
@@ -1480,7 +1502,9 @@ func _process(dt: float) -> void:
 			if pn == 0:
 				print("TIMING %d pictures drawn in %d ms over %d frames (longest frame %d ms), done at %d ms" % [_pend_n, Time.get_ticks_msec() - _pend_from, _pend_frames, int(_pend_worst), Time.get_ticks_msec()])
 				_pend_from = 0
-	_layout()
+	# (where the scripts are too slow, everything is only put in its place now and then: nothing moves but by a new text)
+	if Turns.now() < 2 or _dirty or sheet.visible or not placing.is_empty() or title != null or Engine.get_process_frames() % Turns.now() == 0 or root.get_viewport_rect().size != _vp:
+		_layout()
 	if rui != null:
 		rui.tick()
 	if _dirty:
@@ -1525,6 +1549,7 @@ func _process(dt: float) -> void:
 	code_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	lay.tick()
+	danger.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	if not placing.is_empty() and ghost:
 		ghost.position.y = 0.06 + 0.04 * sin(Luck.ms() * 0.005)
 		about.tick()
@@ -1684,12 +1709,15 @@ func _on_floater(pos: Vector3, text: String, kind: String) -> void:
 func _badge(p: Vector2, kind: int) -> void:
 	if not Rect2(Vector2.ZERO, _vp).grow(24.0).has_point(p):
 		return   # a big town has many of them out of the picture
-	if _badges.is_empty():
+	if _badges.is_empty() or _badges_fine != Glyphs.fine():
+		_badges_fine = Glyphs.fine()
+		_badges.clear()
 		for k in 4:
 			_badges.append(_badge_shape(k))
 	(_badges[kind] as Glyphs.Shape).draw(overlay.get_canvas_item(), p)
 
 var _badges: Array = []
+var _badges_fine := 0.0
 var _lack_box: StyleBoxFlat
 
 ## A speech bubble over a workshop that stands still for want of something: the goods it is waiting for, side by side
@@ -1710,12 +1738,13 @@ func _lack_bubble(p: Vector2, lack: Array[String]) -> void:
 		_lack_box.shadow_offset = Vector2(0, 2)
 	var b := Vector2(p.x, r.end.y)
 	overlay.draw_colored_polygon(PackedVector2Array([b + Vector2(-8, -1), b + Vector2(8, -1), p]), RED)
+	overlay.draw_polyline(PackedVector2Array([b + Vector2(-8, -1), p, b + Vector2(8, -1)]), RED, 1.0, true)
 	overlay.draw_style_box(_lack_box, r)
 	overlay.draw_colored_polygon(PackedVector2Array([b + Vector2(-5, -3), b + Vector2(5, -3), p + Vector2(0, -3.5)]), PAPER)
 	for k in n:
 		overlay.draw_texture_rect(Glyphs.tex(lack[k], 28, Glyphs.INK) if lack[k] in ["rain", "fire"] else tex_of(lack[k], 28), Rect2(r.position + Vector2(6.0 + k * (ic + 3.0), 5.0), Vector2(ic, ic)), false)
 	var c := r.position + Vector2(size.x - 1.0, 1.0)
-	overlay.draw_circle(c, 9.0, RED)
+	overlay.draw_circle(c, 9.0, RED, true, -1.0, true)
 	overlay.draw_rect(Rect2(c + Vector2(-1.5, -5.5), Vector2(3.0, 7.0)), PAPER)
 	overlay.draw_rect(Rect2(c + Vector2(-1.5, 3.0), Vector2(3.0, 3.0)), PAPER)
 
@@ -2641,7 +2670,18 @@ func _info_card(b: Game.Bld) -> void:
 		for k: String in cost:
 			parts.append("%s %d" % [L.t(k) if L.T.has(k) else k, int(cost[k])])
 		extra += "\n\n%s → %s  (%s)\n%s" % [L.t("upgrade"), L.t("lv", [b.lvl + 1]), ", ".join(parts), stat_lines(b.id, b.lvl + 1)]
-	show_card(L.t("b_" + b.id), L.t("d_" + b.id) if L.T.has("d_" + b.id) else "", extra)
+	show_card(L.t("b_" + b.id), "", extra)
+	var d := L.t("d_" + b.id) if L.T.has("d_" + b.id) else ""
+	if d == "":
+		return
+	var v := vbox(8)   # what it is in one sentence, the rest behind "more", and the figures below
+	_card_box.add_child(v)
+	_card_box.move_child(v, 0)
+	var line: String = Later.of("card_lines").first(d)
+	if line == d:
+		v.add_child(lbl(d, 19, INK, true))
+	else:
+		Later.of("card_view").fold(self, v, [lbl(line, 19, INK, true)], [lbl(d, 19, INK, true)])
 
 # the card that tells of a piece whose own name has none
 const CARD_OF := {"ladang": "cili", "kubur_cina": "kubur", "kubur_india": "kubur", "kubur_kadazan": "kubur", "kubur_iban": "kubur", "tugu_kancil": "kancil", "tugu_keris": "keris", "tugu_timah": "tin_money", "tugu_enggang": "enggang",
@@ -2657,16 +2697,7 @@ func open_culture(b: Game.Bld) -> void:
 	if k == "":
 		_info_card(b)
 		return
-	show_card(Cards.title(k, L.lang), Cards.body(k, L.lang), Cards.era(k, L.lang))
-	if D.is_decor(b.id):
-		return
-	var v := _card_box
-	var dim := _card_dim
-	var fb := ibtn("info", func() -> void:
-		dim.queue_free()
-		_info_card(b), 1, L.t("card_facts"), 22)
-	fb.size_flags_horizontal = Control.SIZE_SHRINK_END
-	v.add_child(fb)
+	Later.of("card_view").show_cards(self, PackedStringArray([k]), 0, [] if D.is_decor(b.id) else ["info", L.t("card_facts"), func() -> void: _info_card(b)])
 
 func _playbill(b: Game.Bld) -> void:
 	show_card(L.t("pentas_bill"), L.t("pentas_invite"))
@@ -3909,6 +3940,9 @@ func open_settings() -> void:
 		grid.add_child(_tile("quest", L.t("tut_offer"), "", 1, func() -> void:   # the first guide, once more
 			close_sheet()
 			tutor.again()))
+		grid.add_child(_tile("walk", L.t("res_offer"), "", 1, func() -> void:   # ...and the one to living here as a villager
+			close_sheet()
+			tutor.again_me()))
 		if main.get("cloud") != null and main.cloud.available():
 			grid.add_child(_tile("save", L.t("cloud"), Cloud.pretty(main.cloud.code) if main.cloud.code != "" else L.t("cloud_none"), 2 if main.cloud.code != "" else 1, open_cloud))
 		var won := 0
@@ -5021,7 +5055,7 @@ func _begin_place() -> void:
 	_update_ghost()
 	if lay.on and not lay.tool and not rig._has_goal and not lay.path(rig.ground_at(lay.land().get_center())).is_empty():
 		return   # (a road can be laid where the player is looking: the view stays)
-	rig.focus(Vector3(placing["i"] + 1.0, 0, placing["j"] + 2.0))
+	rig.focus(Vector3(placing["i"] + 1.0, 0, placing["j"] + 1.0) + CamRig.out(Vector3(0, 0, 1)))   # (a little above the middle)
 
 ## What the green button says, and the price under it.
 func _place_words() -> void:
