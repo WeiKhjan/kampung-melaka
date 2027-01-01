@@ -362,7 +362,7 @@ static func _carry(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> 
 	# the load rides on the belly and arrives a little late
 	var b := cos(a * 2.0 - 1.1) * 0.005
 	Anim.hand(p, BOTH, Vector3(0.078, 0.2 + b, 0.147), CHEST, 0.5)   # (round it from below, not behind it)
-	p[J.LOAD_P] = Vector3(0, 0.032, 0.016)
+	p[J.LOAD_P] = Vector3(0, 0.032, 0.02)
 	p[J.LOAD_R] = Vector3(b * 5.0, 0, sin(a) * 0.05)
 	p[J.HEAD].x += 0.05
 	Heft.bear(p, r, -0.16)

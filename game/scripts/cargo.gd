@@ -198,7 +198,7 @@ static func _crouch(p: PackedVector3Array, r: Anim.Rig, e: float, back: float) -
 static func _arms(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
 	_crouch(p, r, e, 1.0)
 	Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2, 0.147).lerp(Vector3(0.09, 0.05, 0.21), e), Anim.ROOT, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.016 * (1.0 - e))
+	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.02 * (1.0 - e))
 	p[J.LOAD_R].x = -p[J.HIPR].x - p[J.CHEST].x   # (upright, however bent)
 
 static func _up_arms(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
@@ -286,7 +286,7 @@ static func _hatch(p: PackedVector3Array, r: Anim.Rig, e: float, w: int) -> void
 			var lp := Vector3(0, 0.1, 0.13) * e
 			p[J.CHEST].x = 0.32 * e
 			Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2, 0.147) + lp, Anim.CHEST, 0.5)
-			p[J.LOAD_P] = Vector3(0, 0.032, 0.016 + 0.02 * e)
+			p[J.LOAD_P] = Vector3(0, 0.032, 0.02 + 0.016 * e)
 		1:
 			var lp := Vector3(0, -0.22 * e, 0.34 * e)
 			p[J.LOAD_P] = lp
@@ -428,7 +428,7 @@ static func _still(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 static func _stand_arms(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	_still(p, r, t)
 	Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2 + sin(t * 1.6) * 0.003, 0.147), Anim.CHEST, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032, 0.016)
+	p[J.LOAD_P] = Vector3(0, 0.032, 0.02)
 
 static func _stand_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	_still(p, r, t)

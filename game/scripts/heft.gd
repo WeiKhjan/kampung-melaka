@@ -54,7 +54,7 @@ static func bear(p: PackedVector3Array, r: Anim.Rig, lean: float) -> void:
 	w = (w - 0.3) / 0.7
 	p[J.HIPR].x += lean * 0.35 * w
 	p[J.CHEST].x += lean * 0.65 * w
-	p[J.HEAD].x -= lean * 0.6 * w
+	p[J.HEAD].x -= lean * (0.6 if lean > 0.0 else 0.2) * w   # (the chin stays clear of what is before the chest)
 	p[J.HIPS].y -= 0.012 * w
 
 ## However much the bearer bends, the pole lies level on the shoulder (else the basket before them drags on the ground).
