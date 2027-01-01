@@ -125,6 +125,35 @@ The same shaders against themselves differ by up to 0.8 % in the first way of me
 
 No phone was measured.
 
+## Out of the walker's own eyes
+
+`--demo=city --eyes=cost` with `--shot=`, 1280 x 720, seed 835, at noon. What is drawn for one picture (with its shadows), and the work of
+the game's own scripts on a build machine that was busy with other things, the middle one of 90 pictures with nothing drawn: good for a
+comparison only.
+
+| Place | Usual walk: draw calls | Out of the eyes | Usual walk: triangles | Out of the eyes | Scripts, usual | Scripts, eyes |
+|---|---:|---:|---:|---:|---:|---:|
+| The square | 362 | 627 | 0.92 M | 1.33 M | 29.8 ms | 22.4 ms |
+| The market | 345 | 838 | 0.96 M | 1.67 M | 17.5 ms | 22.2 ms |
+| The town from the beach | 227 | 1,260 | 0.52 M | 2.19 M | 15.7 ms | 22.1 ms |
+| Along the beach | 235 | 366 | 0.52 M | 0.51 M | 16.3 ms | 16.3 ms |
+| In the wood | 309 | 296 | 1.03 M | 0.60 M | 14.6 ms | 16.7 ms |
+| For comparison: the whole town from above | 1,459 | | 2.74 M | | 17.6 ms | |
+
+So it is dearer than the usual walk, up to five times the draw calls where one looks across the whole town, and in every place below the
+whole town from above. Before the plants were sorted by distance the square was 5.4 M triangles and the town from the beach 6.1 M.
+
+- **Plants** have their many small leaves within 5 tiles (not on Saver), their usual form to 13, the plainest beyond, and grass and flowers
+  are gone from 23. What stands outside the picture is not drawn unless its shadow falls into it. That is looked at anew after half a tile
+  or ten degrees of turning: 1.0 to 1.4 ms. The two more forms are made when somebody first looks out of their eyes.
+- **Nothing is drawn beyond 50 tiles**, 30 on Saver; the haze has taken it before. Shadows reach 15 tiles, 12 on a phone, 10 on Saver: one
+  picture of the shadows serves for all, and farther out the near ones would have steps along their edges.
+- **Solid things are drawn from both sides** by a shader of their own; it is made when the eyes are first used, behind the veil (in a
+  browser with the others behind the loading screen).
+- **In the usual view** there is one comparison more in some shaders and scripts, no draw call and no texture read.
+
+No phone was measured.
+
 ## Crowds that live, and fights in two parts
 
 Nothing is drawn that was not there before: no mesh, no draw call. Script time on the build machine (`--check=crowds` prints it): a way of standing costs as much as the animation it stands in for, within what the measure can tell (63 microseconds against 63 for one person posed in full in a quiet run, 117 against 108 in a busy one). Whom people look at is settled five times a second, for those in the picture alone and only when a person is at least 36 pixels tall: 176 microseconds for a crowd of 20, so 9 for each of them, in one frame of twelve (at 60 a second). Farther out, and for who is out of sight, there is none of it. The parts of a fight are a few sums a frame for those who fight.

@@ -65,6 +65,9 @@ static func film(m: Node, specs: String) -> void:
 	Prefs.told_eyes = true
 	if m.arg("weigh") != "":
 		weigh(m)
+	if specs == "cost":
+		await cost(m)
+		return
 	for spec: String in specs.split(";"):
 		var q := spec.split("|")
 		var what := q[7] if q.size() > 7 else ""
@@ -595,3 +598,58 @@ static func _kept(m: Node) -> void:
 	Prefs.eyes = true
 	Prefs.load_all()
 	_ok("the choice is kept", on and not Prefs.eyes)
+
+# ---------- --eyes=cost ----------
+## What it costs beside the usual walk and the whole town (with --shot=): what is drawn, and the time of the processor for a picture.
+static func cost(m: Node) -> void:
+	var g: Game = m.game
+	m.moments.on = false
+	m.ui.close_sheet()
+	g.peace = true
+	Prefs.told_eyes = true
+	if g.terrain.outland != null:
+		g.terrain.outland.finish()
+	ReviewWet.hold(g, 0.27, 0.0, 0.0)
+	await _wait(m, 1.0)
+	m.walk.close()
+	for z: float in [CamRig.ZOOM_MAX, 30.0]:
+		m.rig.target = Vector3(Terrain.N * 0.5, 0, Terrain.N * 0.5)
+		m.rig.zoom = z
+		await _wait(m, 1.0)
+		await _weighed(m, "from above, zoom %.0f" % z, false)
+	var u := _one(m)
+	var b := g.find("istana")
+	var places := [["the square", g.door(b) + Vector2(0, 4), 180.0], ["the market", g.door(g.find("pasar")) + Vector2(0, 2), 180.0], ["the town from the beach", Vector2(30, 54), 180.0], ["along the beach", Vector2(30, 54), -70.0], ["the wood", Vector2(41, 8), 200.0], ["across the town", Vector2(36, 30), 230.0]]
+	for inside: bool in [false, true]:
+		for e: Array in places:
+			begin(m, u, inside)
+			await _wait(m, 1.0)
+			put(m, e[1], e[2])
+			await _wait(m, 2.5)
+			await _weighed(m, "%s, %s" % ["eyes" if Eyes.on else "walk", e[0]], Eyes.on)
+
+static func _weighed(m: Node, what: String, turning: bool) -> void:
+	var rs := RenderingServer
+	for k in 3:
+		await m.get_tree().process_frame
+		rs.force_draw(true, 0.03)
+	var calls := rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var tris := rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	var t: Array[String] = []
+	RenderingServer.render_loop_enabled = false
+	for turns: bool in ([false, true] if turning else [false]):
+		var l: Array[float] = []
+		for k in 90:
+			if turns:
+				m.walk.eyes.turn(0.02, 0.0)
+			var t1 := Time.get_ticks_usec()   # (nothing is drawn meanwhile: this is the work of the game alone)
+			await m.get_tree().process_frame
+			l.append((Time.get_ticks_usec() - t1) / 1000.0)
+		l.sort()
+		t.append("%.1f" % l[45])
+	var t0 := Time.get_ticks_usec()
+	for k in 20:
+		m.game.terrain._plants.again = true
+		m.game.terrain._cull_plants()
+	var cull := (Time.get_ticks_usec() - t0) / 20000.0
+	print("COST %-34s %5d calls %6.2f M triangles  %s ms a picture  %.2f ms for the plants to be looked at anew" % [what, calls, tris / 1000000.0, " and turning ".join(t), cull])
