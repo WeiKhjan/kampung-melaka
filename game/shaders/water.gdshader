@@ -124,7 +124,9 @@ void fragment() {
 		vec3 c = water_body(d, flow);
 		c *= 0.86 + 0.28 * mix(b.r, a.r, flow * 0.7);
 		// a faint web of light on the surface (the strong one lies on the bed: ground.gdshader) and the paler lanes of the current
-		vec2 q = vec2(dot(INV_VIEW_MATRIX[0].xz, p), dot(normalize(INV_VIEW_MATRIX[2].xz), p));
+		bool flat_lens = PROJECTION_MATRIX[3][3] > 0.5;   // (not out of somebody's own eyes: Eyes; nor for the album)
+		vec3 eye = flat_lens ? INV_VIEW_MATRIX[2].xyz : normalize(CAMERA_POSITION_WORLD - wp);
+		vec2 q = flat_lens ? vec2(dot(INV_VIEW_MATRIX[0].xz, p), dot(normalize(INV_VIEW_MATRIX[2].xz), p)) : vec2(p.x - p.y, p.x + p.y) * 0.70711;   // (the ripples must not turn with the head)
 		vec4 ripple = fine_detail > 0.5 ? texture(noise_tex, q * vec2(0.12, 0.8) + vec2(0.0, TIME * 0.042)) : b;   // thin bands of wind across the view
 		float web = smoothstep(0.2, 0.0, b.g + a.g * 0.35) * (0.04 + 0.16 * smoothstep(1.6, 0.1, s));
 		web *= 1.0 - pond * 0.8;
@@ -184,7 +186,6 @@ void fragment() {
 		vec4 shown = vec4(0.0);   // the bank in the water: rgb, how much of it
 		float bare = 1.0;         // (and where nothing stands between the water and the clouds)
 		if (fine_detail > 0.5) {
-			vec3 eye = INV_VIEW_MATRIX[2].xyz;
 			vec2 slope = eye.xz / max(eye.y, 0.24);
 			// Thin bands of wind break up the silhouettes along the view direction.
 			vec2 bend = (ripple.ba - 0.5) * (0.52 + precipitation * 0.64) + g * 0.42;
@@ -195,7 +196,7 @@ void fragment() {
 			vec2 silhouette = max(near_bank, far_bank) * (1.0 - 0.35 * precipitation) * smoothstep(5.0, 1.5, gone);
 			open_sky = 1.0 - max(silhouette.x, silhouette.y);
 #ifdef MIRROR
-			if (PROJECTION_MATRIX[3][3] > 0.5 && foam < 0.7 && high < 1.0) {   // (the photographs of the album are taken with another lens)
+			if (flat_lens && foam < 0.7 && high < 1.0) {   // (the photographs of the album are taken with another lens)
 				shown = mirror(VERTEX, SCREEN_UV, bend * vec2(0.22, 0.42), VIEW_MATRIX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 				bare = 1.0 - smoothstep(0.0, 0.5, shown.a) * clear;   // (however faintly the water shows it, it stands before the sky)
 				shown.a *= clear * mix(0.8, 0.52 + 0.06 * night_glow, smoothstep(0.33, 0.61, eye.y)) * (1.0 - foam) * (1.0 - 0.45 * precipitation) * (1.0 - high) * thin;
@@ -237,11 +238,11 @@ void fragment() {
 		float much = min(open_sky, bare) * (1.0 - foam) * smoothstep(0.02, 0.6, s) * thin * (1.0 - 0.6 * ring_lit);
 		float cloud = 0.0;
 		if (sky_clouds.w > 0.0 && fine_detail > 0.5) {
-			vec2 at = sky_over(p, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX);
+			vec2 at = flat_lens ? sky_over(p, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) : sky_real(-reflect(eye, nw));
 			at += ((ripple.ba - 0.5) * 0.8 * (1.0 - 0.7 * high) + g * 0.5) * min(PROJECTION_MATRIX[0][0], 0.3);
 			cloud = texture(noise_tex, at * 0.17 + sky_clouds.xy * 0.14).r * 0.68 + texture(noise_tex, at * 0.47 + sky_clouds.xy * 0.387).r * 0.32;
 			cloud = smoothstep(0.59 - 0.3 * sky_clouds.z, 0.94 - 0.3 * sky_clouds.z, cloud);
-			float shows = cloud * sky_clouds.w * (0.53 - 0.4 * INV_VIEW_MATRIX[2].y) * much * (1.0 - cloud_light.a);
+			float shows = cloud * sky_clouds.w * (0.53 - 0.4 * eye.y) * much * (1.0 - cloud_light.a);
 			c *= 1.0 - shows;
 			above = cloud_light.rgb * shows;
 		}
@@ -288,7 +289,9 @@ void fragment() {
 		// sun and lamp glints that catch the bloom, and the path of the low sun
 		if (fine_detail > 0.5 && night_glow < 0.9) {
 			float sparks = water_sparks(q + (b.ba - 0.5) * vec2(2.2, 0.5));   // (no two rows of them alike)
-			if (sun_path.r > 0.0) EMISSION = sun_path.rgb * sun_streak((SCREEN_UV * 2.0 - 1.0) * vec2(1.0, sign(PROJECTION_MATRIX[1][1])), sparks, mix(ripple.r * 0.7 + b.r * 0.3, 0.35 + 0.3 * b.r, high), high) * much * (1.0 - 0.4 * pond);
+			vec2 seen_at = (SCREEN_UV * 2.0 - 1.0) * vec2(1.0, sign(PROJECTION_MATRIX[1][1]));
+			if (!flat_lens) seen_at = vec2(1.5 * atan(eye.x * sun_key.z - eye.z * sun_key.x, -dot(eye.xz, sun_key.xz)), 0.3);   // (how far beside the sun one looks)
+			if (sun_path.r > 0.0) EMISSION = sun_path.rgb * sun_streak(seen_at, sparks, mix(ripple.r * 0.7 + b.r * 0.3, 0.35 + 0.3 * b.r, high), high) * much * (1.0 - 0.4 * pond);
 			EMISSION += vec3(1.0, 0.95, 0.84) * smoothstep(1.27, 1.55, sparks) * smoothstep(0.48, 0.68, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
 		}
 		EMISSION += lit + light + above + shown.rgb * shown.a;

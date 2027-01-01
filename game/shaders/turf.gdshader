@@ -45,6 +45,7 @@ void vertex() {
 	// no blade in a road, under a house or on worn earth; the last ones before it are short
 	float bare = max(max(path.r * 2.4, path.b * 3.0), land.r * 2.2 + (mid.r - 0.5) * 0.5);
 	float tall = grown * (1.0 - smoothstep(0.3 + 0.35 * who, 0.55 + 0.45 * who, bare)) * (0.55 + 0.75 * smoothstep(0.25, 0.6, mid.r));
+	if (PROJECTION_MATRIX[3][3] < 0.5) tall *= 1.0 - smoothstep(8.5, 12.5, distance(root, CAMERA_POSITION_WORLD));   // (out of somebody's eyes, Eyes: it sinks into the ground with the distance)
 	VERTEX.y *= tall;
 	float gust = 0.7 + 0.5 * sin(root.x * 0.32 + root.z * 0.21 - TIME * 0.9);
 	float ph = root.x * 0.7 + root.z * 0.9;

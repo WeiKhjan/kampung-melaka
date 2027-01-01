@@ -663,6 +663,8 @@ func _hear(pos: Vector3) -> Vector2:
 		return Vector2.ZERO
 	var g := 1.0 / (1.0 + 1.5 * pow(dist / reach, 2.0))
 	g *= lerpf(1.0, 0.15, smoothstep(0.15, 0.7, _zt))   # close by every stroke is clear; the whole island at once is a faint blend
+	if Eyes.on:   # (out of one's own eyes: by the side it comes from, and softer the farther off)
+		return Vector2(g, clampf(d.dot(CamRig.out(RIGHT)) / maxf(dist, 1.0), -1.0, 1.0) * 0.8)
 	var vs := get_viewport().get_visible_rect().size
 	var half_w := maxf(1.0, 0.5 * _zoom * maxf(1.0, vs.x / maxf(1.0, vs.y)))
 	return Vector2(g, clampf(d.dot(CamRig.out(RIGHT)) / half_w, -1.0, 1.0))
@@ -684,7 +686,7 @@ func _read_rig() -> void:
 			# the view is aimed a little ahead of them and drawn nearer than the zoom says)
 			var aim = rig.get("aim")
 			var tight = rig.get("tight")
-			if aim is Vector3:
+			if aim is Vector3 and not Eyes.on:
 				_focus += Vector3(aim.x, 0.0, aim.z)
 			if tight is float and tight > 0.0:
 				_zoom *= tight

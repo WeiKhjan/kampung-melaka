@@ -44,6 +44,7 @@ var walk := 0.0                # 0 the usual view .. 1 down beside the one who i
 var tight := 1.0               # the picture is this much nearer than `zoom` says
 var aim := Vector3.ZERO        # the view looks this far beside `target`
 var front_row: Pentas           # an optional, temporary view from the audience
+var eyes                        # ...or out of the eyes of the one who is walked (EyeWalk, while Eyes.on)
 const NOTCH := 1.46            # one notch of a wheel: nine of them from the closest look to the whole land
 var _wheel := -1.0             # the zoom the wheel is making for (-1: none): each notch adds to it, however fast they come
 var with_one := false          # the view is with somebody (Walk): it zooms toward them, not toward the pointer
@@ -108,6 +109,9 @@ func refresh() -> void:
 		front_row.frame(cam, s.x / maxf(1.0, s.y))
 		return
 	cam.size = zoom * tight * maxf(1.0, s.y / maxf(1.0, s.x))
+	if Eyes.on:
+		eyes.place(cam)
+		return
 	var look := target + aim + Vector3(0, lift() + rise * (1.0 - walk), 0)
 	cam.position = look + dir() * 90.0
 	cam.look_at(look, Vector3.UP)
@@ -126,6 +130,10 @@ static func flat(v: Vector2) -> Vector2:
 ## The way from the land to the camera, on the ground.
 static func toward() -> Vector2:
 	return flat(Vector2(0.70711, 0.70711))
+
+## The same for the usual view, also while somebody's eyes have taken its place: what is done with the hands is done for that one (Front).
+static func usual() -> Vector2:
+	return Vector2(0.70711, 0.70711).rotated(-Eyes.was) if Eyes.on else toward()
 
 ## Direction from the scene to the camera: steep for the map, lower when close so faces and hands show under hats and eaves.
 func dir() -> Vector3:
@@ -186,7 +194,7 @@ func _process(dt: float) -> void:
 			z = _wheel
 			_wheel = -1.0
 		_zoom_to(z, _hold)
-	if _back_t >= 0.0:
+	if _back_t >= 0.0 and not Eyes.on:
 		_back_t = minf(1.0, _back_t + dt / lerpf(0.45, 1.1, absf(_back_from) / PI))
 		_turn_to(_back_from * (1.0 - smoothstep(0.0, 1.0, _back_t)), vp_size() * 0.5)
 		if _back_t >= 1.0:
@@ -198,7 +206,7 @@ func _process(dt: float) -> void:
 	_inside()
 	if own:
 		_mine = target
-	if spin != 0.0 and hills != null:
+	if spin != 0.0 and hills != null and not Eyes.on:
 		_leans = true
 		_over_hills(dt, own)
 		if not hills.t.backs.is_empty():
@@ -207,7 +215,8 @@ func _process(dt: float) -> void:
 	elif _leans:   # (home again)
 		_leans = false
 		hills.t.part_banks(target, 0.0)
-		hills.t.show_backs(0.0)
+		if not Eyes.on:
+			hills.t.show_backs(0.0)
 		tilt = 0.0
 		rise = 0.0
 		reach = 0.0
@@ -302,6 +311,8 @@ func _stand(w: float) -> void:
 
 ## The ray of sight through a screen position: [a point of it above the land, its direction].
 func ray_at(sp: Vector2) -> Array:
+	if Eyes.on:
+		return eyes.ray_at(sp)
 	var s := vp_size()
 	var ndc := Vector2(sp.x / s.x - 0.5, sp.y / s.y - 0.5)
 	var o := cam.global_position + cam.global_transform.basis.x * ndc.x * cam.size * s.x / s.y - cam.global_transform.basis.y * ndc.y * cam.size
@@ -309,6 +320,9 @@ func ray_at(sp: Vector2) -> Array:
 
 ## World point on the ground plane under a screen position.
 func ground_at(sp: Vector2) -> Vector3:
+	if Eyes.on:   # (above the horizon there is none: then far off)
+		var r: Array = eyes.ray_at(sp)
+		return (r[0] as Vector3) + (r[1] as Vector3) * ((r[0] as Vector3).y / maxf(0.02, -(r[1] as Vector3).y))
 	var s := vp_size()
 	var ndc := Vector2(sp.x / s.x - 0.5, sp.y / s.y - 0.5)
 	var hh := cam.size
@@ -318,6 +332,8 @@ func ground_at(sp: Vector2) -> Vector3:
 	return o + d * (o.y / -d.y)
 
 func screen_of(p: Vector3) -> Vector2:
+	if Eyes.on:
+		return eyes.screen_of(p)
 	var s := vp_size()
 	var rel := p - cam.global_position
 	var hh := cam.size
@@ -411,6 +427,9 @@ func turn_by(da: float, at := Vector2(-1, -1)) -> void:
 
 ## Back to the usual angle, by the shorter way (`now`: at once).
 func home(now := false) -> void:
+	if Eyes.on:   # (the usual view will lie as it usually does when it comes back)
+		Eyes.was = 0.0
+		return
 	_key_v = 0.0
 	if now:
 		spin = 0.0

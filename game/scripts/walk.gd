@@ -59,6 +59,7 @@ const HELP_THANKS := 12.0    # seconds of work between the little signs that it 
 var _way := Vector2.ZERO
 var boat            # the sampan, and being out on the water in it
 var meet               # the panel of a talk, or of what there is to do at a building
+var eyes                       # (EyeWalk) the same walk seen out of the walker's own eyes
 var view            # the nearer, lower view of a walk; view.closer(point) and view.back() are there for others
 var _deed := {}              # what is being done (Deeds) ...
 var _deed_b: Game.Bld        # ...and where
@@ -123,6 +124,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	meet = Meet.new(self)
 	boat = Boating.new(self)
 	view = WalkCam.new(self)
+	eyes = EyeWalk.new(self)
 	err_box = PanelContainer.new()
 	err_box.visible = false
 	err_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -292,6 +294,8 @@ func back() -> bool:
 		meet.shut()
 	elif mode == "walk" and play != null and who != null:
 		_do("done")
+	elif mode == "walk" and eyes.back():
+		pass
 	elif mode == "walk":
 		leave()
 	else:
@@ -320,6 +324,7 @@ func _process(dt_: float) -> void:
 	_chatter(dt)
 	boat.frame(dt)
 	view.frame(dt)
+	eyes.frame(dt)
 	if OPEN_ROOF:
 		_open_up(dt)
 	if mode == "":
@@ -653,7 +658,7 @@ static func face_key(u: Agents.Unit) -> String:
 
 ## Whatever stands between the camera and the one we are with goes for as long as it does (Sight, SeeThrough).
 func _duck(dt: float) -> void:
-	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0
+	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0 and not Eyes.on
 	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8) * lerpf(1.0, rig.tight * 0.85, rig.walk)   # (walking, the picture is nearer: less will do)
 	_see_r = lerpf(_see_r, reach if on else 0.0, 1.0 - exp(-dt * 8.0))
 	if not on and _see_r < 0.03:
@@ -661,7 +666,7 @@ func _duck(dt: float) -> void:
 	if on:
 		_see_p = who.node.global_position + Vector3(0, 0.3, 0)
 	sight.frame(dt, rig, on, _see_p, [[who.pos, who.node.global_position.y]] if on else [], _see_r,
-		mode == "" and ui.title == null and ui.placing.is_empty() and not shy)   # (from here on it may be an event's: EventCam)
+		not Eyes.on and mode == "" and ui.title == null and ui.placing.is_empty() and not shy)   # (from here on it may be an event's: EventCam)
 	if through == null:
 		through = SeeThrough.new(g, rig, sight)
 	through.frame(dt, ui.sel)
@@ -1501,6 +1506,8 @@ func _do(what: String) -> void:
 			g.felling.begin(self, what)
 		"water":
 			g.water.begin(self)
+		"eyes", "eyes_out":
+			eyes.toggle()
 	_acts_key = "-"
 
 ## Sitting at a tavern, as somebody who drinks; and is there a cup to be had?  # tavern
@@ -1574,6 +1581,8 @@ func _actions() -> void:
 			l.append(["tuak", "tuak"])   # (the glyph is a cup)
 		if act != "pet":
 			l.append(["stand", "up"])
+	if eyes.offered():
+		l.append(["eyes_out" if Eyes.on else "eyes", "view"])
 	var key := str(l) + str(L.lang) + (here.id if here != null else "") + (str(g.finds.spots[fd]["id"]) if fd >= 0 else "") + ("!" if bite else "")
 	acts.visible = not ui.hidden
 	if key == _acts_key:
@@ -1583,7 +1592,7 @@ func _actions() -> void:
 		acts.remove_child(c)
 		c.queue_free()
 	for e: Array in l:
-		var b := ui.ibtn(e[1], _do.bind(e[0]), (2 if e[0] != "stand" else 1) if not (bite and e[0] == "pull") else 3, L.t(play.bye if e[0] == "done" else "act_" + e[0]), 34, true)
+		var b := ui.ibtn(e[1], _do.bind(e[0]), (1 if e[0] in ["stand", "eyes", "eyes_out"] else 2) if not (bite and e[0] == "pull") else 3, L.t(play.bye if e[0] == "done" else "act_" + e[0]), 34, true)
 		b.custom_minimum_size = Vector2(84, 78) if e[0] != "pull" else Vector2(118, 96)
 		if e[0] == "pick":   # the thing's own picture
 			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
@@ -1761,8 +1770,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if mode == "" or ui.title != null:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
-		if mode == "walk" and not ui.covered() and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > 0:
+		if mode == "walk" and not ui.covered() and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > (1 if eyes.offered() else 0):   # (the eye, the last of them, has a key of its own)
 			(acts.get_child(0) as Button).pressed.emit()
+			get_viewport().set_input_as_handled()
+		elif mode == "walk" and not ui.covered() and ev.physical_keycode == KEY_V:
+			eyes.toggle()
 			get_viewport().set_input_as_handled()
 		elif mode == "walk" and ev.physical_keycode == KEY_HOME:
 			rig.home()
@@ -1772,6 +1784,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_glide = false
 		elif ev is InputEventScreenDrag and ev.index > 0:
 			_glide = false
+		return
+	if eyes.input(ev):
+		get_viewport().set_input_as_handled()
 		return
 	var w := root.get_viewport_rect().size.x
 	if ev is InputEventScreenTouch:

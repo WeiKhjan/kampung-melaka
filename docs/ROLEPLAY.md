@@ -10,6 +10,7 @@ something to do. The list behind it is **data**, not code. So a new building can
 | `game/scripts/parley.gd` | what people say in a talk |
 | `game/scripts/meet.gd` | the panel |
 | `game/scripts/walk.gd` | walking there and playing it |
+| `game/scripts/eyes.gd`, `eye_walk.gd`, `eye_sky.gd` | the walk seen out of the villager's own eyes (see "Out of their own eyes" below) |
 | `game/scripts/tutor_walk.gd` | the guide that shows all this once the Palace is at level 2: a second course of steps for the hand of the first guide (`tutor.gd`), and when it comes |
 | `game/scripts/hayat.gd` | the crossroads and promises in every villager's life |
 | `game/scripts/boating.gd` | the boat: getting in, poling and sailing, stepping ashore (see "Out on the water" below) |
@@ -216,6 +217,27 @@ slow it into `Terrain.stones`. A new building on the water goes into `Solid.ON_W
 Speeds, turning and the size of water that is worth a boat are numbers at the top of `boating.gd`.
 
 `--check=sail` (with `--site=0` to `--site=10`) steers it to the far end of the water, about at random, ashore and home.
+
+## Out of their own eyes
+
+The eye among the buttons of a walk (V, and the Back button or Escape to leave) shows the world as the walked villager sees it. The same
+camera is used: `CamRig.refresh` asks `EyeWalk.place`, which makes a real lens of it. `CamRig.spin` turns with the look, so whoever
+asks `CamRig.toward()` or `flat()` is told the truth; `Eyes.was` keeps the angle of the usual view, and `EyeWalk._switch` gives
+everything back. Between the two lies a veil in the colour of the air for a fifth of a second.
+
+- `eyes.gd` is what the rest of the game may ask: `Eyes.on`, `at`, `way`, `who`, `sees(point, size)`, `size(point)`, `reach()`. Whatever works
+  out from the flat camera what is in the picture (`cam.size`, `rig.zoom`) has to ask there while `Eyes.on`.
+- `eye_walk.gd` is the way in and out, the head, the fingers and the height of the eyes. `STAYS` lists what one can do (`Walk.act`) and go on
+  looking out of one's eyes. **A new deed needs nothing**: anything not on that list, and every game played with the hands, has the usual
+  view, and the eyes come back when it is over.
+- `eye_sky.gd` and `sky_dome.gdshader` are the sky with its horizon, the haze that takes the land before it ends, and how far shadows reach.
+- **Plants** have three forms at once then, each by its own distance (`PlantBatches.forms`, `_from_eyes`).
+- **Shaders** tell the real lens by `PROJECTION_MATRIX[3][3] < 0.5`. One that needs the way to the eye has to work it out from
+  `CAMERA_POSITION_WORLD` in that case.
+- **Models** are drawn from both sides then (`MB.both_sides`), since the undersides of roofs were never made.
+
+`tools/check.sh eyes` goes in and out, looks round, walks through the town, does a deed and talks. The usual view must afterwards be
+exactly what it was.
 
 ## Checking it
 

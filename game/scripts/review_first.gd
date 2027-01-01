@@ -67,6 +67,8 @@ func _all() -> void:
 	Prefs.by_hand = true
 	Prefs.sound = false
 	m.get_viewport().scaling_3d_scale = 0.25   # (sixteen times less to paint, and the same programs for it)
+	RenderingServer.directional_shadow_atlas_set_size(256, true)   # (and as much less for the shadows)
+	m.get_viewport().positional_shadow_atlas_size = 256
 	var drawn := Engine.get_frames_drawn()
 	_ok(Warm.made >= 60, "%d kinds were drawn behind the loading screen, in %d ms" % [Warm.made, Warm.ms])
 	_ok(not Warm.owed(), "and the next start does not do it again")

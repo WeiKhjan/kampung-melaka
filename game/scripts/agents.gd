@@ -1439,6 +1439,8 @@ func _eye() -> void:
 	_eye_h = cam.size * 0.5 + 1.2   # (a margin: for shadows, tall loads, and the way the view moves until the next turn)
 	_eye_w = cam.size * 0.5 * sz.x / maxf(1.0, sz.y) + 1.2
 	_eye_px = 0.55 * float(cam.get_window().size.y) / cam.size
+	if Eyes.on:   # (how tall whoever stands a tile away is; the farther the less: _turns_of)
+		_eye_px *= cam.size * 0.5
 
 ## How many pictures lie between two turns of this one: 1 for whoever is seen well, and for whoever does something
 ## together with somebody else step by step.
@@ -1449,12 +1451,17 @@ func _turns_of(u: Unit) -> int:
 	if not u.node.visible or _eye_w < 0.0:
 		return _share
 	var d := u.node.position - _eye_at
-	if absf(d.dot(_eye_x)) > _eye_w or absf(d.dot(_eye_y)) > _eye_h:
+	var px := _eye_px
+	if Eyes.on:
+		if not Eyes.sees(u.node.position, 1.0):
+			return _share
+		px *= Eyes.size(u.node.position)
+	elif absf(d.dot(_eye_x)) > _eye_w or absf(d.dot(_eye_y)) > _eye_h:
 		return _share
 	_inside = true
-	if _eye_px > 36.0:   # (of middling size only when all else was not enough: they glide on and move their limbs in between all the same)
-		return 1 if _share < 3 or _eye_px > Anim.TALL else 2
-	return mini(_share, 2 if _eye_px > 20.0 else 3)
+	if px > 36.0:   # (of middling size only when all else was not enough: they glide on and move their limbs in between all the same)
+		return 1 if _share < 3 or px > Anim.TALL else 2
+	return mini(_share, 2 if px > 20.0 else 3)
 
 ## Not their turn yet: the time is saved up for them, and they count where they counted. Those in the picture are drawn
 ## on along the way they went last time.
@@ -1552,10 +1559,13 @@ func _survey(dt: float) -> void:
 	if rig != null and rig.zoom < 11.0:
 		_near_at = Vector2(rig.target.x, rig.target.z)
 		_near_r = pow(rig.zoom * 0.85 + 0.8, 2.0)
+	if Eyes.on:
+		_near_at = Vector2(Eyes.at.x, Eyes.at.z)
+		_near_r = 25.0
 	_crowd.clear()
 	for l: Array[Unit] in _everyone:
 		for u: Unit in l:
-			u.seen = u.pos.distance_squared_to(mid) < view
+			u.seen = u.pos.distance_squared_to(mid) < view if not Eyes.on else Eyes.sees(u.node.position, 1.0, 0.3)   # (a margin: for how far one turns until the next look)
 			u.near = u.node.visible and u.pos.distance_squared_to(_near_at) < _near_r
 			if u.near:
 				_crowd.append(u)

@@ -833,6 +833,10 @@ func _ready() -> void:
 			await by("review_photo").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "eyes":   # the walk seen out of the walker's own eyes (ReviewEyes)
+			await by("review_eyes").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "golden":   # the low sun, its path on the water, the clouds in it (ReviewGolden)
 			await by("review_golden").check(self)
 			get_tree().quit()
@@ -952,6 +956,10 @@ func _ready() -> void:
 			return
 		if arg("around") != "":   # review: places from all sides, the view turned round (ReviewTurnview)
 			await by("review_turnview").pictures(self, arg("around"))
+			get_tree().quit()
+			return
+		if arg("eyes") != "":   # review: pictures out of the eyes of somebody who walks (ReviewEyes)
+			await by("review_eyes").film(self, arg("eyes"))
 			get_tree().quit()
 			return
 		if arg("golden") != "":   # review: the same place some pictures long, a moment apart (ReviewGolden)

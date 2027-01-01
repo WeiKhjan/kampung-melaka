@@ -38,7 +38,7 @@ func _known() -> void:
 
 func _process(dt_: float) -> void:
 	var dt := minf(dt_ / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
-	var on: bool = absf(CamRig.spin) > 0.02 and ui.playing_now() and not (ui.main.moments != null and ui.main.moments.touring)
+	var on: bool = absf(CamRig.spin) > 0.02 and not Eyes.on and ui.playing_now() and not (ui.main.moments != null and ui.main.moments.touring)
 	if not on and _a <= 0.0 or ui.main.walk.shy:   # (nor on a photograph)
 		visible = false
 		return

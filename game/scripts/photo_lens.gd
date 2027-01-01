@@ -66,6 +66,8 @@ static func round_(pts: Array[Vector3], span: float, sure := true) -> Focus:
 ## What the player's view is of just now: whoever or whatever sitting back shows, or whoever is followed or chosen; else
 ## the middle of it. Null for a view of the whole kampung.
 static func of_view(m: Node) -> Focus:
+	if Eyes.on:   # (the haze does it there)
+		return null
 	var rig: Node = m.rig
 	var span: float = rig.cam.size * minf(1.0, rig.vp_size().x / maxf(1.0, rig.vp_size().y))
 	var pts: Array[Vector3] = []

@@ -115,7 +115,7 @@ func _process(dt: float) -> void:
 	pm.set_shader_parameter("gnd_y", Vector2(ey.x, ey.z))
 	pm.set_shader_parameter("cloud_at", _cloud_at)
 	sky.show_clouds(_cloud_at, true)   # (the same clouds, seen in the water)
-	pm.set_shader_parameter("cloud", smoothstep(0.35, 0.9, day) * (1.0 - sky.overcast) * (0.72 + sky.noon * 0.24) * (1.0 - 0.5 * sky.golden))   # (the light of a golden hour is short enough)
+	pm.set_shader_parameter("cloud", 0.0 if Eyes.on else smoothstep(0.35, 0.9, day) * (1.0 - sky.overcast) * (0.72 + sky.noon * 0.24) * (1.0 - 0.5 * sky.golden))   # (the light of a golden hour is short enough)
 	var lit := _light()
 	# The same warm rim catches the river banks and the gaps in the canopy.
 	var mist_light := sky.env.fog_light_color.lerp(lit, 0.65).lightened(0.16 * day)

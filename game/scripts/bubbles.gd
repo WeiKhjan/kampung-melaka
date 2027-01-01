@@ -147,11 +147,15 @@ func frame(dt: float) -> void:
 func _can(u: Agents.Unit, s: Vector2) -> bool:   # there to be seen, and well inside the picture
 	if u == null or u.gone or not is_instance_valid(u.node) or not u.node.visible:
 		return false
+	if Eyes.on and u.node.position.distance_squared_to(Eyes.at) > 49.0:   # (out of one's own eyes: only whoever is near enough to be heard)
+		return false
 	var at := w.rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
 	return _fits(at, s) and not hidden(u)
 
 ## Do they stand behind something from where the player looks?
 func hidden(u: Agents.Unit) -> bool:
+	if Eyes.on:
+		return w.eyes.behind(u)
 	return w.through != null and w.through.covered(u.node.global_position)
 
 func _look_at(u: Agents.Unit) -> void:

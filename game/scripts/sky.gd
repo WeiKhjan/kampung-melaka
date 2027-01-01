@@ -87,6 +87,7 @@ var backdrop: MeshInstance3D
 var cloud_noise: ImageTexture
 static var noise: ImageTexture        # the same, for what has no sky at hand (Smoke)
 var _back_mat: ShaderMaterial
+var through                  # (EyeSky) light and air for the picture out of somebody's own eyes
 var dawn := 0.0              # 0..1 how much this is the misty hour after sunrise (Fx reads it)
 var gold := 0.0              # 0..1 low golden sun, morning or evening
 var noon := 0.0              # clear light at the top of the sun's arc
@@ -156,6 +157,7 @@ func setup(camera: Camera3D) -> void:
 	layer.add_child(cr)
 	add_child(layer)
 	_make_backdrop()
+	through = Later.of("eye_sky").new(self)
 	_make_rain()
 	_make_flies()
 	# Pin a weather state for review renders. Keep the simulation's random stream independent.
@@ -514,7 +516,9 @@ func apply(dt: float) -> void:
 		RenderingServer.global_shader_parameter_set("fine_detail", 0.0 if Prefs.low else 1.0)
 		@warning_ignore("integer_division")
 		flies.amount = FIREFLIES / 3 if Prefs.low else FIREFLIES
-	if cam:
+	if cam and Eyes.on:
+		through.apply(dt)
+	elif cam:
 		var projected := cam.global_basis.inverse() * key
 		post_mat.set_shader_parameter("to_sun", Vector2(projected.x, -projected.y).normalized())
 		_fit_shadows()

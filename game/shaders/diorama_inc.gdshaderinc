@@ -139,6 +139,16 @@ void vertex() {
 	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * textureLod(dusk_map, v_wp.xz / map_size, 0.0).r * night_glow : 0.0;
 	v_night = night_glow > 0.01 && UV2.x > 5.5 && UV2.x < 6.5 ? night_glow * textureLod(lit_map, v_wp.xz / map_size, 0.0).r : night_glow;
 	wind_sway(VERTEX, NORMAL, v_wp, mat3(MODEL_MATRIX), UV, UV2, 1.0 - COLOR.a, TIME, wind_power);
+#ifdef DIORAMA_LEAF
+	if (PROJECTION_MATRIX[3][3] < 0.5) {   // (out of somebody's eyes, Eyes: what is right before them they bend aside)
+		vec3 off = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
+		float d = length(off);
+		if (d < 0.5) {
+			mat3 m = mat3(MODEL_MATRIX);
+			VERTEX += ((off / max(d, 0.01) * vec3(1.0, 0.4, 1.0) * (0.5 - d)) * m) / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
+		}
+	}
+#endif
 #ifdef GRAVE
 	vec3 low = (grave_in * vec4(v_wp, 1.0)).xyz;
 	v_open = vec3(low.xz, low.y);
@@ -915,7 +925,7 @@ void fragment() {
 			float mud = vnoise(uv * 2.3);
 			vec3 r1 = dnoise(uv * 1.6 + vec2(TIME * 0.04, TIME * 0.025));
 			// the clouds over it, drifting, a little broken by what stirs the water; on Saver a soft light that wanders
-			vec2 at = sky_clouds.w > 0.0 ? sky_over(v_wp.xz, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) * 2.4 + sky_clouds.xy * 2.0 + r1.yz * 0.08 : uv * 0.7 + 7.0;
+			vec2 at = sky_clouds.w > 0.0 ? (PROJECTION_MATRIX[3][3] > 0.5 ? sky_over(v_wp.xz, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) : sky_real(normalize(v_wp - CAMERA_POSITION_WORLD) * vec3(1.0, -1.0, 1.0))) * 2.4 + sky_clouds.xy * 2.0 + r1.yz * 0.08 : uv * 0.7 + 7.0;
 			float sky = smoothstep(0.3, 0.85, r1.x * 0.35 + 0.65 * vnoise(at));   // soft: no edges
 			float furrow = abs(fract(uv.y * 4.4) - 0.5);   // the plough's lines under the water
 			d = 0.84 + 0.12 * mud - 0.05 * (1.0 - smoothstep(0.0, 0.2, furrow)) * seen(4.4, px);

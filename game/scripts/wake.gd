@@ -130,7 +130,7 @@ func _who(rig: CamRig) -> void:
 			continue
 		var who: Node3D = one
 		var d := who.global_position - xf.origin
-		if absf(d.dot(xf.basis.x)) > wide or absf(d.dot(xf.basis.y)) > high or who.is_queued_for_deletion() or who.get_viewport() != here:
+		if ((d.length_squared() > 196.0 or not Eyes.sees(who.global_position, 0.8)) if Eyes.on else (absf(d.dot(xf.basis.x)) > wide or absf(d.dot(xf.basis.y)) > high)) or who.is_queued_for_deletion() or who.get_viewport() != here:
 			continue
 		var id := who.get_instance_id()
 		_seen[id] = true

@@ -12,3 +12,9 @@ vec2 sky_over(vec2 p, vec2 uv, float tall, mat4 inv_view) {
 	vec2 away = -normalize(inv_view[2].xz + vec2(0.0001));
 	return inv_view[0].xz * s.x + away * s.y * 2.1 + p * 0.016;
 }
+
+// The same place for a real lens (Eyes: out of somebody's eyes): which part of the sky lies in this direction. The sky itself is drawn by it, too
+// (sky_dome.gdshader), so that the water shows the cloud that stands over it. r: the way one looks, or the way a mirror sends the look on
+vec2 sky_real(vec3 r) {
+	return r.xz / (max(r.y, 0.0) + 0.16) * 0.9;
+}

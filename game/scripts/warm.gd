@@ -19,7 +19,7 @@ extends RefCounted
 
 const SHADERS := {   # what is not on the land when the game begins, and whether it is drawn many at once
 	"blaze": false, "splash": true, "fx_smoke": false, "diorama_see": false, "diorama_leaf_see": false, "crown_see": false, "lens_far": false, "outland": false,
-	"prints": true, "eaves": true}
+	"prints": true, "eaves": true, "diorama_both": false}
 # (Not fireworks, the shadow play, burnt paper and an open grave: each comes once in a season and is five programs, a tenth of a second
 # at the most when it comes. Here all of them would make every start longer.)
 
@@ -69,7 +69,7 @@ const AT_ONCE := 6           # kinds handed over together, at most...
 const QUICK := 50            # ...while each such handful takes no longer than this (msec) more than a picture with nothing in it
 const MANY := ["eaves", "fx_rain", "fx_splash", "prints", "soles", "splash", "turf", "diorama_bloom", "diorama_bloom_leaf"]   # shaders of things drawn many at once
 const ALONE := ["backdrop", "burning_sheet", "diorama_grave", "diorama_hang", "fall", "flag_cloth", "fw_burst", "fw_ground", "fw_rocket", "ground", "lens_far", "outland",
-	"patch", "pool", "water", "wayang"]   # ...and one by one. (Of those in neither list, both are made)
+	"patch", "pool", "sky_dome", "water", "wayang"]   # ...and one by one. (Of those in neither list, both are made)
 const RARE := ["flag_cloth", "wayang", "fw_rocket", "fw_burst", "fw_ground", "burning_sheet", "diorama_hang", "diorama_grave"]   # last of all: these can wait for a season
 
 ## Is there something to be drawn beforehand in this start of an app?
@@ -318,7 +318,7 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	for id: String in SHADERS:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % id)
-		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see"], kinds)
+		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see", "diorama_both"], kinds)
 	for through: bool in [true, false]:   # whatever is chosen has a line round it, a person and a wood alike
 		var m := ShaderMaterial.new()
 		m.shader = Outline._shader(through, false)

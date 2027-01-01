@@ -55,6 +55,7 @@ func _init(t: Terrain) -> void:
 	t.look.bind(_mat)
 	mi = t._multi(_patch(), stand, false, _tint)
 	batches.grid = 1.25
+	batches.ends = 12.5   # (out of somebody's eyes: the shader has sunk it there)
 	batches.add(mi.multimesh, null, stand, _tint)
 	mi.visible = false
 

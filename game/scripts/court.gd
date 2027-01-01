@@ -467,6 +467,10 @@ func _attend(dt: float) -> void:
 			to = s.pos - head * 0.08 + perp * side * 0.78
 		elif deed == "alms" or deed == "bless":   # they stand back, not between him and whom he gives to
 			to = s.pos - head * 0.4 + perp * side * 0.55
+		elif Eyes.who == s:   # (out of his own eyes: to both sides of what he looks at, not before it)
+			to = s.pos + head * 1.5 + perp * side * 1.15
+			if walk.stand(to, s.lift) < -0.5:
+				to = s.pos - head * 0.35 + perp * side * 0.5
 		elif state == "walk" and walk.stand(to, s.lift) < -0.5:   # no room before him: they keep close
 			to = s.pos + head * 0.16 + perp * side * 0.27
 		if _snap:
@@ -1062,6 +1066,8 @@ func card(w: Walk) -> void:
 ## His buttons while the player walks him, in the place of a villager's (Walk._actions).
 func buttons(w: Walk) -> void:
 	var l := offers()
+	if w.eyes.offered():
+		l.append("eyes_out" if Eyes.on else "eyes")
 	var key := "court" + str(l) + str(L.lang)
 	w.acts.visible = not w.ui.hidden
 	if key == w._acts_key:
@@ -1071,6 +1077,11 @@ func buttons(w: Walk) -> void:
 		w.acts.remove_child(c)
 		c.queue_free()
 	for what: String in l:
+		if what.begins_with("eyes"):
+			var e := w.ui.ibtn("view", w.eyes.toggle, 1, L.t("act_" + what), 34, true)
+			e.custom_minimum_size = Vector2(84, 78)
+			w.acts.add_child(e)
+			continue
 		var b := w.ui.ibtn({"alms": "coin", "bless": "star", "seat": "sit", "rise": "up"}[what], do.bind(what), 1 if what == "rise" else 2, t(what), 34, true)
 		b.custom_minimum_size = Vector2(84, 78)
 		w.acts.add_child(b)
