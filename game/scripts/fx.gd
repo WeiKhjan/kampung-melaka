@@ -502,7 +502,8 @@ func _fly(dt: float, fair: bool) -> void:
 				var dir := Vector3(cos(a), 0, sin(a))
 				var h := 5.2 + f * 0.8
 				var lift := h / CamRig.DIR.y   # shift towards the camera so that they cross the middle of the screen
-				var mid := rig.target + Vector3(lift + _rng.randf_range(-2.5, 2.5), h, lift + _rng.randf_range(-2.5, 2.5))
+				var eye := CamRig.out(Vector3(lift, 0, lift))
+				var mid := rig.target + Vector3(eye.x + _rng.randf_range(-2.5, 2.5), h, eye.z + _rng.randf_range(-2.5, 2.5))
 				_from[f] = mid - dir * CROSSING
 				_to[f] = mid + dir * CROSSING
 				_go[f] = 0.0

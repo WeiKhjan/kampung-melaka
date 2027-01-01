@@ -3289,7 +3289,8 @@ func _hornbills(band: Band, dt: float) -> void:
 				hill = maxf(hill, ground_y(Vector2(clampf(q.x, 1.0, Terrain.N - 1.0), clampf(q.z, 1.0, Terrain.N - 1.0))))
 			h += hill
 			lift = h / CamRig.DIR.y
-			var mid := near + Vector3(lift + _rng.randf_range(-2.5, 2.5), h, lift + _rng.randf_range(-2.5, 2.5))
+			var eye := CamRig.out(Vector3(lift, 0, lift))
+			var mid := near + Vector3(eye.x + _rng.randf_range(-2.5, 2.5), h, eye.z + _rng.randf_range(-2.5, 2.5))
 			band.all[0].from = mid - dir * CROSSING
 			band.all[0].to = mid + dir * CROSSING
 			band.state = "cross"

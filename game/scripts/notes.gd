@@ -235,7 +235,7 @@ func _room() -> Rect2:
 	var w := minf(470.0, ui._vp.x - 16.0)
 	r = Rect2((ui._vp.x - w) * 0.5, ui._top_bottom + 6.0, w, r.size.y)
 	var walk: Walk = ui.main.walk
-	var stand: Array[Control] = [ui.quest_box, ui.order_box, ui.me_box]
+	var stand: Array[Control] = [ui.quest_box, ui.order_box, ui.me_box, ui.compass]
 	if ui.fui != null: stand.append(ui.fui.box)
 	if ui.kui != null: stand.append(ui.kui.chip)
 	if walk != null and walk.mode == "walk": stand.append_array([walk.card, walk.err_box])
