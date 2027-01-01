@@ -16,18 +16,26 @@ float water_hides(float d, float flow) {
 	return 1.0 - 0.89 * exp(-max(d, 0.0) * mix(0.8, 1.7, flow));
 }
 
-// The hour of the low sun. The water stays blue and green; only the ripples that lean to the light carry rose and gold.
+// The golden hour. The water stays blue and green in its depth; the sky lies on it in lilac, and what leans to the light takes rose
+// and gold. cloud: 0..1 how much of a cloud is seen here, lean: 0..1 how far the ripple leans to the light.
 // rgb the light, a how much of the water's own colour goes for it
-vec4 water_low_sun(vec2 q, vec2 wobble, float tilt, float high) {
-	float wide = texture(noise_tex, q * vec2(0.02, 0.05) + vec2(TIME * 0.004, -TIME * 0.007)).r;
-	float fine_ = fine_detail > 0.5 ? texture(noise_tex, q * vec2(0.3, 1.05) + wobble * 0.2 + vec2(0.0, TIME * 0.03)).g : 0.36 + wobble.x;
-	float lean = 0.5 + (wide - 0.5) * 0.65 + (mix(fine_, 0.36, high) - 0.36) * 1.0 + tilt * 0.3;
-	vec3 l = mix(vec3(0.015, 0.115, 0.15), vec3(0.42, 0.33, 0.34), smoothstep(0.34, 0.66, lean));
-	l = mix(l, vec3(0.92, 0.56, 0.30), smoothstep(0.54, 0.92, lean));
-	return vec4(l, 0.24 + 0.34 * smoothstep(0.34, 0.76, lean));
+vec4 water_low_sun(float cloud, float lean) {
+	vec3 l = mix(vec3(0.13, 0.15, 0.27), cloud_light.rgb * vec3(0.62, 0.62, 0.9), smoothstep(0.35, 0.8, lean));
+	l = mix(l, cloud_light.rgb * (0.8 + 0.3 * lean), cloud);
+	return vec4(l, 0.24 + 0.1 * lean + 0.36 * cloud);
 }
 
-// The sun on single ripples: short soft dashes, as wide as the view sees them
+// The path of the low sun on the water, toward it: where the picture shows it at this hour and from this side (DaySky._lay_path), one
+// long streak of light that the waves break into dashes. s: the place in the picture (-1..1 across), sparks: water_sparks here,
+// band: 0..1 the wind on the water, high: 1 seen from so far up that a wave is smaller than a point of the picture
+float sun_streak(vec2 s, float sparks, float band, float high) {
+	float off = (s.x - sun_path.w * (0.86 + 0.3 * s.y) + (band - 0.5) * 0.34) / (0.24 - 0.05 * s.y);
+	float near = exp(-off * off);
+	float dash = smoothstep(1.27 - 0.33 * near, 1.5 - 0.31 * near, sparks);
+	return near * mix(dash * (0.6 + 1.2 * near * dash) + 0.34 * smoothstep(0.3, 0.75, band), 0.08 + 0.45 * band, high);
+}
+
+// Single ripples, as wide as the view sees them: where the sum is high (1.27 and more), one of them throws the sun back
 float water_sparks(vec2 q) {
-	return smoothstep(1.27, 1.55, texture(noise_tex, q * vec2(0.9, 2.9) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, q * vec2(1.3, 2.2) - TIME * vec2(0.017, 0.021)).r);
+	return texture(noise_tex, q * vec2(0.61, 2.9) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, q * vec2(1.07, 2.2) - TIME * vec2(0.017, 0.021)).r;
 }

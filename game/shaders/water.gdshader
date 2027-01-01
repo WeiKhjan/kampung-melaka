@@ -75,6 +75,8 @@ vec4 mirror(vec3 from, vec2 uv0, vec2 aside, mat4 view, mat4 proj, mat4 inv) {
 }
 #endif
 #include "shore.gdshaderinc"
+global uniform vec4 sun_path;    // rgb the light of the low sun on the water (0: none), w where it lies across the picture
+#include "sky_seen.gdshaderinc"
 #include "water_look.gdshaderinc"
 #include "beyond.gdshaderinc"
 #include "wade.gdshaderinc"
@@ -205,7 +207,7 @@ void fragment() {
 			float shine = max(0.0, dot(reflect(-eye, nw), sun_key.xyz));
 			vec3 tint = mix(vec3(1.0, 0.96, 0.80), vec3(1.0, 0.55, 0.22), gold);
 			light = sky_reflection * (0.035 + 0.16 * (1.0 - eye.y)) * (1.0 - night_glow);
-			light += tint * sun_key.w * (0.13 * pow(shine, 5.0) + 0.62 * pow(shine, 48.0)) * ripple.r;
+			light += tint * sun_key.w * (0.13 * pow(shine, 5.0) + 0.62 * pow(shine, 48.0)) * ripple.r * (1.0 - 0.8 * cloud_light.a);   // (the low sun has a path of its own: sun_streak)
 			light *= open_sky * (1.0 - foam) * (1.0 - 0.8 * pond) * (1.0 - 0.65 * precipitation);
 		}
 		c = mix(c, vec3(0.86, 1.0, 0.97), clamp(web + streak, 0.0, 0.75) * (1.0 - 0.85 * night_glow) * (1.0 - 0.7 * shown.a));
@@ -228,14 +230,25 @@ void fragment() {
 			shown.a *= 1.0 - 0.7 * max(wade.x, wade.y);   // (the mirror breaks on them)
 		}
 		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), precipitation);
-		// the hour of the low sun: the ripples that lean to the light take its colours, the water between them keeps its own
-		float low_sun = (1.0 - smoothstep(0.45, 0.8, sun_key.y)) * smoothstep(0.0, 0.3, sun_key.w) * (1.0 - precipitation);
-		vec3 evening = vec3(0.0);
-		if (low_sun > 0.01) {
-			vec4 l = water_low_sun(q, b.ba - 0.5, g.y, high);
-			float much = low_sun * open_sky * (1.0 - foam) * smoothstep(0.02, 0.6, s) * (1.0 - 0.6 * pond) * thin;
-			c *= 1.0 - l.a * much;
-			evening = l.rgb * 0.6 * much;
+		// the sky in the water: soft clouds, drifting, broken by the ripples; none where a house or a tree is mirrored
+		vec3 above = vec3(0.0);
+		float much = open_sky * (1.0 - foam) * smoothstep(0.02, 0.6, s) * thin * (1.0 - 0.6 * ring_lit);
+		float cloud = 0.0;
+		if (sky_clouds.w > 0.0 && fine_detail > 0.5) {
+			vec2 at = sky_over(p, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX);
+			at += ((ripple.ba - 0.5) * 0.8 * (1.0 - 0.7 * high) + g * 0.5) * min(PROJECTION_MATRIX[0][0], 0.3);
+			cloud = texture(noise_tex, at * 0.17 + sky_clouds.xy * 0.14).r * 0.68 + texture(noise_tex, at * 0.47 + sky_clouds.xy * 0.38).r * 0.32;
+			cloud = smoothstep(0.59 - 0.3 * sky_clouds.z, 0.94 - 0.3 * sky_clouds.z, cloud);
+			float shows = cloud * sky_clouds.w * (0.7 - 0.5 * INV_VIEW_MATRIX[2].y) * much * (1.0 - cloud_light.a);
+			c *= 1.0 - shows;
+			above = cloud_light.rgb * shows;
+		}
+		// the hour of the low sun: lilac, rose and gold lie on the water
+		if (cloud_light.a > 0.01) {
+			vec4 l = water_low_sun(cloud, clamp(0.5 + (ripple.r - 0.5) * 0.9 * (1.0 - high) + g.y * 0.3, 0.0, 1.0));
+			l.a *= cloud_light.a * much * (1.0 - 0.3 * pond);
+			c *= 1.0 - l.a * (1.0 - 0.35 * cloud);
+			above += l.rgb * l.a;
 		}
 		// after dark the water lies still and black, and the lights of the bank lie on it, broken by the ripples into soft glints
 		// that come and go: close together in the middle of a light, few and scattered at its edge
@@ -269,12 +282,14 @@ void fragment() {
 		ALPHA = clamp(max(water_hides(s + full, flow) * thin, foam * 0.92 * mix(1.0, thin, 0.5)) + web * 0.2 * thin, 0.0, 1.0);
 		ALPHA = mix(ALPHA, 1.0, shown.a) * beyond_haze(p, gone);
 		ROUGHNESS = mix(0.2 + 0.1 * high, 0.7, foam);
-		SPECULAR = (0.16 - 0.06 * high) * (1.0 - night_glow);
-		// sun and lamp glints that catch the bloom
+		SPECULAR = (0.16 - 0.06 * high) * (1.0 - night_glow) * (1.0 - 0.85 * cloud_light.a);
+		// sun and lamp glints that catch the bloom, and the path of the low sun
 		if (fine_detail > 0.5 && night_glow < 0.9) {
-			EMISSION = vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.48, 0.68, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
+			float sparks = water_sparks(q + (b.ba - 0.5) * vec2(2.2, 0.5));   // (no two rows of them alike)
+			EMISSION = sun_path.rgb * sun_streak((SCREEN_UV * 2.0 - 1.0), sparks, mix(ripple.r, 0.35 + 0.3 * b.r, high), high) * much * (1.0 - 0.4 * pond);
+			EMISSION += vec3(1.0, 0.95, 0.84) * smoothstep(1.27, 1.55, sparks) * smoothstep(0.48, 0.68, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
 		}
-		EMISSION += lit + light + evening + shown.rgb * shown.a;
+		EMISSION += lit + light + above + shown.rgb * shown.a;
 		ALPHA = max(ALPHA, ring_lit * 0.4);
 		EMISSION += vec3(0.3, 0.38, 0.5) * (surf_w + 0.25 * ring_lit) * night_glow;   // the foam catches the moon
 	}

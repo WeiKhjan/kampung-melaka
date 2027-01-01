@@ -68,7 +68,11 @@ vec3 grade(vec3 col, vec2 uv, vec2 pixel_size) {
 	col += mix(vec3(0.012, 0.042, 0.058), vec3(0.008, 0.023, 0.054), night) * toe;
 	col += vec3(-0.024, 0.008, 0.012) * (1.0 - smoothstep(0.22, 0.58, l)) * (1.0 - toe);
 	col = mix(col, col * vec3(0.99, 0.968, 0.90) + vec3(0.014, 0.013, 0.026), shoulder);
-	col += vec3(0.045, 0.013, -0.021) * gold * smoothstep(0.18, 0.72, l) * (1.0 - shoulder);
+	// The golden hour: what the low sun strikes turns to gold, what lies in shade goes over to blue and violet, and what is
+	// white already stays white.
+	float struck = smoothstep(0.12, 0.5, l);
+	col *= mix(vec3(1.0), mix(vec3(0.97, 0.95, 1.16), vec3(1.17, 1.045, 0.87), struck), gold * (1.0 - shoulder));
+	col += mix(vec3(0.008, 0.002, 0.022), vec3(0.03, 0.012, -0.012), struck) * gold * (1.0 - shoulder);
 	// A very soft falloff outside the centre keeps the edges legible on small displays.
 	vec2 q = (uv - 0.5) * vec2(1.05, 1.12);
 	float v = smoothstep(0.05, 0.65, dot(q, q)) * vignette;
