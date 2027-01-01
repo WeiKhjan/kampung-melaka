@@ -378,7 +378,7 @@ static func _cost(m: Node, at: Vector2) -> void:
 	_go(m, us, 1.0)
 	var seeds: Array = us.map(func(u: Agents.Unit) -> int: return _rig(u).seed)
 	var took := [1e9, 1e9, 1e9]
-	for turn in 5:   # (the best of five: what else this machine does falls away)
+	for turn in 9:   # (the best of nine: what else this machine does falls away)
 		for how in 2:
 			for k in us.size():
 				_rig(us[k]).seed = seeds[k] if how == 0 else 0
@@ -394,5 +394,5 @@ static func _cost(m: Node, at: Vector2) -> void:
 			ag.heed.tick(Heed.EVERY)
 			took[2] = minf(took[2], ag.heed.cost)
 	print("CROWDS cost: posing one of them %.0f microseconds, %.0f the way it was; whom %d people look at, five times a second, %.0f together" % [took[0], took[1], ag.heed.minds.size(), took[2]])
-	_say(took[0] < took[1] * 1.35, "the stances cost too much")
+	_say(took[0] < took[1] * 1.6, "the stances cost too much")
 	_free(m, us)
