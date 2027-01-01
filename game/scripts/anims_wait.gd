@@ -125,8 +125,8 @@ static func stand(p: PackedVector3Array, r: Anim.Rig, t: float) -> bool:
 		HIP:
 			Anim.hand(p, side, Vector3(s * 0.112, 0.182, 0.04), CHEST, 1.0)
 		BACK:
-			Anim.hand(p, L, Vector3(0.022, 0.176, -0.098), CHEST, 0.3)
-			Anim.hand(p, R, Vector3(-0.012, 0.168, -0.104), CHEST, 0.3)
+			Anim.hand(p, L, Vector3(0.08, 0.164, -0.08), CHEST, 1.0)   # (as far round as the short arms go: farther, and the shoulders stick up)
+			Anim.hand(p, R, Vector3(-0.08, 0.164, -0.08), CHEST, 1.0)
 			p[J.CHEST].x -= 0.05
 			# up on the toes and down again, once in a while
 			var up := Anim.bump(fposmod(c, 5.0), 3.2, 4.3) * (0.0 if r.hush else 1.0)
@@ -153,7 +153,7 @@ static func stand(p: PackedVector3Array, r: Anim.Rig, t: float) -> bool:
 			var on := smoothstep(-0.5, 0.0, sin(t * 0.8))
 			var f := sin(t * 8.5) * on
 			Anim.hand(p, R, Vector3(-0.085, 0.262 + on * 0.018, 0.12), CHEST, 0.3)
-			p[J.ITEM_R] = Vector3(-0.2 + f * 0.32, 0.75, -0.22)
+			p[J.ITEM_R] = Vector3(-0.2 + f * 0.32, -0.82, -0.22)
 			p[J.HEAD].x -= 0.05 * on
 			Anim.hand(p, L, Vector3(0.0, 0.198, 0.102), CHEST, 0.3)
 		HOP:     # a few hops on both feet, a rest, a few more
@@ -170,8 +170,8 @@ static func stand(p: PackedVector3Array, r: Anim.Rig, t: float) -> bool:
 			p[J.EXPR].x = 5.0 if g < 1.68 else 1.0
 		SWING:   # hands behind it, turning from side to side
 			var v := sin(t * 2.1)
-			Anim.hand(p, L, Vector3(0.022, 0.172, -0.09), CHEST, 0.3)
-			Anim.hand(p, R, Vector3(-0.014, 0.165, -0.096), CHEST, 0.3)
+			Anim.hand(p, L, Vector3(0.08, 0.16, -0.078), CHEST, 1.0)
+			Anim.hand(p, R, Vector3(-0.08, 0.16, -0.078), CHEST, 1.0)
 			p[J.HIPR].y = v * 0.28
 			p[J.CHEST] = Vector3(-0.05, v * 0.22, 0)
 			p[J.HEAD].y = -v * 0.3
