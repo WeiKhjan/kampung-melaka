@@ -1382,36 +1382,39 @@ static func _head_wide(h: MB) -> float:
 const ROUND := 12   # so many ways round the head,
 const TIERS := 3    # and these downwards, level and upwards
 
-## How far a head with what is on it reaches from its middle to every side: a knot of hair at the back, a turban, a beard (ElbowRoom:
-## a head bowed or turned away is nearer to somebody behind it than its width says). Without what hangs and swings (but for
-## the half of it that is fast to the head), and without a pin that stands out on one side only.
-static func _head_reach(h: MB) -> PackedFloat32Array:
-	var far := PackedFloat32Array()
+## What stands out from a head with what is on it, from its middle: to each of so many sides the point farthest out. A knot of
+## hair at the back, a turban, a beard (ElbowRoom: a head bowed or turned away is nearer to somebody behind it than its width
+## says). Without what hangs and swings (but for the half of it that is fast to the head), and without a pin that stands out
+## on one side only.
+static func _head_reach(h: MB) -> PackedVector3Array:
+	var far := PackedVector3Array()
 	far.resize(ROUND * TIERS)
-	var loose := 0
 	var v := h.solid.v
 	for i in v.size():
 		var q: Vector3 = v[i] - Vector3(0, 0.12, 0)
 		var l := q.length()
 		if l < 0.15:
 			continue
-		loose = 0
+		var at := _reach_at(q / l)
+		if l <= far[at].length():
+			continue
+		var loose := false
 		for m: Array in _marks:
 			if i >= int(m[0]) and i < int(m[1]) and int(m[2]) != Anim.B.HEAD and (is_inf(float(m[3])) or v[i].y < (float(m[3]) + float(m[4])) * 0.5):
-				loose = 1
+				loose = true
 				break
-		if loose == 1:
-			continue
-		var at := reach_at(q / l)
-		far[at] = maxf(far[at], l)
-	var out := far.duplicate()
+		if not loose:
+			far[at] = q
+	var out := PackedVector3Array()
 	for y in TIERS:
 		for k in ROUND:
-			out[y * ROUND + k] = minf(far[y * ROUND + k], maxf(far[y * ROUND + (k + 1) % ROUND], far[y * ROUND + (k + ROUND - 1) % ROUND]))
+			var q := far[y * ROUND + k]
+			if q != Vector3.ZERO:
+				var beside := maxf(far[y * ROUND + (k + 1) % ROUND].length(), far[y * ROUND + (k + ROUND - 1) % ROUND].length())
+				out.append(q.limit_length(maxf(beside, 0.15) + 0.025))
 	return out
 
-## Which of them a direction falls to, as the head itself is turned (1 long).
-static func reach_at(d: Vector3) -> int:
+static func _reach_at(d: Vector3) -> int:
 	return (0 if d.y < -0.5 else (1 if d.y < 0.5 else 2)) * ROUND + int((atan2(d.z, d.x) + PI) / TAU * ROUND) % ROUND
 
 ## What the clothes of somebody are made of: plain cotton for nearly everybody, some of it woven in stripes or checks
@@ -2379,7 +2382,7 @@ static func _wear(rg: Anim.Rig, m: Dictionary, kind: String, variant: int, age: 
 	rg.female = m["female"]
 	rg.head_top = m["crown"]
 	rg.head_w = float(m.get("wide", 0.165)) * (1.14 if age == 0 else 1.0)
-	rg.head_far = m.get("reach", PackedFloat32Array())
+	rg.head_far = m.get("reach", PackedVector3Array())
 	rg.folk = cs.get("folk", "")
 	rg.rest = "idle"
 	rg.own = ""

@@ -274,7 +274,7 @@ class Rig extends RefCounted:
 	var head_w := 0.165    # half the width of the head with whatever is on it (ElbowRoom)
 	var head_up := Vector3.UP   # and which way it is up
 	var head_turn := Quaternion.IDENTITY   # and how it is held altogether
-	var head_far := PackedFloat32Array()   # how far it reaches to every side (Chars.reach_at; empty: as far as it is wide)
+	var head_far := PackedVector3Array()   # what stands out from its middle, to every side (Chars._head_reach; empty: nothing)
 	var head_at := Vector3(0, 0.432, 0)   # the middle of the head as it is held now, in the figure's own space
 	# the current animation
 	var anim := ""
