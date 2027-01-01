@@ -123,12 +123,12 @@ def blurred(a, r):
     return a
 
 
-def cell(b):
+def cell(b, soft=9):
     small = lambda a: a.reshape(CELL, OVER, CELL, OVER).mean((1, 3))
     red = np.clip(0.5 + small(np.clip(b.d, -SOFT, SOFT)) / SOFT * 0.5, 0, 1)
     tone = small(np.clip(b.tone, 0, 1))
     cover = small((b.d > 0).astype(float))
-    far = blurred(cover, 9)
+    far = blurred(cover, soft)
     far = np.clip(0.5 + (far - 0.36) * 1.5, 0, 1)
     # outside the leaves the tone is that of the nearest ones, so that no dark seam comes in when it is drawn small
     t, w = blurred(tone * cover, 5), blurred(cover, 5)
@@ -144,6 +144,7 @@ SHEET = [
 ]
 
 if __name__ == "__main__":
-    im = np.vstack([np.hstack([cell(b) for b in row]) for row in SHEET])
+    hanging = SHEET[1][1]   # (from afar as well it stays in tassels)
+    im = np.vstack([np.hstack([cell(b, 4 if b is hanging else 9) for b in row]) for row in SHEET])
     Image.fromarray((im * 255 + 0.5).astype(np.uint8), "RGB").save(OUT, optimize=True)
     print(OUT, im.shape, os.path.getsize(OUT), "bytes")
