@@ -1215,8 +1215,10 @@ class Weld:
 		im.generate_lods(60.0, 60.0, [])
 		return im.get_mesh()
 
-## Has this figure (without an outfit set) been made already?
-static func known(kind: String, variant: int, age: int) -> bool:
+## Has this figure been made already?
+static func known(kind: String, variant: int, age: int, garb := "") -> bool:
+	if garb != "":
+		return _cache.has("%s:%d:%d:%s:" % [kind, posmod(variant, VillageDress.count(kind, age)) % 3, age, Outfits.figure(garb, kind)])
 	return _cache.has("%s:%d:%d" % [kind, posmod(variant, VillageDress.count(kind, age)), age])
 
 ## The welded figure of a kind in one of its looks. garb: an outfit set worn instead of the dress of the kind
@@ -1235,8 +1237,8 @@ class Pace extends RefCounted:
 	signal go
 	var over := false
 
-static func begin(pace: Pace, kind: String, variant: int, age := 1) -> void:
-	_sculpt([], pace, kind, variant, age, "", "")
+static func begin(pace: Pace, kind: String, variant: int, age := 1, garb := "") -> void:
+	_sculpt([], pace, kind, variant, age, garb, "")
 
 static func _aside() -> Array:
 	var mine := [_hc, _tm, _bm, _cm, _marks, Outfits._trim]

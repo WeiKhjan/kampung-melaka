@@ -45,13 +45,14 @@ static func tick(g: Game, real: float) -> void:
 		_todo = coming(g)
 	while not _todo.is_empty():
 		var e: Array = _todo.pop_front()
-		if not Chars.known(e[0], e[1], e[2]):
+		var garb: String = e[3] if e.size() > 3 else ""
+		if not Chars.known(e[0], e[1], e[2], garb):
 			_pace = Chars.Pace.new()
-			Chars.begin(_pace, e[0], e[1], e[2])
+			Chars.begin(_pace, e[0], e[1], e[2], garb)
 			made += 1
 			return
 
-## [kind, look, age] of those who may come next: the next visitors first and whoever comes for a feast, then new families of the peoples who live here.
+## [kind, look, age, and the outfit set if they come in one] of those who may come next: the next visitors first and whoever comes for a feast, then new families of the peoples who live here.
 static func coming(g: Game) -> Array:
 	var out: Array = []
 	if g.tours != null:
