@@ -774,17 +774,12 @@ func _make_node(b: Bld) -> void:
 		b.node.add_child(b.rice)
 	Kerbau.settle(self, b)   # the buffalo of a field or a pen
 	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
-	if not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id):
+	# (and the posts, pots, baskets, walls and stones on it each in one of their own: all in the one mesh)
+	var whole: bool = not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id)
+	var under := _contact_mesh(b.mesh.mesh, plan, whole) if not b.id in ["jalan", "sawah"] else null   # (there are many fields: no draw more for each)
+	if under != null:
 		var cs := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = plan + Vector2(1.1, 1.1)
-		var cm := ShaderMaterial.new()
-		cm.shader = _contact_shader()
-		cm.set_shader_parameter("half_size", plan * 0.5)
-		cm.render_priority = -1
-		pm.material = cm
-		cs.mesh = pm
-		cs.position = Vector3(plan.x * 0.5, CONTACT_Y, plan.y * 0.5)
+		cs.mesh = under
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
 	var glow := glow_of(b.id)
@@ -871,6 +866,56 @@ static func _contact_shader() -> Shader:
 
 static var _pool_material: ShaderMaterial
 ## Ground spill and all the halos share one draw per lit building and one mesh per model.
+static var _contact_mat: ShaderMaterial
+
+## The soft shade under a building (`whole`) and round the foot of everything that stands in it (MB.stands); null: there is none.
+static func _contact_mesh(model: Mesh, plan: Vector2, whole: bool) -> ArrayMesh:
+	if model.has_meta(&"shade"):
+		return model.get_meta(&"shade")
+	var stands: PackedFloat32Array = model.get_meta(&"stands", PackedFloat32Array())
+	var verts := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for k in range(-6 if whole else 0, stands.size(), 6):
+		var at := Vector3(plan.x * 0.5, CONTACT_Y, plan.y * 0.5)
+		var half := plan * 0.5
+		var turn := 0.0
+		var soft := 0.55
+		if k >= 0:
+			at = Vector3(stands[k], stands[k + 1] + 0.005, stands[k + 2])
+			half = Vector2(stands[k + 3], stands[k + 4])
+			turn = stands[k + 5]
+			soft = clampf(0.03 + minf(half.x, half.y) * 0.7, 0.04, 0.11)
+		var n := verts.size()
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p := q * (half + Vector2(soft, soft))
+			var o := p.rotated(turn)
+			verts.append(at + Vector3(o.x, 0, o.y))
+			uv.append(p)
+			uv2.append(half)
+			cols.append(Color(soft, 0.0 if k < 0 else 1.0, 0.0))
+		idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+	var shade: ArrayMesh = null
+	if not verts.is_empty():
+		if _contact_mat == null:
+			_contact_mat = ShaderMaterial.new()
+			_contact_mat.shader = _contact_shader()
+			_contact_mat.render_priority = -1
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
+		arrays[Mesh.ARRAY_COLOR] = cols
+		arrays[Mesh.ARRAY_INDEX] = idx
+		shade = ArrayMesh.new()
+		shade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		shade.surface_set_material(0, _contact_mat)
+	model.set_meta(&"shade", shade)
+	return shade
+
 static func _pool_mesh(model: Mesh, plan: Vector2, glow: float) -> ArrayMesh:
 	if model.has_meta(&"pool"):
 		return model.get_meta(&"pool")

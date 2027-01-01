@@ -84,6 +84,8 @@ func begin_closeup() -> void:
 	watching = true
 	var shade = Later.of("agents").foot_shadows(3 * players.size())
 	_contacts = shade.multimesh
+	for n in players:
+		n.remove_from_group(&"afoot")   # (from here on their shade is this one)
 	add_child(shade)
 	advance(0.0)
 	if Prefs.low:
