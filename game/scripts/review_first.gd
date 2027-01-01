@@ -120,6 +120,10 @@ func _all() -> void:
 		await _wait(2.5)
 		m.walk.close()
 	_count("a house looked into")
+	var home: Game.Bld = g.find("istana")
+	m.rig.target = Vector3(home.i + 2.0, 0.0, home.j + 2.0)   # (the middle of the town, where the lamps are)
+	m.rig.zoom = 24.0
+	await _wait(0.5)
 	await _pass(0.49, 0.72, 3.0)
 	_count("dusk")
 	await _pass(0.72, 0.99, 2.0)
