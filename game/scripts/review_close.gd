@@ -323,6 +323,44 @@ static func _pairs(m: Node) -> void:
 	holder.free()
 	_ok(worst <= TOUCH, "two who greet, bow, drink, give and take, %d moments: heads at most %.3f in one another (%s); where they stand without ElbowRoom %.3f" % [n, worst, where, bare])
 
+const TURNED := ["petani", "petani_f", "cina", "cina_f", "india", "india_f", "kadazan", "kadazan_f", "iban", "iban_f", "tokong_sami", "imam", "sami", "bobohizan", "lemambang"]
+
+## Two who stand as at a grave, upright or with bowed heads, as near as ElbowRoom lets them, turned every way to one another:
+## a knot of hair, a beard and a brow count as well as the width of a head. Nobody's luck comes into it.
+static func _turned(m: Node) -> void:
+	var holder := Node3D.new()
+	m.add_child(holder)
+	var figs: Array = []
+	for k: String in TURNED:
+		for v in 6:
+			var n: Node3D = Chars.make(k, v % 3, 1 + v % 2)
+			holder.add_child(n)
+			Chars.pose(n, "mourn" if (v + TURNED.find(k)) % 3 == 0 else "idle", 1.0 + v)
+			figs.append([n, k, n.transform.basis.get_scale()])
+	var n := 0
+	var over := 0
+	var worst := [0.0, ""]
+	for i in figs.size():
+		for j in range(i + 1 + i % 5, figs.size(), 5):
+			var a: Node3D = figs[i][0]
+			var b: Node3D = figs[j][0]
+			for q in 4:
+				a.transform = Transform3D(Basis(Vector3.UP, q * PI * 0.5).scaled(figs[i][2]), Vector3.ZERO)
+				b.transform = Transform3D(Basis(Vector3.UP, (q * 3 + i + j) % 4 * PI * 0.5).scaled(figs[j][2]), Vector3.ZERO)
+				var ra: Anim.Rig = a.get_meta(&"rig")
+				var rb: Anim.Rig = b.get_meta(&"rig")
+				var ha := ElbowRoom.head(a, ra)
+				b.position = ha - ElbowRoom.head(b, rb) + Vector3(0.35, 0, 0)
+				b.position.y = 0.0
+				b.position.x += ElbowRoom.need(a, ra, b, rb) - 0.35
+				var d := maxf(depth(a, b), depth(b, a))
+				n += 1
+				over += int(d > TOUCH)
+				if d > worst[0]:
+					worst = [d, "%s with %s" % [figs[i][1], figs[j][1]]]
+	holder.free()
+	_ok(over * 50 <= n, "two who stand as near as they may, turned every way, %d times: %d of them with heads more than %.2f in one another, the deepest %.3f (%s)" % [n, over, TOUCH, worst[0], worst[1]])
+
 ## A scene played through, everybody looked at every half second once they have had time to find their places.
 static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
 	var st := stage(m, id)
@@ -473,6 +511,7 @@ static func check(m: Node) -> void:
 		return
 	_icons()
 	_pairs(m)
+	_turned(m)
 	_landing(m)
 	_scene(m, "jetty", 8.0)
 	_scene(m, "stand", 6.0)

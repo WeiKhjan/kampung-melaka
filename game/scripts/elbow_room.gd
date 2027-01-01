@@ -35,6 +35,12 @@ static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig) -> float:
 	var wa := (ra.head_w if ra.head_w < HAT * ra.head_s else PLAIN) * sa
 	var wb := (rb.head_w if rb.head_w < HAT * rb.head_s else PLAIN) * sb
 	if absf(up) < 1.0:
+		var to := Vector3(cb.x - ca.x, 0, cb.z - ca.z)
+		if to.length_squared() > 0.0004:   # a knot of hair, a turban, a brow that is bowed towards the other
+			if ra.head_w < HAT * ra.head_s:
+				wa = maxf(wa, _side(a, ra, to))
+			if rb.head_w < HAT * rb.head_s:
+				wb = maxf(wb, _side(b, rb, -to))
 		far = (wa + wb) * sqrt(1.0 - up * up)
 		# a tall cap or a turban, on a head that is bowed towards the other
 		far = maxf(far, maxf(_crown(a, ra, ca, cb, sb * rb.head_s, wb), _crown(b, rb, cb, ca, sa * ra.head_s, wa)))
@@ -57,6 +63,12 @@ static func need(a: Node3D, ra: Anim.Rig, b: Node3D, rb: Anim.Rig) -> float:
 		if hat_a and hat_b and absf(ca.y + ea.y - cb.y - eb.y) < 0.04 * (sa + sb):
 			far = maxf(far, ea.x + eb.x)
 	return far + SPARE if far > 0.0 else 0.0
+
+## How far a head without a hat reaches this way, turned and bowed as it is.
+static func _side(n: Node3D, r: Anim.Rig, to: Vector3) -> float:
+	if r.head_far.is_empty():
+		return 0.0
+	return r.head_far[Chars.reach_at((r.head_turn.inverse() * (to * n.basis)).normalized())] * r.head_s * n.scale.y
 
 ## How far the tip of a tall cap or a turban comes over towards the other, when its head is bowed that way.
 static func _crown(n: Node3D, r: Anim.Rig, from: Vector3, to: Vector3, tall: float, wide: float) -> float:

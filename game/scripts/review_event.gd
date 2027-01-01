@@ -441,6 +441,16 @@ func _one(kind: String, tall: bool, way: int) -> void:
 		for u: Agents.Unit in pp:
 			if u.pos.distance_to(Vector2(w.x, w.z)) < mid.pos.distance_to(Vector2(w.x, w.z)):
 				mid = u
+		# ...and nobody of them stands behind anything that has not stepped aside: no house, no wall, no crown, however wide they stand
+		var hid: PackedStringArray = []
+		var keep: Game.Bld = m.walk.sight.keep
+		for u: Agents.Unit in pp:
+			var by: String = m.walk.through.in_front(u.node.global_position)
+			if by != "" and not (keep != null and by == "%s at %d,%d" % [keep.id, keep.i, keep.j]):   # (the house that burns stays whole: it is what one came to see)
+				hid.append("%s at %s behind %s" % [u.kind, u.pos.snappedf(0.01), by])
+		line += "; %d hidden" % hid.size()
+		if not hid.is_empty():
+			bad.append("%s: %d of %d people hidden (sight %.2f about %s): %s" % [what, hid.size(), pp.size(), _r(), m.walk.sight.at.snappedf(0.01), ", ".join(hid)])
 		_block(mid)
 		await _wait(0.7)
 		var worn := _worn()
