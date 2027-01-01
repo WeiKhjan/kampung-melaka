@@ -776,7 +776,7 @@ func _make_node(b: Bld) -> void:
 	# contact shade: buildings on land sit in a soft dark patch instead of floating on the grass
 	# (and the posts, pots, baskets, walls and stones on it each in one of their own: all in the one mesh)
 	var whole: bool = not D.B[b.id].get("water", false) and not b.id in ["jalan", "sawah", "pelita", "kelapa"] and not flat and not D.joins(b.id)
-	var under := _contact_mesh(b.mesh.mesh, plan, whole) if b.id != "jalan" else null
+	var under := _contact_mesh(b.mesh.mesh, plan, whole) if not b.id in ["jalan", "sawah"] else null   # (there are many fields: no draw more for each)
 	if under != null:
 		var cs := MeshInstance3D.new()
 		cs.mesh = under
