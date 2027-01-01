@@ -3,8 +3,6 @@ class_name Eyes
 ## what is in the picture asks sees() and size() while `on`; otherwise nothing of this costs anything. It names no script of the
 ## game, so that all of them may ask here (Later).
 
-const SHADE := 17.0                  # so far there are shadows (Saver: two thirds): farther, and the near ones would have steps along their edges
-
 static var on := false               # the picture is the one out of somebody's eyes, now
 static var who: Object               # whose (Agents.Unit)
 static var at := Vector3.ZERO        # where the eyes are...
@@ -18,6 +16,11 @@ static var was := 0.0                # the angle the usual view has (CamRig.spin
 ## As far as anything is drawn: the haze has taken it before.
 static func reach() -> float:
 	return 30.0 if Prefs.low else 50.0
+
+## So far there are shadows. Farther, and the near ones would have steps along their edges: one picture of the shadows has to do for
+## all of it, and on a phone it is half as fine.
+static func shade() -> float:
+	return 10.0 if Prefs.low else (12.0 if OS.has_feature("mobile") else 15.0)
 
 ## Is a ball of this size in the picture, or nearly? (`more`: a margin to every side, in tangents)
 static func sees(p: Vector3, r: float, more := 0.0) -> bool:

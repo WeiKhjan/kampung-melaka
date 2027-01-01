@@ -50,7 +50,8 @@ var _layers := {}             # one's own figure: VisualInstance3D -> the layer 
 var _near := {}               # who stands so near that they are not drawn just now
 var _cast := []               # ...and what of it casts a shadow only meanwhile
 var _mask := 0
-var _soles: Node              # (Soles) it knows who is near
+var _about: Array = []        # everybody within two tiles
+var _ask := 0.0
 var _look := -99              # the finger that turns the head (-2: the mouse)
 var _second := -99            # a second one beside it: the two of them widen or narrow the look
 var _spots := {}
@@ -216,7 +217,7 @@ func _height() -> float:
 
 func _live(dt: float) -> void:
 	_hide_self()
-	_make_way()
+	_make_way(dt)
 	_free += dt
 	var walks := w._joy_v.length() > 0.12 and w.act == ""
 	# the keyboard turns the head as well
@@ -337,12 +338,15 @@ func _hide_self() -> void:
 
 ## Nobody goes through the eyes: whoever comes so near all the same (ElbowRoom keeps people a little farther off) is not seen
 ## for that moment.
-func _make_way() -> void:
-	if _soles == null:
-		for c in w.a.get_children():
-			if c.get_script() == Later.of("soles"):
-				_soles = c
-	for n: Variant in _soles.near:
+func _make_way(dt: float) -> void:
+	_ask -= dt
+	if _ask <= 0.0:   # (who is about: looked up a few times a second)
+		_ask = 0.2
+		_about.clear()
+		for n: Node3D in w.get_tree().get_nodes_in_group(&"afoot"):
+			if n.global_position.distance_squared_to(_pos) < 4.0 and n.is_visible_in_tree() or _near.has(n):
+				_about.append(n)
+	for n: Variant in _about:
 		if not is_instance_valid(n) or n == _who.node:
 			continue
 		var d := Vector2((n as Node3D).global_position.x - _pos.x, (n as Node3D).global_position.z - _pos.z).length()

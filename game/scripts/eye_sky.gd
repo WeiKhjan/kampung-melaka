@@ -122,8 +122,7 @@ func apply(dt: float) -> void:
 	var vs := cam.get_viewport().get_visible_rect().size
 	dome.position = Vector3(0, 0, -(cam.far - 0.5))
 	dome.scale = Vector3(Eyes.tx, Eyes.ty, 1.0) * 2.1 * cam.far
-	var shade := Eyes.SHADE * (0.66 if Prefs.low else 1.0)
-	s.sun.directional_shadow_max_distance = shade
+	s.sun.directional_shadow_max_distance = Eyes.shade()
 	s.sun.directional_shadow_fade_start = 0.7
 	env.ambient_light_energy *= lerpf(1.12, 1.25, night)      # (under hats and eaves, as the usual view has it close by)
 	# --- the last pass over the picture (post.gdshader): no cloud shadows laid flat over it, and the beams only toward the sun

@@ -312,7 +312,7 @@ func _from_eyes(sun: DirectionalLight3D, floor_y: float) -> void:
 	var last := minf(ends, Eyes.reach())
 	var tx := Eyes.tx + WIDER
 	var ty := Eyes.ty + WIDER
-	var far_shade := Eyes.SHADE + 3.0
+	var far_shade := Eyes.shade() + 3.0
 	for cell: Cell in _cells.values():
 		var c := cell.bounds.get_center()
 		var d := c - _eye_at

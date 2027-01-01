@@ -831,6 +831,10 @@ func _ready() -> void:
 			await by("review_photo").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "eyes":   # the walk seen out of the walker's own eyes (ReviewEyes)
+			await by("review_eyes").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "golden":   # the low sun, its path on the water, the clouds in it (ReviewGolden)
 			await by("review_golden").check(self)
 		if arg("check") == "wet":   # grass, water and wet feet, the sea across the edge, drying after rain (ReviewWet)
