@@ -168,7 +168,7 @@ static func _secs(m: Node, s: float) -> void:
 	while Luck.ms() < end:
 		await m.get_tree().process_frame
 
-static func _button(m: Node, icon := "eye") -> Button:
+static func _button(m: Node, icon := "view") -> Button:
 	for k in m.walk.acts.get_child_count():
 		var b := m.walk.acts.get_child(k) as Button
 		if b != null and b.visible and b.text in [L.t("act_eyes"), L.t("act_eyes_out")]:
