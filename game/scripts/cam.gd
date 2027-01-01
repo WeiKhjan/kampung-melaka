@@ -76,7 +76,7 @@ const LEAN_MOST := 2.5         # ...and never faster than this (radians a second
 const AHEAD := 0.75            # a hill so far to the side (radians) begins to tell: when it comes before the place the view is over it already
 static var depth := 0.0        # and ends so far behind it (the same)
 static var reach := 0.0        # what is in the picture begins so far before the place looked at (DaySky._fit_shadows; 0: as usual)
-var hills: Skyline             # (set by Main)
+var hills: Skyline             # (stand_on)
 var tilt := 0.0                # so much steeper than usual (radians)
 var rise := 0.0                # the land one looks at is so high
 var _leans := false            # the view is turned, and has been looked after
@@ -224,6 +224,13 @@ func _process(dt: float) -> void:
 func _inside() -> void:
 	target.x = clampf(target.x, 2.0, Terrain.N - 2.0)
 	target.z = clampf(target.z, 2.0, Terrain.N - 2.0)
+
+## The land the view stands on, at the start and whenever another place is chosen (Main).
+func stand_on(t: Terrain) -> void:
+	hills = Skyline.new(t)
+	_stood = Vector4.INF
+	_asked = Vector4.INF
+	_from = Vector4.INF
 
 ## The view is turned: it stands on the land and looks over the hills before it. `own`: the player's hand has brought it here.
 func _over_hills(dt: float, own: bool) -> void:
