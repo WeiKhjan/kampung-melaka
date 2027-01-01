@@ -433,7 +433,7 @@ static func _d_gawai(b: MB, w: float, d: float) -> void:
 		for q: float in [-1.0, 1.0]:
 			_pole(b, x + q * 0.2, z - 0.02, 0.98, 0.013)
 		_bar(b, Vector3(x - 0.24, 0.95, z - 0.02), Vector3(x + 0.24, 0.95, z - 0.02), 0.013, BAMBOO)
-		ModelsBorneo._pua(b, 0.34, 0.66, x, 0.94, z, int(s))
+		ModelsBorneo._pua(b, 0.4, 0.66, x, 0.94, z, int(s))   # (from pole to pole)
 	# ranyai: the festival tree hung with gifts and cloth
 	var r := Vector3(w + 0.04, 0, d - 0.12)
 	b.cyl(0.05, 0.08, 0.06, r.x, 0, r.z, TIMBER, MB.WOOD, 6)

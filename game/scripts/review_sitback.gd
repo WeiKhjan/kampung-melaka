@@ -8,6 +8,7 @@ extends RefCounted
 ##   the line fits a phone in all three languages and names what is shown;
 ##   a touch gives the screen back as it was, the camera too, and a drag leaves the view where the player took it;
 ##   it begins by itself after the wait, and not with a panel open or the setting off; an event still takes the picture;
+##   the line is true of the hour, the rain and a fire, a danger elsewhere has its sign, whoever shelters is dry;
 ##   night and rain give pictures of their own; and the kampung's dice are not touched by any of it.
 ## The lines that begin "SITBACK shot" are the programme: twice the same for the same luck (tools/check.sh --twice).
 ## --sitback=strip with --shot=<file> and a window: one frame of every picture of a programme, side by side
@@ -490,6 +491,119 @@ func _night() -> void:
 	print("SITBACK back to playing by its button: sat back %s, and back %s" % [sat, not mo.touring and not ui.hidden])
 	if not sat or mo.touring or ui.hidden:
 		bad.append("the button for it does not lead back to playing")
+	await _true_lines()
+
+## What the line says is so: of every place at every hour, in the rain, of a roof that burns; a danger elsewhere shows its sign,
+## and a tap on it leads there; whoever "shelters from the rain" has a roof over the head or a leaf.
+func _true_lines() -> void:
+	var sh: Shots = show.shots
+	var b := g.find("menara")
+	if b == null:
+		b = g.find("rumah")
+	var t_was := g.sky.t
+	var named := PackedStringArray()
+	for h: Array in [[0.02, "dawn"], [0.25, "noon"], [0.5, "dusk"], [0.75, "night"], [0.8333, "night"]]:
+		g.sky.t = h[0]
+		g.sky.raining = false
+		var plain := sh._at(b)
+		g.sky.raining = true
+		g.sky.rain_strength = 1.0
+		var rainy := sh._at(b)
+		var day_ := sh.day_line()
+		named.append("%.2f '%s' / '%s' / '%s'" % [h[0], plain, rainy, day_])
+		if not plain.to_lower().contains(L.t(sh.part()).to_lower()) or rainy == plain or not day_.contains(L.t("tv_wet")):
+			bad.append("at %.2f the line says '%s', in rain '%s' and '%s'" % [h[0], plain, rainy, day_])
+	print("SITBACK the words by the hour: ", ", ".join(named))
+	if sh._at(b) == "" or named[1].get_slice("'", 1) == named[4].get_slice("'", 1):
+		bad.append("noon and the small hours read the same")
+	g.sky.t = t_was
+	# ---- the rain comes down: where do they shelter? ----
+	g.sky.next_rain = 99999.0
+	g.sky.rain_left = 300.0
+	g.sky.t = 0.2   # (a working day, so that nobody is at home asleep)
+	await _wait(4.0)
+	var called := 0
+	for u: Agents.Unit in a.folk:
+		if called < 14 and u.node.visible and u.role == "villager" and u.age == 1 and u.ill <= 0.0 and u.director == null and u.ride == null and not u.led and u.eaves == null:
+			called += 1
+			u.path = PackedVector2Array()
+			u.pi = 0
+			a.shelter(u)
+	await _wait(25.0)
+	var roofed := 0
+	var leaf := 0
+	var open_ := 0
+	for u: Agents.Unit in a.folk + a.kin:   # (children and the old take the verandahs as well, and are often there first)
+		if u.state != "shelter" or u.pi < u.path.size() or not u.node.is_visible_in_tree():
+			continue
+		if Dry.dry_at(g, u.node.global_position):
+			roofed += 1
+		elif u.anim == "leaf_wait":
+			leaf += 1
+		else:
+			open_ += 1
+	print("SITBACK sheltering from the rain: %d called to it; %d under a roof, %d under a leaf, %d in the open" % [called, roofed, leaf, open_])
+	if roofed < 4 or open_ > 0:
+		bad.append("%d shelter in the open, %d under a roof" % [open_, roofed])
+	# ---- it is over: everybody comes down the steps and goes on ----
+	g.sky.raining = false
+	var on_way := {}
+	var longest := 0.0
+	var doing := ""
+	var sat := 0
+	for u: Agents.Unit in a.folk + a.kin:
+		sat += int(u.eaves != null)
+	for k in 160:
+		await _wait(0.25)
+		for u: Agents.Unit in a.folk + a.kin:
+			if u.eaves != null and u.state != "shelter":
+				if not on_way.has(u):
+					on_way[u] = {}
+				var did := "%s, %s" % [u.state, "walking" if u.pi < u.path.size() else "standing or sitting"]
+				on_way[u][did] = float(on_way[u].get(did, 0.0)) + 0.25
+				var all_ := 0.0
+				for what: String in on_way[u]:
+					if what.ends_with("walking"):   # (who likes to rest up there for a while may)
+						all_ += on_way[u][what]
+				if all_ > longest:
+					longest = all_
+					doing = str(on_way[u])
+			else:
+				on_way.erase(u)
+	var still := 0
+	for u: Agents.Unit in a.folk + a.kin:
+		still += int(u.eaves != null)
+	print("SITBACK after the rain: %d had a verandah, %d still have one 40 seconds later; the longest walk down the steps took %.1f s: %s" % [sat, still, longest, doing])
+	if sat < 4 or still > 0 or longest > 10.0:
+		bad.append("whoever sheltered does not get away again: %d of %d still there, the longest way down %.1f s" % [still, sat, longest])
+	g.sky.raining = true
+	g.sky.rain_left = 300.0
+	# ---- a roof burns elsewhere ----
+	ui._press(ui.sit_btn)
+	await _wait(2.0)
+	var hz = g.haz
+	var roof: Game.Bld = null
+	for x in g.blds:
+		if hz.can_burn(x) and (roof == null or x.center().distance_to(rig.target) > roof.center().distance_to(rig.target)):
+			roof = x
+	for x in g.blds:
+		if x.id == "bomba":
+			x.workers = 0
+	hz.strike(roof)
+	for k in 30:
+		ui.danger._t = 0.0
+		await _wait(0.1)
+		if ui.danger.btn.visible:
+			break
+	var sign_: bool = ui.danger.btn.visible
+	var r: Rect2 = ui.danger.btn.get_global_rect()
+	var whole := Rect2(Vector2.ZERO, ui.root.size).encloses(r) and not r.intersects(ui.watch_box.get_global_rect())
+	await Review._tap(m, r.get_center() * rig.vp_size() / ui.root.size)
+	await _wait(3.0)
+	var off: float = Vector2(rig.target.x - roof.center().x, rig.target.z - roof.center().z).length()
+	print("SITBACK a roof burns: sign %s '%s' (whole %s); after a tap on it touring %s, %.1f tiles from it, sign %s, the line '%s'" % [sign_, ui.danger.btn.text, whole, mo.touring, off, ui.danger.btn.visible, ui.tour_cap.text])
+	if not sign_ or not whole or not mo.touring or off > 5.0 or ui.danger.btn.visible or not ui.tour_cap.text in [L.t("tv_fire", [L.t("b_" + roof.id)]), L.t("tv_fire_hands", [L.t("b_" + roof.id)])]:
+		bad.append("the sign of a danger does not lead to it, or the line does not tell of it")
 
 ## What was shown since sitting back began: every picture printed, the rules asked of it, at least four kinds, and pictures
 ## that only these hours or this weather give.

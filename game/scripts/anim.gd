@@ -299,6 +299,9 @@ class Rig extends RefCounted:
 	var from_hip := Vector3.ZERO
 	# ground speed
 	var vel := 0.0
+	var goes := false      # somebody of the kampung (not a figure walking on the spot to be looked at): held up, they stand
+	var still := 0.0       # seconds they have walked without getting anywhere
+	var halt := 0.0        # 0 walking .. 1 standing
 	var px := 0.0
 	var pz := 0.0
 	# held things: per slot a mesh node (made on demand) and what it shows
@@ -759,6 +762,10 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 			if r.vel > 0.12:
 				var sc := n.scale.y   # short legs take more steps
 				rate = clampf(r.vel / (r.stride * sc), rate * 0.5, r.rate_max * (1.0 + maxf(0.0, 1.0 - sc) * 0.9))
+			if r.goes:
+				r.still = r.still + dt if v < 0.04 else 0.0
+				r.halt = move_toward(r.halt, 1.0 if r.still > 0.2 and HALTS.has(anim) else 0.0, dt * 6.0)
+				rate *= 1.0 - r.halt
 			r.ph = fposmod(r.ph + rate * dt, 1.0)
 	else:
 		if r.vel > 0.0:
@@ -784,6 +791,8 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 		_keyed(r, p)
 	if r.has_fn:
 		r.fn.call(p, r, t, k)
+	if r.halt > 0.0 and r.stride > 0.0:
+		_halted(p, t, r.halt)
 	if r.sit >= 0 and r.can_sit:   # any standing animation can be played on a seat
 		var bend := p[J.CHEST]
 		p[J.HIPR] = Vector3.ZERO
@@ -802,6 +811,25 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 	if r.stick != "" and (r.ids[0] == r.stick or r.ids[1] == r.stick):
 		AnimsCore.stick(p, r, t)
 	_solve(r, p, t, dt, lod)
+
+## The ways of walking that become standing when nothing moves: whoever is held up does not go on stepping on the spot.
+const HALTS := {"walk": 1, "stroll": 1, "run": 1, "walk_yawn": 1, "walk_brisk": 1, "walk_wipe": 1, "walk_tired": 1, "walk_hum": 1, "walk_look": 1, "child_skip": 1, "rain_walk": 1,
+	"carry": 1, "carry_head": 1, "carry_pole": 1, "carry_log": 1, "carry_back": 1, "carry_pair": 1, "tipsy_walk": 1, "hurt_walk": 1, "lamp_walk": 1, "torch_walk": 1, "guide_walk": 1,
+	"lantern_walk": 1, "procession": 1, "wade": 1, "wade_load": 1, "pail_run": 1, "cs_lalu": 1, "ry_walk": 1}
+
+static func _halted(p: PackedVector3Array, t: float, h: float) -> void:
+	var sh := sin(t * 0.8)
+	p[J.FOOT_L] = p[J.FOOT_L].lerp(Vector3.ZERO, h)
+	p[J.FOOT_R] = p[J.FOOT_R].lerp(Vector3.ZERO, h)
+	p[J.LEG_L] = p[J.LEG_L].lerp(Vector3(0, 0.2, 0.1), h)
+	p[J.LEG_R] = p[J.LEG_R].lerp(Vector3(0, 0.2, 0.1), h)
+	p[J.HIPS] = p[J.HIPS].lerp(Vector3(sh * 0.009, -0.004, 0), h)
+	p[J.HIPR] = p[J.HIPR].lerp(Vector3(0, 0, sh * 0.045), h)
+	p[J.CHEST] = p[J.CHEST].lerp(Vector3(0.02, 0, -sh * 0.07), h)
+	for j: int in [J.ARM_L, J.ARM_R]:
+		p[j].x = lerpf(p[j].x, 0.03, h * 0.85)
+	p[J.ELB_L].x = lerpf(p[J.ELB_L].x, 0.15, h * 0.85)
+	p[J.ELB_R].x = lerpf(p[J.ELB_R].x, 0.15, h * 0.85)
 
 ## Key poses: eased from one to the next.
 static func _keyed(r: Rig, p: PackedVector3Array) -> void:

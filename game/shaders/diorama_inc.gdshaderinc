@@ -81,6 +81,15 @@ float seen(float freq, float px) { return 1.0 - smoothstep(0.22, 0.5, freq * px)
 #ifdef HANGING
 uniform vec4 hang = vec4(0.0);   // dip, sway, inverse free span, load bias
 #endif
+#ifdef GRAVE
+// An opening in the ground without cutting the ground (scripts/burial.gd): whatever lies below its mouth is drawn where the eye sees
+// it, but laid flat along the line of sight just above the grass, and only within the mouth. So it has depth from every side.
+uniform mat4 grave_in = mat4(1.0);          // from the world to the opening: its middle, on the ground
+uniform vec2 grave_half = vec2(0.13, 0.29);
+uniform float grave_deep = 0.21;
+const float LIP = 0.03;                     // its mouth lies so high above the ground (ModelsBurial.LIP)
+varying vec3 v_open;                        // where on the mouth it is seen, and how high above it or below
+#endif
 void vertex() {
 #ifdef BLOOM
 	// flowers set out for a feast (Year): each plant comes up in its own time as the day nears, and goes after it
@@ -144,6 +153,19 @@ void vertex() {
 			0.0, cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01);
 		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
 	}
+#ifdef GRAVE
+	vec3 low = (grave_in * vec4(v_wp, 1.0)).xyz;
+	v_open = vec3(low.xz, low.y);
+	vec3 eye = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : normalize(CAMERA_POSITION_WORLD - v_wp);
+	float k = 0.07;   // (a little nearer, before the blades of grass that stood there)
+	if (low.y < LIP - 0.0005) {
+		vec3 to = mat3(grave_in) * eye;
+		float up = (LIP - 0.008 * clamp((LIP - low.y) / (LIP + grave_deep), 0.0, 1.0) - low.y) / max(0.001, to.y);   // (what lies deeper stays behind)
+		v_open.xy += to.xz * up;
+		k += up;
+	}
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * eye * k;
+#endif
 }
 
 void fragment() {
@@ -154,11 +176,24 @@ void fragment() {
 	}
 #endif
 	vec3 c = COLOR.rgb;
+#ifdef GRAVE
+	if (v_open.z < LIP - 0.001) {
+		if (any(greaterThan(abs(v_open.xy), grave_half))) {
+			discard;
+		}
+		c *= mix(1.0, 0.72, smoothstep(0.0, grave_deep * 0.8, -v_open.z));   // the light does not reach far down
+	}
+#endif
 	vec2 uv = UV;
 	vec3 n0 = normalize(NORMAL);
 	vec3 up_v = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float up = dot(n0, up_v);
+#ifdef GRAVE
+	vec3 true_v = (VIEW_MATRIX * vec4(v_wp, 1.0)).xyz;   // (where it is, not where it is laid)
+	vec3 dpx = dFdx(true_v), dpy = dFdy(true_v);
+#else
 	vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX);
+#endif
 	vec2 dux = dFdx(uv), duy = dFdy(uv);
 	float px = max(0.00001, max(length(dux), length(duy)));
 	float bend = length(fwidth(NORMAL));         // > 0 on round things (posts, trunks, jars)
@@ -1022,8 +1057,10 @@ void fragment() {
 	float wet = wetness * smoothstep(-0.1, 0.6, up);
 #ifndef DIORAMA_LEAF
 	if (m == 19) wet *= 0.25;
-	// the water stands on stone, tile, wood, metal and glaze; cloth, thatch, mats, hair, rope and earth drink it
-	if (wet > 0.01 && m != 1 && m != 3 && m != 9 && m != 15 && m != 16 && m != 19 && m != 40 && m != 41 && (m < 23 || m > 29) && (m < 34 || m > 36))
+	// the water stands on stone, tile, wood, metal and glaze; cloth, thatch, mats, hair, rope and earth drink it, and so do
+	// bark and the inside of a crown (a crown that shone like one great wet stone showed pale smears between its leaves)
+	if (m >= 50 && m <= 52) { wet = max(wet * 0.6, m < 52 ? wetness * 0.55 : 0.0); }
+	else if (wet > 0.01 && m != 1 && m != 3 && m != 9 && m != 15 && m != 16 && m != 19 && m != 40 && m != 41 && (m < 23 || m > 29) && (m < 34 || m > 36))
 		coat = max(coat, wet * 0.7);
 #else
 	coat = 0.5 * wet * seen(16.0, px);   // leaves after rain
@@ -1063,9 +1100,15 @@ void fragment() {
 		float window = 0.6 * smoothstep(0.93, 0.985, dot(r, vec3(-0.41, 0.82, 0.4)));
 		// and a tall one on the shoulder of a jar, where one looks for it (seen from above, the first lies under the lid)
 		window += 0.85 * smoothstep(0.17, 0.03, abs(nc.x + 0.36)) * smoothstep(-0.62, -0.12, nc.y) * smoothstep(0.24, -0.08, nc.y) * smoothstep(0.0002, 0.004, bend);
+#ifdef DIORAMA_LEAF
+		window = 0.0;   // (a leaf shows the sky, not a lamp of the studio)
+#endif
 		vec3 key = mat3(VIEW_MATRIX) * sun_key.xyz;
 		float glint = pow(max(dot(r, key), 0.0), 160.0) * sun_key.w;
 		float veil = 0.07 + 0.7 * turn * turn * turn;
+#ifdef DIORAMA_LEAF
+		veil = min(veil, 0.2);
+#endif
 		c *= 1.0 - 0.16 * coat;                                   // seen through it the stuff is deeper in colour
 		em += (sky_reflection * veil * sky_ + vec3(1.0, 0.98, 0.93) * window * 0.62 * day + vec3(1.0, 0.86, 0.62) * glint * 0.9
 			+ vec3(1.0, 0.62, 0.28) * v_lamp * smoothstep(0.35, 0.0, abs(dot(r, up_v) - 0.12)) * (0.12 + veil)) * coat;
@@ -1085,6 +1128,28 @@ void fragment() {
 		em += (c + 0.18) * vec3(1.0, 0.73, 0.36) * rim_light;
 	}
 
+	// One light for all that grows: as the light goes, leaves and bark lose their own colours and draw together, as they do
+	// for the eye. (Bark is paler than a leaf by day; left so, trunks stood out of the dark crowns like posts of pink stone,
+	// and the yellower crowns glowed among the others when the people beside them were in the dusk already.)
+	float late = smoothstep(0.36, 0.8, night_glow);
+#ifndef DIORAMA_LEAF
+	if (m < 50 || m > 52) late = 0.0;
+#endif
+	if (late > 0.0) {
+		float grey = dot(c, vec3(0.3, 0.59, 0.11));
+#ifdef DIORAMA_LEAF
+		vec3 dusk_ = vec3(0.66, 0.92, 0.82) * grey * (1.0 - 0.45 * grey);
+		c = mix(c, dusk_, late * (soft ? 0.45 : 0.72));
+		BACKLIGHT *= 1.0 - 0.8 * late;
+		em = mix(em, vec3(dot(em, vec3(0.3, 0.59, 0.11))), late * 0.5 * (1.0 - v_lamp));
+#else
+		if (m == 52) c = mix(c, vec3(0.66, 0.92, 0.82) * grey * (1.0 - 0.45 * grey), late * 0.72);
+		else {
+		vec3 dusk_ = vec3(0.6, 0.62, 0.5) * grey / (1.0 + 3.4 * grey);   // (the pale trunks most of all)
+		c = mix(c, dusk_, late * 0.85);
+		}
+#endif
+	}
 	NORMAL = n;
 	ALBEDO = c;
 	ROUGHNESS = rough;
