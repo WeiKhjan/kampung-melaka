@@ -57,6 +57,15 @@ static func bear(p: PackedVector3Array, r: Anim.Rig, lean: float) -> void:
 	p[J.HEAD].x -= lean * 0.6 * w
 	p[J.HIPS].y -= 0.012 * w
 
+## However much the bearer bends, the pole lies level on the shoulder (else the basket before them drags on the ground).
+static func level(p: PackedVector3Array) -> void:
+	var tip := (p[J.HIPR].x + p[J.CHEST].x) * 0.85
+	p[J.LOAD_R].x -= tip
+	for side in 2:
+		var ik := p[J.IK_L + side * 5]
+		if ik.x > 0.999 and ik.y == float(Anim.CHEST):
+			p[J.TGT_L + side * 5].y += p[J.TGT_L + side * 5].z * sin(tip)
+
 # ---------- on the head ----------
 
 const END := Vector3(0.163, -0.09, 0.041)   # where a hand has the end of the head cloth, from where the load stands
@@ -198,6 +207,13 @@ static func swing(r: Anim.Rig, p: PackedVector3Array, dt: float) -> void:
 		s += v * h
 	r.sw = s.clamp(-WIDE, WIDE)
 	r.sw_v = v
+	if r.pole_on:   # (with the lean of starting and stopping too it stays near level)
+		var tip := p[J.HIPR].x + p[J.CHEST].x + p[J.LOAD_R].x
+		var back := clampf(tip, -0.13, 0.05) - tip
+		p[J.LOAD_R].x += back
+		for side in 2:
+			if p[J.IK_L + side * 5].x > 0.0 and p[J.IK_L + side * 5].y == float(Anim.CHEST):
+				p[J.TGT_L + side * 5].y -= p[J.TGT_L + side * 5].z * sin(back)
 	if r.ids[5] != "" and r.heft > 0.0:   # the whole pole turns behind, and the hand on it goes along
 		var z := s.z * (0.8 if r.pole_on else 0.3)
 		p[J.LOAD_R].y += z
@@ -214,6 +230,13 @@ static func hung(r: Anim.Rig, q: int, xf: Transform3D) -> Transform3D:
 			if r.hangs[q] != 0:
 				xf.basis = Basis.from_euler(Vector3(-s.x, 0, s.y)) * xf.basis
 		5:
+			if r.blend > 0.0:   # from one movement into the next the body is half way: the pole stays near level, held where the hand is
+				var z := xf.basis.z.normalized()
+				var d := clampf(z.y, -0.05, 0.13) - z.y
+				if d != 0.0 and r.pole_on:
+					var g := xf * Vector3(0, 0, 0.11)
+					var turn := Basis(xf.basis.x.normalized(), -d)
+					xf = Transform3D(turn * xf.basis, g + turn * (xf.origin - g))
 			if r.pole_on:   # the pole stays on the shoulder, and the farther below it, the farther behind; its ends give
 				var b := xf.basis
 				var give := 1.0 + clampf(r.sw_v.x * 0.012, -0.05, 0.05) * r.heft

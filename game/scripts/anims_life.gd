@@ -156,6 +156,7 @@ static func _bend(p: PackedVector3Array, r: Anim.Rig, e: float, strain: float) -
 	p[J.HEAD] = Vector3(-0.34 * back, 0, 0)
 	Anim.hand(p, BOTH, Vector3(0.078, 0.2, 0.147).lerp(Vector3(0.09, 0.05, 0.21), e), ROOT, 0.5)
 	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.016 * (1.0 - e))
+	p[J.LOAD_R].x = -p[J.HIPR].x - p[J.CHEST].x   # (upright, however bent)
 	p[J.EXPR].x = 4.0 if strain * r.heft > 0.3 else 0.0
 
 static func _lift(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:

@@ -135,7 +135,7 @@ static func _coconut(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) ->
 	p[J.HIPS].y = -0.045 * down
 	p[J.CHEST].x = -0.12 * up + 0.62 * down
 	p[J.HEAD].x = -0.2 * up + 0.05 * down
-	Anim.hand(p, BOTH, Vector3(0.045, 0.21, 0.12).lerp(Vector3(0.05, 0.6, 0.05), up).lerp(Vector3(0.05, 0.12, 0.2), down), CHEST, 0.3)
+	Anim.hand(p, BOTH, Vector3(0.045, 0.21, 0.135).lerp(Vector3(0.05, 0.47, 0.21), up).lerp(Vector3(0.05, 0.12, 0.2), down), CHEST, 0.3)
 	if c > 2.32 and c < 4.6:
 		r.show("both", "")
 	else:
@@ -164,8 +164,8 @@ static func _drum_hands(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 	var c := _uni(r, t, 1.2) * 4.0
 	var a := absf(sin(c * PI))
 	var b := absf(sin(c * PI * 0.5 + 0.7))
-	Anim.hand(p, L, Vector3(0.155 + a * 0.05, 0.185 + a * 0.02, 0.09), HIPS_SPACE, 0.6)
-	Anim.hand(p, R, Vector3(-0.155 - b * 0.05, 0.185 + b * 0.03, 0.09), HIPS_SPACE, 0.6)
+	Anim.hand(p, L, Vector3(0.155 + a * 0.05, 0.155 + a * 0.03, 0.178), HIPS_SPACE, 0.6)
+	Anim.hand(p, R, Vector3(-0.155 - b * 0.05, 0.155 + b * 0.04, 0.178), HIPS_SPACE, 0.6)
 	p[J.HEAD].z = sin(c * PI * 0.5) * 0.1
 
 const HIPS_SPACE := Anim.HIPS

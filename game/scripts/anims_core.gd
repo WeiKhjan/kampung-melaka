@@ -146,17 +146,17 @@ static func _item(id: String) -> ArrayMesh:
 				var q := 0.075 if k < 7 else 0.0
 				b.sph(0.036, cos(a) * q, 0.075 + (0.03 if k == 7 else 0.0), sin(a) * q, [Color(0.95, 0.74, 0.2), Color(0.85, 0.25, 0.18), Color(0.5, 0.68, 0.25)][k % 3], MB.PEEL, Vector3.ONE, 6, 4)
 		"pole_loads":   # kandar: a springy pole along z with a load at each end
-			b.tube(PackedVector3Array([Vector3(0, -0.028, -0.3), Vector3(0, 0.0, -0.14), Vector3(0, 0.0, 0.14), Vector3(0, -0.028, 0.3)]), 0.0105, cane.darkened(0.1), MB.WOOD, 5)
+			b.tube(PackedVector3Array([Vector3(0, -0.046, -0.3), Vector3(0, -0.006, -0.14), Vector3.ZERO, Vector3(0, -0.006, 0.14), Vector3(0, -0.046, 0.3)]), 0.0105, cane.darkened(0.1), MB.WOOD, 5)
 			for s: float in [-1.0, 1.0]:
 				var z := s * 0.285
 				for q in 3:
 					var a := TAU * q / 3.0
-					b.tube(PackedVector3Array([Vector3(0, -0.024, z), Vector3(cos(a) * 0.066, -0.175, z + sin(a) * 0.066)]), 0.003, wood, MB.WOOD, 3)
-				b.lathe(PackedVector2Array([Vector2(0.04, -0.24), Vector2(0.074, -0.172), Vector2(0.066, -0.172)]), 0, 0, z, cane, MB.WEAVE, 9)
+					b.tube(PackedVector3Array([Vector3(0, -0.042, z), Vector3(cos(a) * 0.066, -0.193, z + sin(a) * 0.066)]), 0.003, wood, MB.WOOD, 3)
+				b.lathe(PackedVector2Array([Vector2(0.04, -0.258), Vector2(0.074, -0.19), Vector2(0.066, -0.19)]), 0, 0, z, cane, MB.WEAVE, 9)
 				for q in 4:
 					var a := TAU * q / 3.0
 					var rr := 0.032 if q < 3 else 0.0
-					b.sph(0.031, cos(a) * rr, -0.168 + (0.026 if q == 3 else 0.0), z + sin(a) * rr, Color(0.42, 0.66, 0.26) if s > 0.0 else Color(0.93, 0.72, 0.24), MB.PEEL, Vector3.ONE, 6, 3)
+					b.sph(0.031, cos(a) * rr, -0.186 + (0.026 if q == 3 else 0.0), z + sin(a) * rr, Color(0.42, 0.66, 0.26) if s > 0.0 else Color(0.93, 0.72, 0.24), MB.PEEL, Vector3.ONE, 6, 3)
 		"mat":   # sleeping mat with a bolster, head towards -z
 			b.box(0.34, 0.008, 0.72, 0, 0.0, -0.03, Color(0.86, 0.74, 0.46), MB.PANDAN)
 			for s: float in [-1.0, 1.0]:
@@ -436,6 +436,7 @@ static func _carry_pole(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.0) * 0.045 - 0.05, 0, 0)
 	pole_across(p, side, -cos(a * 2.0 - 1.9) * 0.008, t)
 	Heft.bear(p, r, 0.2)
+	Heft.level(p)
 
 static func _skip(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	# step-hop on one foot, step-hop on the other, the free knee flung up
