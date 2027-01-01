@@ -7,10 +7,10 @@ extends RefCounted
 
 const PX := 4                       # cells along a tile, as the pixels of Look's maps
 const SIDE := Terrain.N * PX
-const STEP := 0.02                  # what the way across one cell adds: some fifteen passes a day and the path shows
+const STEP := 0.028                 # what the way across one cell adds: some ten passes a day and the path shows
 const FADE := 0.995                 # what is left of it each time Look.WALK_EVERY has passed: half of it is gone in a day and a half
 const GONE := 0.004                 # the grass has closed over it
-const FULL := 0.56                  # as bare as a path becomes (land_map R): trodden through in the middle, grass still in it
+const FULL := 0.62                  # as bare as a path becomes (land_map R): trodden through in the middle, grass still in it
 const MOST := 16000                 # cells at most, as a guard (a busy town treads some 5000, most of them hardly)
 ## Where things grow that nobody walks over.
 const CROPS := ["sawah", "kebun", "ladang", "semaian", "bunga", "kolam_teratai"]

@@ -14,7 +14,7 @@ const POLL := 0.25            # seconds between looks at the building list
 const LAMP_FALLOFF := [1.0, 0.42, 0.1]
 const WALK_EVERY := 8.0       # seconds between repaints of the walked-in tracks
 const OLD := 14.0             # days until a roof looks as old as it ever will
-const TIRED := 0.3            # the grass of a tile that is walked on a lot (the path itself is narrower: Trails)
+const TIRED := 0.46           # the grass of a tile that is walked on a lot (the path itself is narrower: Trails)
 
 # how strongly the ground round a building is trodden (default 0.85, decorations 0.4)
 const WEAR := {"jalan": 0.0, "kelapa": 0.0, "pelita": 0.3, "sawah": 0.3, "taman": 0.35, "istana": 0.7, "kebun": 0.8, "kubur": 0.34, "kubur_cina": 0.34, "kubur_india": 0.34, "kubur_kadazan": 0.34, "kubur_iban": 0.34, "laluan": 0.2, "bunga": 0.0, "pokok": 0.1, "pokok_hujan": 0.3, "kolam_teratai": 0.1}
