@@ -116,9 +116,11 @@ func _put(what: String) -> bool:
 ## On a busy machine it is still fading long after they have come into view, and of a thing half gone every other grain is there, near the
 ## lens and so soft.
 func _till_parted() -> void:
+	var still := 0
 	for k in 3600:
 		SeeParts.work(60000.0)   # (here all of it at once, however long that takes)
-		if _parted():
+		still = still + 1 if _parted() else 0
+		if still > 30:   # (what has just been read begins to go at the next look)
 			return
 		await m.get_tree().process_frame
 	_ok(false, "something before the people never stops fading")
