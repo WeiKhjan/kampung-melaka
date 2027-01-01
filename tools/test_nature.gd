@@ -168,7 +168,6 @@ func _check_crowns() -> void:
 					if lod < 2:
 						var e: Array = sum.get(lod, [0, 0, 0.0, 0.0])
 						sum[lod] = [int(e[0]) + Sheet.tris(old), int(e[1]) + Sheet.tris(new_), float(e[2]) + _paint(old), float(e[3]) + _paint(new_)]
-						print("   %s %d %.2f %.2f" % [id, lod, _paint(old), _paint(new_)])
 					# the game measures the plain one: people, the axe and the falling trunk must find it where it is seen
 					var a := old.get_aabb()
 					var n := new_.get_aabb()
@@ -191,7 +190,10 @@ func _check_crowns() -> void:
 	_check((Crowns.sheet().get_image() as Image).has_mipmaps(), "the sheet of leaves has no smaller pictures: the leaves would flicker from afar")
 	for lod: int in sum:
 		_check(int(sum[lod][1]) <= int(sum[lod][0]), "the trees have %d faces at level %d, the plain ones %d" % [sum[lod][1], lod, sum[lod][0]])
-	print("crowns: %d kinds; faces of all of them together, the plain trees and these: from afar %s, as usual %s" % [forms.size(), sum[-1], sum[0]])
+		# (the plain leaves were painted with far more work to each point: diorama_inc beside crown_inc)
+		_check(float(sum[lod][3]) <= float(sum[lod][2]) * 1.5, "there is %.0f to paint of the trees at level %d, %.0f of the plain ones" % [sum[lod][3], lod, sum[lod][2]])
+		print("crowns %s: %d faces where the plain trees have %d, %.0f tiles to paint where those have %.0f" % ["from afar" if lod < 0 else "as usual", sum[lod][1], sum[lod][0], sum[lod][3], sum[lod][2]])
+	print("crowns: %d kinds" % forms.size())
 
 ## Every card hangs about one middle, lies on the sheet, and the shader finds that middle again from any of its corners (card_way).
 func _check_cards(f: Variant, id: String, few: bool) -> void:
@@ -218,7 +220,7 @@ func _paint(m: ArrayMesh) -> float:
 		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		if m.surface_get_material(s) == MB.mat_crown:   # (turned to the eye, and drawn in on the far side: crown_inc)
 			for k in range(0, v.size(), 4):
-				sum += uv[k].distance_to(uv[k + 1]) * uv[k + 1].distance_to(uv[k + 2]) * pow(smoothstep(-0.3, 0.0, n[k].dot(eye)), 2.0)
+				sum += uv[k].distance_to(uv[k + 1]) * uv[k + 1].distance_to(uv[k + 2]) * pow(smoothstep(-0.2, 0.1, n[k].dot(eye)), 2.0)
 			continue
 		for k in range(0, idx.size(), 3):
 			var a := -(v[idx[k + 1]] - v[idx[k]]).cross(v[idx[k + 2]] - v[idx[k]]).dot(eye) * 0.5

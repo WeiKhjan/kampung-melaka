@@ -51,9 +51,11 @@ void vertex() {
 	float nod = sin(TIME * 2.1 + ph * 7.0 + wp.y * 9.0) * 0.16 * k;
 	vec2 at = vec2(UV.x - UV.y * nod, UV.y + UV.x * nod) * size;
 	// (on the far side of the crown, where nobody sees it, it draws in: half of the leaves need no painting)
-	at *= smoothstep(-0.3, 0.0, nv.z);
-	if (shadeless(UV2) && dot(INV_VIEW_MATRIX[2].xyz, sun_key.xyz) > 0.9999) {   // (this is the sun looking)
-		at = vec2(0.0);
+	at *= smoothstep(-0.2, 0.1, nv.z);
+	if (dot(INV_VIEW_MATRIX[2].xyz, sun_key.xyz) > 0.9999) {   // (this is the sun looking)
+		// a bunch turned to the sun would cut straight through the same bunch as the player sees it, and leave half of it dark
+		move -= INV_VIEW_MATRIX[2].xyz * length(UV) * size;
+		at = shadeless(UV2) ? vec2(0.0) : at;
 	}
 	VERTEX = mid + into_mesh(move + INV_VIEW_MATRIX[0].xyz * at.x + INV_VIEW_MATRIX[1].xyz * at.y, m);
 	v_face = nv + vec3(UV, 0.0) * (0.5 * size / max(length(at), 0.02));

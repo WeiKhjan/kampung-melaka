@@ -70,8 +70,8 @@ class Leaves:   # the leaves of one tree
 static func _leaves(hue: float, low: float, high: float, kinds: Array, size: float, many: int, sat := 1.0, val := 1.0) -> Leaves:
 	var l := Leaves.new()
 	l.dark = Props._tone(Color.from_hsv(hue + 0.045, 0.72 * sat, 0.25 * val))
-	l.mid = Props._tone(Color.from_hsv(hue, 0.66 * sat, 0.5 * val))
-	l.light = Props._tone(Color.from_hsv(hue - 0.04, 0.6 * sat, 0.7 * val))
+	l.mid = Props._tone(Color.from_hsv(hue, 0.68 * sat, 0.45 * val))
+	l.light = Props._tone(Color.from_hsv(hue - 0.035, 0.64 * sat, 0.61 * val))
 	l.low = low
 	l.high = high
 	l.kinds = kinds
@@ -82,12 +82,12 @@ static func _leaves(hue: float, low: float, high: float, kinds: Array, size: flo
 ## A puff of leaves on the end of a bough: its heart, and bunches strewn evenly over it, fewest below.
 static func puff(b: MB, c: Vector3, rad: Vector3, l: Leaves, rng: RandomNumberGenerator, share := 1.0) -> void:
 	var lod := Green._lod()
-	var n := maxi(3, int(l.many * share * [0.55, 1.0, 1.5, 2.6][lod + 1]))
-	var size: float = l.size * [1.25, 1.0, 0.86, 0.7][lod + 1]
+	var n := maxi(3, int(l.many * share * [0.5, 1.0, 1.3, 1.8][lod + 1]))
+	var size: float = l.size * [1.27, 1.0, 0.88, 0.76][lod + 1]
 	var own := Green._own(rng)
 	var turn := own.randf() * TAU
 	var hc := l.tone(c.y, 0.35)
-	card(b, c - Vector3(0, rad.y * 0.12, 0), Vector3.UP, Vector2(rad.x * 0.9, lerpf(rad.y, rad.x, 0.35) * 0.9), own.randf_range(-0.4, 0.4), HEART, Color(hc.r * 0.84, hc.g * 0.87, hc.b * 0.9), own.randf() < 0.5)
+	card(b, c - Vector3(0, rad.y * 0.12, 0), Vector3.UP, Vector2(rad.x * 0.84, lerpf(rad.y, rad.x, 0.35) * 0.84), own.randf_range(-0.4, 0.4), HEART, Color(hc.r * 0.84, hc.g * 0.87, hc.b * 0.9), own.randf() < 0.5)
 	for k in n:
 		var y := 1.0 - (k + 0.5) / n * 1.5   # from the top down to a little below the middle
 		var a := turn + k * 2.39996 + own.randf_range(-0.3, 0.3)
@@ -442,7 +442,7 @@ static func _gnarled(b: MB, h: float, turn: float, hue: float, rng: RandomNumber
 		var r0 := h * 0.13
 		if not near:
 			for k in 2:   # one in the gap by the trunk, one from the tip of the bough
-				hang(b, knee.lerp(q, 0.2) if k == 0 else q + _at(a, r0 * 0.75, -r0 * 0.25), 0.14, h * rng.randf_range(0.17, 0.27), Props._g("93a077").lerp(Props._g("76875e"), rng.randf()))
+				hang(b, knee.lerp(q, 0.2) if k == 0 else q + _at(a, r0 * 0.75, -r0 * 0.25), 0.14, h * rng.randf_range(0.17, 0.27), Props._g("7f8c68").lerp(Props._g("65744f"), rng.randf()))
 		b.sway = 0.4
 		var r := h * rng.randf_range(0.115, 0.145)
 		puff(b, q, Vector3(r * 1.1, r * 0.62, r * 1.1), l, rng)
