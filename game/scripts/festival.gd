@@ -1114,6 +1114,20 @@ func _extra(kind: String, what: String, comms: Array, near: Vector2, fem: int) -
 	p.extra = what
 	return p
 
+## [kind, look, age] of the relatives and children who come from elsewhere for tomorrow's feast or today's (_extra), for Ahead.
+func coming() -> Array:
+	var out: Array = []
+	var e: Dictionary = today if tomorrow.is_empty() else tomorrow
+	if e.is_empty() or g.run != null:
+		return out
+	var comms: Array = e["comm"]
+	for k in range(1, 7):
+		var n := _serial + k
+		var kind: String = D.COMM_INFO[comms[n % comms.size()]]["f" if n % 2 == 0 else "m"]
+		for age: int in [2 if n % 3 == 0 else 1, 0]:
+			out.append([kind, n % VillageDress.count(kind, age), age])
+	return out
+
 func _plain(p: Part) -> void:
 	if is_instance_valid(p.u.node):
 		p.u.node.visible = true

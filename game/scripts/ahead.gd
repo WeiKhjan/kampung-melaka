@@ -51,11 +51,13 @@ static func tick(g: Game, real: float) -> void:
 			made += 1
 			return
 
-## [kind, look, age] of those who may come next: the next visitors first, then new families of the peoples who live here.
+## [kind, look, age] of those who may come next: the next visitors first and whoever comes for a feast, then new families of the peoples who live here.
 static func coming(g: Game) -> Array:
 	var out: Array = []
 	if g.tours != null:
 		out.append_array(g.tours.coming())
+	if g.fest != null:
+		out.append_array(g.fest.coming())
 	var peoples: Array = g.communities()
 	if peoples.is_empty():
 		peoples = [g.founder()]
