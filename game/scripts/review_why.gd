@@ -159,24 +159,29 @@ static func play(why: FestTalk, d: Dictionary, after := Callable()) -> Array:
 	why.b.clear()
 	return out
 
-## Watches a household's day from its beginning to its end, as a player who has come to it, and looks every five seconds whether
-## somebody there has something to explain: what was heard goes into `here`.
+## Watches every scene of a household's day from where it opens to its end (110 s), as a player who has come to it, and looks
+## every five seconds whether somebody there has something to explain: what was heard goes into `here`.
 static func _stay(m: Node, why: FestTalk, id: String, here: Dictionary) -> void:
 	var f: Festival = m.game.fest
-	await stage(m, id, 0.25)
-	var times: PackedStringArray = []
-	for k in 21:
-		for a: Festival.Act in f.acts:
-			if a.topic == id.get_slice(":", 0):
-				_view(m, a.where())
-		await ReviewTalk._frames(m, 2)
-		why.told.clear()
-		var d := why.find()
-		if not d.is_empty():
-			times.append(str(k * 5))
-			here[d["key"]] = true
-		await ReviewTalk._frames(m, 300)
-	print("     %s, watched for %d s: somebody has something to explain after %s s" % [id, 105, "no" if times.is_empty() else ", ".join(times)])
+	var own := id.get_slice(":", 0)
+	for hour: float in [0.201, 0.291, 0.441]:   # (when the cradle, the bride's walk and the wedding open: Events.new_day)
+		await stage(m, id, hour)
+		var times: PackedStringArray = []
+		var k := 0
+		while k < 22 and f.acts.any(func(a: Festival.Act) -> bool: return a.topic == own and not a.over):
+			for a: Festival.Act in f.acts:
+				if a.topic == own:
+					_view(m, a.where())
+			await ReviewTalk._frames(m, 2)
+			why.told.clear()
+			var d := why.find()
+			if not d.is_empty():
+				times.append(str(k * 5))
+				here[d["key"]] = true
+			k += 1
+			await ReviewTalk._frames(m, 300)
+		if k > 0:
+			print("     %s at %.2f, watched for %d s: somebody has something to explain after %s s" % [id, hour, k * 5, "no" if times.is_empty() else ", ".join(times)])
 
 ## Who is about at a feast where nobody has anything to explain, and what keeps each of them from it (for the log).
 static func _why_not(m: Node, why: FestTalk, id: String) -> void:
