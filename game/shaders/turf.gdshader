@@ -13,6 +13,11 @@ global uniform float wind_power;
 global uniform vec4 season;
 uniform float map_size = 48.0;
 uniform float grown = 1.0;   // 0 sunk into the ground (the view is far) .. 1
+// Who stands or goes in the grass (scripts/wake.gd): it is down from the legs (xy) back to where they were a moment ago (zw)
+uniform int legs = 0;
+uniform vec4 pressed[10];
+uniform vec2 press_how[10];   // how far it is pushed aside, and how much
+uniform vec4 press_box;       // all of them lie within this
 varying vec3 tone;
 varying vec3 glow;
 
@@ -44,6 +49,23 @@ void vertex() {
 	float ph = root.x * 0.7 + root.z * 0.9;
 	vec3 lean = vec3(sin(TIME * 1.3 + ph) + 0.3 * sin(TIME * 4.7 + ph * 5.0), 0.0, cos(TIME * 1.1 + ph * 1.3)) * 0.011;
 	VERTEX += (lean * mat3(MODEL_MATRIX)) * t * tall * (0.6 + wind_power) * gust;
+	if (legs > 0 && p.x > press_box.x && p.y > press_box.y && p.x < press_box.z && p.y < press_box.w) {
+		vec2 push = vec2(0.0);
+		float low = 0.0;
+		for (int k = 0; k < legs; k++) {
+			vec2 ab = pressed[k].zw - pressed[k].xy;
+			vec2 o = p - pressed[k].xy;
+			float back = clamp(dot(o, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);   // 0 at the legs .. 1 where it is up again
+			vec2 off = o - ab * back;
+			float far = length(off);
+			float w = (1.0 - smoothstep(0.3 * press_how[k].x, press_how[k].x, far)) * press_how[k].y * (1.0 - back * back);
+			push += off / max(far, 0.01) * w;
+			low = max(low, w);
+		}
+		VERTEX += (vec3(push.x, 0.0, push.y) * mat3(MODEL_MATRIX)) * t * tall * 0.085;
+		VERTEX.y *= 1.0 - 0.72 * low;
+		tone *= 1.0 - 0.16 * low * t;   // (a leaning blade shows more of its dark side)
+	}
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	float lamp = night_glow > 0.01 ? land.g * textureLod(dusk_map, muv, 0.0).r : 0.0;
 	glow = mix(g, vec3(dot(g, vec3(0.3, 0.59, 0.11))), 0.35) * vec3(1.0, 0.7, 0.4) * lamp * lamp * night_glow * 1.4;

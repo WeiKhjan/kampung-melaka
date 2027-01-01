@@ -21,6 +21,7 @@ global uniform float precipitation;
 global uniform vec4 season;   // the year (scripts/year.gd): x wet months, y dry months
 varying vec3 wp;
 #include "shore.gdshaderinc"
+#include "damp.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -258,11 +259,16 @@ void fragment() {
 		// monsoon: everything soaks up the water, puddles stand in the hollows of the worn ground
 		// (in the wet months some of them never quite dry between the showers)
 		float puddle = 0.0;
-		float pooled = max(wetness, 0.45 * season.x);
+		float pooled = max(max(wetness, soaked), 0.45 * season.x);
 		if (pooled > 0.01) {
 			float hollow = mid.r + (big.r - 0.5) * 0.3;
-			puddle = (1.0 - smoothstep(0.29, 0.47, hollow)) * smoothstep(0.15, 0.6, max(worn, shoulder)) * pooled * dry * step(0.0, wd);
+			float roofed = smoothstep(0.05, 0.16, land.a);   // (none under a house)
+			puddle = pool_here(pooled, hollow) * smoothstep(0.15, 0.6, max(worn, shoulder)) * dry * step(0.0, wd) * (1.0 - roofed);
 			c *= mix(vec3(1.0), vec3(0.76, 0.78, 0.8), wetness);
+			// the soil and the paths stay dark for a good while, the lawn a little, the sand not at all
+			float cover = max(smoothstep(0.04, 0.5, land.b), 0.55 * smoothstep(0.0, 0.05, land.a));
+			float drunk = damp_left(cover, sun_key.w * 0.6, mid.r * 0.7 + big.r * 0.3) * dry * (1.0 - roofed);
+			c *= mix(vec3(1.0), mix(vec3(0.84, 0.88, 0.86), vec3(0.6, 0.57, 0.56), max(max(worn, bare), paved * 0.75)), drunk * (1.0 - 0.45 * wetness));
 			c *= 1.0 - 0.32 * puddle;
 			// Rain beads on paving and pools in the ruts. The surrounding grass stays diffuse.
 			float film = wetness * paved * 0.8;
@@ -283,7 +289,7 @@ void fragment() {
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(bump.x, 0.0, bump.y) * -0.55);
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		// after rain a film of water stands on the stones and the trodden ground: it shows the pale sky, and the sun in a sharp light
-		float film = wetness * fine_detail * (1.0 - UV.y) * step(0.0, wd);
+		float film = max(wetness, 0.75 * puddle) * fine_detail * (1.0 - UV.y) * step(0.0, wd);
 		vec3 shone = vec3(0.0);
 		if (film > 0.01) {
 			vec3 eye = INV_VIEW_MATRIX[2].xyz;

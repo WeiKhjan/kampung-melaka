@@ -8,6 +8,7 @@ const DAY_LEN := D.DAY_LEN   # seconds for a full day (12 minutes at normal spee
 const LAYER := 1 << 19   # the backdrop's own: it hangs on the player's camera, and another one must not see it (AlbumEye)
 const NIGHT_CALM := 0.5  # how fast a dry spell runs out after dark, against...
 const DAY_RAIN := 1.15   # ...by day
+const DRYING := 130.0    # seconds of sun until all is dry again after a good shower
 const DRIZZLE := 0.24
 const SHOWER := 0.65
 const STORM := 1.0
@@ -42,6 +43,7 @@ var cam: Camera3D
 var lamps := false       # any lamplight at all: the pools of it on the ground are drawn only then
 var speed := 1.0
 var heavy := false       # the long rain of a storm (Hazard): a darker sky
+var soaked := 0.0        # 0..1, what the earth, the thatch and the timber have drunk: as `wet`, but it dries over minutes, faster in the sun (show only)
 var wet := 0.0           # 0..1, soaked surfaces: rises in rain, dries slowly afterwards
 
 # time, sun colour, sun energy, ambient colour, ambient energy, background, night
@@ -158,6 +160,7 @@ func setup(camera: Camera3D) -> void:
 		_choose_shower()
 	else:
 		wet = minf(1.0, rain_strength * 1.6)
+		soaked = wet
 	_lightning_in = _weather_rng.randf_range(1.5, 3.5)
 	apply(0.0)
 
@@ -270,6 +273,7 @@ func _advance_weather(dt: float) -> void:
 	rain_strength = move_toward(rain_strength, target, dt * maxf(peak, rain_strength) / 7.0)
 	var saturation := minf(1.0, rain_strength * 1.6)
 	wet = move_toward(wet, saturation, dt / (10.0 if saturation > wet else 40.0))
+	soaked = maxf(wet, move_toward(soaked, 0.0, dt / (DRYING * lerpf(1.0, 1.8, maxf(night, overcast)))))
 	_gust_time = fposmod(_gust_time + dt, TAU * 10.0)
 	var gust := 0.17 * sin(_gust_time * 0.8) + 0.09 * sin(_gust_time * 2.1)
 	wind_power = wind + overcast * 0.12 + rain_strength * (0.68 + gust)
@@ -458,6 +462,7 @@ func apply(dt: float) -> void:
 	post_mat.set_shader_parameter("noon", noon)
 	post_mat.set_shader_parameter("haze_col", sun.light_color.lerp(air, 0.4))
 	RenderingServer.global_shader_parameter_set("wetness", wet)
+	RenderingServer.global_shader_parameter_set("soaked", soaked)
 	flies.emitting = night > 0.75 and not raining
 	if _low != int(Prefs.low):
 		_low = int(Prefs.low)

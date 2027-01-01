@@ -13,6 +13,7 @@ global uniform float wetness;
 global uniform float fine_detail;   // 0 in the Saver setting: skips the weathering that costs extra noise
 global uniform vec3 sky_reflection;   // the colour of the air at this hour (DaySky): what smooth things show of the sky
 global uniform vec4 season;        // the year (scripts/year.gd): x wet months, y dry months, z flowers out for a feast
+#include "damp.gdshaderinc"
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
 uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;    // how much of that lamplight is lit already (scripts/day_lamps.gd)
 uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white;    // R: the lamps of the building that stands here
@@ -1072,6 +1073,9 @@ void fragment() {
 	float film = 0.0;
 #ifndef DIORAMA_LEAF
 	if (m == 19) wet *= 0.25;
+	// thatch, timber, woven walls and earth have drunk the rain: they stay dark when the film is gone, the sunny side for a shorter while
+	if (soaked > 0.01 && (m == 1 || m == 2 || m == 3 || m == 4 || m == 13 || m == 14 || m == 33 || m == 40 || m == 41))
+		c *= mix(1.0, mix(0.68, 0.74, step(1.5, float(m))), damp_left(0.25, max(0.0, dot(n0, key)) * sun_key.w, v_id * 0.5 + d * 0.3) * smoothstep(-0.25, 0.5, up) * (1.0 - wet));
 	// Trunks soak up rain along their sides. The crown stays matte beneath its outer leaves.
 	if (m >= 50 && m <= 52) { wet = max(wet * 0.6, m < 52 ? wetness * 0.55 : 0.0); }
 	if (wet > 0.01) {

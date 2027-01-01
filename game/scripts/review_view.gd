@@ -75,10 +75,28 @@ static func _edge(m: Node) -> void:
 		for v: Vector3 in (c as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			if (absf(v.x) < 0.001 or absf(v.x - n) < 0.001 or absf(v.z) < 0.001 or absf(v.z - n) < 0.001) and v.x > -0.001 and v.z > -0.001 and v.x < n + 0.001 and v.z < n + 0.001:
 				seen[Vector2(v.x, v.z)] = true
-				var sea := Terrain.WATER_Y - (minf(1.6, Gorge.drop(v.x, v.z)) if Gorge.on else 0.0)
-				var h := t._look_h(v.x, v.z)
-				worst = maxf(worst, absf(v.y - (maxf(h, sea) if t.water_dist(v.x, v.z) < 0.0 else h)))
+				worst = maxf(worst, absf(v.y - t._look_h(v.x, v.z)))   # (the bed of the water too: one water lies over both)
 	_ok("no step at the edge", worst < 0.03 and seen.size() >= Terrain.N * Terrain.RES * 4, "%.3f at the most, %d points" % [worst, seen.size()])
+	# the water: the points along the edge belong to the map's part of its mesh and to the far one, at the same height and as deep
+	var arr := t._water.mesh.surface_get_arrays(0)
+	var wv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var wu: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var at := {}
+	for k in wv.size():
+		if absf(wv[k].x) < 0.001 or absf(wv[k].x - n) < 0.001 or absf(wv[k].z) < 0.001 or absf(wv[k].z - n) < 0.001:
+			var q := Vector2i(roundi(wv[k].x * 60.0), roundi(wv[k].z * 60.0))
+			if not at.has(q):
+				at[q] = []
+			(at[q] as Array).append(Vector3(wv[k].y, wu[k].x, wu[k].y))
+	var alone := 0
+	var apart := 0.0
+	for q: Vector2i in at:
+		var l: Array = at[q]
+		if l.size() < 2 and q.x >= 0 and q.y >= 0 and q.x <= int(n) * 60 and q.y <= int(n) * 60:
+			alone += 1
+		for e: Vector3 in l:
+			apart = maxf(apart, (e - (l[0] as Vector3)).length())
+	_ok("the water goes on over it in one piece", alone == 0 and apart < 0.002 and t._water.mesh.get_surface_count() == 1, "%d points along the edge, %d of them on one side only, %.4f apart" % [at.size(), alone, apart])
 	_ok("trees stand there", o.made > 200, str(o.made))
 	_ok("the wooden stand is gone", t._stand == null)
 

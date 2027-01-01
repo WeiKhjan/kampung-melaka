@@ -9,7 +9,7 @@ extends RefCounted
 ##                   water stands on the figure), skip_stone
 ##   at both         splash_at, splash_hit, feet_in, dry_off
 ## Also here: the few things of the game that are not held by anybody (the stage to jump from, the clothes left on
-## the bank, a wet footprint). The rings and the drops are Splash's.
+## the bank). The rings and the drops are Splash's, the prints of wet feet Wake's.
 ##
 ## Look at one:  --sheet="s:melayu_f:0:splash_at:8"
 
@@ -92,7 +92,7 @@ static func _item(id: String) -> ArrayMesh:
 static var _things := {}
 
 ## The things of the place: "stage" the little jumping stage of planks at the edge of the pool (its end at the origin, the water before
-## it at +z, its planks at STAGE_TOP); "clothes" what is taken off before going in, folded on the bank; "print" a wet footprint.
+## it at +z, its planks at STAGE_TOP); "clothes" what is taken off before going in, folded on the bank.
 static func thing(id: String) -> ArrayMesh:
 	if _things.has(id):
 		return _things[id]
@@ -127,9 +127,6 @@ static func thing(id: String) -> ArrayMesh:
 			b.box(0.13, 0.02, 0.095, 0.005, 0.022, 0.0, Color(0.62, 0.3, 0.26), MB.CLOTH, Vector3(0, -0.1, 0))
 			b.box(0.1, 0.018, 0.075, -0.005, 0.042, 0.004, Color(0.28, 0.42, 0.5), MB.CLOTH, Vector3(0, 0.35, 0))
 			b.lathe(PackedVector2Array([Vector2(0.04, 0), Vector2(0.058, 0.05), Vector2(0.05, 0.085), Vector2(0.0, 0.085)]), 0.15, 0, 0.05, Color(0.78, 0.66, 0.4), MB.WEAVE, 9)
-		"print":
-			b.cyl(0.014, 0.014, 0.002, 0, 0, 0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
-			b.cyl(0.011, 0.011, 0.002, 0, 0, -0.012, Color(0.45, 0.38, 0.27), MB.COL, 6)
 	_things[id] = b.build()
 	return _things[id]
 

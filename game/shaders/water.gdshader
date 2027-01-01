@@ -77,6 +77,7 @@ vec4 mirror(vec3 from, vec2 uv0, vec2 aside, mat4 view, mat4 proj, mat4 inv) {
 #include "shore.gdshaderinc"
 #include "water_look.gdshaderinc"
 #include "beyond.gdshaderinc"
+#include "wade.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
 // Trace the reflected view back up through Look's tree and roof heights.
 // Soft silhouettes need only the existing tile map, even on a wide river.
@@ -176,6 +177,7 @@ void fragment() {
 		float churn = smoothstep(1.02 - COLOR.b, 1.25 - COLOR.b, a.r * 0.55 + b.r * 0.45 + 0.12) * step(0.01, COLOR.b);
 		float foam = clamp(max(max(max(lace * 0.9, roll * 0.85), churn), surf_w), 0.0, 1.0);
 		vec3 light = vec3(0.0);
+		float ring_lit = 0.0;
 		float open_sky = 1.0;
 		vec4 shown = vec4(0.0);   // the bank in the water: rgb, how much of it
 		if (fine_detail > 0.5) {
@@ -218,6 +220,11 @@ void fragment() {
 			float rr = length(rf - (vec2(rh, fract(rh * 7.7)) - 0.5) * 0.4);
 			float ring = 1.0 - smoothstep(0.0, 0.07, abs(rr - rt * 0.32));
 			c += vec3(0.5) * ring * (1.0 - rt) * precipitation * (1.0 - high);
+		}
+		if (p.x > wade_box.x && p.y > wade_box.y && p.x < wade_box.z && p.y < wade_box.w) {   // somebody wades here
+			vec2 wade = wading(p);
+			c = mix(c * (1.0 - 0.3 * wade.y), vec3(0.8, 0.93, 0.92), wade.x * 0.42);
+			ring_lit = wade.x;
 		}
 		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), precipitation);
 		// the hour of the low sun: the ripples that lean to the light take its colours, the water between them keeps its own
@@ -267,6 +274,7 @@ void fragment() {
 			EMISSION = vec3(1.0, 0.95, 0.84) * water_sparks(q) * smoothstep(0.48, 0.68, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
 		}
 		EMISSION += lit + light + evening + shown.rgb * shown.a;
-		EMISSION += vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the foam catches the moon
+		ALPHA = max(ALPHA, ring_lit * 0.4);
+		EMISSION += vec3(0.3, 0.38, 0.5) * (surf_w + 0.25 * ring_lit) * night_glow;   // the foam catches the moon
 	}
 }

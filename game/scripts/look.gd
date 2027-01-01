@@ -65,6 +65,14 @@ func bind(m: ShaderMaterial) -> void:
 func touch() -> void:
 	_dirty = true
 
+## How far the ground is trodden here, 0..1 (as it was last painted).
+func wear_at(p: Vector2) -> float:
+	var i := floori(p.x)
+	var j := floori(p.y)
+	if i < 0 or j < 0 or i >= N or j >= N or _last_land.is_empty():
+		return 0.0
+	return _last_land[(j * N + i) * 4] / 255.0
+
 func _game() -> Game:
 	var m := get_parent().get_parent()
 	if m == null or not "game" in m:

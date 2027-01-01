@@ -9305,8 +9305,8 @@ static func check_waves(m: Node) -> void:
 	bad += await _water_and_air(m)
 	print("WAVES all well" if bad == 0 else "WAVES %d wrong" % bad)
 
-## The rest of `waves`: the water clear at the bank and deeper in colour all the way out, one text for the near and the far
-## sea and no dearer than it was, and the air: clear by day, in the middle of the picture always, mist in the low places.
+## The rest of `waves`: the water clear at the bank and deeper in colour all the way out, one mesh and one shader for the near and
+## the far sea and no dearer than it was, and the air: clear by day, in the middle of the picture always, mist in the low places.
 static func _water_and_air(m: Node) -> int:
 	var g: Game = m.game
 	var tr: Terrain = g.terrain
@@ -9319,18 +9319,19 @@ static func _water_and_air(m: Node) -> int:
 	for n: String in ["water", "outland"]:
 		var code := said.sub(mirror.sub((load("res://shaders/%s.gdshader" % n) as Shader).code, "", true), "", true)
 		for f: String in ["water_body(", "water_hides(", "water_low_sun(", "water_sparks("]:
-			if not code.contains(f):
-				bad.append("%s.gdshader does not ask %s)" % [n, f])
+			if code.contains(f) != (n == "water"):
+				bad.append("%s.gdshader %s %s)" % [n, "does not ask" if n == "water" else "paints a sea of its own:", f])
 		for f: String in ["hint_screen_texture", "hint_depth_texture"]:
 			if code.contains(f):
 				bad.append("%s.gdshader reads the picture back (%s)" % [n, f])
 		reads[n] = code.count("texture(") + said.sub(look, "", true).count("texture(")
-	if int(reads["water"]) > 12 or int(reads["outland"]) > 13:   # (as many as before the water was made clear)
+	if int(reads["water"]) > 12 or int(reads["outland"]) > 5:   # (the water: as many as before it was made clear. The land beyond had 13 as long as it drew a sea too)
 		bad.append("the water reads more textures than it did: %s" % reads)
 	if tr.outland != null:
-		for k: String in ["shallow", "middle", "deep"]:
-			if tr.water_mat.get_shader_parameter(k) != tr.outland._mat.get_shader_parameter(k):
-				bad.append("near and far sea have not the same " + k)
+		tr.outland.finish()
+		var all := tr._water.mesh.get_aabb()
+		if all.position.x > -20.0 or all.end.x < Terrain.N + 20.0 or all.end.z < Terrain.N + 20.0 or tr._water.mesh.get_surface_count() != 1:
+			bad.append("the sea ends at the edge of the map: %s in %d pieces" % [all, tr._water.mesh.get_surface_count()])
 		if tr._cut != null and tr._stand == null:
 			bad.append("the cut sides of the water still stand in the open sea")
 	var hides: Array = [0.0, 1.0, 4.0].map(func(d: float) -> float: return _shader_says(look, "water_hides", {"d": d, "flow": 0.0}))
