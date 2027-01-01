@@ -215,6 +215,8 @@ func _process(dt: float) -> void:
 		_stood = Vector4.INF
 		_asked = Vector4.INF
 		_from = Vector4.INF
+	elif hills != null:
+		hills.more()
 	refresh()
 	if _web_tell:
 		JavaScriptBridge.eval("window.kmCam=[%f,%f,%f]" % [target.x, target.z, zoom])

@@ -2639,7 +2639,7 @@ func show_backs(a: float) -> void:
 	for mi in backs:
 		mi.visible = a != 0.0
 		if mi.scale.z < 0.0:
-			mi.scale.z = -lerpf(0.04, 1.0, smoothstep(0.3, 1.3, absf(a)))
+			mi.scale.z = -lerpf(0.04, 1.0, smoothstep(0.1, 0.7, absf(a)))
 
 func _place(b: MB, rng: RandomNumberGenerator, what: String, x: float, z: float, s: float, ry := 0.0) -> void:
 	x *= K   # (the callers give positions on the land of 48 tiles)

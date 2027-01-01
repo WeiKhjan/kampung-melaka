@@ -4,8 +4,8 @@ extends RefCounted
 ## (CamRig.spin). In the usual view the hills lie behind; turned, they come between the camera and the place one looks at.
 ## From here the camera learns how steeply it has to look down to see that place over them (over), and how far before it the
 ## first hill stands that is in the picture (reach).
-## Nobody asks as long as the view is the usual one: it is worked out when it is turned for the first time, from the ground
-## as it has been laid (no height is reckoned twice).
+## Nobody asks as long as the view is the usual one. It is worked out once, a little in every picture after the land has been
+## made (more), from the ground as it has been laid: no height is reckoned twice.
 
 const FINE := 2                # cells to a tile, in the map
 const W := Terrain.N * FINE
@@ -21,43 +21,66 @@ var t: Terrain
 var _in := PackedFloat32Array()      # the highest ground in each cell of the map
 var _broad := PackedFloat32Array()   # the highest in each broad square
 var _whole := false                  # with what lies beyond the edge
+var _jobs: Array[Callable] = []      # what is still to be done for it
 var _top := 0.0                      # and the highest of all
 
 func _init(land: Terrain) -> void:
 	t = land
 
+## A little of it in a picture, as soon as the land lies there to its far edge: when the view is turned all is ready.
+func more() -> void:
+	if _whole and _jobs.is_empty() or t.outland == null or not t.outland.ready_:
+		return
+	if not _whole:
+		_begin()
+	(_jobs.pop_front() as Callable).call()
+
 func _learn() -> void:
 	if _in.is_empty() or _whole != (t.outland != null and t.outland.ready_):   # (or the land beyond is there only now)
-		_build()
+		_begin()
+	while not _jobs.is_empty():
+		(_jobs.pop_front() as Callable).call()
 
-func _build() -> void:
+func _begin() -> void:
 	_whole = t.outland != null and t.outland.ready_
 	_top = 0.0
 	_in.resize(W * W)
 	_in.fill(-20.0)
+	_broad.resize(ACROSS * ACROSS)
+	_broad.fill(-20.0)
+	_jobs.clear()
 	for e: Array in t._ground.values():
-		var v: PackedVector3Array = e[1]
-		for k in (Terrain.CHUNK * Terrain.RES + 1) * (Terrain.CHUNK * Terrain.RES + 1):   # (after these come the cut sides)
-			var p := v[k]
-			var c := mini(int(p.z * FINE), W - 1) * W + mini(int(p.x * FINE), W - 1)
-			if p.y > _in[c]:
-				_in[c] = p.y
+		_jobs.append(_lay.bind(e[1]))
 	# the rocks that stand on the ground as models: a wall in the north, or hills each by itself
 	if Terrain.site_id in [1, 5]:
 		for j in int(9.0 * Terrain.K * FINE):
-			for i in W:
-				_put(i, j, t.rock_h((i + 0.5) / FINE, (j + 0.5) / FINE))
+			_jobs.append(_rock.bind(Rect2i(0, j, W, 1)))
 	for r: Vector4 in t.rocks:
-		for j in range(maxi(0, int((r.y - r.z * 1.3) * FINE)), mini(W, int((r.y + r.z * 1.3) * FINE) + 1)):
-			for i in range(maxi(0, int((r.x - r.z * 1.3) * FINE)), mini(W, int((r.x + r.z * 1.3) * FINE) + 1)):
-				_put(i, j, t.rock_h((i + 0.5) / FINE, (j + 0.5) / FINE))
-	_broad.resize(ACROSS * ACROSS)
-	_broad.fill(-20.0)
-	for j in W:
+		_jobs.append(_rock.bind(Rect2i(floori((r.x - r.z * 1.3) * FINE), floori((r.y - r.z * 1.3) * FINE), ceili(r.z * 2.6 * FINE) + 1, ceili(r.z * 2.6 * FINE) + 1).intersection(Rect2i(0, 0, W, W))))
+	for j in range(0, W, 8):
+		_jobs.append(_broaden.bind(j))
+	_jobs.append(_beyond)
+
+func _lay(v: PackedVector3Array) -> void:
+	for k in (Terrain.CHUNK * Terrain.RES + 1) * (Terrain.CHUNK * Terrain.RES + 1):   # (after these come the cut sides)
+		var p := v[k]
+		var c := mini(int(p.z * FINE), W - 1) * W + mini(int(p.x * FINE), W - 1)
+		if p.y > _in[c]:
+			_in[c] = p.y
+
+func _rock(r: Rect2i) -> void:
+	for j in range(r.position.y, r.end.y):
+		for i in range(r.position.x, r.end.x):
+			_put(i, j, t.rock_h((i + 0.5) / FINE, (j + 0.5) / FINE))
+
+func _broaden(from: int) -> void:
+	for j in range(from, mini(from + 8, W)):
 		for i in W:
 			_spread((i + 0.5) / FINE, (j + 0.5) / FINE, _in[j * W + i])
 			if j < 8 * FINE and not t.backs.is_empty():   # (and the mountain that goes on beyond the edge)
 				_spread((i + 0.5) / FINE, (j + 0.5) / -FINE, _in[j * W + i])
+
+func _beyond() -> void:
 	if _whole:
 		for p in t.outland.points():
 			_spread(p.x, p.z, p.y)
