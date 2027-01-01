@@ -450,7 +450,7 @@ func _one(kind: String, tall: bool, way: int) -> void:
 		if kind == "wedding":
 			await _slow(pp)
 		_block(mid)
-		await _wait(0.7)
+		await _along(0.7)
 		var worn := _worn()
 		var si := _sight()
 		var seen := 0
@@ -689,6 +689,22 @@ func _before(u: Agents.Unit, b: Game.Bld) -> int:
 	var th: SeeThrough = m.walk.through
 	var d := th._way()
 	return th._rays(b, th.map_of(b), u.node.global_position, d, Vector3(-d.z, 0, d.x), false)
+
+## So long a wait in which the house goes along with the one it has been set before: a funeral train walks on, and who walks out
+## from behind it says nothing of whether it steps aside.
+func _along(secs: float) -> void:
+	var house: Game.Bld = null
+	for e: Array in _put:
+		if e[0] == "house":
+			house = e[1]
+	var from := _whom.node.global_position
+	var at := house.node.position
+	var t := 0.0
+	while t < secs:
+		await m.get_tree().process_frame
+		t += minf(m.get_process_delta_time() / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
+		var gone := _whom.node.global_position - from
+		house.node.position = at + Vector3(gone.x, 0.0, gone.z)
 
 func _unput() -> void:
 	for e: Array in _put:
