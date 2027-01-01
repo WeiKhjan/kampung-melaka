@@ -7,19 +7,19 @@ extends RefCounted
 
 const CLEAR := 5.0            # tiles without any haze
 const CURVE := 1.55           # how long it stays thin after that
-const SHADE := 26.0           # so far there are shadows (Saver: two thirds)
-const SCATTER := 0.16         # how much of the sun's light the haze takes, toward it
-const DAY := Color(0.20, 0.44, 0.80)
-const DAY_MID := Color(0.46, 0.69, 0.90)
+const SHADE := 17.0           # so far there are shadows (Saver: two thirds): farther, and the near ones would have steps along their edges
+const SCATTER := 0.11         # how much of the sun's light the haze takes, toward it
+const DAY := Color(0.33, 0.56, 0.82)
+const DAY_MID := Color(0.54, 0.74, 0.90)
 const DAY_HAZE := Color(0.76, 0.86, 0.90)
-const MORNING_HAZE := Color(1.0, 0.86, 0.72)
-const EVENING_HAZE := Color(1.0, 0.72, 0.50)
-const MORNING_MID := Color(0.72, 0.76, 0.86)
-const EVENING_MID := Color(0.84, 0.66, 0.66)
-const LOW_TOP := Color(0.34, 0.45, 0.70)
-const NIGHT := Color(0.018, 0.035, 0.10)
-const NIGHT_MID := Color(0.045, 0.085, 0.19)
-const NIGHT_HAZE := Color(0.10, 0.155, 0.27)
+const MORNING_HAZE := Color(0.95, 0.84, 0.74)
+const EVENING_HAZE := Color(0.98, 0.78, 0.60)
+const MORNING_MID := Color(0.80, 0.80, 0.85)
+const EVENING_MID := Color(0.80, 0.70, 0.74)
+const LOW_TOP := Color(0.42, 0.54, 0.76)
+const NIGHT := Color(0.085, 0.14, 0.29)
+const NIGHT_MID := Color(0.13, 0.205, 0.37)
+const NIGHT_HAZE := Color(0.16, 0.24, 0.38)
 
 var sky: DaySky
 var dome: MeshInstance3D
@@ -77,31 +77,34 @@ func apply(dt: float) -> void:
 	var grey := _mix(Color(0.60, 0.66, 0.70), Color(0.40, 0.47, 0.53), smoothstep(0.62, 1.0, s.rain_strength)) * lerpf(1.0, 0.2, night)
 	grey.a = 1.0
 	rim = _mix(rim, grey, gloom * 0.92)
-	mid = _mix(mid, grey * 0.9, gloom * 0.9)
-	top = _mix(top, grey * 0.78, gloom * 0.88)
+	mid = _mix(mid, grey * 0.97, gloom * 0.92)
+	top = _mix(top, grey * 0.86, gloom * 0.9)
 	rim = _mix(rim, Color(0.74, 0.82, 1.0), s._flash * 0.4)
 	# --- the haze: the land is lost in the colour of the sky behind it
 	var far := Eyes.reach()
 	env.background_color = rim
 	env.fog_light_color = rim
 	env.fog_light_energy = 1.0
-	env.fog_density = 1.0
+	env.fog_density = 0.95
 	env.fog_depth_begin = lerpf(CLEAR, 1.5, maxf(gloom, s.dawn * 0.5))
 	env.fog_depth_end = far * lerpf(lerpf(0.94, 0.8, s.dawn), 0.62, gloom)
 	env.fog_depth_curve = lerpf(CURVE, 1.15, gloom)
 	env.fog_height_density = 0.0
 	env.fog_sun_scatter = SCATTER * (1.0 - gloom) * (1.0 - night)
-	var lin := rim.srgb_to_linear()
 	var key := s.sun.global_basis.z
 	var shine := s.sun.light_color.srgb_to_linear() * s.sun.light_energy
-	mat.set_shader_parameter("haze", Vector3(lin.r, lin.g, lin.b))
+	_give("haze", rim)
 	mat.set_shader_parameter("glow", Vector3(shine.r, shine.g, shine.b) * env.fog_sun_scatter)
 	_give("middle", mid)
 	_give("zenith", top)
 	_give("hill", _mix(Color(0.30, 0.46, 0.50), Color(0.03, 0.05, 0.11), dark))
-	var lit := s.cloud_light * 0.86
-	_give("cloud_lit", Color(minf(lit.r, 1.0), minf(lit.g, 1.0), minf(lit.b, 1.0)))
-	_give("cloud_dark", _mix(_mix(Color(0.72, 0.79, 0.87), Color(0.62, 0.55, 0.68), low), mid, 0.3 + 0.4 * night) * lerpf(1.0, 0.8, gloom))
+	var lit := s.cloud_light.lerp(Color(1.0, 0.84, 0.74), 0.55 * low) * 0.86   # (they stand all over the sky here: softer than what water shows of them)
+	lit = Color(minf(lit.r, 1.0), minf(lit.g, 1.0), minf(lit.b, 1.0))
+	var under := _mix(_mix(Color(0.72, 0.79, 0.87), Color(0.70, 0.62, 0.72), low), mid, 0.3)
+	lit = _mix(_mix(lit, mid.lightened(0.07), dark), rim, maxf(gloom * 0.85, low * 0.3))
+	under = _mix(_mix(under, _mix(top, mid, 0.5), dark), rim * 0.9, maxf(gloom * 0.8, low * 0.25))
+	_give("cloud_lit", lit)
+	_give("cloud_dark", under)
 	mat.set_shader_parameter("to_sun", key)
 	var open := (1.0 - smoothstep(0.0, 0.5, gloom)) * smoothstep(0.0, 0.03, minf(absf(s.t - 0.6), minf(s.t, 1.0 - s.t)))
 	var by_day := open if s.t < 0.6 else 0.0
@@ -122,7 +125,7 @@ func apply(dt: float) -> void:
 	dome.scale = Vector3(Eyes.tx, Eyes.ty, 1.0) * 2.1 * cam.far
 	var shade := SHADE * (0.66 if Prefs.low else 1.0)
 	s.sun.directional_shadow_max_distance = shade
-	s.sun.directional_shadow_fade_start = 0.8
+	s.sun.directional_shadow_fade_start = 0.7
 	env.ambient_light_energy *= lerpf(1.12, 1.25, night)      # (under hats and eaves, as the usual view has it close by)
 	# --- the last pass over the picture (post.gdshader): no cloud shadows laid flat over it, and the beams only toward the sun
 	var post := s.post_mat
@@ -134,9 +137,9 @@ func apply(dt: float) -> void:
 	post.set_shader_parameter("blur", 0.0)
 	_rain(dt, vs)
 
+## (The renderer takes the colour of the haze as it is, without making it linear first; the sky has to do as the haze does.)
 func _give(what: String, c: Color) -> void:
-	var l := c.srgb_to_linear()
-	mat.set_shader_parameter(what, Vector3(l.r, l.g, l.b))
+	mat.set_shader_parameter(what, Vector3(c.r, c.g, c.b))
 
 ## Rain falls round about the one who looks, and a little before them.
 func _rain(dt: float, vs: Vector2) -> void:

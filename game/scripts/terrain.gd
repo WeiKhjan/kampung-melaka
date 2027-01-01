@@ -1962,6 +1962,31 @@ func _dress(mm: MultiMesh) -> void:
 	if mm.mesh != m:
 		mm.mesh = m
 
+## Out of somebody's own eyes the plants right before them wear their many small leaves and those far off next to none, in one and the same
+## picture: so every kind has two more forms of itself then (PlantBatches.forms). Made the first time, kept for the next.
+func eye_woods() -> void:
+	if _plants.has_forms():
+		return
+	for mm: MultiMesh in _woods.keys():
+		var e: Array = _woods[mm]
+		var mi: Array = [null, null]
+		for k in 2:
+			var mesh: ArrayMesh = e[3] if k == 0 else e[1]
+			if mesh == null or (k == 0 and Prefs.low):
+				continue
+			var twin := MultiMesh.new()
+			twin.transform_format = MultiMesh.TRANSFORM_3D
+			twin.use_colors = mm.use_colors
+			twin.mesh = mesh
+			twin.instance_count = mm.instance_count
+			var at := MultiMeshInstance3D.new()
+			at.multimesh = twin
+			at.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if KINDS[_names[mm]][1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(at)
+			mi[k] = twin
+		_plants.forms(mm, mi[0], mi[1], _names[mm] in UNDERGROWTH or _names[mm] in LITTER)
+	_plants.again = true
+
 var _high := {}        # MultiMesh -> how tall that plant is for the game, however it is drawn (Bodies)
 
 ## How tall a plant is, whichever of its forms is seen: the time a tree takes to fall hangs on it.
@@ -3173,6 +3198,12 @@ func _process(dt: float) -> void:
 		var small_far := zoom > threshold + (-1.0 if _small_far else 1.0)
 		var near := zoom < (5.5 if Prefs.low else NEAR) + (0.5 if _near else -0.5)
 		var broad := Prefs.low and zoom > 7.0 + (-0.5 if _broad else 0.5)
+		if Eyes.on:   # (each plant by its own distance: eye_woods)
+			far = false
+			small_far = false
+			near = false
+			broad = Prefs.low
+			eye_woods()
 		if far != _far or small_far != _small_far or near != _near or broad != _broad:
 			_broad = broad
 			_small_far = small_far

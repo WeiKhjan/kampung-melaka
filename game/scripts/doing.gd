@@ -396,7 +396,7 @@ func _look(on: bool, s: Vector2) -> void:
 ## May a pill come up over this person now? Not over somebody who is speaking, who is outside the picture, near a
 ## funeral, in a house in mourning or among the graves, or where a scene is being played.
 func may(u: Agents.Unit, s: Vector2) -> bool:
-	if w.bubbles.has(u):
+	if w.bubbles.has(u) or (Eyes.on and u.node.position.distance_squared_to(Eyes.at) > 36.0):
 		return false
 	var at := w.rig.screen_of(u.node.position + Vector3(0, 0.74, 0))
 	if at.x < 20.0 or at.x > s.x - 20.0 or at.y < w.ui._top_bottom + 30.0 or at.y > s.y - 110.0:
@@ -454,6 +454,10 @@ func _steady() -> void:
 	if not show:
 		return
 	for u: Agents.Unit in mine:
+		if Eyes.on and u == w.who:   # (nothing stands over one's own head)
+			if _of(u) != null:
+				_free(_of(u))
+			continue
 		var me := u == w.who and w.mode == "walk"
 		var t := Doing.mine(g, u, w.act if me else "", w._job if me else null)
 		var p := _of(u)

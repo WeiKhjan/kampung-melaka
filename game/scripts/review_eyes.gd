@@ -63,6 +63,8 @@ static func film(m: Node, specs: String) -> void:
 	if g.terrain.outland != null:
 		g.terrain.outland.finish()
 	Prefs.told_eyes = true
+	if m.arg("weigh") != "":
+		weigh(m)
 	for spec: String in specs.split(";"):
 		var q := spec.split("|")
 		var what := q[7] if q.size() > 7 else ""
@@ -70,7 +72,7 @@ static func film(m: Node, specs: String) -> void:
 		if u == null:
 			print("EYES nobody for ", spec)
 			continue
-		if m.walk.who != u or m.walk.mode != "walk" or not Prefs.eyes:
+		if m.walk.who != u or m.walk.mode != "walk" or Prefs.eyes == (what == "usual"):
 			begin(m, u, what != "usual")
 		ReviewWet.hold(g, float(q[5]), float(q[6]), 0.0)
 		var p := Vector2.ZERO
@@ -101,3 +103,20 @@ static func film(m: Node, specs: String) -> void:
 		img.save_png(m.arg("shot").replace(".png", "_%s.png" % q[0]))
 		var rs := RenderingServer
 		print("EYES %s at %s on=%s eye %.2f calls %d tris %d" % [q[0], m.walk.who.pos, Eyes.on, Eyes.at.y - m.walk.who.node.position.y, rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+
+static func _tris(me: Mesh) -> int:
+	var n := 0
+	if me != null:
+		for k in me.get_surface_count():
+			var len_ := (me as ArrayMesh).surface_get_array_index_len(k)
+			n += (len_ if len_ > 0 else (me as ArrayMesh).surface_get_array_len(k)) / 3
+	return n
+
+## What the plants weigh: of every kind how many stand there, and the triangles of its near, its usual and its far form.
+static func weigh(m: Node) -> void:
+	var t: Terrain = m.game.terrain
+	for mm: MultiMesh in t._woods:
+		var e: Array = t._woods[mm]
+		print("WEIGH %-10s %5d  near %6d  usual %6d  far %6d" % [t._names[mm], mm.visible_instance_count, _tris(e[3]), _tris(e[0]), _tris(e[1])])
+	if t.turf != null and t.turf.mi != null:
+		print("WEIGH turf %d x %d" % [t.turf.mi.multimesh.visible_instance_count, _tris(t.turf.mi.multimesh.mesh)])

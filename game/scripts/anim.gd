@@ -740,7 +740,7 @@ static func _survey(n: Node3D) -> void:
 	_frame = Engine.get_process_frames()
 	var vp := n.get_viewport()
 	var cam := vp.get_camera_3d()
-	_cam_on = cam != null and cam.projection == Camera3D.PROJECTION_ORTHOGONAL
+	_cam_on = cam != null and (Eyes.on or cam.projection == Camera3D.PROJECTION_ORTHOGONAL)
 	if not _cam_on:
 		return
 	var xf := cam.global_transform
@@ -751,6 +751,8 @@ static func _survey(n: Node3D) -> void:
 	_cam_h = cam.size * 0.5 + 0.7   # a margin for shadows and tall loads
 	_cam_w = cam.size * 0.5 * sz.x / maxf(1.0, sz.y) + 0.7
 	_cam_px = float(vp.get_texture().get_height() if vp is SubViewport else (vp as Window).size.y) / cam.size
+	if Eyes.on:   # (of whoever stands a tile away)
+		_cam_px *= cam.size * 0.5
 	_steer()
 	# Use measured wall time: at 3x game speed a 60 Hz picture still has
 	# only 16.7 ms of CPU time. Ignore single-frame jitter near a divisor.
@@ -796,11 +798,13 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 				if _cam_on:
 					var d := n.position - _cam_at
 					var ev := 1
-					if absf(d.dot(_cam_x)) > _cam_w or absf(d.dot(_cam_y)) > _cam_h:
+					if not Eyes.sees(n.position, 0.7) if Eyes.on else (absf(d.dot(_cam_x)) > _cam_w or absf(d.dot(_cam_y)) > _cam_h):
 						lod = 1
 						ev = _short[2]
 					else:
 						var px := _cam_px * n.scale.y * 0.55
+						if Eyes.on:
+							px *= Eyes.size(n.position)
 						if px < 36.0:
 							lod = 1
 							ev = _short[1] if px > 20.0 else _short[3]

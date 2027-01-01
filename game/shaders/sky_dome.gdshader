@@ -31,9 +31,9 @@ void fragment() {
 	float h = max(d.y, 0.0);
 	float sd = max(dot(d, to_sun), 0.0);
 	vec3 air = haze + glow * pow(sd, 8.0);
-	vec3 c = mix(middle, zenith, smoothstep(0.04, 0.72, h));
+	vec3 c = mix(middle, zenith, smoothstep(0.1, 0.8, h));
 	c += sun_light * (0.10 * pow(sd, 6.0) + 0.22 * pow(sd, 48.0));
-	c = mix(air, c, 1.0 - exp(-h * 6.5));
+	c = mix(air, c, 1.0 - exp(-h * 4.2));
 	if (stars > 0.001 && h > 0.04) {
 		vec2 q = d.xz / (1.0 + h) * 46.0;
 		vec2 id = fract(floor(q) * vec2(0.317, 0.473) + 0.5);
@@ -61,7 +61,7 @@ void fragment() {
 		float beyond_ = texture(noise_tex, (at + to) * 0.17 + drift.xy * 0.14).r;      // thinner toward the sun: that edge is lit
 		float lit = clamp(0.62 + (n - beyond_) * 1.5 - 0.5 * smoothstep(0.55, 1.0, much) * (1.0 - h), 0.0, 1.0);
 		vec3 k = mix(cloud_dark, cloud_lit, lit) + sun_light * 0.16 * pow(sd, 10.0) * (1.0 - 0.6 * much);
-		c = mix(c, mix(air, k, smoothstep(0.02, 0.24, h)), much * 0.86 * smoothstep(0.015, 0.16, h));
+		c = mix(c, mix(air, k, smoothstep(0.04, 0.4, h)), much * 0.86 * smoothstep(0.03, 0.34, h));
 	}
 	// far hills, two rows of them, the farther the more of the haze they have taken
 	float a = atan(d.x, d.z) * 0.15915494;
