@@ -75,6 +75,10 @@ Rain darkens porous materials such as cloth, thatch, rope and unglazed clay. A f
 glaze and individual leaves, with less on rough stone and bare timber. New materials absorb rain by default.
 Give a surface that holds water a positive `film` in the rain section of the shader. Check it with `tools/test_surfaces.gd`.
 
+## After the rain
+
+Two values say how wet the world is. `wetness` is the film that stands on tile, glaze and stone in a shower; it is gone 40 seconds after it. `soaked` is what thatch, timber, woven walls, stone, soil and turf have drunk; it goes over two minutes and more, slower at night and under cloud. `damp.gdshaderinc` says how dark a spot still is: the open and sunny side is dry first, the ground under trees last. Kinds 1 to 4, 13, 14, 33, 40 and 41 darken by it. Cloth, skin, metal and sand do not. The land and the plots that wear out into it (`MB.soil`, UV2.y) ask the same `damp_soil`, so that no edge shows between them while they are wet.
+
 ## Which way it runs
 
 `v` is up on a box and a cylinder and along a `tube`; `u` runs round it. On `Chars.Loft` (bodies) `v` runs along the body.
@@ -91,6 +95,23 @@ Give a surface that holds water a positive `film` in the rain section of the sha
 
 When it runs wrong: `var from := b.mark()`, the primitives, then `b.pattern(from, 1.0, true)` (turned) or
 `b.pattern(from, 1.0, false, true)` (pointing back).
+
+## The ground of a plot, and how things grow old
+
+The ground a building brings with it (EARTH or TURF, lying flat on the land, both ways longer than `MB.PLOT`) never ends in a
+straight line. `b.quad`, `b.box`, `b.cyl` and `Models._w_poly` hand such a piece to `MB.soil`: its edge wanders in bays and tongues, all
+inside the outline that was asked for, and runs out to the land without a step. There `UV2.y` counts how far the piece has gone over into the land, 0 to 1:
+EARTH takes the colour of the trodden earth of `ground.gdshader`, TURF that of this place's grass (`lawn`, set by `Look`), with its seasons.
+Nothing needs to be said for it. Paving with a kerb (STONE, DRESSED) keeps its line; a little earth and grass creeps over its rim.
+What stands higher than a hand over the land is a floor or a bed and keeps its edge; fields of rice too, their dikes have to meet.
+`tools/check.sh surfaces` measures every plot: no straight piece of edge longer than 0.4 tiles.
+
+The paths people wear (`game/scripts/trails.gd`) and the wear round the houses lie in the map the ground reads anyway (`land_map`, R).
+
+THATCH, SHINGLE and WOOD of a building look as old as they are. `Look` writes it into the unused fourth channel of `path_map` (1 new), from the
+day the roof was laid (`Game.Bld.laid`: built, raised a level, mended). New leaf is golden; older leaf is greyer, has lengths from another
+year in it and moss on the side away from the sun; posts darken near the ground. What is not a building (people, carts, pictures in
+the build menu) has no age. The eave of a THATCH roof ends in straw ends of different length: `b.fringe`, which `b.roof` and the lofts call.
 
 ## How large it is
 

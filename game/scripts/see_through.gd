@@ -12,9 +12,9 @@ extends RefCounted
 const OUT := 0.32            # seconds in which a part goes...
 const BACK := 0.5            # ...and comes back
 const HOLD := 0.45           # so long after it was last in the way
+const HOLD_MANY := 0.7       # ...of a company: of each of them two rays are followed at a look, and the other two at the next
 const NOT := ["jalan", "sawah", "pelita"]   # (low things)
 const PERSON := [Vector2(0, 0.12), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]
-const CROWD := [Vector2(0, 0.3), Vector2(0, 0.52)]
 const WORK := [Vector2(0, 0.22), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]
 
 class Wear:
@@ -31,6 +31,8 @@ var rig: CamRig
 var sight: Sight
 var worn := {}               # Game.Bld -> Wear
 var _t := 0.0
+var _turn := 0               # which two
+var _read := 0               # so many houses had been read at the last look
 var _pool: Array = []        # sets of materials to be used again
 var _woods_on := false
 var _woods_t := 0.0
@@ -56,13 +58,14 @@ func _kept(mesh: ArrayMesh) -> Array:
 ## Every frame, from Walk, in the player's own seconds.
 func frame(dt: float, selected: Game.Bld = null) -> void:
 	var budget := 1.5
-	if sight.on:
+	if sight.on or not sight.coming().is_empty():
 		budget = clampf(dt * 200.0, 4.0, 12.0)   # a fifth of the frame for somebody being followed
 	elif _at_work:
 		budget = clampf(dt * 150.0, 1.5, 4.0)
 	SeeParts.work(budget)
 	_t -= dt
-	if _t <= 0.0:
+	if _t <= 0.0 or _read != SeeParts.read:   # (one has just been read: what of it is in the way goes now, not at the next look)
+		_read = SeeParts.read
 		_t = 0.1 if not sight.event else 0.2
 		_look(selected)
 	for b: Game.Bld in worn.keys():
@@ -95,13 +98,15 @@ func _posts(b: Game.Bld) -> Array:
 				out.append([beat.x, beat.z, beat.y])
 	return out
 
+const FEW := [[Vector2(0, 0.36), Vector2(0, 0.52)], [Vector2(-0.1, 0.45), Vector2(0.1, 0.45)]]   # (the same four that in_front asks about)
+
 ## Rays from a person at `p` (on the ground, y their feet) toward the eye: what they meet of this building (SeeParts.hit).
 func _rays(b: Game.Bld, m: SeeParts.Map, p: Vector3, d: Vector3, side: Vector3, few: bool, working := false, hands: Array = []) -> int:
 	var inv := b.mesh.global_transform.affine_inverse()
 	var dl := inv.basis * d
 	var out := 0
 	var twice := 0
-	for q: Vector2 in (WORK if working else (CROWD if few else PERSON)):
+	for q: Vector2 in (WORK if working else (FEW[_turn] if few else PERSON)):
 		var hit := SeeParts.hit(m, inv * (p + side * q.x + Vector3(0, q.y, 0)), dl)
 		twice |= out & hit
 		out |= hit
@@ -127,6 +132,12 @@ func _look(selected: Game.Bld = null) -> void:
 	var eyes := sight.eyes if sight.on else sight.workplace(g, rig, selected)
 	_at_work = not sight.on and not eyes.is_empty()
 	if eyes.is_empty():
+		if _ahead(sight.coming()):
+			return
+		var hall := g.find("balai") if SeeParts.idle() else null   # (most feasts and weddings are held there, and it takes longest to read: beforehand, wherever one looks)
+		if hall != null and solid_thing(hall) and not SeeParts.known(hall.mesh.mesh):
+			map_of(hall)
+			return
 		if rig.zoom < 10.0 and SeeParts.idle():   # the houses in the picture are read before anybody asks for them
 			for b in g.blds:
 				if Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(Vector2(rig.target.x, rig.target.z)) < 6.0 and solid_thing(b) and not SeeParts.known(b.mesh.mesh):
@@ -137,6 +148,8 @@ func _look(selected: Game.Bld = null) -> void:
 	var side := Vector3(-d.z, 0, d.x)
 	var mid := Vector2(sight.at.x, sight.at.z) if sight.on else Vector2(eyes[0][0])
 	var reach := 9.0 + (sight.wide if sight.on else 3.0)
+	var few := sight.on and eyes.size() > 3
+	_turn = 1 - _turn
 	for b in g.blds:
 		if b == sight.keep or Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(mid) > reach or not solid_thing(b):
 			continue
@@ -152,7 +165,7 @@ func _look(selected: Game.Bld = null) -> void:
 					SeeParts.first(m)
 					break
 			var hands: Array = e[2] if _at_work and b != sight.shop else []
-			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, sight.on and eyes.size() > 3, _at_work, hands)
+			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, few, _at_work, hands)
 		if all > 1 and m.ready:
 			var x: Wear = worn.get(b)
 			if x == null or x.map != m:
@@ -161,7 +174,23 @@ func _look(selected: Game.Bld = null) -> void:
 				x = _dress(b, m)
 			for k in range(1, m.n):
 				if all & (1 << k):
-					x.held[k] = HOLD
+					x.held[k] = HOLD_MANY if few else HOLD
+
+## The camera is on its way to these people: the next house that will stand before one of them is read now. (The big hall takes a
+## second and more, and whoever stood behind it at a wedding was hidden for as long after the camera had come.)
+func _ahead(who: Array) -> bool:
+	if who.is_empty():
+		return false
+	var d := EventCam._dir(CamRig.CLOSE, rig.heading())
+	d /= Vector2(d.x, d.z).length()
+	for b in g.blds:
+		if not solid_thing(b) or (SeeParts.known(b.mesh.mesh) and map_of(b).ready):
+			continue
+		for e: Array in who:
+			if near(b, e[0], e[1], d):
+				SeeParts.first(map_of(b))
+				return true
+	return false
 
 func _four() -> Array:
 	if not _pool.is_empty():
@@ -341,11 +370,13 @@ func _trees(dt: float) -> void:
 		var d := _way()
 		var dir := Vector2(d.x, d.z)
 		var side := Vector2(-dir.y, dir.x)
-		var p := sight.at if sight.on else sight.woods_at
-		var wide := (sight.wide + 1.4) if sight.on else sight.woods_r + 1.0
+		var p := sight.wood_at if sight.on else sight.woods_at
+		var wide := maxf(sight.wide + 1.4, sight.wood_r) if sight.on else sight.woods_r + 1.0
 		var mid := Vector2(p.x, p.z)
 		var c := Vector2i(mid.floor())
 		var q := _before(c, dir, 3 + ceili(wide - 1.4))
+		if sight.on and sight._back > 0.0:
+			q = q.merge(_before(Vector2i(Vector2(sight.at.x, sight.at.z).floor()), dir, 3 + ceili(wide - 1.4)))
 		for j in range(q.position.y, q.end.y):
 			for i in range(q.position.x, q.end.x):
 				var key := j * Terrain.N + i
@@ -370,6 +401,10 @@ func _trees(dt: float) -> void:
 
 ## Does something that is there now stand before a person at p (their feet)? Their face counts, not their feet.
 func covered(p: Vector3) -> bool:
+	return in_front(p) != ""
+
+## What it is, in a word for a log ("": nothing).
+func in_front(p: Vector3) -> String:
 	var d := _way()
 	var side := Vector3(-d.z, 0, d.x)
 	var q := Vector2(p.x, p.z)
@@ -389,15 +424,13 @@ func covered(p: Vector3) -> bool:
 					behind += 1
 					break
 		if behind >= 3:
-			return true
+			return "%s at %d,%d" % [b.id, b.i, b.j]
 	return _in_leaves(q, p.y + 0.45, d)
 
 ## Is the way from there to the eye barred by the crown of a wild tree?
-func _in_leaves(q: Vector2, y: float, d: Vector3) -> bool:
+func _in_leaves(q: Vector2, y: float, d: Vector3) -> String:
 	var dir := Vector2(d.x, d.z)
 	var side := Vector2(-dir.y, dir.x)
-	if sight.on and Vector2(sight.at.x, sight.at.z).distance_to(q) < sight.r * 0.8:
-		return false   # (they have stepped aside)
 	var c := Vector2i(q.floor())
 	var near_ := _before(c, dir, 1)
 	for j in range(near_.position.y, near_.end.y):
@@ -419,5 +452,34 @@ func _in_leaves(q: Vector2, y: float, d: Vector3) -> bool:
 				var s := v.dot(dir)
 				var at := y + s * d.y
 				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45:
-					return true
-	return false
+					var told: Variant = _told(e[0]) if sight.on else null
+					if told is Vector4 and (at < xf.origin.y + (told as Vector4).y * xf.basis.y.length() or _aside(told, xf)):
+						continue   # (under its crown, or it has stepped aside)
+					return "a tree at %.1f,%.1f" % [xf.origin.x, xf.origin.z]
+	return ""
+
+## What the graphics chip is told of this tree, if it wears what lets it go (Terrain.see_mesh): null, or its see_crown.
+static func _told(mm: MultiMesh) -> Variant:
+	var mat := mm.mesh.surface_get_material(0) as ShaderMaterial
+	return mat.get_shader_parameter("see_crown") if mat != null else null
+
+## Has this tree stepped aside? Reckoned as the graphics chip does it (see_way.gdshaderinc, crown_gone): the two must agree.
+func _aside(crown: Vector4, xf: Transform3D) -> bool:
+	if not sight.on or sight.wood_r <= 0.02:
+		return false
+	var size := xf.basis.y.length()
+	var wide := crown.x * size
+	var low := crown.y * size
+	var top := crown.z * size
+	var d := rig.dir()
+	var flat := Vector2(d.x, d.z)
+	var rise := d.y / flat.length()
+	var way := flat.normalized()
+	var to := xf.origin - sight.wood_at
+	var s := to.x * way.x + to.z * way.y
+	var side := absf(to.x * way.y - to.z * way.x)
+	var clear := sight.wood_r * lerpf(0.25, 0.8, smoothstep(0.5, 1.2, top))
+	var high := 0.35 + 0.35 * clear
+	var in_way := minf(minf(clear + wide - side, s + wide - 0.25), minf(to.y + top + high - maxf(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low))
+	var trunk := minf(minf(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise)
+	return smoothstep(0.0, 0.3, maxf(in_way, trunk)) * smoothstep(0.02, 0.5, sight.wood_r) > 0.5

@@ -21,6 +21,7 @@ global uniform float precipitation;
 global uniform vec4 season;   // the year (scripts/year.gd): x wet months, y dry months
 varying vec3 wp;
 #include "shore.gdshaderinc"
+#include "damp.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -145,6 +146,10 @@ void fragment() {
 		dirt = mix(dirt, vec3(0.5, 0.42, 0.3), smoothstep(0.2, 0.34, fin.g) * smoothstep(0.5, 0.62, mid.r) * 0.6);   // grit
 		c = mix(c, c * vec3(1.18, 0.96, 0.72), thin * dry * UV.x);
 		c = mix(c, dirt, worn * dry * 0.92);
+		// loose stones where the earth runs out into the grass
+		float loose = worn * (1.0 - worn) * 4.0 * dry * (1.0 - shoulder) * smoothstep(0.42, 0.6, mid.r) * paving_detail;
+		float pebble = smoothstep(0.2, 0.3, fin.g) * loose;
+		c = mix(c, mix(vec3(0.3, 0.275, 0.235), vec3(0.5, 0.465, 0.4), fin.r), pebble);
 		bump *= 1.0 - 0.5 * worn;
 
 		float paved = 0.0;
@@ -232,33 +237,12 @@ void fragment() {
 		// the sand dark and a few scraps of foam (shore.gdshaderinc; the water does the other half) ----
 		float sheet = 0.0, surf_w = 0.0;
 		if (sea > 0.01 && wd < 1.7) {
-			float up = wd + 0.2;                                   // up the sand from the still waterline
-			float rough_sea = 1.0 + 0.6 * precipitation;
-			float ph = wave_ph;
-			float wn = floor(ph);
-			float u = ph - wn;
-			float strength = wave_strength(p, wn);
-			float reach = wave_reach(strength, rough_sea) * sea;
-			vec3 w = wave_front(u, reach);
-			float rag = (mid.r - 0.5) * 0.2 + (fin.r - 0.5) * 0.07;
-			float at = up + rag;
-			float since = u - WAVE_IN - 0.26 * (1.0 - WAVE_IN);    // wave-times since this one stood at its highest
-			// wet sand: under this wave and where it has been, and (drying) where the one before it came
-			float damp = smoothstep(0.03, -0.03, at - w.x) * wave_damp(max(since, 0.0));
-			if (fine_detail > 0.5) damp = max(damp, smoothstep(0.03, -0.03, at - wave_reach(wave_strength(p, wn - 1.0), rough_sea) * sea) * wave_damp(since + 1.0));
-			wet = max(wet, damp * 0.95);
-			if (w.z > 0.0) {
-				// the sheet of water: glassy, with a little of the sea's colour where it is deepest
-				sheet = smoothstep(0.03, -0.05, at - w.y);
-				float depth = clamp((w.y - at) * 2.5, 0.0, 1.0);
-				// its front: a white rim while it climbs, lace behind the rim; then it stays where it stopped and melts
-				float behind = w.x - at;
-				float lace = mix(0.5, smoothstep(0.3, 0.05, min(fin.g, mid.g * 1.3 + 0.03)), paving_detail);   // (seen from far: even foam, no crawling dots)
-				float rim = smoothstep(-0.015, 0.015, behind) * smoothstep(0.13, 0.04, behind) * (1.0 - smoothstep(0.3, 0.7, w.z));
-				float trail = smoothstep(0.0, 0.05, behind) * smoothstep(0.5, 0.08, behind) * lace * (1.0 - smoothstep(0.34, 0.97, w.z));
-				surf_w = max(rim, trail * 0.85) * (0.5 + 0.5 * strength) * smoothstep(0.0, 0.08, w.z) * sea;
-				c = mix(c, mix(c * 0.7, shallow * (1.0 - 0.6 * night_glow), 0.3 + 0.3 * depth), sheet * (0.5 + 0.4 * depth) * sea);
-			}
+			float lace = mix(0.5, smoothstep(0.3, 0.05, min(fin.g, mid.g * 1.3 + 0.03)), paving_detail);   // (seen from far: even foam, no crawling dots)
+			vec4 run = wave_on_sand(p, wd + 0.2, wave_ph, sea, precipitation, (mid.r - 0.5) * 0.2 + (fin.r - 0.5) * 0.07, lace, fine_detail);
+			sheet = run.x;
+			surf_w = run.y;
+			wet = max(wet, run.z * 0.95);
+			c = mix(c, mix(c * 0.7, shallow * (1.0 - 0.6 * night_glow), 0.3 + 0.3 * run.w), sheet * (0.5 + 0.4 * run.w) * sea);
 		}
 		// the wet months: the banks of the streams stay dark, the water stands a little higher against them
 		wet = max(wet, smoothstep(0.62, 0.2, wd + (mid.r - 0.5) * 0.3) * season.x * (1.0 - sea) * (1.0 - UV.y) * 0.7);
@@ -279,11 +263,16 @@ void fragment() {
 		// monsoon: everything soaks up the water, puddles stand in the hollows of the worn ground
 		// (in the wet months some of them never quite dry between the showers)
 		float puddle = 0.0;
-		float pooled = max(wetness, 0.45 * season.x);
+		float pooled = max(max(wetness, soaked), 0.45 * season.x);
 		if (pooled > 0.01) {
 			float hollow = mid.r + (big.r - 0.5) * 0.3;
-			puddle = (1.0 - smoothstep(0.29, 0.47, hollow)) * smoothstep(0.15, 0.6, max(worn, shoulder)) * pooled * dry * step(0.0, wd);
+			float roofed = smoothstep(0.05, 0.16, land.a);   // (none under a house)
+			puddle = pool_here(pooled, hollow) * smoothstep(0.15, 0.6, max(worn, shoulder)) * dry * step(0.0, wd) * (1.0 - roofed);
 			c *= mix(vec3(1.0), vec3(0.76, 0.78, 0.8), wetness);
+			// the soil and the paths stay dark for a good while, the lawn a little, the sand not at all
+			float cover = max(smoothstep(0.04, 0.5, land.b), 0.55 * smoothstep(0.0, 0.05, land.a));
+			float drunk = damp_left(cover, sun_key.w * 0.6, mid.r * 0.7 + big.r * 0.3) * dry * (1.0 - roofed);
+			c *= mix(vec3(1.0), damp_soil(max(max(worn, bare), paved * 0.75)), drunk * (1.0 - 0.45 * wetness));
 			c *= 1.0 - 0.32 * puddle;
 			// Rain beads on paving and pools in the ruts. The surrounding grass stays diffuse.
 			float film = wetness * paved * 0.8;
@@ -304,7 +293,7 @@ void fragment() {
 		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(bump.x, 0.0, bump.y) * -0.55);
 		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 		// after rain a film of water stands on the stones and the trodden ground: it shows the pale sky, and the sun in a sharp light
-		float film = wetness * fine_detail * (1.0 - UV.y) * step(0.0, wd);
+		float film = max(wetness, 0.75 * puddle) * fine_detail * (1.0 - UV.y) * step(0.0, wd);
 		vec3 shone = vec3(0.0);
 		if (film > 0.01) {
 			vec3 eye = INV_VIEW_MATRIX[2].xyz;

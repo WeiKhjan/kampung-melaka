@@ -39,7 +39,6 @@ static func install() -> void:
 	Anim.register("pot_walk", {"fn": _pot_walk, "len": 1.2, "stride": 0.17, "rate_max": 1.6, "pace": 0.2, "items": {"head": "paal_kudam"}, "face": "calm"})
 	Anim.register("firewalk", {"fn": _firewalk, "len": 0.72, "stride": 0.2, "rate_max": 2.2, "pace": 0.45, "face": "focus"})
 	Anim.register("milk_step", {"fn": _milk_step, "len": 6.0, "face": "calm"})
-	Anim.register("lamp_light", {"fn": _lamp_light, "len": 13.0, "seated": true, "items": {"r": "taper", "prop": "lamps_0"}, "face": "focus"})
 	Anim.register("kolam_draw", {"fn": _kolam_draw, "len": 16.0, "seated": true, "items": {"l": "powder_bowl", "prop": "kolam_0", "prop2": "powder"}, "face": "focus"})
 	Anim.register("salam_elder", {"fn": _salam_elder, "len": 7.0, "seated": true, "face": "calm"})
 	Anim.register("salam_receive", {"fn": _salam_receive, "len": 7.0, "seated": true, "face": "happy"})
@@ -76,7 +75,7 @@ static func install() -> void:
 	Anim.register("bier_carry", {"fn": _bier_carry, "len": 1.5, "stride": 0.14, "rate_max": 1.2, "pace": 0.13, "face": "sad"})
 	Anim.register("bier_carry_l", {"fn": _bier_carry_l, "len": 1.5, "stride": 0.14, "rate_max": 1.2, "pace": 0.13, "face": "sad"})
 	Anim.register("bier_lead", {"fn": _bier_lead, "len": 1.5, "stride": 0.14, "rate_max": 1.2, "pace": 0.13, "face": "sad", "items": {"prop": "bier"}})
-	Anim.register("grave_tend", {"fn": _grave_tend, "len": 15.0, "seated": true, "items": {"prop": "leaves", "prop2": "water"}, "face": "calm"})
+	Anim.register("grave_tend", {"fn": _grave_tend, "len": 15.0, "seated": true, "items": {"prop": "grave_leaves", "prop2": "water"}, "face": "calm"})
 	Anim.register("grave_pray", {"fn": _grave_pray, "len": 9.0, "seated": true, "face": "calm", "blend": 0.5})
 	Anim.register("paper_burn", {"fn": _paper_burn, "len": 7.0, "items": {"l": "paper_stack", "prop": "brazier", "prop2": "paper"}, "face": "calm"})
 	Anim.register("watch", {"fn": _watch, "len": 4.0, "face": "happy", "variants": 6, "items": {"r": "@stick"}})
@@ -94,7 +93,7 @@ static func install() -> void:
 	Anim.register("marbles", {"fn": _marbles, "len": 6.0, "seated": true, "items": {"prop": "marble_a", "prop2": "marble_b"}, "face": "focus"})
 	Anim.register("tag", {"fn": _tag, "len": 0.46, "stride": 0.5, "rate_max": 3.2, "pace": 1.1, "face": "laugh"})
 	Anim.register("hide_count", {"fn": _hide_count, "len": 11.0, "face": "happy"})
-	Anim.register("skip_rope", {"fn": _skip_rope, "len": 0.75, "items": {"prop": "rope"}, "face": "happy"})
+	Anim.register("skip_rope", {"fn": _skip_rope, "len": 0.75, "items": {"prop": "skip_loop"}, "face": "happy"})
 	Anim.register("cat_play", {"fn": _cat_play, "len": 9.0, "seated": true, "items": {"r": "string_toy", "prop": "cat"}, "face": "happy"})
 	Anim.register("dance_free", {"fn": _dance_free, "len": 6.4, "face": "cheer"})
 
@@ -108,8 +107,8 @@ static func _items() -> void:
 		Anim.register_item(id, ModelsFest.mesh.bind(id), "r")
 	for id: String in ["bier", "wau_fly", "congkak", "raga_ball"]:
 		Anim.register_item(id, ModelsFest.mesh.bind(id), "prop")
-	for id: String in ["joss", "hand_bell", "chime", "sprig", "taper", "chopsticks", "fuse_stick", "drumstick", "cymbal_r", "gong_mallet", "tuak_cup", "kolat", "flute",
-			"erhu_bow", "payung", "panji", "kendi", "petals", "seeds", "string_toy", "paddle", "ketupat_leaf"]:
+	for id: String in ["joss", "hand_bell", "chime", "sprig", "chopsticks", "fuse_stick", "drumstick", "cymbal_r", "gong_mallet", "tuak_cup", "kolat", "flute",
+			"erhu_bow", "payung", "panji", "kendi", "petals", "seeds", "string_toy", "top_scoop", "ketupat_leaf"]:
 		Anim.register_item(id, _item.bind(id), "r")
 	for id: String in ["aarti_lamp", "plate", "water_bowl", "powder_bowl", "cymbal_l", "gong_hand", "terabai", "kompang", "erhu", "paper_stack", "reel", "petal_basket", "ketupat_half"]:
 		Anim.register_item(id, _item.bind(id), "l")
@@ -117,9 +116,9 @@ static func _items() -> void:
 		Anim.register_item(id, _item.bind(id), "both")
 	Anim.register_item("buddha_head", _item.bind("buddha_head"), "head")
 	Anim.register_item("buddha_head_s", _item.bind("buddha_head_s"), "head")   # children's heads are bigger
-	for id: String in ["sejadah", "censer", "joss_set", "cushion", "miring_mat", "lamps_0", "lamps_1", "lamps_2", "lamps_3", "kolam_0", "kolam_0a", "kolam_0b", "kolam_0c", "kolam_1", "kolam_2", "kolam_3", "powder", "shreds",
-			"cracker_string", "cracker_pole", "rebana", "sape", "leaves", "water", "brazier", "paper", "line", "gasing_top", "cord", "stones_4", "stones_3", "stones_1", "marble_a", "marble_b",
-			"rope", "cat", "ketupat_heap"]:
+	for id: String in ["sejadah", "censer", "joss_set", "cushion", "miring_mat", "kolam_0", "kolam_0a", "kolam_0b", "kolam_0c", "kolam_1", "kolam_2", "kolam_3", "powder", "shreds",
+			"cracker_string", "cracker_pole", "rebana", "sape", "grave_leaves", "water", "brazier", "paper", "line", "gasing_top", "cord", "stones_4", "stones_3", "stones_1", "marble_a", "marble_b",
+			"skip_loop", "cat", "ketupat_heap"]:
 		Anim.register_item(id, _item.bind(id), "prop")
 
 const WOODC := Color(0.5, 0.33, 0.19)
@@ -238,18 +237,6 @@ static func _item(id: String) -> ArrayMesh:
 			b.cyl(0.036, 0.036, 0.002, -0.024, 0.029, 0.02, Color(0.55, 0.78, 0.86), MB.GLAZE, 11)
 			for k in 3:
 				b.sph(0.008, -0.024 + cos(k * 2.1) * 0.02, 0.032, 0.02 + sin(k * 2.1) * 0.02, [Color(1, 0.6, 0.7), Color(0.99, 0.97, 0.9)][k % 2], MB.FEATHER, Vector3(1, 0.5, 1), 5, 3)
-		"lamps_0", "lamps_1", "lamps_2", "lamps_3":   # three clay lamps in a row; the number is how many burn (from own right)
-			var lit := int(id.get_slice("_", 1))
-			for k in 3:
-				var x := (k - 1) * 0.16
-				b.lathe(PackedVector2Array([Vector2(0.018, 0), Vector2(0.036, 0.012), Vector2(0.044, 0.028), Vector2(0.037, 0.028), Vector2(0.002, 0.02)]), x, 0, 0, CLAY, MB.CLAY, 10)
-				b.cyl(0.034, 0.034, 0.002, x, 0.022, 0, Color(0.85, 0.62, 0.2), MB.GLAZE, 9)
-				_rod(b, Vector3(x, 0.022, -0.012), Vector3(x, 0.034, -0.028), 0.004, Color(0.95, 0.93, 0.86), MB.COL, 4)
-				if k < lit:
-					b.flame(x, 0.032, -0.03, 0.021, 0.07, 1, 0, 0.26, 0.004)
-		"taper":   # long lighting stick with a small flame
-			_rod(b, Vector3(0, -0.03, 0), Vector3(0, 0.12, 0), 0.0045, BAMBOO, MB.BAMBOO, 4)
-			b.flame(0, 0.118, 0, 0.014, 0.046)
 		"kolam_0", "kolam_0a", "kolam_0b", "kolam_0c", "kolam_1", "kolam_2", "kolam_3":
 			_kolam(b, int(id[6]), {"a": 0.25, "b": 0.5, "c": 0.75}.get(id.substr(7), 1.0 if id != "kolam_0" else 0.0))
 		"powder":   # falling thread of rice powder, one unit long, hanging from the origin
@@ -386,11 +373,11 @@ static func _item(id: String) -> ArrayMesh:
 				for s: float in [-1.0, 1.0]:
 					b.extrude(PackedVector2Array([Vector2(0.006, q[1]), Vector2(q[2], q[1] - 0.03), Vector2(q[3] * 0.82, q[1] - 0.075), Vector2(q[2], q[1] - 0.12), Vector2(0.006, 0.42)]), 0.003, 0, 0, s * (0.002 + q[0]), q[4], MB.CLOTH)
 			b.sway = 0.0
-		"leaves":   # fallen leaves
+		"grave_leaves":   # fallen leaves
 			for k in 11:
 				var a := k * 2.4
 				var r := 0.021 * sqrt(k + 0.5)
-				b.box(0.032, 0.003, 0.015, cos(a) * r * 1.5, 0.003 + 0.002 * (k % 3), sin(a) * r, [Color(0.72, 0.5, 0.2), Color(0.56, 0.36, 0.18), Color(0.82, 0.66, 0.26)][k % 3], MB.COL, Vector3(0.1, a, 0.15))
+				b.frond(0.034, 0.018, -0.3, cos(a) * r * 1.5, 0.004 + 0.003 * (k % 3), sin(a) * r, a, 0.12, [Color(0.72, 0.5, 0.2), Color(0.56, 0.36, 0.18), Color(0.82, 0.66, 0.26)][k % 3], Color(-1, 0, 0), true, 0.25)
 		"water":   # poured water, one unit long, hanging from the origin
 			b.tube(_pts([Vector3.ZERO, Vector3(0, -0.5, 0), Vector3(0, -1, 0)]), 0.0065, Color(0.72, 0.88, 0.95), MB.GLAZE, 5, 0.009)
 		"kendi":   # clay water jug, held by the neck; the spout towards +z
@@ -438,7 +425,7 @@ static func _item(id: String) -> ArrayMesh:
 				b.sph(0.009, cos(a) * 0.036, 0.042, sin(a) * 0.036, Color(1.0, 0.9, 0.5), MB.FEATHER, Vector3(1, 0.5, 1), 5, 3)
 		"cord":
 			_rod(b, Vector3.ZERO, Vector3(0, 1, 0), 0.0045, Color(0.95, 0.9, 0.76), MB.ROPE, 4)
-		"paddle":   # flat wooden scoop for lifting a spinning top
+		"top_scoop":   # flat wooden scoop for lifting a spinning top
 			_rod(b, Vector3(0, -0.03, 0), Vector3(0, 0.06, 0), 0.0075, WOODC, MB.WOOD, 5)
 			b.box(0.06, 0.1, 0.008, 0, 0.055, 0, WOODC.lightened(0.15), MB.WOOD)
 		"stones_4", "stones_3", "stones_1":   # little cloth pebbles filled with rice
@@ -457,7 +444,7 @@ static func _item(id: String) -> ArrayMesh:
 		"seeds":   # a palmful of cowries
 			for k in 5:
 				b.sph(0.008, cos(k * 1.3) * 0.01, -0.01 - 0.004 * (k % 2), 0.014 + sin(k * 1.3) * 0.01, Color(0.97, 0.93, 0.84), MB.GLAZE, Vector3(1, 0.7, 1), 5, 3)
-		"rope":   # skipping rope: a loop of unit depth hanging from the two fists
+		"skip_loop":   # skipping rope: a loop of unit depth hanging from the two fists
 			var pts := PackedVector3Array()
 			for k in 13:
 				var u := k / 12.0 * 2.0 - 1.0
@@ -791,8 +778,8 @@ static func _offer(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	var dn := Anim.hill(c, 1.9, 3.0, 3.3, 4.2)
 	var held := c < 3.12
 	var end := smoothstep(3.7, 4.3, c)
-	Anim.hand(p, BOTH, Vector3(0.094, 0.225 + up * 0.12, 0.14 + up * 0.02), CHEST, 0.35)
-	p[J.LOAD_P] = Vector3(0, 0.014, 0.022)
+	Anim.hand(p, BOTH, Vector3(0.09, 0.225 + up * 0.12, 0.157 + up * 0.02), CHEST, 0.35)
+	p[J.LOAD_P] = Vector3(0, -0.004, 0.006)
 	if dn > 0.0:
 		p[J.HIPS] = Vector3(0, -0.068 * dn, -0.02 * dn)
 		p[J.HIPR].x = 0.42 * dn
@@ -802,7 +789,7 @@ static func _offer(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 		p[J.LEG_L] = Vector3(0, 0.2, 0.25 * dn)
 		p[J.LEG_R] = Vector3(0.9 * dn, 0.2, 0.25 * dn)
 		p[J.LOAD_R] = Vector3(-0.84 * dn, 0, 0)
-		var low := Vector3(0.094, 0.225, 0.14).lerp(Vector3(0.094, 0.03, 0.19), dn)
+		var low := Vector3(0.09, 0.225, 0.157).lerp(Vector3(0.094, 0.03, 0.19), dn)
 		if held:
 			Anim.hand(p, BOTH, low, ROOT if dn > 0.02 else CHEST, 0.35)
 		else:   # letting go, the hands draw back
@@ -954,9 +941,9 @@ static func _pot_walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	var side := R if r.seed % 2 == 0 else L
 	var x := -1.0 if side == R else 1.0
 	if r.seed % 3 == 2:   # both hands
-		Anim.hand(p, BOTH, Vector3(0.158, 0.5, 0.03), HEAD, 0.35)
+		Heft.at_cloth(p, r, BOTH)
 	else:
-		Anim.hand(p, side, Vector3(x * 0.16, 0.5, 0.035), HEAD, 0.35)
+		Heft.at_cloth(p, r, side)
 		Anim.arm(p, 1 - side, -cos(a) * 0.3 * x, 0.2, 0.1, 0.35)
 	p[J.FACE].x = 0.4 + 0.5 * smoothstep(0.2, 0.7, sin(t * 0.7))
 
@@ -969,7 +956,7 @@ static func _firewalk(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) 
 	p[J.CHEST] = Vector3(0.03, cos(a) * 0.1, -s * 0.035)
 	p[J.HEAD] = Vector3(-0.06, -cos(a) * 0.02, 0)
 	if r.ids[3] != "" and r.ids[3] != "none":
-		Anim.hand(p, BOTH, Vector3(0.158, 0.5, 0.03), HEAD, 0.35)
+		Heft.at_cloth(p, r, BOTH)
 	else:
 		_palms(p, 1.0, 0.3 + cos(a * 2.0) * 0.003, 0.145)
 	p[J.FACE] = Vector3(0.05, 0, -0.1)
@@ -994,55 +981,6 @@ static func _milk_step(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) 
 	p[J.HEAD].x = 0.02 - up * 0.12 + bow * 0.16
 	p[J.FACE].x = maxf(0.3, maxf(up, bow))
 	p[J.EXPR].x = 1.0
-
-const _LAMPS := ["lamps_0", "lamps_1", "lamps_2", "lamps_3"]
-
-## Lighting a row of three lamps, shuffling sideways on the heels, a hand cupped round each new flame. Then a breeze
-## comes and puts them all out, and it is begun again with a smile.
-static func _lamp_light(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
-	var c := r.ph * 13.0
-	Anim.seat(p, Anim.SQUAT)
-	p[J.HIPR].x = 0.14
-	var n := mini(int(c / 3.4), 2)
-	var q := c - n * 3.4
-	var bx := (n - 1 - (1.0 - smoothstep(0.0, 0.9, q) if n > 0 else 0.0)) * 0.15
-	var shuf := Anim.bump(q, 0.0, 0.9) if n > 0 and c < 10.2 else 0.0
-	var back := Anim.seg(c, 12.0, 12.9)
-	if c > 10.2:
-		bx = lerpf(0.15, -0.15, back)
-		shuf = Anim.bump(c, 12.0, 12.9)
-	var lx := (n - 1) * 0.16
-	var on := Anim.hill(q, 1.0, 1.7, 2.3, 2.9) if c < 10.2 else 0.0
-	var lit := n + (1 if q > 1.95 else 0) if c < 10.2 else 3
-	var puff := c > 11.3
-	if puff:
-		lit = 0
-	r.show("prop", _LAMPS[lit])
-	p[J.PROP_P] = Vector3(0, 0, 0.24)
-	# the shuffle: first one foot, then the other
-	var hop := absf(sin(shuf * PI)) * 0.012
-	p[J.HIPS] += Vector3(bx, shuf * 0.014, 0)
-	p[J.FOOT_L] += Vector3(bx, hop, 0)
-	p[J.FOOT_R] += Vector3(bx, shuf * 0.01, 0)
-	p[J.CHEST] = Vector3(0.24 + on * 0.16, 0.05 * on, sin(shuf * PI) * 0.08)
-	p[J.HEAD] = Vector3(-0.08 + on * 0.05, (lx - bx) * 1.5 * on, 0)
-	var home := Vector3(bx - 0.055, 0.17, 0.135)
-	Anim.hand(p, R, home.lerp(Vector3(lx - 0.045, 0.112, 0.125), on), ROOT, 0.4)
-	p[J.ITEM_R] = Vector3(0.5, 0, 0).lerp(Vector3(1.85, 0.42, 0), on)
-	Anim.hand(p, L, Vector3(bx + 0.055, 0.15, 0.115).lerp(Vector3(lx + 0.062, 0.075, 0.2), Anim.hill(q, 1.3, 1.9, 2.6, 3.1) if c < 10.2 else 0.0), ROOT, 0.4)
-	if c > 9.8:   # sitting back to look at them
-		var joy := Anim.hill(c, 9.8, 10.4, 11.3, 11.6)
-		p[J.CHEST].x -= joy * 0.14
-		p[J.HEAD] += Vector3(-0.05, sin(c * 2.2) * 0.25, 0.12) * joy
-		p[J.TGT_L] = p[J.TGT_L].lerp(Vector3(bx + 0.02, 0.235, 0.12), joy)
-		p[J.EXPR].x = 1.0
-		p[J.FACE] = Vector3(0, 0, 0.5)
-	if puff:
-		var oh := Anim.hill(c, 11.35, 11.5, 11.8, 12.1)
-		p[J.CHEST].x -= oh * 0.1
-		p[J.EXPR].x = 3.0 if oh > 0.4 else 1.0
-		p[J.FACE] = Vector3(0, oh * 0.8, oh)
-		p[J.HEAD].z = Anim.bump(c, 12.0, 12.9) * 0.18
 
 const _KOLAM := ["kolam_0", "kolam_0a", "kolam_0b", "kolam_0c", "kolam_1", "kolam_2", "kolam_3"]
 
@@ -1528,9 +1466,9 @@ static func _magavau_lead(p: PackedVector3Array, r: Anim.Rig, t: float, k: float
 	_same_foot(r, k)
 	var s := _line_step(p, r)
 	var lift := 0.5 - 0.5 * cos(t * 0.9)
-	Anim.hand(p, R, Vector3(-0.012, 0.275 + lift * 0.06, 0.15), CHEST, 0.45)
-	Anim.hand(p, L, Vector3(0.018, 0.25 + lift * 0.06, 0.15), CHEST, 0.45)
-	p[J.ITEM_R] = Vector3(0.1, 0, -s * 0.2)
+	Anim.hand(p, R, Vector3(-0.012, 0.245 + lift * 0.05, 0.172), CHEST, 0.45)   # (held out before the face, not under the chin)
+	Anim.hand(p, L, Vector3(0.012, 0.226 + lift * 0.05, 0.165), CHEST, 0.45)
+	p[J.ITEM_R] = Vector3(0.45, 0, -s * 0.2)
 	p[J.HEAD] += Vector3(-0.08 * lift, sin(t * 0.45) * 0.2, 0)
 	Anim.talk(p, t * 0.6)
 
@@ -1837,7 +1775,7 @@ static func _erhu(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var x := -0.075 + w * 0.072
 	p[J.CHEST] += Vector3(0.06 + sin(a) * 0.04, -x * 0.6 - 0.04, sin(a * 2.0) * 0.04)
 	var slide := smoothstep(-0.4, 0.4, sin(a * 2.0)) * 0.035
-	Anim.hand(p, L, Vector3(0.062, 0.31, 0.12), CHEST, 0.45)
+	Anim.hand(p, L, Vector3(0.078, 0.31, 0.145), CHEST, 0.45)
 	p[J.ITEM_L] = Vector3(0, 0, 0)
 	p[J.TGT_L].y += sin(t * 26.0) * 0.0015 - slide * 0.12
 	Anim.hand(p, R, Vector3(x, 0.196, 0.164), CHEST, 0.45)
@@ -1948,14 +1886,14 @@ static func _grave_tend(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 		var on := Anim.hill(c, 0.1, 0.6, 4.5, 5.0)
 		var st := smoothstep(0.15, 0.65, q) - smoothstep(0.65, 1.0, q)
 		var gone := clampf((floorf(c) + smoothstep(0.2, 0.65, q)) / 5.0, 0.0, 1.0)
-		r.show("prop", "leaves")
+		r.show("prop", "grave_leaves")
 		r.show("r", "")
 		r.show("l", "")
 		p[J.PROP_P] = Vector3(0.05 - gone * 0.26, 0, 0.235 - gone * 0.03)
 		p[J.PROP_S] = Vector3.ONE * minf(1.0, 0.2 + c * 1.6)
 		p[J.PROP_R] = Vector3(0, gone * 1.6, 0)
 		var lift := Anim.bump(q, 0.65, 1.0) * 0.045
-		Anim.hand(p, R, Vector3(-0.08, 0.13, 0.12).lerp(Vector3(0.07 - st * 0.2 - gone * 0.03, 0.035 + lift, 0.215), on), ROOT, 0.35)
+		Anim.hand(p, R, Vector3(-0.105, 0.135, 0.145).lerp(Vector3(0.07 - st * 0.2 - gone * 0.03, 0.035 + lift, 0.215), on), ROOT, 0.35)
 		p[J.HND_R] = Vector3(0.4, 0, 0.5)
 		Anim.hand(p, L, rest_l, ROOT, 0.4)
 		p[J.CHEST] = Vector3(0.44, (0.5 - st) * 0.35 * on, 0)
@@ -2314,7 +2252,7 @@ static func _gasing(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> 
 	p[J.PROP_P] = top
 	p[J.PROP_R] = Vector3(tilt * cos(t * 6.0) if spin != 0.0 else tilt, spin, tilt * sin(t * 6.0) if spin != 0.0 else 0.0)
 	if c > 7.6 and c < 10.8:
-		r.show("r", "paddle")
+		r.show("r", "top_scoop")
 		p[J.ITEM_R] = Vector3(PI * 0.5, 0, 0)
 	else:
 		r.show("r", "")

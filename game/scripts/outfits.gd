@@ -858,7 +858,9 @@ static func _knot(h: MB, hl: Chars.Loft, skin: Color, y: float, r: float, ring :
 	Chars._hair(h, hl, 0.198, 0.04, Chars._hc, 0.016, false, true)   # (drawn back: a high brow)
 	Chars._strands(h, hl, 0.222, 0.0195)
 	var z := -0.172 + maxf(0.0, y - 0.13) * 0.82
+	var i0 := h.solid.v.size()
 	Chars._ball(h, r, 0, y, z, Chars._hc, MB.HAIR, Vector3(1.15, 0.94, 0.84), 9, 5)
+	Chars._loose(h, i0, Chars.KNOT)
 
 ## Hair and headgear of a set or of a woman's working dress.
 static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: int, top: Color, cloth: Color, skin: Color) -> void:
@@ -913,8 +915,10 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 				_:
 					_knot(h, hl, skin, 0.236, 0.07, true)
 					h.torus(0.054, 0.009, 0, 0.214, -0.094, Chars.GOLD, MB.GOLD, 10, 3, Vector3(-0.5, 0, 0))
+					var i0 := h.solid.v.size()
 					h.tube(PackedVector3Array([Vector3(-0.118, 0.262, -0.07), Vector3(0.1, 0.228, -0.105)]), 0.0048, Chars.GOLD, MB.GOLD, 4)
 					Chars._ball(h, 0.015, -0.124, 0.264, -0.068, Chars.GOLD, MB.GOLD, Vector3.ONE, 6, 4)
+					Chars._loose(h, i0, Chars.KNOT)
 					VillageDress._blossom(h, Vector3(-0.12, 0.196, 0.09), Chars.JASMINE, 0.02)
 					VillageDress._blossom(h, Vector3(-0.142, 0.166, 0.062), [Color(0.96, 0.3, 0.36), Color(0.98, 0.62, 0.7), Color(0.96, 0.3, 0.36)][tone], 0.016)
 		"topknot":   # hair drawn up and tied in a piece of the same cloth
@@ -954,15 +958,18 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 			Chars._ears(h, skin)
 			Chars._hair(h, hl, 0.184, 0.04, hair, 0.015, false, true)
 			Chars._strands(h, hl, 0.208, 0.0185)
+			var i0 := h.solid.v.size()
 			match grade_:
 				0:
 					Chars._ball(h, 0.058, 0, 0.268, -0.07, hair, MB.HAIR, Vector3(1.1, 0.85, 1), 9, 5)
 					h.torus(0.046, 0.0095, 0, 0.244, -0.062, _trim, MB.CLOTH, 10, 3, Vector3(-0.3, 0, 0))
+					Chars._loose(h, i0, Chars.KNOT)
 				1:
 					Chars._ball(h, 0.062, 0, 0.276, -0.058, hair, MB.HAIR, Vector3(1.1, 0.85, 1), 9, 5)
 					h.torus(0.049, 0.0085, 0, 0.25, -0.052, top, Chars._tm, 10, 3, Vector3(-0.2, 0, 0))
 					h.tube(PackedVector3Array([Vector3(-0.1, 0.264, -0.03), Vector3(0.104, 0.292, -0.05)]), 0.0048, Chars.TIMBER.lightened(0.25), MB.WOOD, 4)
 					Chars._ball(h, 0.0125, 0.109, 0.293, -0.05, top.lightened(0.2), MB.GLAZE, Vector3.ONE, 6, 4)
+					Chars._loose(h, i0, Chars.KNOT)
 				_:
 					Chars._ball(h, 0.068, 0, 0.282, -0.05, hair, MB.HAIR, Vector3(1.12, 0.9, 1), 9, 5)
 					h.torus(0.053, 0.0085, 0, 0.253, -0.045, Chars.GOLD, MB.GOLD, 10, 3, Vector3(-0.15, 0, 0))
@@ -971,9 +978,12 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 						var tip := Vector3(sin(f) * 0.118, 0.284 + cos(f) * 0.094, -0.046)
 						h.tube(PackedVector3Array([Vector3(0, 0.288, -0.05), tip]), 0.0042, Chars.GOLD, MB.GOLD, 3, -1.0, 0.1, false)
 						Chars._ball(h, 0.013, tip.x, tip.y, tip.z, Chars.GOLD if k != 1 else Color(0.45, 0.82, 0.62), MB.GOLD if k != 1 else MB.GLAZE, Vector3.ONE, 5, 3)
+					Chars._loose(h, i0, Chars.KNOT)
 					VillageDress._blossom(h, Vector3(-0.126, 0.2, 0.066), top.lerp(Color(1, 0.6, 0.66), 0.65), 0.02)
+					i0 = h.solid.v.size()
 					for s: float in [-1.0, 1.0]:
-						Chars._ball(h, 0.0095, s * 0.158, 0.062, 0.0, Chars.GOLD, MB.GOLD, Vector3(1, 1.4, 1), 5, 3)
+						Chars._ball(h, 0.0095, s * 0.158, 0.058, 0.0, Chars.GOLD, MB.GOLD, Vector3(1, 1.6, 1), 5, 3)
+					Chars._loose(h, i0, 1.0)
 		"turban":   # an Indian man's turban of white muslin: small and close; larger, its dyed end hanging; great, white or red
 			Chars._ears(h, skin, grade_ == 2)
 			Chars._hair(h, hl, 0.178, 0.045, hair, 0.012, true)
@@ -1010,10 +1020,12 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 				Chars._tail(h, Anim.B.SOFT_H, pts, rad, cols, MB.HAIR, 6)
 				Chars._ball(h, 0.021, 0, -0.092, -0.122, cloth, Chars._cm, Vector3(1.1, 0.7, 1.1), 6, 3)   # tied with a thread
 			else:
+				var i0 := h.solid.v.size()
 				Chars._ball(h, 0.066, 0, 0.122, -0.164, hair, MB.HAIR, Vector3(1.1, 1, 0.85), 9, 5)
 				for k in 10:   # jasmine strung round the coil
 					var f := TAU * k / 10.0
 					Chars._ball(h, 0.016, cos(f) * 0.074, 0.122 + sin(f) * 0.068, -0.152, Chars.JASMINE if (k % 3 != 0 or grade_ == 1) else top, MB.COL, Vector3.ONE, 5, 3)
+				Chars._loose(h, i0, Chars.KNOT)
 				VillageDress._blossom(h, Vector3(-0.122, 0.192, 0.086), top, 0.019)   # a flower over the ear
 				if grade_ == 2:
 					VillageDress._blossom(h, Vector3(-0.144, 0.16, 0.058), Chars.JASMINE, 0.015)
@@ -1105,9 +1117,11 @@ static func head(h: MB, hl: Chars.Loft, look_: Dictionary, grade_: int, tone: in
 			for k in 13:
 				var a := Chars.FRONT + (k - 6) * 0.2
 				hl.dot(h, hl.uy(0.1885, a), a, 0.0085, 0.0085, [WHITE, Color("26364e"), WHITE, Color("d8a23c")][k % 4], 0.0275, 5, MB.COL, 0.003)
+			var i0 := h.solid.v.size()
 			for k in 5:   # the comb
 				var f := (k - 2) * 0.42
 				Chars._ball(h, 0.0145, sin(f) * 0.066, 0.25 + cos(f) * 0.052, -0.096, Chars.JASMINE, MB.COL, Vector3(1, 1, 0.6), 5, 3)
+			Chars._loose(h, i0, Chars.KNOT)
 			VillageDress._blossom(h, Vector3(-0.122, 0.194, 0.086), Color(0.93, 0.36, 0.3), 0.018)
 		"suncloth":   # the fisherwoman's cloth against sun and spray
 			_suncloth(h, hl, cloth, skin, cloth.darkened(0.14))

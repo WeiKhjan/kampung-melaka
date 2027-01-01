@@ -519,7 +519,7 @@ func last_walk() -> Festival.Act:
 		first = 0.5
 	rows.append(r.call(first, -0.2 if first > 0.0 else 0.0, "stroll", "doa", {"who": CLERGY[c]}))
 	if c == "melayu":
-		rows.append(r.call(0.52, 0.0, "procession", "idle", {"fem": 0, "it": {"r": "payung_putih"}}))
+		rows.append(r.call(0.52, 0.0, "procession", "idle", {"fem": 0, "it": {"r": "payung_kubur"}}))
 	rows.append_array([r.call(0.95, -0.288, "bier_lead", "", {"fem": 0, "it": {"prop": LITTER[c]}}), r.call(0.95, 0.288, "bier_carry_l", "", {"fem": 0}), r.call(2.07, -0.288, "bier_carry", "", {"fem": 0}), r.call(2.07, 0.288, "bier_carry_l", "", {"fem": 0}),
 		r.call(2.6, 0.0, "mourn_w", "mourn", {"fem": 1}), r.call(3.0, 0.27, "mourn_w", "mourn"), r.call(3.02, -0.27, "mourn_w", "mourn")])   # (a hat's width and more between any two)
 	if lead == "gong_w":

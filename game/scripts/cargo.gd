@@ -164,7 +164,7 @@ const DOWN_LEN := 0.4
 static func _install() -> void:
 	_anims = true
 	Anim.ready()
-	Anim.register("carry_back", {"fn": _carry_back, "len": 0.84, "stride": 0.2, "rate_max": 2.6, "pace": 0.42, "face": "calm"})
+	Anim.register("carry_back", {"fn": _carry_back, "len": 0.84, "stride": 0.2, "rate_max": 3.1, "pace": 0.42, "face": "calm"})
 	var ups := [_up_arms, _up_head, _up_pole, _up_shoulder, _up_back]
 	var downs := [_down_arms, _down_head, _down_pole, _down_shoulder, _down_back]
 	var bigs := [_big_arms, _big_head, _big_pole, _big_shoulder, _big_back]
@@ -181,22 +181,25 @@ static func _install() -> void:
 		Anim.register(IN[w], {"fn": [_in_arms, _in_head, _in_pole, _in_shoulder, _in_back][w], "len": DOWN_LEN, "loop": false, "face": "focus", "blend": 0.12})
 		Anim.register(OUT[w], {"fn": [_out_arms, _out_head, _out_pole, _out_shoulder, _out_back][w], "len": UP_LEN, "loop": false, "face": "focus", "blend": 0.12})
 
-## Knees bent and the back down by e (1: the load stands on the ground).
+## Knees bent and the back down by e (1: the load stands on the ground). What is heavy is taken up from the knees, with the back
+## straight; for a light thing one just bends over.
 static func _crouch(p: PackedVector3Array, r: Anim.Rig, e: float, back: float) -> void:
 	var s := 0.8 if r.skirt else 1.0
+	back *= 1.14 - 0.34 * r.heft
 	p[J.FOOT_L] = Vector3(0.016, 0, 0.022 * s)
 	p[J.FOOT_R] = Vector3(-0.016, 0, -0.018 * s)
 	p[J.LEG_L] = Vector3(0, 0.25, 0.25 * e)
 	p[J.LEG_R] = Vector3(0, 0.25, 0.25 * e)
-	p[J.HIPS] = Vector3(0, -0.06 * e, -0.03 * e * back)
+	p[J.HIPS] = Vector3(0, -(0.05 + 0.016 * r.heft) * e, -0.03 * e * back)
 	p[J.HIPR] = Vector3(0.38 * e * back, 0, 0)
 	p[J.CHEST] = Vector3(0.52 * e * back, 0, 0)
 	p[J.HEAD] = Vector3(-0.34 * e * back, 0, 0)
 
 static func _arms(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
 	_crouch(p, r, e, 1.0)
-	Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2, 0.115).lerp(Vector3(0.095, 0.06, 0.21), e), Anim.ROOT, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.048 * (1.0 - e))
+	Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2, 0.147).lerp(Vector3(0.09, 0.05, 0.21), e), Anim.ROOT, 0.5)
+	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.02 * (1.0 - e))
+	p[J.LOAD_R].x = -p[J.HIPR].x - p[J.CHEST].x   # (upright, however bent)
 
 static func _up_arms(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	_arms(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph))
@@ -210,7 +213,12 @@ static func _head(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
 	var mid := Anim.bump(e, 0.0, 1.0)
 	var lp := Vector3(0, -0.4 * e + 0.02 * mid, 0.2 * smoothstep(0.0, 0.45, e))
 	p[J.LOAD_P] = lp
-	Anim.hand(p, Anim.BOTH, Vector3(0.12, 0.52, 0.03) + lp, Anim.HEAD, 0.45)
+	_to_sides(p, r, lp, smoothstep(0.04, 0.3, e))
+
+## From the ends of the head cloth to the sides of the load itself, and the other way.
+static func _to_sides(p: PackedVector3Array, r: Anim.Rig, lp: Vector3, w: float) -> void:
+	var at := Vector3(Heft.END.x, r.head_top + Heft.END.y, 0.035).lerp(Vector3(0.082, r.head_top + 0.012, 0.0), w)
+	Anim.hand(p, Anim.BOTH, at + lp, Anim.HEAD, 0.45)
 
 static func _up_head(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	_head(p, r, 1.0 - smoothstep(0.05, 0.95, r.ph))
@@ -220,7 +228,7 @@ static func _down_head(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 
 ## The pole: knees bent until the two loads stand, the shoulder under the pole, and up.
 static func _pole(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
-	_crouch(p, r, e * 1.25, 0.12)
+	_crouch(p, r, e * 1.12, 0.12)
 	_pole_on(p, r, -0.012 * e)
 	if r.pole >= 0.0:
 		Anim.reach(p, Anim.L, Vector3(0.05, 0.3, 0.12), e, Anim.CHEST, 0.3)
@@ -233,6 +241,7 @@ static func _pole_on(p: PackedVector3Array, r: Anim.Rig, lift: float) -> void:
 	p[J.LOAD_P] = Vector3(0.118 * (1.0 - s), lift, 0)
 	p[J.LOAD_R] = Vector3(-0.05, 0.06 * s, 0)
 	Anim.hand(p, Anim.R if s > 0.0 else Anim.L, Vector3(-0.118 * s, 0.325 + lift, 0.11), Anim.CHEST, 0.2)
+	Heft.level(p)
 
 static func _up_pole(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	r.pole = 1.0   # taken up on the right shoulder, and the count to the first change begins
@@ -246,7 +255,14 @@ static func _down_pole(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 ## On the shoulder: one end is lifted first, the shoulder goes under, the other end follows.
 static func _shoulder(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
 	_crouch(p, r, e, 0.55)
-	var lp := Vector3(0.0, -0.2 * e, 0.07 * e)
+	if r.pole_on:   # a bundle on a stick: that end comes down behind, the hand stays up in front
+		var tip := 0.25 * e + p[J.HIPR].x + p[J.CHEST].x
+		p[J.LOAD_P] = Vector3(0, -0.02 * e, 0)
+		p[J.LOAD_R] = Vector3(-0.1 - tip, 0.05, 0)
+		Anim.hand(p, Anim.R, Vector3(-0.115, 0.335 - 0.02 * e + 0.125 * sin(tip), 0.125 * cos(tip)), Anim.CHEST, 0.2)
+		p[J.CHEST].z += 0.07 * (1.0 - e)
+		return
+	var lp := Vector3(0.0, -0.13 * e, 0.07 * e)
 	p[J.LOAD_P] = lp
 	p[J.LOAD_R] = Vector3(-0.1 - 0.5 * Anim.bump(e, 0.0, 1.0), 0.05, 0)
 	Anim.hand(p, Anim.R, Vector3(-0.115, 0.335, 0.125) + lp, Anim.CHEST, 0.2)
@@ -267,13 +283,14 @@ static func _hatch(p: PackedVector3Array, r: Anim.Rig, e: float, w: int) -> void
 	p[J.HEAD] = Vector3(-0.1 * e, 0, 0)
 	match w:
 		0:
-			var lp := Vector3(0, 0.1, 0.17) * e
-			Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2, 0.115) + lp, Anim.CHEST, 0.5)
-			p[J.LOAD_P] = Vector3(0, 0.032, 0.048 + 0.1 * e)
+			var lp := Vector3(0, 0.1, 0.13) * e
+			p[J.CHEST].x = 0.32 * e
+			Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2, 0.147) + lp, Anim.CHEST, 0.5)
+			p[J.LOAD_P] = Vector3(0, 0.032, 0.02 + 0.016 * e)
 		1:
 			var lp := Vector3(0, -0.22 * e, 0.34 * e)
 			p[J.LOAD_P] = lp
-			Anim.hand(p, Anim.BOTH, Vector3(0.12, 0.52, 0.03) + lp, Anim.HEAD, 0.45)
+			_to_sides(p, r, lp, smoothstep(0.04, 0.3, e))
 		2:
 			var sd := 1.0 if r.pole >= 0.0 else -1.0
 			var lp := Vector3(0.06 * e * sd, 0.2 * e, 0.5 * e)
@@ -330,7 +347,7 @@ static func _out_back(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) 
 ## thumbs hooked in the straps before the chest, and a slow, even tread on soft knees.
 static func _carry_back(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var q := AnimsCore._haste(r)
-	var s := lerpf(0.046, 0.078, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
+	var s := lerpf(0.046, 0.078, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0) * Heft.steps(r)
 	var duty := lerpf(0.6, 0.46, q)
 	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
@@ -341,6 +358,7 @@ static func _carry_back(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	p[J.LOAD_P] = Vector3(0, -cos(a * 2.0 - 1.5) * 0.004, 0)
 	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.2) * 0.02, 0, sin(a - 0.5) * 0.03)
 	Anim.hand(p, Anim.BOTH, Vector3(0.066, 0.262 + sin(a * 2.0) * 0.002, 0.082), Anim.CHEST, 0.45)
+	Heft.bear(p, r, 0.16)
 	# now and then, on a long way, a hand goes down to the knee for a few steps
 	if r.seed != 0 and fposmod(t + r.seed * 1.7, 11.0) < 2.2:
 		var w := Anim.hill(fposmod(t + r.seed * 1.7, 11.0), 0.0, 0.5, 1.7, 2.2)
@@ -348,8 +366,7 @@ static func _carry_back(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 
 static func _big_back(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	_carry_back(p, r, t, k)
-	p[J.CHEST] = Vector3(p[J.CHEST].x + 0.1, p[J.CHEST].y, p[J.CHEST].z)
-	p[J.HIPS] = Vector3(p[J.HIPS].x, p[J.HIPS].y - 0.008, p[J.HIPS].z)
+	p[J.CHEST].x += 0.06 * r.heft
 
 ## Down on the heels with the back to the basket, the straps slipped on, and up with it (e: 1 = the basket stands).
 static func _back(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
@@ -376,17 +393,14 @@ static func _stand_back(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 
 ## A big load: the same walk, the back against the weight.
 static func _big_arms(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
-	AnimsCore._carry(p, r, t, k)
-	p[J.CHEST].x -= 0.09
-	p[J.HIPS].y -= 0.008
-	p[J.HEAD].x += 0.06
+	AnimsCore._carry(p, r, t, k)   # (the leaning is Heft's, by what it weighs)
+	p[J.CHEST].x -= 0.04 * r.heft
 
 static func _big_head(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	AnimsCore._carry_head(p, r, t, k)
-	p[J.HIPS].y -= 0.008
 	# both hands to it
 	var side := Anim.L if r.seed % 2 == 0 else Anim.R
-	Anim.hand(p, side, Vector3(0.163 if side == Anim.L else -0.163, 0.5, 0.035), Anim.HEAD, 0.35)
+	Heft.at_cloth(p, r, side)
 	Anim.palm(p, side, Vector3(-0.3, 0, 0))
 
 static func _big_pole(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
@@ -395,14 +409,14 @@ static func _big_pole(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) ->
 	# (heavier: it springs deeper; which shoulder it lies on, and the hands, are as the walk has them)
 	p[J.LOAD_P] = Vector3(p[J.LOAD_P].x, p[J.LOAD_P].y - cos(a * 2.0 - 1.9) * 0.006 - 0.004, p[J.LOAD_P].z)
 	p[J.LOAD_R] = Vector3(p[J.LOAD_R].x + sin(a * 2.0 - 1.0) * 0.025, p[J.LOAD_R].y, p[J.LOAD_R].z)
-	p[J.CHEST].x += 0.08
-	p[J.HIPS].y -= 0.008
+	p[J.CHEST].x += 0.04 * r.heft
+	p[J.LOAD_R].x -= 0.034 * r.heft
 
 static func _big_shoulder(p: PackedVector3Array, r: Anim.Rig, t: float, k: float) -> void:
 	AnimsLife._carry_log(p, r, t, k)
-	p[J.CHEST].x += 0.08
-	p[J.CHEST].z += 0.04
-	p[J.HIPS].y -= 0.008
+	p[J.CHEST].x += 0.04 * r.heft
+	p[J.LOAD_R].x -= 0.034 * r.heft
+	p[J.CHEST].z += 0.04 * r.heft
 
 static func _still(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 	var s := 0.8 if r.skirt else 1.0
@@ -413,13 +427,13 @@ static func _still(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 
 static func _stand_arms(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	_still(p, r, t)
-	Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2 + sin(t * 1.6) * 0.003, 0.115), Anim.CHEST, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032, 0.048)
+	Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2 + sin(t * 1.6) * 0.003, 0.147), Anim.CHEST, 0.5)
+	p[J.LOAD_P] = Vector3(0, 0.032, 0.02)
 
 static func _stand_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	_still(p, r, t)
 	p[J.HEAD] = Vector3.ZERO
-	Anim.hand(p, Anim.R, Vector3(-0.163, 0.5, 0.035), Anim.HEAD, 0.35)
+	Heft.at_cloth(p, r, Anim.R)
 	Anim.palm(p, Anim.R, Vector3(-0.3, 0, 0))
 	Anim.arm(p, Anim.L, 0.05, 0.2, 0.1, 0.3)
 
@@ -457,8 +471,10 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 			_core(b, Transform3D(Basis(), Vector3(0, -0.045, 0.014)), lk, size)
 		1:   # on a ring of cloth
 			b.torus(0.045, 0.014, 0, 0.004, 0, _ring_col(lk), MB.CHECK, 9, 4)
+			Heft.ends(b, _ring_col(lk), MB.CHECK)
 			_core(b, Transform3D(Basis(), Vector3(0, 0.016, 0)), lk, size)
 		2:
+			var sag := 0.0 if HANGS.has(lk) else 0.03 * Heft.of("cg:%s/2/%d" % [lk, size])   # (the pole bends under it)
 			if lk == "venison" or lk == "fowl":   # the kill on the hunter's own spear
 				b.tube(PackedVector3Array([Vector3(0, -0.012, -0.32), Vector3(0, 0.0, 0.0), Vector3(0, -0.012, 0.32)]), 0.0095, WOOD, MB.WOOD, 5)
 				b.cyl(0.0, 0.015, 0.075, 0, -0.012, 0.32, Color(0.74, 0.76, 0.8), MB.GOLD, 4, Vector3(PI * 0.5, 0, 0))
@@ -471,7 +487,7 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 				for k in 5:
 					b.sph(0.01, 0.032 * sin(k * 2.0), -0.05, -0.19 + k * 0.025, Color(0.36, 0.34, 0.32), MB.IRON, Vector3.ONE, 4, 3)
 			else:
-				b.tube(PackedVector3Array([Vector3(0, -0.028, -0.3), Vector3(0, 0.0, -0.14), Vector3(0, 0.0, 0.14), Vector3(0, -0.028, 0.3)]), 0.0105, CANE.darkened(0.1), MB.BAMBOO, 5)
+				b.tube(PackedVector3Array([Vector3(0, -0.028 - sag, -0.3), Vector3(0, -sag * 0.3, -0.14), Vector3(0, 0.0, 0.0), Vector3(0, -sag * 0.3, 0.14), Vector3(0, -0.028 - sag, 0.3)]), 0.0105, CANE.darkened(0.1), MB.BAMBOO, 5)
 			for s: float in [-1.0, 1.0]:
 				var z := s * 0.285
 				if HANGS.has(lk):
@@ -479,8 +495,8 @@ static func mesh(lk: String, w: int, size: int) -> ArrayMesh:
 				else:
 					for q in 3:
 						var a := TAU * q / 3.0 + 0.5
-						b.tube(PackedVector3Array([Vector3(0, -0.024, z), Vector3(cos(a) * 0.07, -0.2, z + sin(a) * 0.07)]), 0.003, WOOD, MB.ROPE, 3)
-					_core(b, Transform3D(Basis(Vector3.UP, 0.4 * s).scaled(Vector3.ONE * 0.74), Vector3(0, -0.245, z)), lk, size)
+						b.tube(PackedVector3Array([Vector3(0, -0.024 - sag, z), Vector3(cos(a) * 0.07, -0.175 - sag, z + sin(a) * 0.07)]), 0.003, WOOD, MB.ROPE, 3)
+					_core(b, Transform3D(Basis(Vector3.UP, 0.4 * s).scaled(Vector3.ONE * 0.74), Vector3(0, -0.22 - sag, z)), lk, size)
 		4, 5:
 			_on_back(b, lk, size, w == 5)
 		_:
@@ -527,7 +543,7 @@ static func _on_back(b: MB, lk: String, size: int, straps: bool) -> void:
 	else:   # the band of bark cloth from the basket's shoulders up over the crown to the brow
 		b.tube(PackedVector3Array([Vector3(-0.07, rim - 0.05, z + 0.03), Vector3(-0.078, 0.2, 0.02), Vector3(-0.07, 0.262, 0.1), Vector3(0, 0.268, 0.135), Vector3(0.07, 0.262, 0.1), Vector3(0.078, 0.2, 0.02), Vector3(0.07, rim - 0.05, z + 0.03)]), 0.0085, strap, MB.COTTON, 4)
 		for s: float in [-1.0, 1.0]:   # and a cord under each arm, to keep it from swinging
-			b.tube(PackedVector3Array([Vector3(s * 0.06, foot + 0.05, z + r0 + 0.01), Vector3(s * 0.1, -0.03, 0.03), Vector3(s * 0.07, 0.02, 0.13)]), 0.004, strap.darkened(0.2), MB.ROPE, 3)
+			b.tube(PackedVector3Array([Vector3(s * 0.06, foot + 0.05, z + r0 + 0.01), Vector3(s * 0.1, -0.03, 0.03), Vector3(s * 0.066, 0.033, 0.168)]), 0.004, strap.darkened(0.2), MB.ROPE, 3)
 
 const HANGS := ["ikan", "venison", "fowl", "padi_sheaf"]
 

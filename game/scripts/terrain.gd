@@ -998,6 +998,8 @@ func wild_edge(x0: float, x1: float, z: float) -> Vector2:
 var turf          # the short grass of the lawns, seen from close by
 var outland: Outland  # and what lies beyond the edge of the land
 var _cut: MeshInstance3D     # the water's cut sides, as long
+var _water: MeshInstance3D
+var _water_laid: Array = []  # what its mesh is made of, until the water beyond the edge has joined it
 var _stand: MeshInstance3D   # the cut sides' stones and roots, and the wooden stand, until the land beyond is there
 signal built            # the land stands (at once, unless a loading screen is drawn between its pieces)
 var whole := false
@@ -1006,6 +1008,7 @@ func _ready() -> void:
 	_noise_tex = _make_noise()
 	look = Later.of("look").new()
 	add_child(look)
+	look.set_lawn(_pal["grass"])
 	look.bind(MB.mat_solid)
 	look.bind(MB.mat_leaf)
 	look.bind(MB.mat_fire)
@@ -1047,9 +1050,11 @@ func _ready() -> void:
 		11: Bengoh.build(self)
 	_build_slab_dressing()
 	_build_clearings()
-	if not Stumble.all and not Stumble.plain.has("outland"):   # (a phone that has fallen over it keeps the cut sides and the stand)
+	if not Stumble.all and not Stumble.plain.has("outland") and not Stumble.plain.has("water"):   # (a phone that has fallen over either keeps the cut sides and the stand: the older water knows nothing of a far side)
 		outland = Outland.new(self)
 		add_child(outland)
+	else:
+		_water_laid = []
 	whole = true
 	built.emit()
 
@@ -1130,6 +1135,22 @@ func _look_h(x: float, z: float) -> float:
 		var cut := _ms * lerpf(3.55, -0.5, clampf((s - 4.1) / 1.6, 0.0, 1.0))
 		h = lerpf(h, minf(h, cut), smoothstep(1.35, 0.6, w) * smoothstep(3.0, 3.4, s))
 	return h
+
+## How high the rocks stand that are models on the ground: the granite of Kinabalu, the limestone of Langkawi and Niah (0: none).
+func rock_h(x: float, z: float) -> float:
+	match site_id:
+		1:
+			var q := _loc(x, z)
+			return Props.granite_h(q.x, q.y) * _ms if q.x > 1.3 and q.x < 21.9 and q.y > 0.1 and q.y < 5.2 else 0.0
+		5:
+			var f := cliff_z(x)
+			return 0.0 if z > f or cave_at(x, z) < 1.0 and z > f - K else maxf(cliff_roof(x, z), cliff_top(x) * smoothstep(0.1, 1.6 * K, z))
+	var h := 0.0
+	for r: Vector4 in rocks:
+		h = maxf(h, r.w * smoothstep(r.z * 1.25, r.z * 0.6, Vector2(x - r.x, z - r.y).length()))
+	return h
+
+var rocks: Array[Vector4] = []   # the limestone hills of Langkawi: x, z, how wide, how high
 
 func _jungle_w(x: float, z: float) -> float:
 	return smoothstep(-0.4, 0.6, forest(x, z)) * (1.0 - _opened_w(x, z))
@@ -1374,22 +1395,17 @@ func _build_water() -> void:
 					var x := float(g % cnt) / res
 					@warning_ignore("integer_division")
 					var z := float(g / cnt) / res
-					v.append(Vector3(x, WATER_Y if not Gorge.on else WATER_Y - minf(1.6, Gorge.drop(x, z)), z))   # (it bends over the edge of a gorge)
+					var e := water_point(x, z, wd[g])
+					v.append(e[0])
 					nn.append(Vector3.UP)
-					var flow := smoothstep(SEA_Z + 0.6, SEA_Z - 2.2, z if _shores.is_empty() else SEA_Z + 1.0)
-					cc.append(Color(clampf(-wd[g] / 0.8 + 0.12, 0.0, 1.0), flow, _churn(x, z), 0.75 if _on_pond(x, z) else 1.0))
-					uv.append(Vector2(wd[g], 1.0 + (0.0 if _on_pond(x, z) else sea_w(x, z, wd[g]))))   # y: 1 = surface, + how much it is open sea
-					var mid := river_x(maxf(z, _s["z0"]) if not _riv.is_empty() else z)
-					if not _brook.is_empty() and z < _brook[2] and absf(x - brook_x(z)) < absf(x - mid):
-						mid = brook_x(z)
-					if not _seg_near.is_empty() and stream_dist(x, z) < 1.2:   # each arm runs its own way
-						uv2.append(Vector2(_st_side, _st_along))
-					else:
-						uv2.append(Vector2(x - mid, z))
+					cc.append(e[1])
+					uv.append(e[2])
+					uv2.append(e[3])
 			idx.append(at[quad[0]]); idx.append(at[quad[1]]); idx.append(at[quad[2]])
 			idx.append(at[quad[0]]); idx.append(at[quad[2]]); idx.append(at[quad[3]])
 	water_mat = _shader("res://shaders/water.gdshader")
-	_water_mesh(_array_mesh(v, nn, cc, uv, uv2, idx, water_mat))
+	_water = _water_mesh(_array_mesh(v, nn, cc, uv, uv2, idx, water_mat))
+	_water_laid = [v, nn, cc, uv, uv2, idx]
 	# glassy cut faces where the sea meets the block edge. Seen along the edge they drew a bright line on the open sea: they
 	# are a mesh of their own and go with the stand, once the sea beyond is there
 	v = PackedVector3Array()
@@ -1423,6 +1439,33 @@ func _build_water() -> void:
 				idx.append(i0); idx.append(i0 + 2); idx.append(i0 + 1); idx.append(i0); idx.append(i0 + 3); idx.append(i0 + 2)
 	if not idx.is_empty():
 		_cut = _water_mesh(_array_mesh(v, nn, cc, uv, uv2, idx, water_mat))
+
+## A point of the water's face, as its mesh carries it: where, and for the shader (water.gdshader says what is what) colour, uv, uv2.
+## On the map and beyond its edge.
+func water_point(x: float, z: float, wd: float) -> Array:
+	var flow := smoothstep(SEA_Z + 0.6, SEA_Z - 2.2, z if _shores.is_empty() else SEA_Z + 1.0)
+	var pond := _on_pond(x, z)
+	var mid := river_x(maxf(z, _s["z0"]) if not _riv.is_empty() else z)
+	if not _brook.is_empty() and z < _brook[2] and absf(x - brook_x(z)) < absf(x - mid):
+		mid = brook_x(z)
+	return [Vector3(x, WATER_Y if not Gorge.on else WATER_Y - minf(1.6, Gorge.drop(x, z)), z),   # (it bends over the edge of a gorge)
+		Color(clampf(-wd / 0.8 + 0.12, 0.0, 1.0), flow, _churn(x, z), 0.75 if pond else 1.0),
+		Vector2(wd, 1.0 + (0.0 if pond else sea_w(x, z, wd))),   # y: 1 = surface, + how much it is open sea
+		Vector2(_st_side, _st_along) if not _seg_near.is_empty() and stream_dist(x, z) < 1.2 else Vector2(x - mid, z)]   # (each arm runs its own way)
+
+## The water beyond the edge (Outland) becomes one piece with this: the sea is drawn in one go, by one shader, and nothing can show where
+## the map ends. `more` as _water_laid.
+func widen_water(more: Array) -> void:
+	if _water == null or _water_laid.is_empty():
+		return
+	var n := (_water_laid[0] as PackedVector3Array).size()
+	var idx: PackedInt32Array = _water_laid[5]
+	for k: int in more[5]:
+		idx.append(n + k)
+	for k in 5:
+		_water_laid[k] += more[k]
+	_water.mesh = _array_mesh(_water_laid[0], _water_laid[1], _water_laid[2], _water_laid[3], _water_laid[4], idx, water_mat)
+	_water_laid = []
 
 func _water_mesh(mesh: ArrayMesh) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -2579,11 +2622,13 @@ func _landmarks_kinabalu() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 95
 	var rock := MB.new()
-	Props.granite(rock, rng)
+	var back := MB.new()
+	Props.granite(rock, rng, back)
 	_mark.add_child(rock.instance())
 	var b := MB.new()
 	_build_terraces(b, rng)
 	_mark.add_child(b.instance())
+	_behind([_mark.get_child(-2), back.instance(), _mark.get_child(-1)])
 	b = MB.new()
 	_place(b, rng, "rafflesia", 17.4, 8.3, 1.35)
 	_place(b, rng, "rafflesia", 11.0, 17.4, 1.15)
@@ -2596,6 +2641,32 @@ func _landmarks_kinabalu() -> void:
 	add_child(b.instance())
 	# cloud caught on the mountain's waist (landmark frame)
 	_mist([[4.0, 6.6, 5.0, 5.0, 2.2], [11.6, 6.4, 5.2, 6.5, 2.6], [17.4, 5.6, 5.0, 5.6, 2.2], [14.0, 8.2, 4.4, 4.4, 1.6], [8.6, 8.6, 4.6, 3.6, 1.3]])
+
+## What ends at the edge of the land and is never seen from behind in the usual view, a mountain, terraces: it goes on beyond the
+## edge as in a mirror, as the woods do (Outland). There only while the view is turned (CamRig.spin).
+var backs: Array[MeshInstance3D] = []
+
+func _behind(list: Array) -> void:
+	for e: MeshInstance3D in list:
+		for side: float in [1.0, -1.0]:
+			if side > 0.0 and e.get_parent() != null:   # (it stands there)
+				continue
+			var mi := MeshInstance3D.new()
+			mi.mesh = e.mesh
+			mi.scale.z = side
+			mi.visible = false
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_mark.add_child(mi)
+			backs.append(mi)
+		if e.get_parent() == null:
+			e.free()
+
+## Flat against the edge at first, and there in full when one comes to look from the side: nothing jumps up behind the mountain.
+func show_backs(a: float) -> void:
+	for mi in backs:
+		mi.visible = a != 0.0
+		if mi.scale.z < 0.0:
+			mi.scale.z = -lerpf(0.04, 1.0, smoothstep(0.1, 0.7, absf(a)))
 
 func _place(b: MB, rng: RandomNumberGenerator, what: String, x: float, z: float, s: float, ry := 0.0) -> void:
 	x *= K   # (the callers give positions on the land of 48 tiles)
@@ -2660,10 +2731,21 @@ func _mist(list: Array) -> void:
 	var face := Basis.looking_at(-CamRig.DIR.normalized(), Vector3.UP)
 	for e: Array in list:
 		xs.append(Transform3D(face.scaled_local(Vector3(e[3], e[4], 1.0)), Vector3(e[0], e[1], e[2])))
-	_banks.append([_multi(q, xs, false, [], _mark).multimesh, xs])
+	_banks.append([_multi(q, xs, false, [], _mark).multimesh, xs, m])
 
-var _banks: Array = []       # [MultiMesh, how they stand for the usual view]
+var _banks: Array = []       # [MultiMesh, how they stand for the usual view, what they are made of]
 var _banks_at := 0.0
+var _banks_way := Vector4.ZERO
+
+## The cloud that hangs behind a place in the usual view hangs before it when the view is turned: from close by it thins out there.
+## at: the place looked at, much: how much of it goes.
+func part_banks(at: Vector3, much: float) -> void:
+	var way := CamRig.toward() * much
+	var e := Vector4(at.x, at.z, way.x, way.y) if much > 0.0 else Vector4.ZERO
+	if e != _banks_way:
+		_banks_way = e
+		for b: Array in _banks:
+			(b[2] as ShaderMaterial).set_shader_parameter("aside", e)
 
 func _turn_banks() -> void:
 	_banks_at = CamRig.spin
@@ -2685,11 +2767,14 @@ func _landmarks_langkawi() -> void:
 		Props.karst(b, rng, p[2], p[3])
 		var w := _out(p[0], p[1])
 		snags.append(Vector3(w.x, w.y, float(p[2]) * _ms))
+		rocks.append(Vector4(w.x, w.y, float(p[2]) * _ms, float(p[3]) * _ms))
 		_foam_disc(w.x, w.y, Vector2(p[2], p[2]) * 3.3 * _ms, 2, WATER_Y + 0.045)
 	# the limestone range behind the bay
 	for p: Array in [[7.4, 1.8, 1.4, 5.6], [9.7, 1.5, 1.5, 6.8], [12.1, 1.7, 1.25, 5.2], [14.4, 1.4, 1.45, 6.1], [16.8, 1.7, 1.2, 4.4], [19.2, 1.4, 1.35, 5.4], [21.6, 1.6, 1.15, 4.3], [24.0, 1.4, 1.3, 5.0], [26.4, 1.7, 1.05, 3.6], [28.6, 1.4, 1.1, 3.9], [30.8, 1.7, 0.8, 2.5], [13.2, 3.3, 0.7, 2.6], [8.8, 3.5, 0.8, 3.1], [18.0, 3.2, 0.7, 2.3], [25.2, 3.3, 0.65, 2.1]]:
 		b.at(p[0], _lh(p[0], p[1]) * 0.6 - 0.1, p[1], rng.randf() * TAU)
 		Props.karst(b, rng, p[2], p[3], false)
+		var w := _out(p[0], p[1])
+		rocks.append(Vector4(w.x, w.y, float(p[2]) * _ms, (_lh(p[0], p[1]) * 0.6 + float(p[3])) * _ms))
 	# and a last stump of it, standing in the meadow
 	for k: Array in _knolls:
 		for e: Array in [[0.0, 0.0, 0.62, 2.0], [0.62, 0.3, 0.34, 1.0], [-0.35, 0.6, 0.26, 0.7]]:

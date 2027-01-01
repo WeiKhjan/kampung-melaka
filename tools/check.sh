@@ -32,7 +32,7 @@ export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
-	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter sitback moving armour sitnight onewell dayrhythm album dress rivers court hands raya taboh begin templeroad turn mountains photo resident thrift close picbook sight fight around feet crowds"
+	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter sitback moving armour sitnight onewell dayrhythm album dress rivers court hands raya taboh begin templeroad turn mountains photo resident thrift close picbook sight fight around feet crowds homescreen wet"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things nature start"
 # visitors at each of the twelve places
@@ -61,8 +61,8 @@ LENGTHS="carry:290 eventcam:283 market:240 pen:227 homewater:200 onewell:200 rep
 	wood:127 waterplay:127 sport:123 guide:120 buildcard:118 stock:108 life:105 wounded:96 wayang:75 sultan:74 update:70
 	deeds:67 shore:63 smalllife:63 view:61 kisah:55 feel:54 garb:54 loading:48 games:47 fate:45 barter:43 calendar:43 burial:39
 	notes:38 paddy:36 hallflag:35 hazard:33 sail:32 waves:32 finds:31 shops:31 year:31 feast:135 outline:27 goodslist:26
-	flags:25 front:25 yards:24 land:19 sitback:130 sitnight:200 armour:73 dayrhythm:250 album:300 dress:240 rivers:200 court:220 hands:40 raya:100 taboh:95 begin:66 templeroad:108 turn:60 mountains:195 photo:85 resident:150 thrift:160 close:155 picbook:120 sight:90 fight:72 around:75 feet:40 crowds:74
-	saves:93 surfaces:35 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 nature:12 start:160 font:11 sound:100 places:11 weather:9
+	saves:93 surfaces:80 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 nature:12 start:160 font:11 sound:100 places:11 weather:9
+	flags:25 front:25 yards:24 land:19 sitback:130 sitnight:200 armour:73 dayrhythm:250 album:300 dress:240 rivers:200 court:220 hands:46 raya:100 taboh:95 begin:66 templeroad:108 turn:60 mountains:195 photo:85 resident:150 thrift:160 close:155 picbook:120 sight:90 fight:72 around:230 feet:40 crowds:74 homescreen:40 wet:80
 	tours-0:25 tours-1:25 tours-2:25 tours-3:25 tours-4:26 tours-5:25 tours-6:26 tours-7:23 tours-8:21 tours-9:19 tours-10:20 tours-11:25
 	play:111 run-rimba:54 run-pelabuhan:53 run-gunung:47 run-sungai:42 run-pulau:41"
 
@@ -144,17 +144,22 @@ how() {
 		land) ARGS+=(--check=land); WELL="^LAND all well" ;;   # in a new kampung, not in the big town
 		wayang) ARGS+=(--demo=city --placed=wayang --check=wayang); WELL="^WAYANG all well" ;;   # the big town has no shadow-play stage: one is placed
 		shore) ARGS+=(--demo=city --placed=wakaf,ikan_bakar --check=shore); WELL="^SHORE all well" ;;   # the two places on the shore as well
-		boattrip|dayrhythm|raya|resident|picbook|around) ARGS+=(--demo=town --check="$1"); WELL="^$up all well" ;;   # a kampung of some fifty people, as most are
+		boattrip|dayrhythm|raya|resident|picbook|around|homescreen) ARGS+=(--demo=town --check="$1"); WELL="^$up all well" ;;   # a kampung of some fifty people, as most are
 		mountains) ARGS+=(--site=11 --demo=city --check=mountains); WELL="^MOUNTAINS all well" ;;   # a town in the mountains
 		close) ARGS+=(--site=11 --demo=city --placed=wakaf,ikan_bakar --check=close); WELL="^CLOSE all well" ;;   # the town in the mountains, with a landing to sit on
 		feet) ARGS+=(--demo=city --placed=wakaf --check=feet); WELL="^FEET all well" ;;   # with a deck to stand on
 		turn) SCREEN=1; ARGS+=(--demo=town --check=turn); WELL="^TURN all well" ;;   # what is on the screen after a phone was turned
 		photo) SCREEN=1; ARGS+=(--demo=town --check=photo); WELL="^PHOTO all well" ;;   # the soft background of photographs: only a screen shows it
+		wet) SCREEN=1; ARGS+=(--demo=town --check=wet); WELL="^WET all well" ;;   # the grass, the water, wet feet, the sea across the edge, the drying: what the shaders draw
 		market|barter) ARGS+=(--demo=city --placed=tukar@2 --check="$1"); WELL="^MARKET all well" ;;   # nor a Barter Market: who comes and who keeps it; its prices
 		*) ARGS+=(--demo=city --check="$1"); WELL="^$up all well" ;;
 	esac
 	case "${ARGS[*]}" in *--check=*) ARGS+=(--shot="$LOGS/$1.png" --wait=2) ;; esac
 }
+
+# How the checks write down what they found wrong, and what the engine says while it goes: for the message of one that failed.
+export FOUND='^([A-Z]+ )? *(BAD|FAIL)\b|^[A-Z]+ [1-9][0-9]* (things )?wrong'
+export LEAVING='leaked at exit|resources still in use|Pages in use exist|^ +at: '
 
 # Plays one, once, into a log.
 play() {   # name, log
@@ -174,8 +179,9 @@ play() {   # name, log
 		on=(xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --resolution 640x360)
 		export LIBGL_ALWAYS_SOFTWARE=1
 	fi
-	XDG_DATA_HOME="$home" timeout "$LIMIT" "${on[@]}" --path game --audio-driver Dummy ${ENGINE[@]+"${ENGINE[@]}"} -- \
-		${ARGS[@]+"${ARGS[@]}"} --seed="$SEED" > "$2" 2>&1
+	# (a fault in every picture writes a line in every picture: no file grows beyond 200 MB, the game is stopped there)
+	( ulimit -f 204800; XDG_DATA_HOME="$home" exec timeout "$LIMIT" "${on[@]}" --path game --audio-driver Dummy ${ENGINE[@]+"${ENGINE[@]}"} -- \
+		${ARGS[@]+"${ARGS[@]}"} --seed="$SEED" ) > "$2" 2>&1
 	rc=$?
 	[ -n "$server" ] && kill "$server"
 	rm -rf "$home"
@@ -195,7 +201,11 @@ one() {
 	bad=$(grep -m1 -E "$WRONG" "$log" | tr '\t' ' ' | cut -c1-300)
 	if [ -z "$bad" ]; then
 		if [ $rc = 124 ]; then bad="stopped: not at its end after $LIMIT seconds"
-		elif ! grep -qE "$WELL" "$log"; then bad="did not end well (exit $rc): $(tail -n 1 "$log" | tr '\t' ' ' | cut -c1-200)"
+		elif [ $rc = 153 ]; then bad="stopped: it wrote more than 200 MB into its log"
+		elif ! grep -qE "$WELL" "$log"; then
+			# what the check itself found wrong; not the last line, which is what the engine says of its memory on the way out of any check, good or bad
+			bad=$(grep -m1 -E "$FOUND" "$log" | tr '\t' ' ' | sed -E 's/^ +//' | cut -c1-280)
+			bad="did not end well (exit $rc): ${bad:-$(grep -vE "$LEAVING" "$log" | grep -v '^ *$' | tail -n 1 | tr '\t' ' ' | cut -c1-200)}"
 		elif [ $rc != 0 ]; then bad="said that all is well, but ended with exit $rc"; fi
 	fi
 	local again="tools/check.sh --seed=$SEED --pace=$PACE $1"

@@ -93,9 +93,9 @@ enum J { HIPS, HIPR, CHEST, HEAD,
 	FOOT_L, LEG_L, FOOT_R, LEG_R, ITEM_L, ITEM_R, LOAD_P, LOAD_R,
 	PROP_P, PROP_R, PROP_S, PROP2_P, PROP2_R, PROP2_S, FACE, EXPR, COUNT }
 
-## Bones of the shared skeleton. SOFT_*: cloth tails that lag behind (head, front sash, back).
+## Bones of the shared skeleton. SOFT_*: cloth tails that lag behind (head, front sash, back), E: earrings and knots of hair.
 enum B { HIPS, CHEST, HEAD, LID, MOUTH, BROW_L, BROW_R, SOFT_H, SOFT_F, SOFT_B,
-	UARM_L, FARM_L, HAND_L, UARM_R, FARM_R, HAND_R, THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R, EYES, COUNT }
+	UARM_L, FARM_L, HAND_L, UARM_R, FARM_R, HAND_R, THIGH_L, SHIN_L, FOOT_L, THIGH_R, SHIN_R, FOOT_R, EYES, SOFT_E, COUNT }
 
 const L := 0
 const R := 1
@@ -185,6 +185,7 @@ static var INSTALLERS: Array[Callable] = [
 
 static var ANIMS := {}      # name -> spec
 static var ITEMS := {}      # item id -> {fn, slot, mesh}
+static var twice := PackedStringArray()   # names given out a second time: one of the two would show the other's thing (ReviewHold)
 static var _ready := false
 static var _serial := 0
 
@@ -217,10 +218,14 @@ static func register(name: String, spec: Dictionary) -> void:
 		s["times"] = times
 		s["frames"] = frames
 		s["len"] = times[times.size() - 1]
+	if ANIMS.has(name) and not twice.has(name):
+		twice.append(name)
 	ANIMS[name] = s
 
 ## Adds a held item: fn() returns its mesh (built once, on first use); slot is where it usually goes.
 static func register_item(id: String, fn: Callable, slot := "r") -> void:
+	if ITEMS.has(id) and not twice.has(id):
+		twice.append(id)
 	ITEMS[id] = {"fn": fn, "slot": slot, "mesh": null}
 
 static func item(id: String) -> ArrayMesh:
@@ -273,6 +278,8 @@ class Rig extends RefCounted:
 	var head_s := 1.0      # children have bigger heads
 	var head_w := 0.165    # half the width of the head with whatever is on it (ElbowRoom)
 	var head_up := Vector3.UP   # and which way it is up
+	var head_turn := Quaternion.IDENTITY   # and how it is held altogether
+	var head_far := PackedVector3Array()   # what stands out from its middle, to every side (Chars._head_reach; empty: nothing)
 	var head_at := Vector3(0, 0.432, 0)   # the middle of the head as it is held now, in the figure's own space
 	# the current animation
 	var anim := ""
@@ -339,6 +346,16 @@ class Rig extends RefCounted:
 	var ids := PackedStringArray(["", "", "", "", "", "", "", "", ""])
 	var fixed := PackedStringArray(["", "", "", "", "", "", "", "", ""])   # overrides by Chars.set_item
 	var active := PackedInt32Array()
+	# what it weighs and how it hangs (Heft)
+	var heft := 0.0        # 0 nothing to speak of .. 1 tin ore
+	var long := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])   # slots r, l: how far the handle reaches
+	var hangs := PackedByteArray([0, 0])
+	var pole_on := false
+	var sways := false
+	var sw := Vector3.ZERO
+	var sw_v := Vector3.ZERO
+	var sw_yaw := 0.0
+	var sw_vel := 0.0
 	# face
 	var m_base := [0.0, 0.0, 0.0, 0, 0, 0.0]
 	var mood := ""
@@ -356,10 +373,12 @@ class Rig extends RefCounted:
 	# stretch of the arms, secondary motion
 	var ext := PackedFloat32Array([1.0, 1.0])
 	var grip := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
-	var sa := Vector2.ZERO
-	var sv := Vector2.ZERO
+	var sa := Vector3.ZERO
+	var sv := Vector3.ZERO
 	var s_hip := Vector3.ZERO
 	var s_yaw := 0.0
+	var s_root := 0.0
+	var s_vel := 0.0
 	var skip := 0
 	var was_full := true
 
@@ -376,6 +395,8 @@ class Rig extends RefCounted:
 
 	func _set_slot(k: int, id: String) -> void:
 		ids[k] = id
+		if k < 6:
+			Heft.taken(self, k, id)
 		var mi := nodes[k]
 		if id == "" or id == "none":
 			if mi != null:
@@ -876,6 +897,14 @@ static func pose(n: Node3D, anim: String, t: float, lod := 0) -> void:
 	r.tip_on = -1
 	if r.stick != "" and (r.ids[0] == r.stick or r.ids[1] == r.stick):
 		AnimsCore.stick(p, r, t)
+	if lod == 0:
+		if r.long[0].z != 0.0 or r.long[1].z != 0.0:
+			Heft.clear(r, p)
+		if r.sways:
+			if Prefs.low:
+				r.sw = Vector3.ZERO
+			elif dt > 0.0:
+				Heft.swing(r, p, dt)
 	_solve(r, p, t, dt, lod)
 
 ## The ways of walking that become standing when nothing moves: whoever is held up does not go on stepping on the spot.
@@ -955,7 +984,8 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 	var qg := qh * qc
 	var cg := hp + qh * (P_WAIST - P_HIP)
 	r.head_at = cg + qg * (P_NECK - P_WAIST + qn * Vector3(0, 0.12 * r.head_s, 0))
-	r.head_up = qg * (qn * Vector3.UP)
+	r.head_turn = qg * qn
+	r.head_up = r.head_turn * Vector3.UP
 	var holds := not r.active.is_empty()
 	# arms
 	for side in 2:
@@ -1105,6 +1135,8 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 					xf = Transform3D(Basis(qg * lr), cg + qg * (Vector3(-0.118, 0.326, 0) - P_WAIST + lp))
 				_:
 					xf = Transform3D(Basis(qh * lr), hp + qh * (Vector3(0, 0.03, 0.09) + lp))
+		if r.sways and q < 6 and lod == 0:
+			xf = Heft.hung(r, q, xf)
 		r.nodes[q].transform = xf
 
 ## Eases the gaze towards a point of the world.
@@ -1168,17 +1200,32 @@ static func _face(r: Rig, p: PackedVector3Array, t: float, blinks: bool) -> void
 		sk.set_bone_pose_rotation(B.BROW_L, Quaternion(Vector3.BACK, -bw.y * 0.32))
 		sk.set_bone_pose_rotation(B.BROW_R, Quaternion(Vector3.BACK, bw.y * 0.32))
 
-## Cloth tails lag behind the body on a loose spring.
+## What hangs loose comes after the body, on one spring for each person: the tails of headcloths and sashes, plaits, a fall down the
+## back, hems, and a little the earrings and the knot of the hair. They are left behind when somebody sets off or turns, go on a
+## little when they stop, and come back. sa: how far back, to the own left, and round with the turn. None may swing into the nape,
+## the back or the belly, so each has its own limits.
 static func _soft(r: Rig, hp: Vector3, yaw: float, dt: float) -> void:
 	var h := minf(dt, 0.05)
-	var push := Vector2(r.vel * 0.45, 0) - r.sa
 	var jolt := hp - r.s_hip
 	r.s_hip = hp
 	var turn := wrapf(yaw - r.s_yaw, -PI, PI)
 	r.s_yaw = yaw
-	r.sv += push * 110.0 * h - r.sv * minf(1.0, 7.0 * h) + Vector2(-jolt.y * 95.0 + jolt.z * 60.0, turn * 5.0 + jolt.x * 60.0)
-	r.sa = (r.sa + r.sv * h).clampf(-0.7, 0.9)
-	var q := Quaternion.from_euler(Vector3(r.sa.x, 0, r.sa.y))
+	var way := r.root.rotation.y
+	var about := angle_difference(r.s_root, way)
+	r.s_root = way
+	about = clampf(about, -0.3, 0.3) if absf(about) < 1.2 else 0.0   # (more than that at once: set down somewhere else)
+	var quick := clampf(r.vel - r.s_vel, -0.4, 0.4)
+	r.s_vel = r.vel
+	r.sv += (Vector3(r.vel * 0.45, 0, 0) - r.sa) * (110.0 * h) - r.sv * minf(1.0, 7.0 * h) \
+		+ Vector3(-jolt.y * 95.0 + jolt.z * 60.0 + quick * 4.5, jolt.x * 60.0 - about * r.vel * 6.0, (turn + about) * 4.5)
+	r.sa = (r.sa + r.sv * h).clamp(SOFT_MIN, SOFT_MAX)
+	var s := r.sa
+	var q := Quaternion.from_euler(Vector3(maxf(s.x, -0.1), 0, clampf(s.y + s.z, -0.7, 0.7)))
 	r.skel.set_bone_pose_rotation(B.SOFT_H, q)
 	r.skel.set_bone_pose_rotation(B.SOFT_B, q)
-	r.skel.set_bone_pose_rotation(B.SOFT_F, Quaternion.from_euler(Vector3(r.sa.x * 0.5, 0, r.sa.y * 0.8)))
+	r.skel.set_bone_pose_rotation(B.SOFT_F, Quaternion.from_euler(Vector3(minf(s.x * 0.5, 0.12), 0, clampf((s.y - s.z) * 0.8, -0.6, 0.6))))
+	if not Prefs.low:
+		r.skel.set_bone_pose_rotation(B.SOFT_E, Quaternion.from_euler(Vector3(clampf(s.x * 1.1, -0.5, 0.6), clampf(s.z * -0.5, -0.35, 0.35), s.y)))
+
+const SOFT_MIN := Vector3(-0.7, -0.7, -0.8)
+const SOFT_MAX := Vector3(0.9, 0.7, 0.8)

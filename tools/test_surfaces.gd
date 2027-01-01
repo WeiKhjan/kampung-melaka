@@ -47,7 +47,10 @@ func _run() -> void:
 		RenderingServer.force_draw(true, 0)
 	_check_looks()
 	_check_rain()
+	_check_age()
 	_check_cost()
+	_check_trails()
+	_check_edges()
 	print("Surfaces checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -240,6 +243,35 @@ func _check_rain() -> void:
 	for param in ["sky_reflection", "wetness"]:
 		RenderingServer.global_shader_parameter_set(param, ProjectSettings.get_setting("shader_globals/" + param).value)
 
+## Leaf and wood grow old, and no two roofs are alike (the map Look paints is given by hand here: A 1 new, less the older).
+func _check_age() -> void:
+	var was: Variant = MB.mat_solid.get_shader_parameter("path_map")
+	var seen := {}
+	for kind: float in [MB.THATCH, MB.SHINGLE]:
+		for age: float in [0.0, 1.0]:
+			var im := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+			im.fill(Color(0, 0, 0, 1.0 - 0.84 * age))
+			MB.mat_solid.set_shader_parameter("path_map", ImageTexture.create_from_image(im))
+			_show(int(kind), CLOSE * 4.0)
+			seen[age] = _look()
+		var old_ := _apart(seen[0.0], seen[1.0]).x
+		# the same roof on another tile (the picture goes along with it)
+		panel.position = Vector3(3, 0, 0)
+		cam.position.x += 3.0
+		panel.force_update_transform()
+		cam.force_update_transform()
+		var other := _apart(seen[1.0], _look()).x
+		panel.position = Vector3.ZERO
+		cam.position.x -= 3.0
+		panel.force_update_transform()
+		cam.force_update_transform()
+		var again := _apart(seen[1.0], _look()).x
+		print("AGE material %d: old and new %.1f of 255 apart, two of them %.1f, one and the same %.2f" % [kind, old_, other, again])
+		_check(old_ > 3.0, "material %d does not look older with the days: %.1f of 255" % [kind, old_])
+		_check(other > 3.0, "two roofs of material %d look alike: %.1f of 255" % [kind, other])
+		_check(again < 0.1, "material %d does not look the same twice: %.2f" % [kind, again])
+	MB.mat_solid.set_shader_parameter("path_map", was)
+
 func _check_cost() -> void:
 	view.size = Vector2i(1024, 1024)   # (large: so that the drawing outweighs everything around it)
 	var px := CLOSE * SIZE.y / 1024.0 * 1.6
@@ -268,6 +300,156 @@ func _check_cost() -> void:
 		_check(full[kind] < dear * 1.15, "%s costs more than the dearest of the old kinds: %.1f ms, %.1f ms" % [Surfaces.KINDS[kind][0], full[kind], dear])
 	print("TIMING all: %.1f ms, Saver %.1f ms" % [sum, least])
 	_check(least < sum, "the Saver setting saves nothing on the fine surfaces")
+
+# ---------- where a plot ends, and where people walk ----------
+
+const STRAIGHT := 0.4    # tiles: the longest straight piece of edge that the ground of a plot may have
+
+## The ground of every plot, in every level: none of it ends in a ruler's line. (Floors, beds and dikes stand higher than the land and have an
+## edge of their own.)
+func _check_edges() -> void:
+	var worst := [0.0, ""]
+	var over := 0
+	var plots := 0
+	for id: String in D.B.keys() + ModelsShrine.YARDS.keys():
+		if id == "sawah":
+			continue   # (field joins field: their dikes have to meet)
+		var decor := ModelsDecor.CATALOGUE.has(id)
+		for lv in range(1, (1 if decor or not D.B.has(id) else D.max_lvl(id)) + 1):
+			for v in (int(ModelsDecor.CATALOGUE[id]["variants"]) if decor else (3 if id == "rumah" else 1)):
+				var m := Models.mesh(id, lv, v)
+				var ln := _straight(m) if m != null else -1.0
+				if ln < 0.0:
+					continue
+				plots += 1
+				if ln > worst[0]:
+					worst = [ln, "%s %d" % [id, lv]]
+				if ln > STRAIGHT:
+					over += 1
+					print("straight: %s %d %.2f" % [id, lv, ln])
+		Models._cache.clear()
+	print("EDGES of %d plots with ground of their own: the longest straight piece %.2f tiles (%s), too long in %d" % [plots, worst[0], worst[1], over])
+	_check(plots > 60, "hardly any plot was measured: %d" % plots)
+	_check(over == 0, "%d plots end in a straight line, the longest %.2f tiles: %s" % [over, worst[0], worst[1]])
+	var b := MB.new()
+	b.roof(2.0, 0.6, 1.4, 0, 0, 0, Color(0.6, 0.5, 0.3), false, 0.3, 0.1, 0.04, 0.05)
+	var ends := {}
+	for p in b.solid.v:
+		if p.y < -0.005 and p.z > 0.69:
+			ends[snappedf(p.y, 0.001)] = true
+	_check(ends.size() > 8, "the eave of a roof of leaf is cut off straight: %d lengths" % ends.size())
+
+## The longest straight piece of the outline of the earth and grass that lie on the land here; -1: there is none.
+static func _straight(m: Mesh) -> float:
+	var best := -1.0
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		if a[Mesh.ARRAY_TEX_UV2] == null:
+			continue
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var kind: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for k: int in [int(MB.EARTH), int(MB.TURF)]:
+			var id := {}                    # place -> its number: corners that lie together are one
+			var pts := PackedVector3Array()
+			var par := PackedInt32Array()   # which piece a corner belongs to
+			var edges := {}
+			var tri := []
+			for t in range(0, idx.size(), 3):
+				if int(kind[idx[t]].x + 0.5) != k:
+					continue
+				var q := PackedInt32Array()
+				for e in 3:
+					var p := v[idx[t + e]]
+					var key := Vector3i((p * 2000.0).round())
+					if not id.has(key):
+						id[key] = pts.size()
+						par.append(pts.size())
+						pts.append(p)
+					q.append(id[key])
+				if (pts[q[2]] - pts[q[0]]).cross(pts[q[1]] - pts[q[0]]).normalized().y < 0.3:
+					continue
+				tri.append(q)
+				for e in 3:
+					var x := q[e]
+					var y := q[(e + 1) % 3]
+					var key := Vector2i(mini(x, y), maxi(x, y))
+					edges[key] = int(edges.get(key, 0)) + 1
+					par[_root(par, y)] = _root(par, x)
+			var size := {}
+			for q: PackedInt32Array in tri:
+				for x in q:
+					var r := _root(par, x)
+					size[r] = (size.get(r, AABB(pts[x], Vector3.ZERO)) as AABB).expand(pts[x])
+			var next := {}
+			for key: Vector2i in edges:
+				if edges[key] == 1 and maxf(pts[key.x].y, pts[key.y].y) < 0.037:
+					for z: Vector2i in [key, Vector2i(key.y, key.x)]:
+						if not next.has(z.x):
+							next[z.x] = []
+						next[z.x].append(z.y)
+			for s: int in next:
+				var box: AABB = size[_root(par, s)]
+				if minf(box.size.x, box.size.z) < 0.6:
+					continue
+				for o: int in next[s]:
+					var dir := (pts[o] - pts[s]).normalized()
+					var was := s
+					var at := o
+					for step in 40:
+						var go := -1
+						for c: int in next[at]:
+							if c != was and (pts[c] - pts[at]).normalized().dot(dir) > 0.996:
+								go = c
+						if go < 0:
+							break
+						was = at
+						at = go
+					best = maxf(best, pts[s].distance_to(pts[at]))
+	return best
+
+static func _root(par: PackedInt32Array, x: int) -> int:
+	while par[x] != x:
+		x = par[x]
+	return x
+
+## A path forms where people walk day after day, only there, and the grass closes over it again.
+func _check_trails() -> void:
+	if not ResourceLoader.exists("res://scripts/trails.gd"):
+		_check(false, "nobody wears a path in the grass")
+		return
+	var tr: Variant = load("res://scripts/trails.gd").new()
+	var shut := PackedByteArray()
+	shut.resize(Terrain.N * Terrain.N)
+	shut[20 * Terrain.N + 26] = 1   # a field lies across the way
+	var side := Terrain.N * 4
+	var look := func(x: float, y: float) -> int:
+		var all := PackedByteArray()
+		all.resize(side * side * 4)
+		all = tr.lay(all, shut)
+		return all[(int(y * 4) * side + int(x * 4)) * 4]
+	var tell := []
+	var after := {}
+	for day in 9:
+		for part in 90:   # (every eight seconds of a day of twelve minutes)
+			if day < 4 and part % 4 == 0:   # some twenty times a day along the same way
+				for s in 40:
+					tr.tread(Vector2(20.0 + s * 0.25, 20.5), 1.0)
+			tr.fade()
+		after[day + 1] = look.call(22.1, 20.5)
+		tell.append(after[day + 1])
+	print("TRAILS after 1, 2 .. days: %s (walked for four of them); a tile beside it %d" % [tell, look.call(22.1, 21.6)])
+	_check(after[1] < 90, "a path is there at once: %d" % after[1])
+	_check(after[4] > 70, "no path forms where people walk every day: %d" % after[4])
+	_check(after[9] < after[4] / 3, "a path stays although nobody walks there: %d, it was %d" % [after[9], after[4]])
+	_check(look.call(22.1, 21.6) == 0 and look.call(26.5, 20.5) == 0, "a path runs where nobody walked, or through a field")
+	for s in 400:
+		tr.tread(Vector2(30.5, 30.5), 1.0)
+	var b: Variant = load("res://scripts/trails.gd").new()
+	b.load_from(tr.to_save())
+	_check(b.worn.size() > 0 and absf(float(b.worn.values().max()) - 1.0) < 0.1, "the paths are lost in the save")
+	b.load_from(null)
+	_check(b.worn.is_empty() and b.to_save() == "", "an old save brings paths with it")
 
 # ---------- this shader against another one, in the town ----------
 

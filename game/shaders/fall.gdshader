@@ -6,8 +6,13 @@ uniform int mode = 0;
 uniform float splash = 0.0;   // mode 2: so much a rock in the open sea, where a passing wave throws its collar up
 #include "shore.gdshaderinc"
 global uniform float night_glow;
+uniform vec4 aside = vec4(0.0);   // mode 3, the view turned round: the place looked at, and the way from it to the camera, as long as the cloud there is thin
 varying vec2 seed;
-void vertex() { seed = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz; }
+varying flat float here;
+void vertex() {
+	seed = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+	here = 1.0 - length(aside.zw) * smoothstep(0.0, 3.5, dot(seed - aside.xy, aside.zw) / max(length(aside.zw), 0.001));
+}
 void fragment() {
 	vec3 dim = mix(vec3(1.0), vec3(0.25, 0.34, 0.48), night_glow);
 	if (mode == 0) {
@@ -28,7 +33,7 @@ void fragment() {
 		float b = texture(noise_tex, vec2(UV.x * 0.8 - TIME * 0.004, UV.y * 0.35 + seed.x * 0.3)).r;
 		float body = 1.0 - length(q * vec2(1.0, 1.15));
 		ALBEDO = mix(vec3(0.8, 0.86, 0.92), vec3(1.0), smoothstep(0.75, 0.2, UV.y)) * dim;
-		ALPHA = smoothstep(0.0, 0.75, body + (a * 0.65 + b * 0.35 - 0.5) * 1.1) * 0.72;
+		ALPHA = smoothstep(0.0, 0.75, body + (a * 0.65 + b * 0.35 - 0.5) * 1.1) * 0.72 * here;
 	} else {
 		vec2 q = UV * 2.0 - 1.0;
 		float r = length(q);

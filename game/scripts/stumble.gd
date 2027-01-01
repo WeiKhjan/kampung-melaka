@@ -29,7 +29,7 @@ const PAINT := {
 	"water": ["water", "fall"],
 	"trees": ["diorama", "crown", "crown_see"],
 	"houses": ["diorama", "contact", "flag_cloth", "pool", "smoke", "blaze", "diorama_grave"],
-	"people": ["diorama", "blaze", "soles"],
+	"people": ["diorama", "blaze", "soles", "prints", "eaves"],
 	"small things": ["fx_smoke", "fx_splash", "fx_sunbeams", "fx_wing", "fx_rain", "smoke", "pool", "contact", "blaze", "splash"],
 	"sky": ["backdrop"],
 }

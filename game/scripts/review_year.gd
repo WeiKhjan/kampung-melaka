@@ -58,8 +58,16 @@ static func check(m: Node) -> void:
 	var ink := FileAccess.get_file_as_string("res://shaders/diorama_inc.gdshaderinc")
 	var line := RegEx.create_from_string("(?m)^\\s*float leafy = .* \\* step\\(v_mat, ([0-9.]+)\\);").search_all(ink)
 	var limit := float(line[0].get_string(1)) if line.size() == 1 else -1.0
-	for l: String in ink.split("\n"):   # nothing takes a colour from the year past that limit
-		if (l.contains("season.x") or l.contains("season.y")) and not l.strip_edges().begins_with("//") and not l.contains("leafy"):
+	# Nothing takes a colour from the year past that limit, but the ground of a plot, which wears out into the land and has the
+	# land's seasons (MB.soil): only where the shader draws trodden earth or turf and no other kind.
+	var kind := RegEx.create_from_string("\\bif \\(m (==|<=|<|>=|>) ([0-9]+)")
+	var here := ""
+	for l: String in ink.split("\n"):
+		var at := kind.search(l)
+		if at != null:
+			here = at.get_string(1) + at.get_string(2)
+		if (l.contains("season.x") or l.contains("season.y")) and not l.strip_edges().begins_with("//") and not l.contains("leafy") \
+				and not here in ["==%d" % MB.EARTH, "==%d" % MB.TURF]:
 			limit = -1.0
 	if MB.LEAF >= limit:
 		print("bad: the leaves would not turn with the year, or the shader has no one limit for it: %.1f" % limit)

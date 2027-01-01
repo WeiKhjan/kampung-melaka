@@ -28,7 +28,7 @@ static func install() -> void:
 		Anim.register_item("tm_" + id, ModelsTamil.mesh.bind(id), {"brass": "both", "mat_roll": "both", "old_broom": "both", "split_basket": "both", "neem": "both",
 			"turmeric_ring": "both", "leaf_plate": "both", "bird_leaf": "both", "rice_bowl": "l", "powder_bowl": "l", "hand_drum": "l", "paint_bowl": "l", "oil_bowl": "l", "stream": "prop2", "grains": "prop2"}.get(id, "r"))
 	Anim.register_item("tm_leaf_food", _leaf_food, "both")
-	Anim.register_item("tm_milk_pot", ModelsFest.mesh.bind("paal_kudam"), "both")
+	Anim.register_item("tm_milk_pot", ModelsFest.mesh.bind("milk_pot"), "both")
 	Anim.register("tm_feed", {"fn": _feed, "len": 7.5, "face": "focus"})
 	Anim.register("tm_pour", {"fn": _pour, "len": 9.0, "items": {"both": "tm_brass", "prop2": "tm_stream"}, "face": "focus"})
 	Anim.register("tm_wait", {"fn": _wait, "len": 4.0, "face": "happy"})
@@ -627,9 +627,9 @@ static func _pot(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	p[J.CHEST].z -= 0.045 * s
 	var x := -1.0 if r.seed % 2 == 0 else 1.0
 	if r.seed % 3 == 2:
-		Anim.hand(p, BOTH, Vector3(0.158, 0.5, 0.03), HEAD, 0.35)
+		Heft.at_cloth(p, r, BOTH)
 	else:
-		Anim.hand(p, R if x < 0.0 else L, Vector3(x * 0.16, 0.5, 0.035), HEAD, 0.35)
+		Heft.at_cloth(p, r, R if x < 0.0 else L)
 	p[J.FACE].x = 0.4 * maxf(0.0, sin(t * 0.6 + r.rnd(2) * 5.0))
 	p[J.EXPR].x = 1.0
 
@@ -642,11 +642,12 @@ static func _give_pot(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -
 	var up := Vector3(0, 0.53, 0.02)
 	var mid := Vector3(0, 0.32, 0.17)
 	var q := up.lerp(mid, Anim.seg(c, 0.9, 1.7)).lerp(r.cue2, Anim.seg(c, 1.7, 2.4)) if c > 0.9 else up
+	var off := Vector3(0.075, 0, 0).lerp(Vector3(Heft.END.x, r.head_top + Heft.END.y - up.y, Heft.END.z - up.z), 1.0 - Anim.seg(c, 0.78, 0.98))   # (first at the ends of the cloth, then under the pot)
 	var back := Anim.seg(c, PASS + 0.15, PASS + 0.9)
 	var w := smoothstep(0.0, 0.5, c)
 	_reach_for(p, r.cue2, 0.0, 0.0, 0.6 * Anim.hill(c, 1.7, 2.4, PASS, PASS + 0.7))
-	Anim.reach(p, R, (q + Vector3(-0.075, 0, 0)).lerp(Vector3(-0.012, 0.26, 0.12), back), w, ROOT, 0.45)
-	Anim.reach(p, L, (q + Vector3(0.075, 0, 0)).lerp(Vector3(0.012, 0.26, 0.12), back), w, ROOT, 0.45)
+	Anim.reach(p, R, (q + Vector3(-off.x, off.y, off.z)).lerp(Vector3(-0.012, 0.26, 0.12), back), w, ROOT, 0.45)
+	Anim.reach(p, L, (q + off).lerp(Vector3(0.012, 0.26, 0.12), back), w, ROOT, 0.45)
 	r.show("head", "paal_kudam" if c < 0.9 else "")
 	r.show("both", "tm_milk_pot" if c >= 0.9 and c < PASS else "")
 	p[J.LOAD_P] = Vector3(0, -0.055, 0)

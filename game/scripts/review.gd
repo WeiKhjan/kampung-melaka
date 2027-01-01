@@ -2174,6 +2174,22 @@ static func check_land(m: Node) -> void:
 	if lied > 0 or gaps == 0 or plot.x < 0 or not fits or not stays:
 		print("bad: ground that looks open cannot be built on")
 		bad += 1
+	# the woodcutters have worn paths to where they work, and only in the grass
+	var tl: Trails = tr.look.trails
+	var trod := 0
+	var wrong := 0
+	for k: int in tl.worn:
+		trod += int(float(tl.worn[k]) > 0.1)
+		@warning_ignore("integer_division")
+		var on := tr.tile(k % Trails.SIDE / Trails.PX, k / Trails.SIDE / Trails.PX)
+		wrong += int(float(tl.worn[k]) > 0.1 and on in [Terrain.WATER, Terrain.ROCK, Terrain.SAND])   # (less: the rim of a step beside it)
+	var day0 := g.day
+	g.day = 9
+	camp.laid = 6
+	print("LAND paths: %d of %d cells worn, %d of them where no grass grows" % [trod, tl.worn.size(), wrong])
+	if trod == 0 or wrong > 0:
+		print("bad: no path where people walk, or one where no grass grows")
+		bad += 1
 	# saved and loaded
 	var n_open := g.opened.size()
 	var n_mark := g.marked.size()
@@ -2196,6 +2212,15 @@ static func check_land(m: Node) -> void:
 		if tr.buildable(t.x, t.y):
 			same += 1
 	print("LAND saved and loaded: %s; cleared %d -> %d, marked %d -> %d, still meadow %d of %d, palace at %s" % [ok, n_open, g.opened.size(), n_mark, g.marked.size(), same, want.size(), Vector2i(g.find("istana").i, g.find("istana").j)])
+	var ages := [0, 0]
+	for b in g.blds:
+		if b.id == "istana" or b.id == "balak":
+			ages[int(b.id == "balak")] = b.laid
+	print("LAND the paths saved and loaded: %d cells of %d; the roof of the palace is of day %d, that of the camp of day %d" % [tl.worn.size(), trod, ages[0], ages[1]])
+	if absi(tl.worn.size() - trod) > trod / 3 + 2 or ages != [1, 6]:
+		print("bad: the paths or the age of the roofs did not come back from the save")
+		bad += 1
+	g.day = day0
 	if not ok or g.opened.size() != n_open or g.marked.size() != n_mark or same != want.size():
 		print("bad: the cleared land did not come back from the save")
 		bad += 1
@@ -2207,6 +2232,8 @@ static func check_land(m: Node) -> void:
 	d.erase("opened")
 	d.erase("marked")
 	d.erase("wild")
+	d.erase("trails")
+	d.erase("laid")
 	d["cleared"] = []
 	var old_blds: Array = []
 	for e: Array in d["blds"]:
@@ -2229,6 +2256,9 @@ static func check_land(m: Node) -> void:
 	print("LAND a save from the smaller land loads: %s; palace %s (was %s), house %s, path laid: %s, jetty %s; wild flag of that save: %s" % [ok, Vector2i(ni.i, ni.j) if ni else null, was, Vector2i(nh.i - ni.i, nh.j - ni.j) if nh and ni else null, g.occ.has(Vector2i(ni.i + 4, ni.j + 4)) if ni else false, Vector2i(nj.i, nj.j) if nj else null, Game.saved_wild()])
 	if not ok or ni == null or Vector2i(ni.i, ni.j) != Vector2i(int(Terrain.site()["istana"][0]), int(Terrain.site()["istana"][1])) or nh == null or Vector2i(nh.i - ni.i, nh.j - ni.j) != Vector2i(5, 1) or nj == null or Game.saved_wild():
 		print("bad: the older save did not come over as it should")
+		bad += 1
+	if not tl.worn.is_empty() or g.blds.any(func(b: Game.Bld) -> bool: return b.laid != 1):
+		print("bad: an older save comes with paths or with new roofs")
 		bad += 1
 	DirAccess.open("user://").remove("kampung.json")
 	g.SAVE_OFF = true
@@ -6887,7 +6917,7 @@ static func check_rites(m: Node) -> void:
 	f.strew.sweep()
 	ok.call("swept in the morning", f.strew.count() == 0)
 	# the last walk and the rite at the grave
-	var ahead := {"melayu": "payung_putih", "cina": "strew_w", "india": "strew_w", "kadazan": "gong_mourn_w", "iban": "gong_mourn_w"}
+	var ahead := {"melayu": "payung_kubur", "cina": "strew_w", "india": "strew_w", "kadazan": "gong_mourn_w", "iban": "gong_mourn_w"}
 	for c: String in ahead:
 		ev.forced = "funeral:" + c
 		ev.now = {}
@@ -9305,8 +9335,8 @@ static func check_waves(m: Node) -> void:
 	bad += await _water_and_air(m)
 	print("WAVES all well" if bad == 0 else "WAVES %d wrong" % bad)
 
-## The rest of `waves`: the water clear at the bank and deeper in colour all the way out, one text for the near and the far
-## sea and no dearer than it was, and the air: clear by day, in the middle of the picture always, mist in the low places.
+## The rest of `waves`: the water clear at the bank and deeper in colour all the way out, one mesh and one shader for the near and
+## the far sea and no dearer than it was, and the air: clear by day, in the middle of the picture always, mist in the low places.
 static func _water_and_air(m: Node) -> int:
 	var g: Game = m.game
 	var tr: Terrain = g.terrain
@@ -9319,18 +9349,19 @@ static func _water_and_air(m: Node) -> int:
 	for n: String in ["water", "outland"]:
 		var code := said.sub(mirror.sub((load("res://shaders/%s.gdshader" % n) as Shader).code, "", true), "", true)
 		for f: String in ["water_body(", "water_hides(", "water_low_sun(", "water_sparks("]:
-			if not code.contains(f):
-				bad.append("%s.gdshader does not ask %s)" % [n, f])
+			if code.contains(f) != (n == "water"):
+				bad.append("%s.gdshader %s %s)" % [n, "does not ask" if n == "water" else "paints a sea of its own:", f])
 		for f: String in ["hint_screen_texture", "hint_depth_texture"]:
 			if code.contains(f):
 				bad.append("%s.gdshader reads the picture back (%s)" % [n, f])
-		reads[n] = code.count("texture(") + said.sub(look, "", true).count("texture(")
-	if int(reads["water"]) > 12 or int(reads["outland"]) > 13:   # (as many as before the water was made clear)
+		reads[n] = code.count("texture(") + (said.sub(look, "", true).count("texture(") if code.contains("water_look.gdshaderinc") else 0)
+	if int(reads["water"]) > 12 or int(reads["outland"]) > 5:   # (the water: as many as before it was made clear. The land beyond had 13 as long as it drew a sea too)
 		bad.append("the water reads more textures than it did: %s" % reads)
 	if tr.outland != null:
-		for k: String in ["shallow", "middle", "deep"]:
-			if tr.water_mat.get_shader_parameter(k) != tr.outland._mat.get_shader_parameter(k):
-				bad.append("near and far sea have not the same " + k)
+		tr.outland.finish()
+		var all := tr._water.mesh.get_aabb()
+		if all.position.x > -20.0 or all.end.x < Terrain.N + 20.0 or all.end.z < Terrain.N + 20.0 or tr._water.mesh.get_surface_count() != 1:
+			bad.append("the sea ends at the edge of the map: %s in %d pieces" % [all, tr._water.mesh.get_surface_count()])
 		if tr._cut != null and tr._stand == null:
 			bad.append("the cut sides of the water still stand in the open sea")
 	var hides: Array = [0.0, 1.0, 4.0].map(func(d: float) -> float: return _shader_says(look, "water_hides", {"d": d, "flow": 0.0}))

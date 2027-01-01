@@ -3,10 +3,15 @@ extends Node3D
 ## The land beyond the land. The map is a square, but the hills, the forest, the river and the sea do not end there: the same
 ## shapes go on outward on all four sides, with trees on them, and are lost in the haze after some twenty tiles. Nothing
 ## there can be reached, built on or walked; the game knows nothing of it.
+## The water out there is the map's own: its mesh is made larger by it (Terrain.widen_water), so that one shader draws the sea from the
+## beach to the haze, with its surf, its reflections and its lights. What is laid here under it is its bed, down to where it is too deep to see.
 ## It is made after the land stands, a little in every frame, and then takes the place of the cut sides and the wooden stand.
 
 const REACH := 30.0                                          # tiles
+const TOP := 7.0             # no hill out there is higher
 const STEPS := [1.0, 2.0, 3.0, 4.5, 6.0, 8.0, 10.0, 12.5, 15.0, 18.0, 22.0, 26.0, 30.0]
+const DEEP := 6.5            # so far from the bank the water hides its bed
+const FINE := 2.34           # so far to either side of the coast the coarse ground is as fine as the land's, or the waterline would bend
 const EDGE := 1.0            # so far out the ground is as fine as the land's own, so that no seam shows
 const TREES := 15.0          # so far out trees stand (Saver: half)
 const TALL := ["rain", "rain2", "tall", "canopy", "palm", "bamboo", "mangrove", "nipah", "tea", "bush"]
@@ -15,8 +20,12 @@ var t: Terrain
 var ready_ := false
 var stand: Array = []        # its trees: [mesh, where they stand]
 var made := 0                # trees (for the checks)
+var _axis := PackedFloat32Array()   # the coarse ground beyond the first tile, as it is laid: where its points lie, from west to east...
+var _axis_z := PackedFloat32Array() # ...and from north to south...
+var _tall := PackedFloat32Array()   # ...and how high they are (Skyline)
 var _jobs: Array[Callable] = []
 var _mat: ShaderMaterial
+var _sea: Array = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array(), PackedInt32Array()]   # the water out there, until it has joined the map's (Terrain._water_laid)
 var _far := {}               # mesh -> its copy that thins out with the distance
 
 func _init(land: Terrain) -> void:
@@ -36,17 +45,29 @@ func _ready() -> void:
 		axis.append(k)
 	for s: float in STEPS:
 		axis.append(n + s)
+	# ...finer where the coast of the mainland runs on
+	var down := PackedFloat32Array()
+	for k in axis.size():
+		down.append(axis[k])
+		if Terrain._shores.is_empty() and absf(axis[k] + 0.5 - Terrain.SEA_Z) < FINE and axis[k] >= 0.0 and axis[k] < n:
+			for q in range(1, Terrain.RES):
+				down.append(axis[k] + float(q) / Terrain.RES)
 	# fine: the first tile, and a little lap under what follows
 	var fine := PackedFloat32Array([-EDGE - 0.15, -EDGE, -0.5])
 	for k in Terrain.N * Terrain.RES + 1:
 		fine.append(float(k) / Terrain.RES)
 	fine.append_array(PackedFloat32Array([n + 0.5, n + EDGE, n + EDGE + 0.15]))
+	_axis = axis
+	_axis_z = down
+	_tall.resize(axis.size() * down.size())
 	var e := EDGE
-	_lay(axis, axis, Rect2(-e, -e, n + 2.0 * e, n + 2.0 * e), 0.0)
+	_lay(axis, down, Rect2(-e, -e, n + 2.0 * e, n + 2.0 * e), 0.0)
 	_lay(fine, fine, Rect2(0, 0, n, n), EDGE)
 	_jobs.append(_trees)
 	_jobs.append(func() -> void:
 		ready_ = true
+		t.widen_water(_sea)
+		_sea = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array(), PackedInt32Array()]
 		t.take_stand_away()
 		visible = true)
 	visible = false
@@ -74,10 +95,39 @@ func high(x: float, z: float) -> float:
 	var h := t._look_h(x, z)
 	var o := outside(x, z)
 	if h > 0.0:
-		h = minf(h, 7.0) * lerpf(1.0, 0.45, smoothstep(0.0, 20.0, o)) if o > 0.0 else h
+		h = minf(h, TOP) * lerpf(1.0, 0.45, smoothstep(0.0, 20.0, o)) if o > 0.0 else h
 	return h
 
-## A grid of ground without its middle (`hole`), in strips.
+## The same, near enough, as the ground was laid (nothing is reckoned anew); far out there is nothing.
+func about(x: float, z: float) -> float:
+	var n := float(Terrain.N)
+	if _tall.is_empty() or maxf(maxf(-x, x - n), maxf(-z, z - n)) >= REACH:
+		return -20.0
+	var i := _before(x)
+	var j := clampi(_axis_z.bsearch(z, false) - 1, 0, _axis_z.size() - 2)
+	var w := _axis.size()
+	var u := clampf((x - _axis[i]) / (_axis[i + 1] - _axis[i]), 0.0, 1.0)
+	var v := clampf((z - _axis_z[j]) / (_axis_z[j + 1] - _axis_z[j]), 0.0, 1.0)
+	var c := j * w + i
+	return lerpf(lerpf(_tall[c], _tall[c + 1], u), lerpf(_tall[c + w], _tall[c + w + 1], u), v)
+
+## The points of the coarse ground beyond the first tile.
+func points() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for j in _axis_z.size():
+		for i in _axis.size():
+			if outside(_axis[i], _axis_z[j]) >= 1.0:
+				out.append(Vector3(_axis[i], _tall[j * _axis.size() + i], _axis_z[j]))
+	return out
+
+## The last line of the coarse ground before this place.
+func _before(x: float) -> int:
+	var k := STEPS.size()
+	if x >= 0.0 and x < Terrain.N:
+		return k + int(x)
+	return clampi(_axis.bsearch(x) - 1, 0, _axis.size() - 2)
+
+## A grid of ground without its middle (`hole`), in strips; and the water over it.
 func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: float) -> void:
 	var w := xs.size()
 	var all := {}       # index of a point -> [place, colour, uv]
@@ -92,11 +142,7 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 				var y := high(x, z)
 				var wd := t.water_dist(x, z)
 				var zone := t._ground_zone(x, z, wd)
-				var sea := Terrain.WATER_Y - (minf(1.6, Gorge.drop(x, z)) if Gorge.on else 0.0)
-				if wd < 0.0 and y < sea + 0.02:   # the face of the water; there is no bed under it to be seen
-					y = sea
-				elif wd < 0.0:
-					wd = 0.0
+				var face := maxf(y, Terrain.WATER_Y - (minf(1.6, Gorge.drop(x, z)) if Gorge.on else 0.0)) if wd < 0.0 else y
 				if lap > 0.0 and (x < -lap - 0.01 or z < -lap - 0.01 or x > hole.end.x + lap + 0.01 or z > hole.end.y + lap + 0.01):
 					y -= 0.06
 				var c: Color = zone[0]
@@ -106,7 +152,9 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 					on = lerpf(wild, on, 1.0 - float(zone[2]))
 					c = c.lerp((t._pal["floor"][0] as Color).lerp(t._pal["floor"][1], 0.5), (on - wild) * 0.92)
 					wild = on
-				c.a = smoothstep(Terrain.SEA_Z + 0.6, Terrain.SEA_Z - 2.2, z if t._shores.is_empty() else Terrain.SEA_Z + 1.0)
+				c = t._shore_col(Color(c, 1.0), x, z, wd)
+				if lap == 0.0:
+					_tall[j * w + i] = face
 				all[j * w + i] = [Vector3(x, y, z), c, Vector2(wd, wild), Vector2(zone[1], zone[2])]
 	for j in range(0, zs.size(), strip):
 		_jobs.append(pts.bind(j, mini(j + strip, zs.size())))
@@ -118,6 +166,7 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 		var uv2 := PackedVector2Array()
 		var idx := PackedInt32Array()
 		var at := {}
+		var wet := {}      # index of a point -> its place in _sea
 		var put := func(k: int) -> int:
 			if not at.has(k):
 				var p: Array = all[k]
@@ -138,6 +187,29 @@ func _lay(xs: PackedFloat32Array, zs: PackedFloat32Array, hole: Rect2, lap: floa
 				var a := j * w + i
 				var mid := Vector2((xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5)
 				if hole.has_point(mid):
+					continue
+				var round_ := [a, a + 1, a + w + 1, a + w]
+				var near_ := 99.0
+				var deep := -99.0
+				for k: int in round_:
+					var d := ((all[k] as Array)[2] as Vector2).x
+					near_ = minf(near_, d)
+					deep = maxf(deep, d)
+				# the water, as Terrain._build_water lays it (no lap: it is all at one height, and two of it would show)
+				if near_ <= 0.0 and mid.x > xs[0] + lap * 0.15 and mid.y > zs[0] + lap * 0.15 and mid.x < xs[-1] - lap * 0.15 and mid.y < zs[-1] - lap * 0.15:
+					for k: int in round_:
+						if not wet.has(k):
+							var p: Array = all[k]
+							wet[k] = (_sea[0] as PackedVector3Array).size()
+							var e := t.water_point((p[0] as Vector3).x, (p[0] as Vector3).z, (p[2] as Vector2).x)
+							_sea[0].append(e[0])
+							_sea[1].append(Vector3.UP)
+							_sea[2].append(e[1])
+							_sea[3].append(e[2])
+							_sea[4].append(e[3])
+					for k: int in [0, 1, 2, 0, 2, 3]:
+						_sea[5].append(wet[round_[k]])
+				if deep < -DEEP and lap == 0.0:   # (nobody sees its bed)
 					continue
 				var q := [put.call(a), put.call(a + 1), put.call(a + w + 1), put.call(a + w)]
 				idx.append_array([q[0], q[1], q[2], q[0], q[2], q[3]])

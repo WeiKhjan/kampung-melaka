@@ -844,7 +844,8 @@ static func granite_h(x: float, z: float) -> float:
 	return h - 1.1 * smoothstep(0.55, 0.12, absf(x - 6.35 - z * 0.31)) * smoothstep(1.2, 1.9, z)   # gully of the cascade
 
 ## Gunung Kinabalu above the tree line: bare grey granite, streaked by rain, under its saw-tooth skyline.
-static func granite(b: MB, rng: RandomNumberGenerator) -> void:
+## back: its steep faces once more, seen from the other side (Terrain.backs).
+static func granite(b: MB, rng: RandomNumberGenerator, back: MB = null) -> void:
 	var st := 0.21
 	var nx := int(20.4 / st)
 	var nz := 24
@@ -879,6 +880,15 @@ static func granite(b: MB, rng: RandomNumberGenerator) -> void:
 				col = col.lerp(rust, smoothstep(0.7, 0.95, streak[(a * 7) % nx]) * 0.35)
 				col = col.lerp(moss, smoothstep(6.0, 3.6, m.y + rng.randf() * 1.6) * smoothstep(0.1, 0.4, up) * 0.85)
 				_facet(b, p0, p1, p2, col, m - Vector3(0, 5.0, 0.8))
+				if back != null and up < 0.6:
+					_facet(back, p0, p1, p2, col, m + Vector3(0, 5.0, 0.8))
+	if back != null:   # and a ridge where the two halves meet
+		for a in nx:
+			var p := pts[nx + 1 + a]
+			var q := pts[nx + 2 + a]
+			if maxf(p.y, q.y) > 0.8:
+				_facet(back, p, q, Vector3(q.x, q.y + 0.1, 0), mid, p - Vector3(0, 5.0, 0))
+				_facet(back, p, Vector3(q.x, q.y + 0.1, 0), Vector3(p.x, p.y + 0.1, 0), mid, p - Vector3(0, 5.0, 0))
 
 ## Limestone stack of Langkawi: fluted grey walls, a wave-cut notch at the waterline, forest on its crown.
 static func karst(b: MB, rng: RandomNumberGenerator, r := 0.8, h := 3.0, notch := true) -> void:

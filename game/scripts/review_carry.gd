@@ -19,7 +19,9 @@ static func looks() -> Array:
 	return l
 
 ## Area by colour (4 x 4 x 4 bins) and the box of a mesh.
-static func _sig(m: ArrayMesh) -> Array:
+## (on_head: the two ends of the head cloth, which hang down beside the temples for the hands to hold (Heft.ends), are not part of
+## the load; nothing else may reach below its foot.)
+static func _sig(m: ArrayMesh, on_head := false) -> Array:
 	var hist := PackedFloat32Array()
 	hist.resize(64)
 	var total := 0.0
@@ -33,6 +35,8 @@ static func _sig(m: ArrayMesh) -> Array:
 		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		tris += idx.size() / 3
 		for p in v:
+			if on_head and p.y < -0.018 and absf(p.x) > 0.095 and absf(p.x) < 0.19:
+				continue
 			if first:
 				box = AABB(p, Vector3.ZERO)
 				first = false
@@ -92,7 +96,7 @@ static func _posed(n: Node3D, an: String, t: float) -> void:
 	var rig: Anim.Rig = n.get_meta(&"rig")
 	rig.skel.force_update_all_bone_transforms()
 
-const HAND := [0.04, 0.18, 0.03, 0.045]    # how far a hand may be from the load: arms (both), head (the steadying one), pole, shoulder
+const HAND := [0.04, 0.03, 0.03, 0.045]    # how far a hand may be from the load: arms (both), head (the one on the end of the head cloth), pole, shoulder
 const DEEP := 0.03
 const TRIS := 1800                           # the most triangles of one load (the two loads of a pole together)
 
@@ -112,7 +116,7 @@ static func _meshes(m: Node) -> void:
 					continue
 				if Cargo.mesh(lk, w, s) != mesh:
 					_fail("%s %s %d is made again each time" % [lk, Cargo.WAYS[w], s])
-				var sg := _sig(mesh)
+				var sg := _sig(mesh, w == 1)
 				per.append(sg)
 				most = maxi(most, sg[2])
 				var box: AABB = sg[1]

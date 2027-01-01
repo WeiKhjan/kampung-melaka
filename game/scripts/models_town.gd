@@ -1131,16 +1131,21 @@ static func _hy(x: float, z: float) -> float:
 static func _hill(b: MB) -> void:
 	var s := b.solid
 	var nx := 25
-	var nz := 26
+	var nz := 30
 	var i0 := s.v.size()
 	for iz in nz + 1:
 		for ix in nx + 1:
 			var x := 3.0 * ix / nx
-			var z := 2.6 * iz / nz
+			var z := 3.0 * iz / nz
+			if ix == 0 or ix == nx or iz == 0 or iz == nz:   # the foot of the hill wears away into the land (MB.soil)
+				var h := 0.04 + 0.022 * sin((ix + iz) * 0.9) + 0.022 * sin((ix + iz) * 2.3 + 1.0)   # (less than a step of the grid)
+				x += h * (float(ix == 0) - float(ix == nx))
+				z += h * (float(iz == 0) - float(iz == nz))
 			s.v.append(b.base * Vector3(x, _hy(x, z), z))
 			s.n.append(Vector3(_hy(x - 0.06, z) - _hy(x + 0.06, z), 0.12, _hy(x, z - 0.06) - _hy(x, z + 0.06)).normalized())
 			var c := Color(0.42, 0.58, 0.29).lerp(Color(0.54, 0.68, 0.36), Models._w_h(ix * 31 + iz, 9))
-			s.c.append(Color(c.r, c.g, c.b, 1.0)); s.uv.append(Vector2(x, z)); s.uv2.append(Vector2(MB.TURF, 0))
+			s.c.append(Color(c.r, c.g, c.b, 1.0)); s.uv.append(Vector2(x, z))
+			s.uv2.append(Vector2(MB.TURF, 1.0 - 0.45 * smoothstep(0.0, 0.3, minf(minf(x, 3.0 - x), minf(z, 3.0 - z)))))
 	for iz in nz:
 		for ix in nx:
 			var a := i0 + iz * (nx + 1) + ix
@@ -1239,7 +1244,6 @@ static func _kubur_cina(b: MB, lvl: int) -> void:
 	# Paper-burning urn (2.42, 0, 2.62), earth god's house (0.98, 0, 2.62). Rest pavilion (level 3) (1.5, 0.56, 0.42).
 	var turn := Models.TURN
 	_hill(b)
-	b.quad(3.0, 0.4, 1.5, 0.004, 2.8, Color(0.48, 0.63, 0.32), MB.TURF)
 	# stepped path
 	var pc: Color = [Color(0.72, 0.61, 0.43), Color(0.66, 0.64, 0.59), Color(0.72, 0.68, 0.61)][lvl - 1]
 	var pm := MB.EARTH if lvl == 1 else MB.STONE

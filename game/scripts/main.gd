@@ -200,6 +200,7 @@ func _ready() -> void:
 	album.on = arg("album") != "" or (arg("bot") == "" and arg("shot") == "" and arg("speed") == "" and arg("check") == "")
 	rig.tapped.connect(_on_tap)
 	rig.land = func(x: float, z: float) -> float: return terrain._look_h(x, z)
+	rig.stand_on(terrain)
 	feel = Feel.new()   # what is built or gathered gives a little: a bounce, dust, a sound, a buzz
 	add_child(feel)
 	feel.setup(self)
@@ -738,6 +739,10 @@ func _ready() -> void:
 			await by("review_turn").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "homescreen":   # a phone's browser: the game on the home screen (ReviewHome)
+			await by("review_home").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "begin":
 			await by("review_begin").check(self)
 			get_tree().quit()
@@ -824,6 +829,10 @@ func _ready() -> void:
 			return
 		if arg("check") == "photo":   # the soft background of photographs (ReviewPhoto)
 			await by("review_photo").check(self)
+			get_tree().quit()
+			return
+		if arg("check") == "wet":   # grass, water and wet feet, the sea across the edge, drying after rain (ReviewWet)
+			await by("review_wet").check(self)
 			get_tree().quit()
 			return
 		if arg("check") == "sight":   # nothing stands in the way of the view (ReviewView)
@@ -933,6 +942,10 @@ func _ready() -> void:
 			return
 		if arg("around") != "":   # review: places from all sides, the view turned round (ReviewTurnview)
 			await by("review_turnview").pictures(self, arg("around"))
+			get_tree().quit()
+			return
+		if arg("wet") != "":   # review: grass, water and wet ground at an hour and in a weather (ReviewWet)
+			await by("review_wet").pictures(self, arg("wet"))
 			get_tree().quit()
 			return
 		if arg("film") != "":
@@ -1134,6 +1147,7 @@ func found(n: int) -> bool:
 			await terrain.built
 		game.terrain = terrain   # game, agents and ui all look the land up here
 		year.terrain = terrain   # ...and the flowers before a feast are set out on it
+		rig.stand_on(terrain)   # ...and the turned view looks over its hills, not the old one's
 		old.queue_free()
 		await Loading.step("village")
 	else:

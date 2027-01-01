@@ -182,6 +182,17 @@ static func _tasks(m: Node) -> void:
 
 # ---------- in the living town ----------
 
+## Who is at work there without a pill, and what keeps it from them (for the log).
+static func _why_not(m: Node, shop: Game.Bld) -> void:
+	var g: Game = m.game
+	var dg: Doing = m.walk.doing
+	var size := _size(m)
+	for u: Agents.Unit in g.agents.folk:
+		if u.work == shop:
+			print("DOING      %s at %s, %s: %s; may have one %s, in the picture %s, by a scene %s, hushed '%s', last told %s" % [u.kind, u.pos.snappedf(0.1), u.state, str(dg.task(g, u)), dg.may(u, size), m.walk.bubbles._can(u, size),
+				dg._at_scene(u), Says.hush(g, u), str(dg._told.get(u.serial, []))])
+	print("DOING      about it: scenes %s; %d pills up; allowed %s" % [str(g.fest.acts.map(func(a: Festival.Act) -> String: return a.key + "/" + a.topic)), dg.showing().size(), dg.allowed()])
+
 ## Watches the pills for n frames. What it counts: "new" pills that came up, "most" at once, "long" the longest any
 ## stayed (frames), "talk" frames a pill was to be seen over somebody speaking, "off" pills whose pictures were not
 ## those of what the person was doing, "scene" pills that came up where they must not (a scene, a funeral), and the
@@ -262,17 +273,23 @@ static func _live(m: Node) -> void:
 	var most_frames := int((Doing.SHOW + 0.2) * 60.0)
 	var shop: Game.Bld = null
 	var hands := 0
-	for b: Game.Bld in g.blds:   # (the place with the most people at work in it just now)
-		var n := 0
-		for u in a.folk:
-			n += int(u.work == b and u.state == "work" and u.node.visible)
-		if n > hands:
-			hands = n
-			shop = b
+	var waited := 0
+	while hands < 3 and waited < 3600:   # (they are on their way still: it is an ordinary morning when they have come to their work)
+		await ReviewTalk._frames(m, 30)
+		waited += 30
+		for b: Game.Bld in g.blds:   # (the place with the most people at work in it just now; not one that stands still for want of wood or iron)
+			var n := 0
+			for u in a.folk:
+				n += int(u.work == b and u.state == "work" and u.node.visible and not Doing.task(g, u).is_empty())
+			if n > hands:
+				hands = n
+				shop = b
 	if shop == null:
 		shop = g.find("istana")
 	_reset(dg)
 	var st := await _watch(m, 900, func() -> Vector3: return shop.center(), 7.0)
+	if int(st["new"]) < 2:
+		_why_not(m, shop)
 	_ok(int(st["new"]) >= 2 and int(st["off"]) == 0, "an ordinary morning, the view near on the %s (%d at work): %d pills in fifteen seconds (%s), each with the pictures of what that person was doing; %d of them for work begun, %d told again" % [L.t("b_" + shop.id), hands, int(st["new"]), _kinds(st), int(st["new"]) - dg.again, dg.again])
 	_ok(int(st["most"]) <= cap and int(st["most"]) >= 1, "...never more than %d at once on this screen (%d at the most)" % [cap, int(st["most"])])
 	_ok(int(st["long"]) <= most_frames, "...and each was gone after %.1f seconds at the longest" % (int(st["long"]) / 60.0))
@@ -285,15 +302,32 @@ static func _live(m: Node) -> void:
 	_ok(dg.again == 0 and int(st["off"]) == 0 and int(st["most"]) <= cap and int(st["new"]) <= dg.begun, "from the usual height (zoom 13) only what somebody begins is shown, nothing told again: %d pills in twenty seconds (%s); %d people in the whole kampung began something, no pill for: %s" % [int(st["new"]), _kinds(st), dg.begun, str(dg.why)])
 	# a crowd all beginning at once: the cap holds, the nearest the middle are the ones shown
 	m.rig.zoom = 14.0
-	var ist := g.find("istana")
-	m.rig.target = ist.center()
-	m.rig._has_goal = false
-	await ReviewTalk._frames(m, 20)
 	var size := _size(m)
 	var crowd: Array = []
-	for u in a.folk:
-		if bub._can(u, size):
-			crowd.append(u)
+	var spots: Array = [g.find("istana")]
+	for b: Game.Bld in g.blds:   # (before the palace, or, on a morning when hardly anybody is there, where the most people are about)
+		spots.append(b)
+	var about := func(b: Game.Bld) -> int:
+		var n := 0
+		for u in a.folk:
+			n += int(u.node.visible and u.pos.distance_to(Vector2(b.center().x, b.center().z)) < 5.0)
+		return n
+	for k in 6:
+		if k == 1:
+			var many := {}
+			for b: Game.Bld in spots:
+				many[b] = about.call(b)
+			spots.sort_custom(func(x: Game.Bld, y: Game.Bld) -> bool: return many[x] > many[y])
+		m.rig.target = (spots[k] as Game.Bld).center()
+		m.rig._has_goal = false
+		await ReviewTalk._frames(m, 20)
+		size = _size(m)
+		crowd.clear()
+		for u in a.folk:
+			if bub._can(u, size):
+				crowd.append(u)
+		if crowd.size() > cap + 1:
+			break
 	_reset(dg)
 	for u: Agents.Unit in crowd:
 		dg.put(u, ["carry:padi:gudang", ["padi", "right", "gudang"], ""])
@@ -315,16 +349,21 @@ static func _live(m: Node) -> void:
 	Prefs.low = false
 	# somebody speaking: the pill gives way
 	var who: Agents.Unit = null
-	for u: Agents.Unit in crowd:
-		if dg._of(u) != null and Says.hush(g, u) == "":
-			who = u
-	if who != null:
+	var asked := crowd.filter(func(u: Agents.Unit) -> bool: return dg._of(u) != null and Says.hush(g, u) == "")
+	while who == null and not asked.is_empty():   # (one of them who can be seen from near as well, not behind a house or a tree)
+		var u: Agents.Unit = asked.pop_back()
 		m.rig.zoom = 6.0   # (near enough for words)
-		m.rig.target = who.node.position
+		m.rig.target = u.node.position
 		m.rig._has_goal = false
 		await ReviewTalk._frames(m, 6)
 		size = _size(m)
+		bub.clear()
 		_reset(dg)
+		if bub._can(u, size) and dg.may(u, size):
+			who = u
+	if who == null:
+		_ok(false, "somebody in the crowd who can be seen from near")
+	else:
 		dg.put(who, ["carry:padi:gudang", ["padi", "right", "gudang"], ""])
 		bub.say(who, "…", 2.0)
 		var may := dg.may(who, size)

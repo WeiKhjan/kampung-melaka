@@ -13,14 +13,18 @@ global uniform float wetness;
 global uniform float fine_detail;   // 0 in the Saver setting: skips the weathering that costs extra noise
 global uniform vec3 sky_reflection;   // the colour of the air at this hour (DaySky): what smooth things show of the sky
 global uniform vec4 season;        // the year (scripts/year.gd): x wet months, y dry months, z flowers out for a feast
+#include "damp.gdshaderinc"
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
 uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;    // how much of that lamplight is lit already (scripts/day_lamps.gd)
 uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white;    // R: the lamps of the building that stands here
+uniform sampler2D path_map : repeat_disable, filter_linear, hint_default_white;    // A: how new the building is that stands here (scripts/look.gd)
 uniform float map_size = 48.0;   // tiles along one side of the land, set by Look
+uniform vec3 lawn = vec3(0.2, 0.31, 0.11);   // the grass of this land, as ground.gdshader draws it on the whole (Look)
 varying flat float v_mat;
 varying flat vec3 v_rim;   // kind of flat face (1 rectangle, 2 strip, 3 disc; 0 = not flat), its size along u and v
 varying flat float v_id;   // 0..1, one number per building: no two roofs have weathered alike
 varying flat float v_night; // how far the lamps burn: night_glow, and 0 in a house whose lamps nobody has lit yet
+varying flat vec2 v_old;   // leaf and wood of a building: how old it is, 0 new .. 1; how far it looks away from the sun
 varying float v_lamp;      // lamplight reaching this spot from the houses around it
 varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
 #ifdef SEE_HOLE
@@ -123,6 +127,12 @@ void vertex() {
 	}
 #endif
 	v_id = hash21(floor(NODE_POSITION_WORLD.xz * 4.0 + 0.5) * 0.37 + 1.7);
+	v_old = vec2(0.0);
+	// (the land's buildings stand on the corners of its tiles: whatever else is of wood or leaf is neither old nor new)
+	if ((UV2.x < 2.5 && UV2.x > 0.5 || UV2.x == 13.0) && dot(abs(NODE_POSITION_WORLD.xz - floor(NODE_POSITION_WORLD.xz + 0.5)), vec2(1.0)) < 0.002) {
+		v_old.x = (1.0 - textureLod(path_map, (MODEL_MATRIX * vec4(0.5, 0.0, 0.5, 1.0)).xz / map_size, 0.0).a) * (0.85 + 0.35 * v_id);
+		v_old.y = smoothstep(0.02, 0.6, dot(normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz), vec3(0.86, 0.0, -0.5)));   // (the sun goes round the -x side: Sky)
+	}
 	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * textureLod(dusk_map, v_wp.xz / map_size, 0.0).r * night_glow : 0.0;
 	v_night = night_glow > 0.01 && UV2.x > 5.5 && UV2.x < 6.5 ? night_glow * textureLod(lit_map, v_wp.xz / map_size, 0.0).r : night_glow;
 	float sway = 1.0 - COLOR.a;
@@ -579,6 +589,8 @@ void fragment() {
 			}
 			if (rich && px < 0.012) d *= 1.0 + (vnoise(uv * 71.0) - 0.5) * 0.26 * seen(71.0, px);
 			c *= mix(vec3(0.94, 0.96, 0.98), vec3(1.06, 1.01, 0.93), dry);
+			// the ground of a plot wears out into the trodden earth of the land (MB.soil; its colour: "dirt" in ground.gdshader)
+			if (UV2.y > 0.0) c = mix(c, mix(vec3(0.27, 0.205, 0.135), vec3(0.42, 0.335, 0.225), dry * 0.6 + patch_ * 0.4) * mix(vec3(1.0), vec3(1.2, 1.15, 1.06), season.y) * (1.0 - 0.14 * season.x), UV2.y);
 			rough = 0.95; spec = 0.12;
 		} else if (m == 41) { // short grass, grazed or trodden: blades leaning this way and that, yellower where feet go
 			float worn = vnoise(uv * 1.9 + 2.0);
@@ -586,6 +598,10 @@ void fragment() {
 			float hs = seen(36.0, px);
 			d = 0.98 + (worn - 0.5) * 0.1 + (tuft - 0.5) * 0.16;
 			vec3 tone = mix(vec3(0.94, 1.0, 0.98), vec3(1.06, 1.0, 0.95), worn);
+			if (UV2.y > 0.0) {   // the lawn of a plot (MB.soil): of the grass of the land, all the more toward its edge, and it has the land's seasons
+				c = mix(c, lawn * mix(vec3(0.8, 0.88, 0.9), vec3(1.2, 1.1, 1.0), worn), UV2.y);
+				c *= mix(vec3(1.0), vec3(0.81, 0.95, 0.87), season.x) * mix(vec3(1.0), vec3(1.25, 1.1, 0.82), season.y * 0.75);
+			}
 			if (hs > 0.0) {
 				float b1 = vnoise(vec2(uv.x * 46.0 + uv.y * 15.0, uv.y * 14.0 - uv.x * 5.0));
 				float b2 = vnoise(vec2(uv.x * 41.0 - uv.y * 17.0 + 30.0, uv.y * 13.0 + uv.x * 5.0));
@@ -715,18 +731,30 @@ void fragment() {
 		float tips = 1.0 - smoothstep(0.0, 0.18, fr);
 		d *= mix(0.925, 1.0 - 0.32 * smoothstep(0.5, 1.0, fr) + 0.12 * tips, course);
 		c *= mix(vec3(0.85, 0.81, 0.83), vec3(1.06, 1.02, 1.03), id * 0.6 + straw * 0.4);
-		c *= mix(vec3(0.86, 0.88, 0.91), vec3(1.05, 1.01, 0.95), v_id);                 // this roof was laid long ago, that one last month
+		c *= mix(vec3(0.86, 0.88, 0.91), vec3(1.05, 1.01, 0.95), v_id);                 // no two roofs are of the same leaf
+		c *= mix(vec3(1.17, 1.1, 0.93), vec3(0.87, 0.87, 0.88), v_old.x);               // fresh leaf is golden, the rain greys it
 		if (fine_detail > 0.5) {
-			c *= 0.86 + 0.28 * vnoise(uv * 1.3 + 7.0 + v_id * 23.0);                    // old and new patches
+			// mended here and there: a few lengths of leaf from another year, with the ends of their bundles for an edge
+			vec2 mend = vec2((uv.x + (id - 0.5) * 0.07) * 2.3 + row * 0.31, floor(row * 0.5) + floor(v_id * 90.0));
+			float from = hash21(vec2(floor(mend.x), mend.y));
+			float shown = (0.25 + 0.75 * min(v_old.x * 1.6, 1.0)) * seen(2.3, px);
+			c = mix(c, c * vec3(1.24, 1.16, 0.94), step(0.87, from) * shown);                // newer
+			c = mix(c, c * vec3(0.66, 0.66, 0.68), step(from, 0.1) * shown);                // older, thin already
+			float patch_ = vnoise(uv * 1.3 + 7.0 + v_id * 23.0);
+			c *= 0.86 + 0.28 * patch_;
 			float wear = smoothstep(0.58, 0.86, vnoise(uv * vec2(1.7, 2.3) + v_id * 41.0));
-			c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.94, 0.92, 0.86), wear * (0.5 - 0.3 * v_id));   // straw greyed by the rain
+			float grey = dot(c, vec3(0.3, 0.55, 0.15));
+			c = mix(c, vec3(grey) * vec3(0.94, 0.92, 0.86), wear * (0.1 + 0.4 * v_old.x));   // straw greyed by the rain
+			// moss, in cushions with an edge: on the side away from the sun, lowest down first
+			float moss = smoothstep(0.5, 0.62, patch_ * 0.85 + straw * 0.14 + id * 0.14 + v_old.y * 0.2 - uv.y * 0.2 - 0.13) * v_old.y * min(v_old.x * 1.5, 1.0);
+			c = mix(c, vec3(0.55, 0.78, 0.22) * grey, moss * 0.66);
 		}
 		float bx = fract(bu + row * 0.37) - 0.5;
 		g = vec2(-bx * 0.56 * bs - fibre.y * 0.18, (-0.14 + 0.82 * tips) * course);
 		rough = 0.96; spec = 0.08; rim = 0.1;
 	} else if (m == 2 && px >= 0.072) { // planks smaller than two pixels
 		d = 0.89;
-		c *= mix(vec3(0.792, 0.824, 0.76), vec3(1.0), smoothstep(0.0, 0.6, v_wp.y));
+		c *= mix(mix(vec3(0.792, 0.824, 0.76), vec3(0.66, 0.67, 0.61), v_old.x), vec3(1.0), smoothstep(0.0, 0.5 + 0.25 * v_id, v_wp.y));
 		rough = 0.86;
 	} else if (m == 2) { // timber: planks with seams, grain and knots; round posts get grain along their length
 		bool post = bend > 0.006 && (v_rim.x < 0.5 || v_rim.x > 2.5);
@@ -763,8 +791,8 @@ void fragment() {
 			d *= 1.0 - 0.4 * (1.0 - smoothstep(0.006, 0.006 + px, peg)) * seen(50.0, px);
 		}
 		// weathered toward the ground: damp, dark, a little green
-		float damp = 1.0 - smoothstep(0.0, 0.6, v_wp.y + (grain - 0.5) * 0.25);
-		c *= mix(vec3(1.0), vec3(0.74, 0.78, 0.7), damp * 0.8);
+		float damp = 1.0 - smoothstep(0.0, 0.5 + 0.25 * v_id, v_wp.y + (grain - 0.5) * 0.3);
+		c *= mix(vec3(1.0), mix(vec3(0.72, 0.75, 0.68), vec3(0.5, 0.51, 0.45), v_old.x), damp);
 		float ridge = -cut.z * 0.13;
 		g += post ? vec2(ridge, 0.0) : vec2(0.0, ridge);
 		rough = mix(0.93, 0.79, grain);
@@ -950,8 +978,8 @@ void fragment() {
 		// every roof has aged differently: silver where the sun beats, moss where it stays damp, red new wood between
 		float age = fine_detail > 0.5 ? vnoise(uv * vec2(0.9, 1.3) + v_id * 31.0) : 0.6;
 		vec3 old_ = mix(vec3(0.27, 0.225, 0.185), vec3(0.34, 0.2, 0.125), v_id);
-		c = mix(c, old_ * (dot(c, vec3(0.34, 0.45, 0.21)) * 5.2), 0.25 + 0.4 * smoothstep(0.4, 0.8, age));
-		float moss = fine_detail > 0.5 ? smoothstep(0.62, 0.84, vnoise(uv * vec2(2.1, 2.7) + v_id * 13.0) * 0.75 + (1.0 - age) * 0.25) : 0.0;
+		c = mix(c, old_ * (dot(c, vec3(0.34, 0.45, 0.21)) * 5.2), (0.12 + 0.28 * v_old.x) + 0.4 * smoothstep(0.4, 0.8, age));
+		float moss = fine_detail > 0.5 ? smoothstep(0.62, 0.84, vnoise(uv * vec2(2.1, 2.7) + v_id * 13.0) * 0.75 + (1.0 - age) * 0.25 + (v_old.y - 0.3) * 0.22) * (0.25 + 0.9 * min(v_old.x, 1.0)) : 0.0;
 		c = mix(c, vec3(0.13, 0.15, 0.06) * (1.0 + (id - 0.5) * 0.6 * ss), moss * 0.42);
 		c *= 1.12 + 0.25 * v_id;
 		g = vec2(-sign(fu) * smoothstep(0.3, 0.5, abs(fu)) * 0.7, -0.22 + 1.2 * (1.0 - smoothstep(0.0, 0.12, fr))) * ss;
@@ -1047,6 +1075,15 @@ void fragment() {
 		float r = min(small * 0.36, 0.016);
 		vec2 over = clamp(1.0 - to / r, 0.0, 1.0) * 0.7071 * smoothstep(0.4, 1.4, r / px);
 		g -= way * over / sqrt(1.0 - over * over);
+#ifndef DIORAMA_LEAF
+		// paving that lies in the land keeps its line, but the land creeps over it: earth, and grass in it here and there
+		if ((m == 4 || m == 42) && fine_detail > 0.5 && v_rim.x < 1.5 && small > 0.2 && v_wp.y < 0.05 && up > 0.95 && v_wp.y > 0.0) {
+			float creep = vnoise(v_wp.xz * 7.0);
+			float over_ = 1.0 - smoothstep(0.01, 0.05, min(to.x, to.y) - creep * 0.1 + 0.02);
+			c = mix(c, mix(vec3(0.33, 0.255, 0.165), lawn, smoothstep(0.45, 0.6, creep)), over_ * 0.85);
+			d = mix(d, 0.95, over_ * 0.7);
+		}
+#endif
 	}
 
 	// bend the normal by the pattern's slope (surface-gradient bump: no tangents or textures needed)
@@ -1072,6 +1109,17 @@ void fragment() {
 	float film = 0.0;
 #ifndef DIORAMA_LEAF
 	if (m == 19) wet *= 0.25;
+	// thatch, timber, woven walls and earth have drunk the rain: they stay dark when the film is gone, the sunny side for a shorter while
+	if (soaked > 0.01 && (m == 1 || m == 2 || m == 3 || m == 4 || m == 13 || m == 14 || m == 33 || m == 40 || m == 41)) {
+		float drunk = damp_left(0.25, max(0.0, dot(n0, key)) * sun_key.w, v_id * 0.5 + d * 0.3) * smoothstep(-0.25, 0.5, up) * (1.0 - wet);
+		vec3 dark = vec3(m == 1 ? 0.68 : 0.74);
+		// the ground of a plot dries with the land it wears out into (MB.soil), or its edge would show as long as it is wet
+		if (m >= 40 && UV2.y > 0.0) {
+			dark = mix(dark, damp_soil(m == 40 ? 1.0 : 0.0), UV2.y);
+			drunk = mix(drunk, damp_left(0.2, sun_key.w * 0.6, 0.5), UV2.y);
+		}
+		c *= mix(vec3(1.0), dark, drunk);
+	}
 	// Trunks soak up rain along their sides. The crown stays matte beneath its outer leaves.
 	if (m >= 50 && m <= 52) { wet = max(wet * 0.6, m < 52 ? wetness * 0.55 : 0.0); }
 	if (wet > 0.01) {

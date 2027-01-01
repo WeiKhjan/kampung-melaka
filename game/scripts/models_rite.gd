@@ -25,7 +25,7 @@ static func mesh(id: String) -> ArrayMesh:
 			"baya": _baya(b)
 			"paper_pinch": _paper_pinch(b)
 			"bunga_basket": _basket(b, Color(1.0, 0.62, 0.06))
-			"payung_putih": _payung(b)
+			"payung_kubur": _payung(b)
 			"bunga_pinch": _pinch(b, [Color(1.0, 0.62, 0.06), WHITE], 0.008)
 		_cache[id] = b.build()
 	return _cache[id]

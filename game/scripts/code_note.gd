@@ -41,7 +41,7 @@ func tick(real: float) -> void:
 		return
 	if ui.main.playing:
 		_played += real
-	var on = _played >= SETTLE and due() and ui.news.calm() and ui.turn_note.box == null and not (ui.news._box != null and ui.news._box.visible)
+	var on = _played >= SETTLE and due() and ui.news.calm() and ui.turn_note.box == null and not ui.home_note.up() and not (ui.news._box != null and ui.news._box.visible)
 	if on and box == null:
 		_make()
 	if box == null:

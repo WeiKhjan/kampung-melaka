@@ -108,6 +108,7 @@ static func _item(id: String) -> ArrayMesh:
 		"bundle":   # what was saved from the house, tied up in a cloth and carried on the head
 			b.sph(0.062, 0, 0.03, 0, Color(0.72, 0.3, 0.26), MB.WEAVE, Vector3(1.15, 0.72, 1.0), 8, 5)
 			b.sph(0.02, 0, 0.078, 0, Color(0.6, 0.24, 0.2), MB.WEAVE, Vector3(1, 0.8, 1), 5, 3)
+			Heft.ends(b, Color(0.72, 0.3, 0.26), MB.WEAVE)
 	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
@@ -213,7 +214,7 @@ static func _bail(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> v
 	p[J.HIPR] = Vector3(0.08 + scoop * 0.16, scoop * 0.25 - fling * 0.3, 0)
 	p[J.CHEST] = Vector3(0.16 + scoop * 0.26 - fling * 0.16, scoop * 0.35 - fling * 0.6, 0)
 	p[J.HEAD] = Vector3(0.1 - fling * 0.1, scoop * 0.2 - fling * 0.3, 0)
-	var at := Vector3(0.0, 0.17, 0.13).lerp(Vector3(0.07, 0.075, 0.17), scoop).lerp(Vector3(-0.19, 0.27, 0.07), fling)
+	var at := Vector3(-0.02, 0.17, 0.16).lerp(Vector3(0.07, 0.075, 0.185), scoop).lerp(Vector3(-0.19, 0.27, 0.07), fling)
 	Anim.hand(p, R, at, ROOT, 0.4)
 	Anim.hand(p, L, at + Vector3(0.07, -0.04, 0.0), ROOT, 0.4)
 	p[J.ITEM_R] = _mix(_mix(Vector3(0.2, 0, 0), Vector3(0.9, 0, 0.9), scoop), Vector3(0.3, 0, 2.0), fling)
@@ -267,7 +268,7 @@ static func _wade_load(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 	var a := _wade_legs(p, r)
 	p[J.CHEST].z *= 0.4
 	p[J.HEAD] = Vector3(0.02, 0, 0)
-	Anim.hand(p, R, Vector3(-0.075, 0.6, 0.02), CHEST, 0.6)
+	Heft.at_cloth(p, r, R)
 	Anim.hand(p, L, Vector3(0.17, 0.2 + sin(a) * 0.02, 0.05), CHEST, 0.6)
 	p[J.LOAD_P] = Vector3(0, cos(a * 2.0) * 0.003, 0)
 
@@ -366,8 +367,8 @@ static func _sandbag(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -
 	p[J.HEAD] = Vector3(0.1 + low * 0.1, pick * 0.3, 0)
 	var at := Vector3(0.0, 0.2, 0.13).lerp(Vector3(0.14, 0.09, 0.11), pick).lerp(Vector3(0.0, 0.14 - pat * 0.03, 0.2), maxf(set, minf(1.0, pat)))
 	Anim.hand(p, L, at + Vector3(0.07, 0, 0), ROOT, 0.5)
-	Anim.hand(p, R, at + Vector3(-0.07, 0, 0), ROOT, 0.5)
-	p[J.LOAD_P] = Vector3(0, -0.01, 0.02)
+	Anim.hand(p, R, at + Vector3(-0.07, 0, 0.012), ROOT, 0.5)
+	p[J.LOAD_P] = Vector3(0, -0.006, 0.01)
 	p[J.PROP_P] = Vector3(0, 0, 0.3)
 	p[J.PROP_S] = Vector3.ONE
 

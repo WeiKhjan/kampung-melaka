@@ -65,7 +65,7 @@ What the mirror in the water (`still_water.gd`), the clear coat, the film of wat
 
 - **The shadows of all people are one draw** (`crowd_shade.gd`). Each figure casts its shadow with an unseen ball; they were a hundred draws of the same ball.
 - **The mirror** draws nothing twice: a spot of still water looks up its own column of the picture. A spot of water reads the depth at most 15 times and the picture 4 times. With the same water without it, in one run at 1280 × 720: +4 % work at the harbour, +5 % at the bridge. A second, mirrored picture of a quarter the size was measured beside it: +10 % and +16 %, and 184 and 280 draw calls more (218 to 402, 285 to 565). It needs a copy of the picture and its depth, which phones have to write out in the middle of a frame, so the water wears that shader only with water at 8 or more of 81 places of the screen, nearer than zoom 30, never on Saver; it goes when the picture has to be drawn coarser to keep up, and after the second time it stays away.
-- **The water's own look** (`water_look.gdshaderinc`, one text for the water of the map and the water beyond its edge): 12 texture reads are written in `water.gdshader` and 13 in `outland.gdshader`, as many as before; a spot of the sea by day makes one fewer, in Saver fewer still. No draw call more. `--check=waves` counts them.
+- **The water's own look** (`water_look.gdshaderinc`): 12 texture reads are written in `water.gdshader`, as many as before (the water beyond the edge is the same mesh now: see "Grass, water and wet ground"); a spot of the sea by day makes one fewer, in Saver fewer still. No draw call more. `--check=waves` counts them.
 - **The clear coat** is one more branch, with no texture read. `test_surfaces.gd --against` with the older shader in the town: +1.4 %, +1.6 % and -2.1 % at zoom 3, 8 and 16.
 - **After rain** the ground works out one reflection more; no texture read.
 - **Lamps in damp air** use the cards that were there, up to 1.8 times as wide in heavy rain. In dry air they are a tenth wider.
@@ -86,9 +86,28 @@ The same town (`test_rendering.gd --bench=1 --demo=city`, seed 835) without and 
 
 Script time on the build machine (`--check=feet` prints it): holding the feet takes 6 of the 70 microseconds of posing one person in full; who is small in the picture is posed without it. The shades of 25 people take 37 microseconds in a frame, and looking who is in the picture up to another 106 in a few frames four times a second. From zoom 11 outward there is none of it. Saver draws one soft patch under each person, as before. What the larger patches cost the graphics chip of a phone has not been measured.
 
+## Grass, water and wet ground
+
+- **The sea beyond the edge** is part of the map's own water mesh (`Terrain.widen_water`): one draw and one shader for all of it, where there was a second sea in the shader of the land beyond. `outland.gdshader` has 5 texture reads written in it now, it had 13; `water.gdshader` has 12, as before. `--check=waves` counts them. The strip along the coast is finer out there: 2,000 triangles more in the whole picture.
+- **The grass that leans** is told of at most 10 places (`Wake`), and reads no texture for it. A blade outside the box round all of them does no more than that one comparison. No draw call more.
+- **Rings round who wades**: at most 16, worked out in `water.gdshader` inside the box round them, without a texture read and without a draw call.
+- **Wet prints** are one draw, and **the drops from the eaves** another, each only while there are any: 72 drops at most, from the five houses nearest the middle of the picture. The roofs are read from the models a little in every frame and once for each model.
+- **The slow drying** is a few sums in the shaders of the ground and of everything built (`damp.gdshaderinc`), from maps they read already.
+- From zoom 13 outward, and on Saver, there is no leaning, no ring, no print and no drop.
+
+Pictures before and after (1280 x 720, a large town by the sea), draw calls: shore by day 253 and 253, at dusk 270 and 270, in rain 267 and 267, at night 262 and 262, the other shore 201 and 201, far out 654 and 654, turned 238 and 240; among the houses after rain, with prints and drops, 431 and 433.
+
+The shader of everything built, `test_surfaces.gd --against` with the one before, in dry weather: -0.6 %, -1.2 % and +0.6 % at zoom 3, 8 and 16, which is as much as two runs of the same differ. No phone was measured.
+
+Script time of `Wake` on a busy build machine with 69 people and animals in the picture: 0.26 ms in the middle one of 600 frames (`--check=wet` prints it). The ground under somebody is only looked at again when they have gone on a little; asked every frame it was 1.6 ms.
+
 ## Crowds that live, and fights in two parts
 
 Nothing is drawn that was not there before: no mesh, no draw call. Script time on the build machine (`--check=crowds` prints it): a way of standing costs as much as the animation it stands in for, within what the measure can tell (63 microseconds against 63 for one person posed in full in a quiet run, 117 against 108 in a busy one). Whom people look at is settled five times a second, for those in the picture alone and only when a person is at least 36 pixels tall: 176 microseconds for a crowd of 20, so 9 for each of them, in one frame of twelve (at 60 a second). Farther out, and for who is out of sight, there is none of it. The parts of a fight are a few sums a frame for those who fight.
+
+## What is held, what weighs, what swings late
+
+No draw call and no mesh instance more; a load on the head has two more strips of cloth, and a pole is bent in its mesh. Script time on the build machine (`--check=hands --only=hold` prints it), one person near the camera posed in full, before and after: with nothing in hand 48 and 50 microseconds, with a long tool 51 and 60, with a load in the arms 46 and 57, with a pole and two baskets 48 and 64. So 25 people near the camera, a third of them with loads, cost about 0.15 ms a frame more. It is one pendulum for each bearer and one spring for each person (there was one already), and the distance of a long handle from the head. Farther out, where people are posed without their faces, there is none of it, and in Saver nothing swings. The speed of walking is not touched: a loaded person takes more and shorter steps over the same ground.
 
 ## The crowns of the woods
 
@@ -109,6 +128,39 @@ Trees in the woods carry bunches of leaves cut out of one sheet (`leaves.png`, 5
 | ...Saver, whole map | 2669 | 2349 | 3795 | 3278 |
 
 The draw calls are two more in each of these pictures. The leaves cover more of the screen than before, counted over one another (at most half as much again, which `--check=nature` holds them to), with a shader that works out far less for a spot. Near by, and on Saver in the middle distance, that comes out a little dearer; from afar, where a frame is dearest, a little cheaper. A phone's graphics chip weighs the two differently, and none was measured.
+
+## The view turned round, and the hills before it
+
+In the usual view nothing is drawn or reckoned for it: at the usual angle pictures of Kinabalu and Cameron, by day and by night, from a villager to the whole island, have the same draw calls and faces as before and are the same pixel for pixel. Turned, the view looks down more steeply where hills stand before the place, so there is less land in the picture; the far side of Kinabalu is drawn then (`Terrain.backs`), and the camera begins to see farther out when a hill stands there. The same turned pictures before and after, 480 × 270, draw calls / thousands of faces (shadows included) / milliseconds of this renderer:
+
+| Picture | Turned by | Before | After |
+|---|---:|---:|---:|
+| Cameron, close (zoom 4) | 135 degrees | 177 / 1530 / 1350 | 188 / 1425 / 1260 |
+| Cameron, usual (11) | 135 | 208 / 1141 / 1295 | 208 / 1141 / 1288 |
+| Cameron, edge in the north (20) | 135 | 276 / 1315 / 1332 | 241 / 1128 / 1165 |
+| Cameron, edge in the north (20) | -90 | 302 / 1468 / 1252 | 302 / 1456 / 1262 |
+| Kinabalu, close (4) | 135 | 217 / 944 / 1180 | 198 / 647 / 652 |
+| Kinabalu, usual (11) | -90 | 259 / 1028 / 1522 | 262 / 1038 / 1275 |
+| Kinabalu, edge in the north (20) | -90 | 323 / 1219 / 1328 | 327 / 1230 / 1245 |
+
+Script time on a busy build machine: 1.4 milliseconds in a picture in which the view turns or moves while it is turned, 0.05 when it is turned and still, 0.01 in the usual view (which is what it was). How high the land and its trees rise (`Skyline`) is worked out once after the land has been made, 55 milliseconds spread over some hundred pictures. `--check=around` looks at places all over the twelve lands from seven sides and holds the turned view to all this.
+
+## Worn edges, paths in the grass, roofs that grow old
+
+All of it lies in meshes, maps and shaders that were drawn before. The dark patch under a plot of earth or grass is gone, so there are fewer draw calls. The same six plots and the land round them, 480 × 300, nobody about, before and after (shadows included):
+
+| Picture | Draw calls | Faces |
+|---|---:|---:|
+| Burial ground, close (zoom 5) | 243 → 237 | 1,010,297 → 1,010,445 |
+| Shadow-play stage, usual (11) | 313 → 307 | 1,231,311 → 1,231,587 |
+| Sports ground, usual (11) | 273 → 267 | 1,010,711 → 1,010,923 |
+| Market, far (22) | 372 → 366 | 1,512,356 → 1,512,648 |
+
+All models of the game together have 1.1 % more triangles (3,707,682 → 3,748,074): the wandering edges and the straw ends of the eaves.
+
+Texture reads: none more for a pixel. One more for a corner of leaf, boards and shingles of a building (how old it is). A screen full of one kind, milliseconds of work of the software renderer (steps of 1.7): leaf 71.7 → 75.0, boards 71.7 → 71.7, shingles 71.7 → 73.3, earth 68.3 → 70.0; on Saver leaf 58.3 → 58.3, boards 66.7 → 68.3, shingles 63.3 → 63.3, earth 65.0 → 63.3. Saver leaves out the mended patches, the moss and the earth that creeps over paving. No phone was measured.
+
+The paths (`Trails`) keep only the cells somebody has walked on, some 5,000 quarter tiles in a town of fifty after three days. They fade once in eight seconds (0.65 ms on a busy build machine) and are laid into the land map in another frame, where the repainting took 8.5 ms and takes 10.2 ms with 5,000 cells. They add about 2 KB to a save.
 
 ## Ground updates
 

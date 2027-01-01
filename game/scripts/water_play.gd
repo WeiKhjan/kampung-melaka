@@ -203,7 +203,6 @@ var _went := {}               # pid -> the day they last went
 var _wt := 0.0                # the clock the surf is drawn by, near enough
 var _wt_from := -1.0
 var _my_leaps := 0
-var _fx: Array = []           # footprints: [node, age, life]
 var _sound_t := {}
 var _laugh_t := 4.0
 # the walker's own
@@ -730,7 +729,6 @@ func tick(dt: float) -> void:
 		_plan()
 	for gr: Group in groups.duplicate():
 		_run(gr, dt)
-	_fx_tick(dt)
 	for k: String in _sound_t.keys():
 		_sound_t[k] = float(_sound_t[k]) - dt
 
@@ -1306,11 +1304,6 @@ func _move(m: Mem, to: Vector2, pace: float, dt: float, wet := "wade", dry := "w
 		if m.step_t <= 0.0:
 			m.step_t = 0.42
 			ring(q, 0.45)
-	elif _wd(q) < 0.5 and g.terrain.tile(floori(q.x), floori(q.y)) == Terrain.SAND:
-		m.step_t -= dt
-		if m.step_t <= 0.0:
-			m.step_t = 0.2 if pace > 1.0 else 0.3
-			footprint(q, u.node.rotation.y, m.n + int(m.t * 5.0))
 	return false
 
 # ---------- the parts ----------
@@ -1607,7 +1600,7 @@ func _run_off(u: Agents.Unit, floor_y: float) -> void:
 	var at := u.node.position + Vector3(0, 0.58 * u.node.scale.y, 0)
 	Splash.of(g).run_off(at, maxf(at.y - floor_y, 0.05), 1.0 if u.age == 0 else 1.4)
 
-## Still dripping, and their feet leave wet marks on the planks.
+## Still dripping. (The marks of their wet feet: Wake.)
 func _drip(m: Mem, dt: float, planks: float) -> void:
 	if m.soaked <= 0.0:
 		return
@@ -1615,8 +1608,6 @@ func _drip(m: Mem, dt: float, planks: float) -> void:
 	m.soaked -= dt
 	if floorf(was / 2.2) != floorf(m.soaked / 2.2):
 		_run_off(m.u, maxf(planks, g.terrain.height(m.u.pos.x, m.u.pos.y)))
-	if planks > 0.0 and floorf(was / 0.22) != floorf(m.soaked / 0.22):
-		footprint(m.u.pos, m.u.node.rotation.y, int(was / 0.22), planks)
 
 ## A few strokes along the shore and back, in water a grown-up can stand in; then a breather.
 func _swim(pl: Place, m: Mem, dt: float) -> void:
@@ -1835,8 +1826,6 @@ func _chase(pl: Place, m: Mem, dt: float) -> void:
 			q.step_t = 0.22
 			if _wd(q.u.pos) < 0.0:
 				ring(q.u.pos, 0.45, true)
-			else:
-				footprint(q.u.pos, q.u.node.rotation.y, int(q.t * 5.0))
 	o.t = m.t
 	if _every(m, dt, 4.5, 0.8):
 		_sound("children_laugh", m.u.pos, 0.5)
@@ -1883,35 +1872,6 @@ func jet(from: Agents.Unit, at: Agents.Unit) -> void:
 	var fwd := _fwd(from)
 	a += Vector3(fwd.x, 0, fwd.y) * 0.16
 	Splash.of(g).throw(a, at.node.position + Vector3(0, 0.3 * at.node.scale.y, 0) if at != null else a + Vector3(fwd.x * 0.5, -0.2, fwd.y * 0.5))
-
-## A wet footprint on the sand, drying away.
-func footprint(p: Vector2, yaw: float, k: int, planks := 0.0) -> void:
-	if Agents.HEADLESS or Prefs.low or _fx.size() >= 60:
-		return
-	var n := MeshInstance3D.new()
-	n.mesh = AnimsWater.thing("print")
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var side := Vector2(cos(yaw), -sin(yaw)) * (0.03 if k % 2 == 0 else -0.03)
-	n.position = Vector3(p.x + side.x, maxf(maxf(g.terrain.height(p.x, p.y), Terrain.WATER_Y), planks) + 0.006, p.y + side.y)
-	n.rotation.y = yaw
-	add_child(n)
-	_fx.append([n, 0.0, 7.0])
-
-func _fx_tick(dt: float) -> void:
-	for q in range(_fx.size() - 1, -1, -1):
-		var e: Array = _fx[q]
-		e[1] = float(e[1]) + dt
-		var n: GeometryInstance3D = e[0]
-		var w := float(e[1]) / float(e[2])
-		if w >= 1.0 or not is_instance_valid(n):
-			if is_instance_valid(n):
-				n.queue_free()
-			_fx.remove_at(q)
-			continue
-		if w < 0.0:
-			continue
-		var s := 1.0 - smoothstep(0.35, 1.0, w)
-		n.scale = Vector3(s, 1.0, s)
 
 # ---------- the walker's own ----------
 
@@ -2119,10 +2079,6 @@ func clear() -> void:
 	for pl: Place in places:
 		_clear_place(pl)
 	places.clear()
-	for e: Array in _fx:
-		if is_instance_valid(e[0]):
-			(e[0] as Node).queue_free()
-	_fx.clear()
 	_me = null
 	_site = -2
 	_survey_t = 0.0

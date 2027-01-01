@@ -383,7 +383,7 @@ static func _twist(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	var spin := Vector3(-0.06, 0.2, 0.15) + Vector3(cos(a) * 0.012, 0, sin(a) * 0.012)
 	Anim.hand(p, R, thigh.lerp(spin, wind), ROOT, 0.5)
 	p[J.HND_R] = Vector3(0.9 * rolling, 0, 0)
-	var tuft := Vector3(0.1, 0.27 + 0.045 * go, 0.11).lerp(Vector3(0.115, 0.335 + 0.015 * sin(a * 0.5), 0.12), wind)
+	var tuft := Vector3(0.155, 0.24 + 0.035 * go, 0.125).lerp(Vector3(0.175, 0.29 + 0.015 * sin(a * 0.5), 0.125), wind)
 	Anim.hand(p, L, tuft, ROOT, 0.5)
 	r.show("r", "spindle" if wind > 0.5 else "")
 	p[J.ITEM_R] = Vector3(0, a, 0.12)

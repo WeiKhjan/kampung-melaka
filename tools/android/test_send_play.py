@@ -28,6 +28,12 @@ class Google(http.server.BaseHTTPRequestHandler):
         if p.endswith("/edits"): return self.out(200, {"id": "E1"})
         if m == "DELETE": return self.out(200, {})
         if "/upload/" in p: return self.no(403, "Version code 17 has already been used.") if mood.get("used") else self.out(200, {"versionCode": 17})
+        if "/countryAvailability/" in p: return self.out(200, {"countries": [{"countryCode": "SG"}, {"countryCode": "MY"}]})
+        if "/generatedApks/" in p:
+            if mood.get("secret"): return self.no(403, "not for you")
+            if mood.get("unmade"): return self.out(200, {})
+            return self.out(200, {"generatedApks": [{"certificateSha256Hash": "AA:BB:CC:DD:EE:FF:00", "generatedUniversalApk": {"downloadId": "u"}, "generatedSplitApks": [
+                {"moduleName": "base", "variantId": 1, "downloadId": "a"}, {"moduleName": "base", "splitId": "config.arm64_v8a", "variantId": 1, "downloadId": "b"}]}]})
         if m == "GET": return self.out(200, {"tracks": [{"track": "alpha", "releases": [{"name": "1.0.1 (16)", "versionCodes": ["16"], "status": "completed"}]}, {"track": "production"}]})
         if m == "PUT":
             mood["status"] = json.loads(raw)["releases"][0]["status"]
@@ -70,6 +76,9 @@ def check(name, ok):
 S = ["send", str(aab), "--track=alpha", "--name=1.0.2"]
 play("looking tells the tracks", ["look"], True, ['track "alpha": 1.0.1 (16) codes 16 completed', 'track "production": nothing yet'])
 check("...and changes nothing", not calls("PUT", "") and not calls("POST", ":commit") and not calls("POST", "/upload/") and calls("DELETE", "/edits/E1"))
+play("...the countries, and the files made for the phones", ["look"], True, ['countries of "alpha": 2; Malaysia is in', "files made from 16: signed AA:BB", "2 pieces in 1 kinds of phone (base/config.arm64_v8a, base/master)"])
+play("...a bundle Google has made nothing of", ["look"], True, ["files made from 16: NONE"], unmade=True)
+play("...what Google does not tell stops nothing", ["look"], True, ["files made from 16: Google does not say (403", 'track "production": nothing yet'], secret=True)
 play("a bundle goes to the closed test", S, True, ["uploaded: version code 17", "1.0.2 (17) is on its way"])
 put = json.loads(calls("PUT", "/tracks/alpha")[0][2])["releases"][0]
 check("...whole, with its name and its notes in three languages", calls("POST", "/upload/")[0][2] == aab.read_bytes() and put["name"] == "1.0.2 (17)"
