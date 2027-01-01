@@ -103,6 +103,7 @@ var tutor
 var news                    # a newer version of the game
 var code_note                 # once: would the player like a code for this kampung?
 var turn_note                 # an upright phone: it shows more when it is turned
+var home_note                 # a phone's browser: the game can go on the home screen
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
@@ -994,6 +995,7 @@ func rebuild() -> void:
 	news = UpdateNote.new(self)
 	code_note = CodeNote.new(self)
 	turn_note = TurnNote.new(self)
+	home_note = HomeNote.new(self)
 
 	_vp = Vector2.ZERO
 	_dirty = true
@@ -1139,6 +1141,8 @@ func _insets(s: Vector2) -> Vector2:
 			var k := s.y / float(win.y)
 			it = maxf(0.0, safe.position.y * k)
 			ib = maxf(0.0, (win.y - safe.end.y) * k)
+	elif OS.has_feature("web"):   # (on the whole screen: opened from a phone's home screen)
+		return Vector2(HomeNote.edge[0], HomeNote.edge[2]) * s.y
 	return Vector2(it, ib)
 
 ## The same at the left and at the right: a phone held sideways has its camera hole (and as much again) there.
@@ -1152,6 +1156,8 @@ func _sides(s: Vector2) -> Vector2:
 		if win.x > win.y and safe.size.x > 0:
 			var k := s.x / float(win.x)
 			return Vector2(maxf(0.0, safe.position.x * k), maxf(0.0, (win.x - safe.end.x) * k))
+	elif OS.has_feature("web"):
+		return Vector2(HomeNote.edge[3], HomeNote.edge[1]) * s.x
 	return Vector2.ZERO
 
 ## Is this screen laid out as a wide one? One that is nearly square (a folding phone turned on its side) has no room beside
@@ -1549,6 +1555,7 @@ func _process(dt: float) -> void:
 	overlay.queue_redraw()
 	news.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	code_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
+	home_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))   # (before the other: an iPhone's kampung is best begun on the home screen)
 	turn_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	lay.tick()
@@ -3914,6 +3921,7 @@ func open_settings() -> void:
 		grid.add_child(_tile("rotate", TurnNote.t("tile"), L.t("on") if Prefs.sideways else L.t("off"), 2 if Prefs.sideways else 1, func() -> void:
 			TurnNote.set_sideways(not Prefs.sideways)
 			open_settings()))
+	home_note.tile(grid)
 	if Feel.can_buzz():
 		grid.add_child(_tile("buzz", L.t("buzz"), L.t("on") if Prefs.buzz else L.t("off"), 2 if Prefs.buzz else 1, func() -> void:
 			Prefs.buzz = not Prefs.buzz
@@ -4069,11 +4077,15 @@ func open_cloud(typed_ := "", now := false) -> void:
 			state.text = L.t("cloud_slow" if r[2] == "slow_down" else "cloud_fail"))
 	if now and c.code == "":
 		sb.pressed.emit()
-	# load by code
+	_code_pad(sheet_body, state, typed_)
+
+## Loading by code: a pad of letters, so that no keyboard is needed, and a button that pastes one. `state` says how it goes.
+func _code_pad(box: Container, state: Label, typed_: String) -> void:
+	var c: Cloud = main.cloud
 	_cloud_typed = typed_
 	var typed := lbl("____-____-____", 26, INK)
 	typed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sheet_body.add_child(typed)
+	box.add_child(typed)
 	var show := func() -> void:
 		var t := _cloud_typed + "_".repeat(12 - _cloud_typed.length())
 		typed.text = "%s-%s-%s" % [t.substr(0, 4), t.substr(4, 4), t.substr(8, 4)]
@@ -4082,7 +4094,7 @@ func open_cloud(typed_ := "", now := false) -> void:
 	pad.columns = 8
 	pad.add_theme_constant_override("h_separation", 4)
 	pad.add_theme_constant_override("v_separation", 4)
-	sheet_body.add_child(pad)
+	box.add_child(pad)
 	for ch in Cloud.LETTERS:
 		var kb := btn(ch, func() -> void: pass, 1, 20)
 		kb.custom_minimum_size = Vector2(TOUCH, TOUCH)
@@ -4092,7 +4104,7 @@ func open_cloud(typed_ := "", now := false) -> void:
 				show.call())
 		pad.add_child(kb)
 	var acts := hbox(GAP)
-	sheet_body.add_child(acts)
+	box.add_child(acts)
 	acts.add_child(ibtn("back", func() -> void:
 		_cloud_typed = _cloud_typed.substr(0, maxi(0, _cloud_typed.length() - 1))
 		show.call(), 1))
@@ -4115,7 +4127,7 @@ func open_cloud(typed_ := "", now := false) -> void:
 			bubble(L.t("cloud_nopaste"), pb[0]), 1, L.t("cloud_paste"))
 	pb[0] = paste
 	acts.add_child(paste)
-	var warn := lbl(L.t("cloud_replace" if Shelf.full() else "cloud_keep"), F_S, TEAK, true)
+	var warn := lbl(L.t("cloud_replace" if Shelf.full() else "cloud_keep") if g.settled else "", F_S, TEAK, true)
 	warn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	acts.add_child(warn)
 	var lb := ibtn("down", func() -> void: pass, 3, L.t("cloud_load"))
@@ -4125,13 +4137,20 @@ func open_cloud(typed_ := "", now := false) -> void:
 			_cloud_fetch(_cloud_typed, state))
 	# kampungs this device had before: a tap fills in the code
 	if not c.old.is_empty():
-		sheet_body.add_child(lbl(L.t("cloud_old"), F_S, TEAK, true))
+		box.add_child(lbl(L.t("cloud_old"), F_S, TEAK, true))
 		var fl := flow(GAP, GAP)
-		sheet_body.add_child(fl)
+		box.add_child(fl)
 		for was: String in c.old:
 			fl.add_child(btn(Cloud.pretty(was), func() -> void:
 				_cloud_typed = was
 				show.call(), 1, 18))
+
+## The same on the title page, where a game that was just put on the home screen has no kampung yet (HomeNote).
+func ask_code() -> void:
+	show_card(HomeNote.t("have"), "")
+	var state := lbl("", F_S, JADE, true)
+	_code_pad(_card_box, state, "")
+	_card_box.add_child(state)
 
 ## Fetches a kampung from the cloud and starts again from it; `state` says how it goes.
 func _cloud_fetch(code: String, state: Label) -> void:
@@ -4640,6 +4659,11 @@ func show_title() -> void:
 		lg.custom_minimum_size = Vector2(150 if k < 2 else 190, TOUCH + 4.0)
 		langs.add_child(lg)
 	v.add_child(langs)
+	if HomeNote.page == "app" and not g.settled and Shelf.count() == 0 and main.cloud.available():   # a kampung played in the browser before
+		var hb := ibtn("save", ask_code, 1, HomeNote.t("have"), 24)
+		hb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		hb.set_meta("does", "have")
+		v.add_child(hb)
 	news.at_title(v)
 
 # ---------- choosing a place ----------

@@ -17,7 +17,7 @@ window.kmHome = (function () {
 	// opened from the home screen (a computer's browser on the whole screen, F11, says "fullscreen" as well)
 	const app = navigator.standalone === true || looks('standalone') || looks('minimal-ui') || ((apple || android) && looks('fullscreen'));
 	// A page opened inside another app (Facebook, Instagram, WhatsApp...) has less memory and storage than a real browser,
-	// and cannot be installed. On iPhones only real browsers, and what runs from the home screen, leave out or add "Safari".
+	// and cannot be installed. (On an iPhone every real browser says "Safari"; Google's app, GSA, says it too and is none.)
 	const inapp = !app && (/FBAN|FBAV|FB_IAB|Instagram|Threads|Line\/|MicroMessenger|WhatsApp|TikTok|musical_ly|Bytedance|Twitter|Telegram|LinkedInApp|; wv\)/i.test(ua)
 		|| (apple && (!/Safari\//.test(ua) || /GSA\//.test(ua))));
 	let offer = null;     // the browser's own question, kept until the player wants it
