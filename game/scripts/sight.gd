@@ -45,6 +45,10 @@ func show(p: Vector3, size: float, who: Array, but: Game.Bld = null) -> void:
 func hide() -> void:
 	_want = false
 
+## Those an event's camera is on its way to ([] once it is there): the houses before them can be read meanwhile.
+func coming() -> Array:
+	return _eyes if _want and not on else []
+
 ## Every frame, from Walk: `on_` somebody is followed or walked, who stands at p; `rw` the radius for them, already eased.
 func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, rw: float, wood := false) -> void:
 	var ev := _want and not on_ and rig.zoom < 9.0

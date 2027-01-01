@@ -29,6 +29,7 @@ var sight: Sight
 var worn := {}               # Game.Bld -> Wear
 var _t := 0.0
 var _turn := 0               # which two
+var _read := 0               # so many houses had been read at the last look
 var _pool: Array = []        # sets of materials to be used again
 var _woods_on := false
 var _woods_t := 0.0
@@ -52,9 +53,10 @@ func _kept(mesh: ArrayMesh) -> Array:
 
 ## Every frame, from Walk, in the player's own seconds.
 func frame(dt: float) -> void:
-	SeeParts.work(clampf(dt * 200.0, 4.0, 12.0) if sight.on else 1.5)   # (a fifth of the frame: nobody is to stay hidden for long)
+	SeeParts.work(clampf(dt * 200.0, 4.0, 12.0) if sight.on or not sight.coming().is_empty() else 1.5)   # (a fifth of the frame: nobody is to stay hidden for long)
 	_t -= dt
-	if _t <= 0.0:
+	if _t <= 0.0 or _read != SeeParts.read:   # (one has just been read: what of it is in the way goes now, not at the next look)
+		_read = SeeParts.read
 		_t = 0.1 if not sight.event else 0.2
 		_look()
 	for b: Game.Bld in worn.keys():
@@ -110,6 +112,12 @@ static func near(b: Game.Bld, p: Vector2, y: float, d: Vector3) -> bool:
 
 func _look() -> void:
 	if not sight.on:
+		if _ahead(sight.coming()):
+			return
+		var hall := g.find("balai") if SeeParts.idle() else null   # (most feasts and weddings are held there, and it takes longest to read: beforehand, wherever one looks)
+		if hall != null and solid_thing(hall) and not SeeParts.known(hall.mesh.mesh):
+			map_of(hall)
+			return
 		if rig.zoom < 10.0 and SeeParts.idle():   # the houses in the picture are read before anybody asks for them
 			for b in g.blds:
 				if Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(Vector2(rig.target.x, rig.target.z)) < 6.0 and solid_thing(b) and not SeeParts.known(b.mesh.mesh):
@@ -145,6 +153,22 @@ func _look() -> void:
 			for k in range(1, m.n):
 				if all & (1 << k):
 					x.held[k] = HOLD_MANY if few else HOLD
+
+## The camera is on its way to these people: the next house that will stand before one of them is read now. (The big hall takes a
+## second and more, and whoever stood behind it at a wedding was hidden for as long after the camera had come.)
+func _ahead(who: Array) -> bool:
+	if who.is_empty():
+		return false
+	var d := EventCam._dir(CamRig.CLOSE, rig.heading())
+	d /= Vector2(d.x, d.z).length()
+	for b in g.blds:
+		if not solid_thing(b) or (SeeParts.known(b.mesh.mesh) and map_of(b).ready):
+			continue
+		for e: Array in who:
+			if near(b, e[0], e[1], d):
+				SeeParts.first(map_of(b))
+				return true
+	return false
 
 func _four() -> Array:
 	if not _pool.is_empty():

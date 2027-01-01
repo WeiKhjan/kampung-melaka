@@ -442,15 +442,13 @@ func _one(kind: String, tall: bool, way: int) -> void:
 			if u.pos.distance_to(Vector2(w.x, w.z)) < mid.pos.distance_to(Vector2(w.x, w.z)):
 				mid = u
 		# ...and nobody of them stands behind anything that has not stepped aside: no house, no wall, no crown, however wide they stand
-		var hid: PackedStringArray = []
-		var keep: Game.Bld = m.walk.sight.keep
-		for u: Agents.Unit in pp:
-			var by: String = m.walk.through.in_front(u.node.global_position)
-			if by != "" and not (keep != null and by == "%s at %d,%d" % [keep.id, keep.i, keep.j]):   # (the house that burns stays whole: it is what one came to see)
-				hid.append("%s at %s behind %s" % [u.kind, u.pos.snappedf(0.01), by])
+		await _read_all(pp)
+		var hid := _hidden(pp)
 		line += "; %d hidden" % hid.size()
 		if not hid.is_empty():
 			bad.append("%s: %d of %d people hidden (sight %.2f about %s): %s" % [what, hid.size(), pp.size(), _r(), m.walk.sight.at.snappedf(0.01), ", ".join(hid)])
+		if kind == "wedding":
+			await _slow(pp)
 		_block(mid)
 		await _wait(0.7)
 		var worn := _worn()
@@ -566,6 +564,59 @@ func _drag(from: Vector2, by: Vector2) -> void:
 		ev.position = at
 		Input.parse_input_event(ev)
 		await m.get_tree().process_frame
+
+# ---------- who is hidden ----------
+
+func _hidden(pp: Array) -> PackedStringArray:
+	var hid: PackedStringArray = []
+	var keep: Game.Bld = m.walk.sight.keep
+	for u: Agents.Unit in pp:
+		var by: String = m.walk.through.in_front(u.node.global_position)
+		if by != "" and not (keep != null and by == "%s at %d,%d" % [keep.id, keep.i, keep.j]):   # (the house that burns stays whole: it is what one came to see)
+			hid.append("%s at %s behind %s" % [u.kind, u.pos.snappedf(0.01), by])
+	return hid
+
+## The houses that may stand before them.
+func _houses(pp: Array) -> Array:
+	var th: SeeThrough = m.walk.through
+	var d := th._way()
+	return g.blds.filter(func(b: Game.Bld) -> bool: return SeeThrough.solid_thing(b) and pp.any(func(u: Agents.Unit) -> bool:
+		var p := u.node.global_position
+		return SeeThrough.near(b, Vector2(p.x, p.z), p.y, d)))
+
+## A house that has not been read hides nobody as far as in_front knows, and how soon it is read hangs on the machine: so all
+## that stand here are read to the end, and the game has a frame to look at them.
+func _read_all(pp: Array) -> void:
+	var late: PackedStringArray = []
+	for b: Game.Bld in _houses(pp):
+		var map: SeeParts.Map = m.walk.through.map_of(b)
+		if not map.ready:
+			late.append(b.id)
+			SeeParts.finish(map)
+	if not late.is_empty():
+		print("     (not read yet when the camera was there: %s)" % ", ".join(late))
+	for k in 2:
+		await m.get_tree().process_frame
+
+## A house that is read only when the camera has been there for a while, as on a slow machine: with the very next picture nobody
+## is hidden by it any more.
+func _slow(pp: Array) -> void:
+	var th: SeeThrough = m.walk.through
+	var before: PackedStringArray = []
+	for b: Game.Bld in _houses(pp):
+		if th.worn.has(b):
+			before.append(b.id)
+			th._undress(b)
+			SeeParts._all.erase(b.mesh.mesh)
+	th._t = 0.2   # (it has just looked)
+	for b: Game.Bld in _houses(pp):
+		SeeParts.finish(th.map_of(b))
+	for k in 2:
+		await m.get_tree().process_frame
+	var hid := _hidden(pp)
+	print("EVENTCAM houses read late (%s): %d of %d people hidden at the next picture" % [", ".join(before), hid.size(), pp.size()])
+	if before.is_empty() or not hid.is_empty():
+		bad.append("houses read late (%s): %d of %d people hidden: %s" % [", ".join(before), hid.size(), pp.size(), ", ".join(hid)])
 
 # ---------- something in the way ----------
 
