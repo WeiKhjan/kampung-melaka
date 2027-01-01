@@ -48,9 +48,11 @@ static func check(m: Node) -> void:
 		var dir: String = m.arg("pics")
 		if dir == "":
 			return
+		RenderingServer.render_loop_enabled = true   # (only what is looked at is drawn; for this the run needs --fixed-fps)
 		await wait.call(4)
 		var img: Image = m.get_viewport().get_texture().get_image()
 		img.save_png("%s/%s-%s-%s.png" % [dir, name, ["zh", "en", "ms"][L.lang], "side" if win.size.x > win.size.y else "up"])
+		RenderingServer.render_loop_enabled = false
 	var title := func() -> void:
 		ui.show_title()
 		await wait.call(3)
@@ -58,6 +60,7 @@ static func check(m: Node) -> void:
 	ui.close_sheet()
 	ui.tutor.on = false
 	m._measure_speed = false
+	RenderingServer.render_loop_enabled = m.arg("pics") == ""
 	HomeNote.posed = true
 	TurnNote.web = false
 	ScreenCare.handheld = false
