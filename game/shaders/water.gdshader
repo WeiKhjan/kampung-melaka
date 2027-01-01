@@ -182,6 +182,7 @@ void fragment() {
 		float ring_lit = 0.0;
 		float open_sky = 1.0;
 		vec4 shown = vec4(0.0);   // the bank in the water: rgb, how much of it
+		float bare = 1.0;         // (and where nothing stands between the water and the clouds)
 		if (fine_detail > 0.5) {
 			vec3 eye = INV_VIEW_MATRIX[2].xyz;
 			vec2 slope = eye.xz / max(eye.y, 0.24);
@@ -196,6 +197,7 @@ void fragment() {
 #ifdef MIRROR
 			if (PROJECTION_MATRIX[3][3] > 0.5 && foam < 0.7 && high < 1.0) {   // (the photographs of the album are taken with another lens)
 				shown = mirror(VERTEX, SCREEN_UV, bend * vec2(0.22, 0.42), VIEW_MATRIX, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+				bare = 1.0 - smoothstep(0.0, 0.5, shown.a) * clear;   // (however faintly the water shows it, it stands before the sky)
 				shown.a *= clear * mix(0.8, 0.52 + 0.06 * night_glow, smoothstep(0.33, 0.61, eye.y)) * (1.0 - foam) * (1.0 - 0.45 * precipitation) * (1.0 - high) * thin;
 				silhouette *= 1.0 - shown.a;
 				open_sky = min(open_sky, 1.0 - shown.a);
@@ -232,7 +234,7 @@ void fragment() {
 		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), precipitation);
 		// the sky in the water: soft clouds, drifting, broken by the ripples; none where a house or a tree is mirrored
 		vec3 above = vec3(0.0);
-		float much = open_sky * (1.0 - foam) * smoothstep(0.02, 0.6, s) * thin * (1.0 - 0.6 * ring_lit);
+		float much = min(open_sky, bare) * (1.0 - foam) * smoothstep(0.02, 0.6, s) * thin * (1.0 - 0.6 * ring_lit);
 		float cloud = 0.0;
 		if (sky_clouds.w > 0.0 && fine_detail > 0.5) {
 			vec2 at = sky_over(p, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX);

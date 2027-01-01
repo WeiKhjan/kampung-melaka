@@ -831,6 +831,8 @@ func _ready() -> void:
 			await by("review_photo").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "golden":   # the low sun, its path on the water, the clouds in it (ReviewGolden)
+			await by("review_golden").check(self)
 		if arg("check") == "wet":   # grass, water and wet feet, the sea across the edge, drying after rain (ReviewWet)
 			await by("review_wet").check(self)
 			get_tree().quit()
@@ -944,6 +946,8 @@ func _ready() -> void:
 			await by("review_turnview").pictures(self, arg("around"))
 			get_tree().quit()
 			return
+		if arg("golden") != "":   # review: the same place some pictures long, a moment apart (ReviewGolden)
+			await by("review_golden").film(self, arg("golden"))
 		if arg("wet") != "":   # review: grass, water and wet ground at an hour and in a weather (ReviewWet)
 			await by("review_wet").pictures(self, arg("wet"))
 			get_tree().quit()
