@@ -68,10 +68,12 @@ New kinds go after 55; ids are never changed (39 and 44 to 49 are left free).
 ## The clear coat
 
 GLAZE, LACQUER and POLISH have a thin clear layer over the pattern (`coat` in `diorama_inc.gdshaderinc`, 0 to 1). It lies smooth over the
-grain, so it has a small sharp light of its own, takes the colour of the sky where it turns away from the eye, and catches the sun
-and, after dark, the lamps near by; what lies under it gets a little deeper in colour. After rain the same layer stands for
-the water on stone, tile, wood, metal, glaze and leaves. Cloth, thatch, mats, rope, hair, skin and earth drink the water and
-never have it: a new kind that does so must be named in that line. The Saver setting has no coat.
+grain, catches the sun and nearby lamps, and picks up more sky at grazing angles. Reflections use the horizon and
+the colour of the air at the current hour. Saver keeps this broad reflection and skips the extra clear layer.
+
+Rain darkens porous materials such as cloth, thatch, rope and unglazed clay. A film of water collects on tile, metal,
+glaze and individual leaves, with less on rough stone and bare timber. New materials absorb rain by default.
+Give a surface that holds water a positive `film` in the rain section of the shader. Check it with `tools/test_surfaces.gd`.
 
 ## Which way it runs
 
