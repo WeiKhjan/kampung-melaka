@@ -28,6 +28,8 @@ static func film(m: Node, spec: String) -> void:
 	m.moments.on = false
 	m.ui.close_sheet()
 	m.ui.visible = m.arg("noui") == ""
+	if m.game.terrain.outland != null:
+		m.game.terrain.outland.finish()
 	ReviewWet.hold(m.game, float(q[2]), 0.0, 0.0)
 	ReviewWet.aim(m, Vector2(float(q[0].get_slice("|", 0)), float(q[0].get_slice("|", 1))), float(q[1]), float(q[5]) if q.size() > 5 else 0.0)
 	await _wait(m, 1.0)
