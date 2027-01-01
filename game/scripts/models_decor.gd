@@ -27,7 +27,7 @@ const CATALOGUE := {
 	"laluan": {"w": 1, "d": 1, "variants": 4, "group": "border", "tris": 252, "joins": true, "flat": true, "pass": true},
 	"bunga": {"w": 1, "d": 1, "variants": 6, "group": "garden", "tris": 3248},
 	"pokok": {"w": 1, "d": 1, "variants": 7, "group": "garden", "tris": 3218},
-	"pokok_hujan": {"w": 2, "d": 2, "variants": 1, "group": "garden", "tris": 5360, "glow": 1.4},
+	"pokok_hujan": {"w": 2, "d": 2, "variants": 1, "group": "garden", "tris": 5318, "glow": 1.4},
 	"kolam": {"w": 1, "d": 1, "variants": 3, "group": "garden", "tris": 2054},
 	"kolam_teratai": {"w": 2, "d": 2, "variants": 1, "group": "garden", "tris": 6174, "glow": 1.0},
 	"kebun_mini": {"w": 1, "d": 1, "variants": 4, "group": "garden", "tris": 2278},
@@ -38,7 +38,7 @@ const CATALOGUE := {
 	"sangkar_merbok": {"w": 1, "d": 1, "variants": 2, "group": "street", "tris": 2081},
 	"wau": {"w": 1, "d": 1, "variants": 3, "group": "street", "tris": 1043},
 	"papan_tanda": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1305, "glow": 0.9},
-	"gerai": {"w": 1, "d": 1, "variants": 2, "group": "street", "tris": 4444, "glow": 1.0},
+	"gerai": {"w": 1, "d": 1, "variants": 2, "group": "street", "tris": 4446, "glow": 1.0},
 	"kereta_lembu": {"w": 2, "d": 1, "variants": 1, "group": "street", "tris": 3861},
 	"perahu": {"w": 2, "d": 1, "variants": 1, "group": "street", "tris": 2309},
 	"congkak": {"w": 1, "d": 1, "variants": 1, "group": "street", "tris": 1282},
@@ -54,7 +54,7 @@ const CATALOGUE := {
 	"pintu_gerbang": {"w": 1, "d": 1, "variants": 4, "group": "monument", "tris": 2598, "pass": true, "glow": 1.3},
 	"tiang_matahari": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2719},
 	"taman_batu": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 4455, "glow": 1.0},
-	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 3819, "glow": 1.8},
+	"pentas_kecil": {"w": 2, "d": 2, "variants": 1, "group": "monument", "tris": 3777, "glow": 1.8},
 	# a shrine, a drum, an altar or a memorial of each community (ModelsShrine)
 	"datuk_kong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 3387, "glow": 1.0},
 	"beduk": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2110},
@@ -63,10 +63,10 @@ const CATALOGUE := {
 	"pandong": {"w": 1, "d": 1, "variants": 1, "group": "monument", "tris": 2824},
 	# the trophies of the short runs (Cabaran): look 0 for a bronze medal, 1 for silver, 2 for gold (ModelsTrophyA, ModelsTrophyB)
 	"rumah_api": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4110, "glow": 2.2},
-	"taman_rafflesia": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4945, "glow": 0.8},
+	"taman_rafflesia": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4979, "glow": 0.8},
 	"tugu_helang": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4965, "glow": 0.6},
 	"tugu_harimau": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4810, "glow": 0.8},
-	"tempayan_naga": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4683, "glow": 1.0},
+	"tempayan_naga": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4717, "glow": 1.0},
 	"astaka_juara": {"w": 2, "d": 2, "variants": 3, "group": "trophy", "tris": 4569, "glow": 1.4},
 }
 

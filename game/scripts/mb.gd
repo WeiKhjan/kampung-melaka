@@ -127,6 +127,10 @@ func reset() -> MB:
 	sway = 0.0
 	return self
 
+## UV2.y within one of this value and UV.xy are the rest offset from a hanging light's
+## pivot (wind_sway.gdshaderinc). Flat face codes start much further down, at -4194304.
+const LANTERN := -2.0
+
 ## Where the pattern of the next primitives begins, for pattern().
 func mark() -> int:
 	return solid.v.size()
@@ -138,6 +142,8 @@ func pattern(from: int, k := 1.0, turned := false, back := false) -> MB:
 	for i in range(from, solid.v.size()):
 		var q := solid.uv[i] * k
 		var e := solid.uv2[i].y
+		if absf(e - LANTERN) < 1.0:   # a lantern: these are offsets from the knot, not a pattern
+			continue
 		if e < 0.0 and (k != 1.0 or turned or back):   # the size of the face travels with it, or its rims would land inside it
 			var n := int(-e)
 			var kind := n / 4194304
@@ -1144,7 +1150,7 @@ func build() -> ArrayMesh:
 	if not _stands.is_empty():
 		mesh.set_meta(&"stands", stands())
 		_stands = []
-	# Keep just the centre, size and colour of each lamp for the night air.
+	# The centre, size and colour of each lamp, plus the pivot tag if it swings.
 	# Read these before upload so no mesh data has to come back from the GPU.
 	if not _lamps.is_empty() or not _shines.is_empty():
 		var lights := _shines
@@ -1158,7 +1164,11 @@ func build() -> ArrayMesh:
 				if solid.uv2[j].x != GLOW:
 					break
 				bounds = bounds.expand(solid.v[j])
-			lights.append([bounds.get_center(), bounds.get_longest_axis_size(), solid.c[start]])
+			var light := [bounds.get_center(), bounds.get_longest_axis_size(), solid.c[start]]
+			if absf(solid.uv2[start].y - LANTERN) < 1.0:
+				var knot_y := solid.v[start].y - (solid.uv2[start].y - LANTERN)
+				light.append(LANTERN + bounds.get_center().y - knot_y)   # pool follows the moving lamp
+			lights.append(light)
 		mesh.set_meta(&"lights", lights)
 		_lamps.clear()
 		_shines = []

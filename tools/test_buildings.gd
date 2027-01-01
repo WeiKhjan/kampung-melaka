@@ -30,11 +30,52 @@ func _run() -> void:
 	_check_targets()
 	_check_feet()
 	_check_fires()
+	_check_hangings()
 	print("%d kinds of buildings have a living flame on them" % burn.size())
 	_check(burn.size() >= 1, "no building has a flame")
 	print("the largest two faces in one plane: %s" % worst)
 	print("Buildings checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+## The wind and the selection outline read the same pivots and cloth weights from the mesh.
+func _check_hangings() -> void:
+	var b := MB.new().at(1.0, 0.25, 0.5, PI / 3.0, 0.8)
+	var knot := b.base * Vector3(0.3, 0.8, 0.2)
+	for short: bool in [false, true]:
+		var start := b.mark()
+		Models._h_lantern(b, 0.3, 0.8, 0.2, 0.75, Models.RED, short)
+		b.pattern(start, 0.5, true)
+		var err := 0.0
+		var loose := false
+		for i in range(start, b.mark()):
+			var uv := b.solid.uv[i]
+			var arm := Vector3(uv.x, b.solid.uv2[i].y - MB.LANTERN, uv.y)
+			err = maxf(err, (b.solid.v[i] - arm).distance_to(knot))
+			if b.solid.c[i].a < 0.999:
+				loose = true
+				_check(arm.y < -0.1, "a lantern bends above its tassel")
+		_check(err < 0.00001 and loose != short, "a turned lantern pulls away from its knot or loses its tassel")
+	var halos := Game._pool_mesh(b.build(), Vector2.ONE, 1.0).surface_get_arrays(0)
+	var points: PackedVector3Array = halos[Mesh.ARRAY_VERTEX]
+	var pivots: PackedVector2Array = halos[Mesh.ARRAY_TEX_UV2]
+	_check(points.size() == 12, "expected a floor light and two lantern halos")
+	for i in range(4, points.size(), 4):
+		_check(is_equal_approx(points[i].y - (pivots[i].y - MB.LANTERN), knot.y), "the glow swings from a different knot")
+	var flags := MB.new()
+	Models._w_bunting(flags, Vector3.ZERO, Vector3(1, 0.1, 0), 5, [Models.RED])
+	for i in range(0, flags.leaf.v.size(), 3):
+		var c := flags.leaf.c
+		_check(c[i].a == 1.0 and c[i + 1].a == 1.0 and c[i + 2].a < 1.0, "a flag comes loose from the rope")
+	var awning := MB.new()
+	ModelsTown._sail(awning, 0, 1, 0, 0.5, 1, 0.8, 6, Models.RED, Models.LIME, 0.03, true)
+	var moving := 0
+	for i in awning.mark():
+		var v := awning.solid.v[i]
+		var fixed := is_zero_approx(v.z) or is_equal_approx(v.z, 0.5)
+		if awning.solid.c[i].a < 1.0:
+			moving += 1
+			_check(not fixed, "the cover slips off a rail")
+	_check(moving > 0 and not awning.build().has_meta(&"lights"), "the awning is rigid or shines like a lamp")
 
 func _painted(m: Mesh) -> float:
 	var all := 0.0

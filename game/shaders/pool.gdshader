@@ -4,6 +4,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 // The light that lies on the ground is painted by ground.gdshader from Look's land_map.
 global uniform float night_glow;
 global uniform float fine_detail;
+global uniform float wind_power;
+#include "wind_sway.gdshaderinc"
 uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white;   // R: the lamps of this building are lit (scripts/day_lamps.gd)
 uniform float map_size = 64.0;
 uniform float damp = 0.0;   // rain, morning mist, the wet months (Fx): the light hangs in the air about each lamp, and falls from it in a soft cone
@@ -12,6 +14,12 @@ void vertex() {
 	vec3 centre = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float s = NODE_POSITION_WORLD.x * 3.0 + NODE_POSITION_WORLD.z * 5.0;
 	if (UV2.x > 0.0) {
+		if (paper_lantern(UV2.y)) {
+			vec3 arm = vec3(0.0, UV2.y + 2.0, 0.0);
+			mat3 basis = mat3(MODEL_MATRIX);
+			vec2 lean = lamp_lean(centre - basis * arm, basis, TIME, wind_power);
+			VERTEX += swing(arm, lean, sqrt(max(0.0, 1.0 - dot(lean, lean)))) - arm;
+		}
 		// One soft card centred on each real opening. Bring it just in front of the
 		// pane, so intervening roofs and foliage still occlude the glow.
 		vec3 offset = vec3(UV * UV2.x * (1.0 + 0.8 * damp) - vec2(0.0, 0.25 * UV2.x * damp), min(0.14, UV2.x * 0.29)) * fine_detail;
