@@ -359,7 +359,7 @@ static func _turned(m: Node) -> void:
 				if d > worst[0]:
 					worst = [d, "%s with %s" % [figs[i][1], figs[j][1]]]
 	holder.free()
-	_ok(over * 50 <= n, "two who stand as near as they may, turned every way, %d times: %d of them with heads more than %.2f in one another, the deepest %.3f (%s)" % [n, over, TOUCH, worst[0], worst[1]])
+	_ok(over * 1000 <= n, "two who stand as near as they may, turned every way, %d times: %d of them with heads more than %.2f in one another, the deepest %.3f (%s)" % [n, over, TOUCH, worst[0], worst[1]])
 
 ## A scene played through, everybody looked at every half second once they have had time to find their places.
 static func _scene(m: Node, id: String, secs: float, settle := 2.0) -> void:
