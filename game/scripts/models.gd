@@ -547,14 +547,32 @@ static func _h_facade(b: MB, ln: float, h: float, n: int, door: int, post: Color
 		else:
 			_window(b, x, h * 0.24 + 0.044, 0.004, minf(0.2, bw * 0.4), wh, false, paint)
 
-## Red paper lantern hanging from (x, y, z).
-static func _h_lantern(b: MB, x: float, y: float, z: float, s := 1.0, col := Color(1.0, 0.27, 0.15)) -> void:
-	b.sway = 0.25
-	b.box(0.008, 0.06 * s, 0.008, x, y - 0.06 * s, z, WD, MB.WOOD)
-	b.lathe(PackedVector2Array([Vector2(0.026 * s, 0), Vector2(0.058 * s, 0.035 * s), Vector2(0.058 * s, 0.07 * s), Vector2(0.026 * s, 0.105 * s)]), x, y - 0.165 * s, z, col, MB.GLOW, 7, Vector3.ZERO, 0.1)
-	b.cyl(0.03 * s, 0.03 * s, 0.014 * s, x, y - 0.064 * s, z, ROYAL, MB.GOLD, 5)
-	b.box(0.014 * s, 0.05 * s, 0.014 * s, x, y - 0.215 * s, z, ROYAL, MB.GOLD)
-	b.sway = 0.0
+## Paper lantern hanging from (x,y,z). The little lights along the market strings have shorter
+## cords and no tassels. Build the whole lamp into the building, including its fittings.
+static func _h_lantern(b: MB, x: float, y: float, z: float, s := 1.0, col := Color(1.0, 0.27, 0.15), short := false) -> void:
+	var old := _h_in(b, x, y, z)
+	b.base.basis = b.base.basis.scaled(Vector3.ONE * s)
+	var start := b.mark()
+	var cord := 0.034 if short else 0.055
+	b.box(0.007, cord, 0.007, 0, -cord, 0, WD, MB.WOOD)
+	var bottom := -cord - 0.11
+	if short:
+		b.lathe(PackedVector2Array([Vector2.ZERO, Vector2(0.044, 0.014), Vector2(0.059, 0.053), Vector2(0.044, 0.095), Vector2(0, 0.11)]), 0, bottom, 0, col, MB.GLOW, 7, Vector3.ZERO, 0.18, false)
+	else:
+		b.lathe(PackedVector2Array([Vector2(0.026, 0), Vector2(0.048, 0.014), Vector2(0.06, 0.038), Vector2(0.06, 0.072), Vector2(0.048, 0.096), Vector2(0.026, 0.11)]), 0, bottom, 0, col, MB.GLOW, 10, Vector3.ZERO, 0.18, false)
+		b.lathe(PackedVector2Array([Vector2(0.032, 0), Vector2(0.027, 0.012)]), 0, -cord - 0.004, 0, ROYAL, MB.GOLD, 6, Vector3.ZERO, 0.12, false)
+		b.lathe(PackedVector2Array([Vector2.ZERO, Vector2(0.027, 0.002), Vector2(0.032, 0.014)]), 0, bottom - 0.01, 0, ROYAL, MB.GOLD, 6, Vector3.ZERO, 0.18, false)
+	var fringe := b.mark()
+	if not short:
+		b.lathe(PackedVector2Array([Vector2.ZERO, Vector2(0.014, 0.002), Vector2(0.006, 0.056)]), 0, bottom - 0.064, 0, Color(0.97, 0.53, 0.12), MB.COL, 4, Vector3.ZERO, 0.22, false)
+	# Carry the whole rest arm in the existing UV channels (wind_sway). This stays exact for
+	# turned and scaled houses. All but the loose silk end turn about the same knot.
+	for i in range(start, b.mark()):
+		var arm := b.solid.v[i] - b.base.origin
+		b.solid.uv[i] = Vector2(arm.x, arm.z)
+		b.solid.uv2[i].y = MB.LANTERN + arm.y
+		b.solid.c[i].a = 1.0 - (0.16 * smoothstep(0.18, 0.229, -arm.y / b.base.basis.y.length()) if i >= fringe else 0.0)
+	b.base = old
 
 ## Royal umbrella (payung) with one or more tiers.
 static func _h_payung(b: MB, x: float, z: float, h: float, col := ROYAL, tiers := 1) -> void:
@@ -3416,6 +3434,13 @@ static func _w_rope(b: MB, p0: Vector3, p1: Vector3, sag := 0.08, r := 0.007, co
 		pts.append(p0.lerp(p1, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0))
 	b.tube(pts, r, col, MB.ROPE, 3, -1.0, 0.2, false)
 
+## Follow the four actual spans of _w_rope, including where they cross a fold in the line.
+static func _w_knot(p0: Vector3, p1: Vector3, sag: float, t: float) -> Vector3:
+	var a := floorf(t * 4.0) * 0.25
+	var c := a + 0.25
+	var dip := lerpf(a * (1.0 - a), c * (1.0 - c), (t - a) * 4.0)
+	return p0.lerp(p1, t) - Vector3.UP * (4.0 * sag * dip)
+
 ## Smooth skin over rows of points (all rows the same length). One colour per band, or one per row for a gradient.
 ## The surface faces away from the segment a..c (towards it when inward).
 static func _w_skin(b: MB, rows: Array, cols: Array, mat: float, a: Vector3, c: Vector3, inward := false, smooth := true) -> void:
@@ -3804,17 +3829,22 @@ static func _w_net(b: MB, p0: Vector3, p1: Vector3, drop: float, out: Vector3, n
 ## String of small pennants between two points.
 static func _w_bunting(b: MB, p0: Vector3, p1: Vector3, n: int, cols: Array, s := 0.09, sag := 0.1) -> void:
 	_w_rope(b, p0, p1, sag, 0.005, W_ROPE)
-	b.sway = 0.5
-	var d := (p1 - p0).normalized() * s * 0.4
+	var half := minf(s * 0.4 / p0.distance_to(p1), 0.45 / n)
 	for k in n:
 		var t := (k + 0.5) / n
-		var p := p0.lerp(p1, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
-		_w_poly(b, PackedVector3Array([p - d, p + d, p - Vector3(0, s, 0)]), cols[k % cols.size()], MB.LEAF, d.cross(Vector3.UP).normalized())
-	b.sway = 0.0
+		var left := _w_knot(p0, p1, sag, t - half)
+		var right := _w_knot(p0, p1, sag, t + half)
+		var face := (right - left).cross(Vector3.UP).normalized()
+		var tip := (left + right) * 0.5 - Vector3.UP * s + face * (0.1 * s * sin(k * 2.4))
+		var start := b.leaf.v.size()
+		_w_poly(b, PackedVector3Array([left, right, tip]), cols[k % cols.size()], MB.LEAF, face)
+		b.leaf.c[start].a = 1.0
+		b.leaf.c[start + 1].a = 1.0
+		b.leaf.c[start + 2].a = 1.0 - 3.5 * s
 
 ## Swallow-tailed pennant streaming from a pole top toward dir.
 static func _w_pennant(b: MB, x: float, y: float, z: float, dir: Vector3, ln: float, h: float, col: Color, trim := ROYAL) -> void:
-	b.sway = 0.7
+	var start := b.leaf.v.size()
 	var o := Vector3(x, y, z)
 	var f := dir.cross(Vector3.UP).normalized()
 	var u := Vector3(0, h, 0)
@@ -3823,7 +3853,11 @@ static func _w_pennant(b: MB, x: float, y: float, z: float, dir: Vector3, ln: fl
 	_w_poly(b, PackedVector3Array([o + dir * ln * 0.5 - u * 0.08 + wave, o + dir * ln - u * 0.05, o + dir * ln * 0.78 - u * 0.47, o + dir * ln * 0.5 - u * 0.5 + wave]), col, MB.LEAF, f)
 	_w_poly(b, PackedVector3Array([o + dir * ln * 0.5 - u * 0.5 + wave, o + dir * ln * 0.78 - u * 0.47, o + dir * ln - u * 0.9, o + dir * ln * 0.5 - u * 0.86 + wave]), col, MB.LEAF, f)
 	_w_poly(b, PackedVector3Array([o + f * 0.004, o + dir * ln * 0.09 + f * 0.004, o + dir * ln * 0.09 - u + f * 0.004, o - u + f * 0.004]), trim, MB.LEAF, f)
-	b.sway = 0.0
+	# The hoist is lashed to the pole. The tips fly furthest.
+	var axis := b.base.basis * (dir * ln)
+	for k in range(start, b.leaf.v.size()):
+		var along := (b.leaf.v[k] - b.base * o).dot(axis) / axis.length_squared()
+		b.leaf.c[k].a = 1.0 - 0.72 * smoothstep(0.08, 1.0, along)
 
 ## White egret; pecking bends the neck to the ground.
 static func _w_egret(b: MB, x: float, y: float, z: float, ry: float, peck := false, s := 1.0) -> void:

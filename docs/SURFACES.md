@@ -51,8 +51,15 @@ for some kinds only, `--zoom=` and `--at=x,z` to go nearer). The check: `tools/c
 | LACQUER | 55 | red and black lacquer over wood: litters, howdahs, shields, painted posts | glazed ware (GLAZE), wood painted once with lime or oil (WOOD) |
 | SKIN | 19 | faces and hands: no grain on them | everything else |
 
-STONE 4, TILE 5, GLOW 6, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, CRAG 20 are as they were. FIRE is embers, hot iron and the mouth of a stove; an open flame is laid with `b.flame(...)`
+STONE 4, TILE 5, FIRE 7, PADDY 10, PLASTER 11, BRICK 12, SHINGLE 13, CARVE 14, CRAG 20 are as they were. FIRE is embers, hot iron and the mouth of a stove; an open flame is laid with `b.flame(...)`
 (scripts/flames.gd) and is no kind of stuff.
+GLOW 6 covers window panes, paper lanterns and other lights. `Models._h_lantern` uses the same pivot for the
+cord, shade, brass fittings and tassel. On those vertices, `UV.xy` holds the offset in x and z from the knot and
+`UV2.y` holds `MB.LANTERN` plus the vertical offset. Keep this tag within one unit of `MB.LANTERN`.
+The light's halo, the building and its selection outline share the motion in `shaders/wind_sway.gdshaderinc`.
+On a batik awning (CLOTH 9 with `UV2.y = 4`), the wind lifts the span between the rails. The hem uses COTTON 23
+with ordinary sway. Keep vertex alpha at 1 on fixed edges and match it across both sides of each seam.
+
 LEAF (100, and 101 for the rice) goes to the double-sided surface and stays the last. The ids 21 and 22 are left free.
 The small leaves, blades and petals of soft plants (`Green`, game/scripts/green.gd) are LEAF too, with UV2.y = 2: they are
 lit as the round body they grow on, whichever side of them is seen, and their UV runs -1..1 across and 0..1 along the leaf.

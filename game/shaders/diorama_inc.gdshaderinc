@@ -89,6 +89,8 @@ uniform float grave_deep = 0.21;
 const float LIP = 0.03;                     // its mouth lies so high above the ground (ModelsBurial.LIP)
 varying vec3 v_open;                        // where on the mouth it is seen, and how high above it or below
 #endif
+#include "res://shaders/wind_sway.gdshaderinc"
+
 void vertex() {
 #ifdef BLOOM
 	// flowers set out for a feast (Year): each plant comes up in its own time as the day nears, and goes after it
@@ -103,7 +105,7 @@ void vertex() {
 #endif
 	v_mat = UV2.x;
 	v_rim = vec3(0.0);
-	if (UV2.y < 0.0) {
+	if (UV2.y <= -4194304.0) {
 		float e = -UV2.y;
 		float q = floor(e / 4194304.0);
 		e -= q * 4194304.0;
@@ -135,17 +137,7 @@ void vertex() {
 	}
 	v_lamp = night_glow > 0.01 ? textureLod(land_map, v_wp.xz / map_size, 0.0).g * textureLod(dusk_map, v_wp.xz / map_size, 0.0).r * night_glow : 0.0;
 	v_night = night_glow > 0.01 && UV2.x > 5.5 && UV2.x < 6.5 ? night_glow * textureLod(lit_map, v_wp.xz / map_size, 0.0).r : night_glow;
-	float sway = 1.0 - COLOR.a;
-	if (sway > 0.002) {
-		// gusts roll across the island; leaves flutter a little on top
-		float ph = v_wp.x * 0.7 + v_wp.z * 0.9;
-		float gust = 0.7 + 0.5 * sin(v_wp.x * 0.32 + v_wp.z * 0.21 - TIME * 0.9);
-		float k = sway * (0.6 + wind_power) * gust;
-		// Rotate the gust into the plant's frame. Randomly turned instances lean together.
-		vec3 gust_dir = vec3(sin(TIME * 1.3 + ph) * 0.07 + sin(TIME * 4.7 + ph * 5.0) * 0.012,
-			0.0, cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01);
-		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
-	}
+	wind_sway(VERTEX, NORMAL, v_wp, mat3(MODEL_MATRIX), UV, UV2, 1.0 - COLOR.a, TIME, wind_power);
 #ifdef GRAVE
 	vec3 low = (grave_in * vec4(v_wp, 1.0)).xyz;
 	v_open = vec3(low.xz, low.y);
@@ -862,7 +854,15 @@ void fragment() {
 	} else if (m == 6) { // windows and lanterns: dull panes by day, warm lamplight by night
 		float fl = 0.94 + 0.06 * sin(TIME * 2.1 + v_wp.x * 4.0 + v_wp.z * 7.0) * sin(TIME * 5.3 + v_wp.x * 9.0);
 		vec3 warm = c * mix(vec3(1.0), vec3(1.05, 0.86, 0.6), 0.75);
-		if (UV2.y > 0.5) {
+		if (paper_lantern(UV2.y)) {
+			// A translucent belly behind horizontal ribs. Their contrast falls away at village scale.
+			float paper = 0.65 + 0.35 * max(n0.z, 0.0);
+			float rib = (UV2.y + 2.0) * 76.0;
+			float detail = 1.0 - smoothstep(0.15, 0.62, fwidth(rib));
+			paper *= 1.0 - detail * 0.38 * smoothstep(0.5, 1.0, cos(rib * 6.2831853));
+			em = warm * paper * mix(0.24, 1.85 * fl, v_night);
+			c *= 0.74 * paper;
+		} else if (UV2.y > 0.5) {
 			// An opening in shade, with a lit room behind a partially lowered reed blind.
 			float room = fract(UV2.y + v_id);
 			vec2 inset = min(uv, 1.0 - uv);
@@ -880,7 +880,7 @@ void fragment() {
 			em = warm * mix(0.16, 3.0 * fl, v_night) * mix(1.12, 0.86, smoothstep(0.0, 0.4, uv.y));
 			c *= 0.42;
 		}
-		rough = 0.35; spec = 0.4; shine = 0.18 * (1.0 - v_night);
+		if (!paper_lantern(UV2.y)) { rough = 0.35; spec = 0.4; shine = 0.18 * (1.0 - v_night); }
 	} else if (m == 7) { // fire: licking upwards while fire_on (see Fx: a workplace with nothing to do lets it go out)
 		float fl = vnoise(vec2(uv.x * 9.0 + v_wp.x * 5.0, uv.y * 7.0 - TIME * 5.0));
 		float beat = 0.85 + 0.3 * vnoise(vec2(TIME * 7.0, v_wp.x + v_wp.z));

@@ -73,7 +73,7 @@ static func build(b: MB, lvl: int) -> void:
 		ModelsBorneo._tajau(b, 2.16 + k * 0.2, 0.185, 0.24, 0.8, big[(k + 1) % 4], [2, 3, 1, 2][k])
 	if lvl == 3:
 		b.cyl(0.1, 0.12, 0.2, 2.7, 0.012, 0.3, CLAY, MB.BRICK, 9)
-		Models._h_card(b, 0.1, 0.09, 2.7, 0.03, 0.425, Color(1.0, 0.46, 0.12), MB.FIRE, 1.0, 0.0)
+		ModelsTown._firebox(b, 2.7, 0.035, 0.422, 0.72)
 		b.smoke(2.66, 0.2, 0.38, Smoke.STEAM, 0.7, 0.8)
 		b.lathe(PackedVector2Array([Vector2(0.07, 0), Vector2(0.115, 0.06), Vector2(0.1, 0.13), Vector2(0.05, 0.18), Vector2(0.03, 0.27), Vector2(0.0, 0.28)]), 2.7, 0.21, 0.3, Color(0.8, 0.46, 0.24), MB.GOLD, 10)
 		b.tube(PackedVector3Array([Vector3(2.7, 0.46, 0.3), Vector3(2.8, 0.45, 0.33), Vector3(2.88, 0.3, 0.38), Vector3(2.88, 0.2, 0.4)]), 0.016, Color(0.8, 0.46, 0.24), MB.GOLD, 5, 0.01)
@@ -100,8 +100,8 @@ static func build(b: MB, lvl: int) -> void:
 		Models._w_rope(b, a, c, 0.12)
 		for k in 2 + lvl:
 			var t := (k + 0.5) / (2.0 + lvl)
-			var p := a.lerp(c, t)
-			Models._h_lantern(b, p.x, p.y - 0.12 * 4.0 * t * (1.0 - t), p.z, 0.8, Color(1.0, 0.27, 0.15) if k % 2 == 0 else Color(1.0, 0.62, 0.2))
+			var p := Models._w_knot(a, c, 0.12, t)
+			Models._h_lantern(b, p.x, p.y, p.z, 0.8, Color(1.0, 0.27, 0.15) if k % 2 == 0 else Color(1.0, 0.62, 0.2))
 	# --- tables and stools
 	var l := tables(lvl)
 	for k in l.size():
