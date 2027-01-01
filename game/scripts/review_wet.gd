@@ -260,11 +260,17 @@ static func _sea(m: Node) -> void:
 	for n: Node3D in hidden:
 		n.visible = true
 
+## How much the picture changed about a place, in 255ths: the third of the spots that changed most (between the blades there is bare soil,
+## which nobody can press down).
 static func _dull(img: Image, other: Image, m: Node, mid: Vector2, r: float, y: float) -> float:
+	var all := PackedFloat32Array()
+	for k in 90:
+		var q := mid + Vector2.from_angle(k * 2.39996) * r * sqrt((k + 0.5) / 90.0)
+		all.append((_at(m, img, Vector3(q.x, y, q.y)) - _at(m, other, Vector3(q.x, y, q.y))).length())
+	all.sort()
 	var d := 0.0
-	for k in 60:
-		var q := mid + Vector2.from_angle(k * 2.39996) * r * sqrt((k + 0.5) / 60.0)
-		d += (_at(m, img, Vector3(q.x, y, q.y)) - _at(m, other, Vector3(q.x, y, q.y))).length() / 60.0
+	for k in range(60, 90):
+		d += all[k] / 30.0
 	return d
 
 static func _grass(m: Node) -> void:
@@ -291,16 +297,18 @@ static func _grass(m: Node) -> void:
 	var wind := maxf(_dull(up, still_, m, there, 0.15, y), _dull(up, still_, m, beast, 0.25, y))
 	_ok("a person's legs press it down", _dull(down, up, m, there, 0.15, y) > wind * 1.5 + 2.0, "%.1f of 255, the wind alone %.1f" % [_dull(down, up, m, there, 0.15, y), wind])
 	_ok("and a buffalo's", _dull(down, up, m, beast, 0.25, y) > wind * 1.5 + 2.0, "%.1f" % _dull(down, up, m, beast, 0.25, y))
-	# what it costs, among the people of a market (docs/PERFORMANCE.md)
-	var b := g.find("pasar")
-	aim(m, Vector2(b.node.position.x, b.node.position.z) + b.plan() * 0.5, 6.0)
+	# what it costs, in the middle of the town (docs/PERFORMANCE.md)
+	aim(m, _middle(g), 12.0)
 	m.rig.refresh()
 	for k in 30:
 		w.tick(STEP)
-	var t0 := Time.get_ticks_usec()
+	var each := PackedInt64Array()
 	for k in 600:
+		var t0 := Time.get_ticks_usec()
 		w.tick(STEP)
-	print("TIMING Wake: %.0f us a frame for %d people and animals in the picture" % [(Time.get_ticks_usec() - t0) / 600.0, w.near.size()])
+		each.append(Time.get_ticks_usec() - t0)
+	each.sort()
+	print("TIMING Wake: %d us in the middle one of 600 frames, for %d people and animals in the picture" % [each[300], w.near.size()])
 	aim(m, at, 2.6)
 	m.rig.refresh()
 	# the grass behind somebody comes up in its own time
@@ -316,6 +324,15 @@ static func _grass(m: Node) -> void:
 	_ok("none of it on Saver", w.near.is_empty() and int(mat.get_shader_parameter("legs")) == 0)
 	Prefs.low = low
 	away(m)
+
+## Where the houses are: most people are about there.
+static func _middle(g: Game) -> Vector2:
+	var sum := Vector2.ZERO
+	var n := 0
+	for b: Game.Bld in g.blds:
+		sum += Vector2(b.node.position.x, b.node.position.z)
+		n += 1
+	return sum / maxf(1.0, n)
 
 ## Out of the picture, but the shaders still think them there until Wake looks again.
 static func _send_off(m: Node) -> void:

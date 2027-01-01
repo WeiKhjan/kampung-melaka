@@ -12,6 +12,7 @@ const PRINTS := 120
 const AGAIN := 0.25          # seconds until it is looked at anew who is in the picture
 const PART := 32             # so many are looked at in one frame
 const NEAR := 13.0           # from so far away there is nothing of it (Turf.GONE)
+const AFRESH := 0.07         # so far somebody goes before the ground under them is looked at again (that is what costs)
 const LINGER := 0.9          # seconds after which most of the grass behind somebody is up again
 const SWELL := 1.7           # seconds a ring lives
 const DRIES := 11.0          # seconds until a print has dried
@@ -31,6 +32,10 @@ class Goer:
 	var ring := 0.0          # seconds to the next ring
 	var wet := 0.0           # the feet
 	var up := [false, false] # which foot is in the air
+	var at := Vector2.INF    # where the ground under it was last looked at, and what it was
+	var ground := 0
+	var high := 0.0
+	var worn := 0.0
 	var gone := 0.0          # an animal: how far since its last prints
 	var here := true
 
@@ -171,7 +176,16 @@ func _go(dt: float, middle: Vector2) -> void:
 		w.tail = w.tail.lerp(p, 1.0 - exp(-dt / LINGER))
 		if w.tail.distance_to(p) > 1.1:
 			w.tail = p + (w.tail - p).normalized() * 1.1
-		var t := land.tile(floori(p.x), floori(p.y))
+		if w.at == Vector2.INF or w.at.distance_squared_to(p) > AFRESH * AFRESH:
+			w.at = p
+			w.ground = land.tile(floori(p.x), floori(p.y))
+			if w.ground == Terrain.GRASS or w.ground == Terrain.JUNGLE:
+				w.high = land._look_h(p.x, p.y)
+				w.worn = land.look.wear_at(p)
+		var t := w.ground
+		if t != Terrain.WATER and t != Terrain.GRASS and t != Terrain.JUNGLE and w.wet <= 0.08:   # (most of them: on a road, on a floor)
+			w.down = 0.0
+			continue
 		var wades := t == Terrain.WATER and gt.origin.y < Terrain.WATER_Y - 0.02 and gt.origin.y + 0.55 * s > Terrain.WATER_Y
 		if wades:
 			w.wet = 1.0
@@ -181,14 +195,14 @@ func _go(dt: float, middle: Vector2) -> void:
 				_ring(p + fwd * w.half * (1.0 if _dice.randf() < 0.5 else -1.0), (0.6 + 0.4 * clampf(w.pace * 1.6, 0.0, 1.0)) * clampf(0.8 + w.half, 0.8, 1.0))
 		else:
 			w.ring = minf(w.ring, 0.1)
-			var green := (t == Terrain.GRASS or t == Terrain.JUNGLE) and absf(gt.origin.y - land._look_h(p.x, p.y)) < 0.08 and w.here
+			var green := (t == Terrain.GRASS or t == Terrain.JUNGLE) and absf(gt.origin.y - w.high) < 0.08 and w.here
 			if green:
 				on_grass.append([p.distance_squared_to(middle) - 4.0 * w.down, w, p, fwd, s])   # (whoever has the grass keeps it a little longer)
-				if land.look.wear_at(p) < 0.3:
+				if w.worn < 0.3:
 					w.wet = maxf(w.wet, dew)
 		if not wades and w.wet > 0.08 and went > 0.0:
 			_steps(w, gt, s, went)
-		if w.rig != null and not w.rig.p.is_empty():
+		if w.wet > 0.08 and w.rig != null and not w.rig.p.is_empty():
 			for side in 2:
 				w.up[side] = w.rig.p[Anim.J.FOOT_L + side * 2].y > 0.02
 	on_grass.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])

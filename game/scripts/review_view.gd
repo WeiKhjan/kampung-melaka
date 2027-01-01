@@ -64,8 +64,38 @@ static func _edge(m: Node) -> void:
 		if c is MeshInstance3D:
 			var b := (c as MeshInstance3D).mesh.get_aabb()
 			box = b if box.size == Vector3.ZERO else box.merge(b)
+	box = box.merge(t._water.mesh.get_aabb())   # (the open sea lies in the water's own mesh)
 	var n := float(Terrain.N)
 	_ok("it goes on on all four sides", box.position.x < -20.0 and box.position.z < -20.0 and box.end.x > n + 20.0 and box.end.z > n + 20.0, "%.0f..%.0f and %.0f..%.0f" % [box.position.x, box.end.x, box.position.z, box.end.z])
+	# and there is no hole in it: whatever lies near outside has land or water under it
+	var tris := PackedVector2Array()
+	for c: Node in o.get_children() + [t._water]:
+		if c is MeshInstance3D:
+			var mesh := (c as MeshInstance3D).mesh
+			for s_ in mesh.get_surface_count():
+				var ar := mesh.surface_get_arrays(s_)
+				var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+				var idx: Variant = ar[Mesh.ARRAY_INDEX]
+				for k in (v.size() if idx == null else (idx as PackedInt32Array).size()):
+					var q := v[k] if idx == null else v[idx[k]]
+					tris.append(Vector2(q.x, q.z))
+	var bare: Array = []
+	var asked := 0
+	for out: float in [3.3, 10.3, 25.3]:
+		for k in 40:
+			var d := Vector2.from_angle(k * TAU / 40.0 + 0.01)
+			var p := Vector2(n, n) * 0.5 + d / maxf(absf(d.x), absf(d.y)) * (n * 0.5 + out)
+			asked += 1
+			var under := false
+			for i in range(0, tris.size() - 2, 3):
+				if (tris[i].x < p.x and tris[i + 1].x < p.x and tris[i + 2].x < p.x) or (tris[i].x > p.x and tris[i + 1].x > p.x and tris[i + 2].x > p.x):
+					continue
+				if Geometry2D.point_is_inside_triangle(p, tris[i], tris[i + 1], tris[i + 2]):
+					under = true
+					break
+			if not under:
+				bare.append(p.round())
+	_ok("with no hole in it", bare.is_empty(), "%d places, bare: %s" % [asked, bare])
 	# along the edge itself: the heights of both must be the same, or a slit shows
 	var worst := 0.0
 	var seen := {}
