@@ -50,7 +50,7 @@ static func _heavy(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> v
 	p[J.LEG_L] = Vector3(down * 0.8, 0.5, 0.3)
 	p[J.FOOT_R] = Vector3(-0.01, Anim.bump(c, 0.2, 0.43) * 0.045, 0.03 + down * 0.08)
 	p[J.LEG_R] = Vector3(0, 0.1, 0.3)
-	var h := Vector3(-0.13, 0.25, 0.09).lerp(Vector3(-0.07, 0.46, 0.0), up).lerp(Vector3(-0.03, 0.18, 0.23), down)
+	var h := Vector3(-0.13, 0.25, 0.09).lerp(Vector3(-0.07, 0.46, 0.0) if r.hangs[0] == 0 else Vector3(-0.2, 0.44, 0.04), up).lerp(Vector3(-0.03, 0.18, 0.23), down)   # (a basket: past the head, not through it)
 	Anim.hand(p, R, h, CHEST, 0.3)
 	Anim.hand(p, L, Vector3(0.11, 0.24, 0.1).lerp(Vector3(0.02, 0.44, 0.02), up).lerp(Vector3(0.05, 0.17, 0.2), down), CHEST, 0.3)
 	p[J.ITEM_R] = Vector3(0.6, 0, 0.1).lerp(Vector3(-0.85, 0, 0.2), up).lerp(Vector3(1.5, 0.25, 0), down)

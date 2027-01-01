@@ -361,8 +361,8 @@ static func _carry(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> 
 	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.026 + q * 0.01, duty, 0.008)
 	# the load rides on the belly and arrives a little late
 	var b := cos(a * 2.0 - 1.1) * 0.005
-	Anim.hand(p, BOTH, Vector3(0.1, 0.2 + b, 0.115), CHEST, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032, 0.048)
+	Anim.hand(p, BOTH, Vector3(0.078, 0.2 + b, 0.147), CHEST, 0.5)   # (round it from below, not behind it)
+	p[J.LOAD_P] = Vector3(0, 0.032, 0.016)
 	p[J.LOAD_R] = Vector3(b * 5.0, 0, sin(a) * 0.05)
 	p[J.HEAD].x += 0.05
 	Heft.bear(p, r, -0.16)
@@ -1128,6 +1128,7 @@ static func _cheer(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	Anim.foot(p, BOTH, ft, air * 0.8, 0.2, 0.3)
 	Anim.hand(p, BOTH, Vector3(0.175, 0.455 - sq * 0.07 + air * 0.02, 0.03), CHEST, 0.3)
 	p[J.TGT_R].y += sin(t * 9.0) * 0.012
+	p[J.TGT_R].x -= 0.05 * r.hangs[0]   # (a basket swung beside the head)
 	p[J.ITEM_R] = Vector3(0.0, 0, 0.2)
 	p[J.FACE].y = 0.6 + air * 0.4
 

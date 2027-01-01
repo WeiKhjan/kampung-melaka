@@ -1558,7 +1558,7 @@ static func _pan(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	p[J.HEAD] = Vector3(-0.14 + see * 0.08, -cos(a) * 0.05 * swirl, see * 0.12)
 	var o := Vector3(cos(a) * 0.017, 0, sin(a) * 0.014) * swirl
 	var dip := 0.09 + see * 0.075 - Anim.bump(c, 4.1, 4.5) * 0.02 - Anim.bump(c, 4.6, 5.0) * 0.02
-	Anim.hand(p, BOTH, Vector3(0.106, dip, 0.195 - see * 0.03), ROOT, 0.45)
+	Anim.hand(p, BOTH, Vector3(0.106, dip, 0.2 - see * 0.02 + (0.025 if r.stoops else 0.0)), ROOT, 0.45)
 	p[J.TGT_L] += o + Vector3(0, sin(a) * 0.008 * swirl, 0)
 	p[J.TGT_R] += o - Vector3(0, sin(a) * 0.008 * swirl, 0)
 	p[J.LOAD_R] = Vector3(cos(a) * 0.13 * swirl + tip * 0.55 - see * 0.35 + 0.05, -a * 0.0, sin(a) * 0.13 * swirl + see * sin(t * 6.0) * 0.06)

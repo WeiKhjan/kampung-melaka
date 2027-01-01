@@ -149,13 +149,14 @@ static func _bend(p: PackedVector3Array, r: Anim.Rig, e: float, strain: float) -
 	p[J.FOOT_R] = Vector3(-0.016, 0, -0.018 * s)
 	p[J.LEG_L] = Vector3(0, 0.25, 0.25 * e)
 	p[J.LEG_R] = Vector3(0, 0.25, 0.25 * e)
-	p[J.HIPS] = Vector3(0, -0.055 * e, -0.03 * e)
-	p[J.HIPR] = Vector3(0.38 * e, 0, 0)
-	p[J.CHEST] = Vector3(0.52 * e - 0.12 * strain, 0, 0)
-	p[J.HEAD] = Vector3(-0.34 * e, 0, 0)
-	Anim.hand(p, BOTH, Vector3(0.1, 0.2, 0.115).lerp(Vector3(0.095, 0.06, 0.21), e), ROOT, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.048 * (1.0 - e))
-	p[J.EXPR].x = 4.0 if strain > 0.4 else 0.0
+	var back := e * (1.14 - 0.34 * r.heft)   # (what is heavy: from the knees, the back straight)
+	p[J.HIPS] = Vector3(0, -(0.048 + 0.016 * r.heft) * e, -0.03 * e)
+	p[J.HIPR] = Vector3(0.38 * back, 0, 0)
+	p[J.CHEST] = Vector3(0.52 * back - 0.12 * strain * r.heft, 0, 0)
+	p[J.HEAD] = Vector3(-0.34 * back, 0, 0)
+	Anim.hand(p, BOTH, Vector3(0.078, 0.2, 0.147).lerp(Vector3(0.09, 0.05, 0.21), e), ROOT, 0.5)
+	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.016 * (1.0 - e))
+	p[J.EXPR].x = 4.0 if strain * r.heft > 0.3 else 0.0
 
 static func _lift(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	_bend(p, r, 1.0 - smoothstep(0.3, 0.95, r.ph), Anim.hill(r.ph, 0.25, 0.4, 0.6, 0.9))
@@ -204,7 +205,7 @@ static func _rain_walk(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) 
 	var a := _tread(p, r, s, lerpf(0.52, 0.38, q), 0.036)
 	var leaf: bool = r.ids[0] == "leaf_shade"
 	# the fist is up beside the brow, well forward, so that the stalk it grips is plain to see
-	Anim.hand(p, R, Vector3(-0.13 if leaf else -0.085, (0.4 if leaf else 0.385) + sin(a * 2.0) * 0.004, 0.125 if leaf else 0.1), CHEST, 0.35)
+	Anim.hand(p, R, Vector3(-0.14 if leaf else -0.085, (0.435 if leaf else 0.385) + sin(a * 2.0) * 0.004, 0.125 if leaf else 0.1), CHEST, 0.35)
 	p[J.ITEM_R] = Vector3((-0.1 if leaf else -0.02) + sin(t * 2.0) * 0.03, 0, -0.1 if leaf else -0.14)
 	Anim.arm(p, L, -cos(a) * 0.75, 0.16, 0.12, 0.9)
 	p[J.HEAD].x += 0.08
@@ -240,7 +241,7 @@ static func _shelter_sit(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float
 ## Where there is no roof: standing still under a banana leaf.
 static func _leaf_wait(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	AnimsCore._stand(p, t)
-	Anim.hand(p, R, Vector3(-0.1, 0.4 + sin(t * 1.3) * 0.004, 0.115), CHEST, 0.35)
+	Anim.hand(p, R, Vector3(-0.13, 0.435 + sin(t * 1.3) * 0.004, 0.125), CHEST, 0.35)
 	p[J.ITEM_R] = Vector3(-0.1 + sin(t * 1.7) * 0.03, 0, -0.06)
 	Anim.hand(p, L, Vector3(0.02, 0.21, 0.11), CHEST, 0.4)
 	p[J.HEAD] = Vector3(-0.06, sin(t * 0.43 + r.seed) * 0.2, 0)

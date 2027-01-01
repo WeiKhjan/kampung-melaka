@@ -219,7 +219,7 @@ static func _fold(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> vo
 	Anim.hand(p, BOTH, Vector3(0.06, 0.213, 0.142), CHEST, 0.3)
 	p[J.HND_L] = Vector3(0.1, 0, 0.9)
 	p[J.HND_R] = Vector3(0.1, 0, -0.9)
-	p[J.LOAD_P] = Vector3(0, 0.02, 0.01)
+	p[J.LOAD_P] = Vector3(0, 0.006, 0.006)
 
 ## At the hanging gong. cue2: its boss. cue.x: seconds. cue.z 0: soft and even, every third beat stronger (2.6 s to a
 ## round); 1: a single stroke, the arm drawn far back, let fall at STROKE, and then the hand held still in the air.

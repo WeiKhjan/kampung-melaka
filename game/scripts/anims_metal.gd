@@ -208,7 +208,7 @@ static func _stack_tin(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) 
 		Anim.hand(p, R, mid + Vector3(-0.034, 0, 0), ROOT, 0.5)
 		r.show("both", "tin_block" if has else "")
 		p[J.LOAD_P] = Vector3.ZERO
-		p[J.LOAD_R] = Vector3(0, over * 0.5, Anim.bump(c, 2.5, 3.1) * 2.6)   # turned out of the mould, upside down for a moment
+		p[J.LOAD_R] = Vector3(Anim.bump(c, 2.5, 3.1) * 2.6, over * 0.5, 0)   # turned out of the mould, upside down for a moment
 	p[J.PROP_P] = Vector3.ZERO
 	if c >= 1.1 and c < 2.2:   # a little dust at each tap
 		var since := fposmod(c - 1.1, 0.55)

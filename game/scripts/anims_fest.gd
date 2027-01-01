@@ -778,8 +778,8 @@ static func _offer(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	var dn := Anim.hill(c, 1.9, 3.0, 3.3, 4.2)
 	var held := c < 3.12
 	var end := smoothstep(3.7, 4.3, c)
-	Anim.hand(p, BOTH, Vector3(0.094, 0.225 + up * 0.12, 0.14 + up * 0.02), CHEST, 0.35)
-	p[J.LOAD_P] = Vector3(0, 0.014, 0.022)
+	Anim.hand(p, BOTH, Vector3(0.09, 0.225 + up * 0.12, 0.157 + up * 0.02), CHEST, 0.35)
+	p[J.LOAD_P] = Vector3(0, -0.004, 0.006)
 	if dn > 0.0:
 		p[J.HIPS] = Vector3(0, -0.068 * dn, -0.02 * dn)
 		p[J.HIPR].x = 0.42 * dn
@@ -789,7 +789,7 @@ static func _offer(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 		p[J.LEG_L] = Vector3(0, 0.2, 0.25 * dn)
 		p[J.LEG_R] = Vector3(0.9 * dn, 0.2, 0.25 * dn)
 		p[J.LOAD_R] = Vector3(-0.84 * dn, 0, 0)
-		var low := Vector3(0.094, 0.225, 0.14).lerp(Vector3(0.094, 0.03, 0.19), dn)
+		var low := Vector3(0.09, 0.225, 0.157).lerp(Vector3(0.094, 0.03, 0.19), dn)
 		if held:
 			Anim.hand(p, BOTH, low, ROOT if dn > 0.02 else CHEST, 0.35)
 		else:   # letting go, the hands draw back
@@ -1466,9 +1466,9 @@ static func _magavau_lead(p: PackedVector3Array, r: Anim.Rig, t: float, k: float
 	_same_foot(r, k)
 	var s := _line_step(p, r)
 	var lift := 0.5 - 0.5 * cos(t * 0.9)
-	Anim.hand(p, R, Vector3(-0.012, 0.275 + lift * 0.06, 0.15), CHEST, 0.45)
-	Anim.hand(p, L, Vector3(0.018, 0.25 + lift * 0.06, 0.15), CHEST, 0.45)
-	p[J.ITEM_R] = Vector3(0.1, 0, -s * 0.2)
+	Anim.hand(p, R, Vector3(-0.012, 0.245 + lift * 0.05, 0.172), CHEST, 0.45)   # (held out before the face, not under the chin)
+	Anim.hand(p, L, Vector3(0.012, 0.226 + lift * 0.05, 0.165), CHEST, 0.45)
+	p[J.ITEM_R] = Vector3(0.45, 0, -s * 0.2)
 	p[J.HEAD] += Vector3(-0.08 * lift, sin(t * 0.45) * 0.2, 0)
 	Anim.talk(p, t * 0.6)
 
@@ -1775,7 +1775,7 @@ static func _erhu(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	var x := -0.075 + w * 0.072
 	p[J.CHEST] += Vector3(0.06 + sin(a) * 0.04, -x * 0.6 - 0.04, sin(a * 2.0) * 0.04)
 	var slide := smoothstep(-0.4, 0.4, sin(a * 2.0)) * 0.035
-	Anim.hand(p, L, Vector3(0.062, 0.31, 0.12), CHEST, 0.45)
+	Anim.hand(p, L, Vector3(0.078, 0.31, 0.145), CHEST, 0.45)
 	p[J.ITEM_L] = Vector3(0, 0, 0)
 	p[J.TGT_L].y += sin(t * 26.0) * 0.0015 - slide * 0.12
 	Anim.hand(p, R, Vector3(x, 0.196, 0.164), CHEST, 0.45)

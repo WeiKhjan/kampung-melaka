@@ -85,9 +85,9 @@ static func _long(id: String) -> Vector3:
 		var v := Vector3.ZERO
 		if m != null:
 			var b := m.get_aabb()
-			var thick := minf(b.size.x, b.size.z) * 0.5
-			if b.size.y > 0.15 and b.size.y > thick * 3.0:
-				v = Vector3(b.position.y + 0.008, b.end.y - 0.008, clampf(thick, 0.008, 0.03))
+			var thick := (b.size.x + b.size.z) * 0.25   # (the head of a hammer, the blade of an adze)
+			if b.size.y > 0.13 and b.size.y > minf(b.size.x, b.size.z) * 1.5:
+				v = Vector3(b.position.y + 0.008, b.end.y - 0.008, clampf(thick, 0.008, 0.038))
 		_reach[id] = v
 	return _reach[id]
 
@@ -187,10 +187,10 @@ static func swing(r: Anim.Rig, p: PackedVector3Array, dt: float) -> void:
 		r.sw = Vector3.ZERO
 		r.sw_v = Vector3.ZERO
 	var w := lerpf(0.35, 1.0, r.heft) if r.heft > 0.0 else 0.8
-	var v := r.sw_v + Vector3(-quick * 5.0, -turn * (r.vel * 4.5 + 0.5), -turn * 1.9) * w
+	var v := r.sw_v + Vector3(-quick * 6.5, -turn * (r.vel * 4.5 + 0.5), -turn * 1.9) * w
 	if r.stride > 0.0 and r.heft > 0.0:   # the steps keep it going a little
 		var a := r.ph * TAU
-		v += Vector3(sin(a * 2.0) * 9.0, cos(a) * 3.2, 0) * (r.heft * minf(1.0, r.vel * 2.4) * (1.0 - r.halt) * dt)
+		v += Vector3(sin(a * 2.0) * 20.0, cos(a) * 5.0, 0) * (r.heft * minf(1.0, r.vel * 2.4) * (1.0 - r.halt) * dt)
 	var h := minf(dt, 0.1) * 0.5
 	var s := r.sw
 	for q in 2:

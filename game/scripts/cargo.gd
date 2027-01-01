@@ -197,8 +197,8 @@ static func _crouch(p: PackedVector3Array, r: Anim.Rig, e: float, back: float) -
 
 static func _arms(p: PackedVector3Array, r: Anim.Rig, e: float) -> void:
 	_crouch(p, r, e, 1.0)
-	Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2, 0.115).lerp(Vector3(0.095, 0.06, 0.21), e), Anim.ROOT, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.048 * (1.0 - e))
+	Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2, 0.147).lerp(Vector3(0.09, 0.05, 0.21), e), Anim.ROOT, 0.5)
+	p[J.LOAD_P] = Vector3(0, 0.032 * (1.0 - e), 0.016 * (1.0 - e))
 
 static func _up_arms(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	_arms(p, r, 1.0 - smoothstep(0.1, 0.95, r.ph))
@@ -274,9 +274,10 @@ static func _hatch(p: PackedVector3Array, r: Anim.Rig, e: float, w: int) -> void
 	p[J.HEAD] = Vector3(-0.1 * e, 0, 0)
 	match w:
 		0:
-			var lp := Vector3(0, 0.1, 0.17) * e
-			Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2, 0.115) + lp, Anim.CHEST, 0.5)
-			p[J.LOAD_P] = Vector3(0, 0.032, 0.048 + 0.1 * e)
+			var lp := Vector3(0, 0.1, 0.13) * e
+			p[J.CHEST].x = 0.32 * e
+			Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2, 0.147) + lp, Anim.CHEST, 0.5)
+			p[J.LOAD_P] = Vector3(0, 0.032, 0.016 + 0.02 * e)
 		1:
 			var lp := Vector3(0, -0.22 * e, 0.34 * e)
 			p[J.LOAD_P] = lp
@@ -415,8 +416,8 @@ static func _still(p: PackedVector3Array, r: Anim.Rig, t: float) -> void:
 
 static func _stand_arms(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	_still(p, r, t)
-	Anim.hand(p, Anim.BOTH, Vector3(0.1, 0.2 + sin(t * 1.6) * 0.003, 0.115), Anim.CHEST, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032, 0.048)
+	Anim.hand(p, Anim.BOTH, Vector3(0.078, 0.2 + sin(t * 1.6) * 0.003, 0.147), Anim.CHEST, 0.5)
+	p[J.LOAD_P] = Vector3(0, 0.032, 0.016)
 
 static func _stand_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	_still(p, r, t)

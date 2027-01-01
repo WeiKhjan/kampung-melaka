@@ -224,8 +224,8 @@ static func _adze_dress(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	p[J.HIPR] = Vector3(0.3 + hit * 0.09 - up * 0.06, 0, 0)
 	p[J.CHEST] = Vector3(0.4 - up * 0.22 + hit * 0.14 + sight * 0.08, up * 0.06, -shift * 5.0)
 	p[J.HEAD] = Vector3(0.14 - up * 0.1 + hit * 0.06 - sight * 0.22, sight * 0.2 - shift * 7.0, sight * 0.14)
-	var at := Vector3(-0.012, 0.236, 0.12).lerp(Vector3(-0.03, 0.275, 0.1), up).lerp(Vector3(0.0, 0.222 + drag * 0.004, 0.132 + along - drag * 0.03), hit)
-	var turn := AnimsWork._mix(AnimsWork._mix(Vector3(2.45, 0, 0.1), Vector3(1.55, 0, 0.16), up), Vector3(3.0 + drag * 0.14, 0, 0), hit)
+	var at := Vector3(-0.012, 0.236, 0.12).lerp(Vector3(-0.05, 0.262, 0.135), up).lerp(Vector3(0.0, 0.222 + drag * 0.004, 0.155 + along - drag * 0.03), hit)
+	var turn := AnimsWork._mix(AnimsWork._mix(Vector3(2.45, 0, 0.1), Vector3(1.5, 0, 0.5), up), Vector3(3.0 + drag * 0.14, 0, 0), hit)
 	AnimsWork._two(p, r, at, turn, -0.045, 0.5)
 	p[J.PROP_P] = Vector3.ZERO
 	var since := c - 0.98 if c < 1.9 else c - 1.9
@@ -299,7 +299,7 @@ static func _stack_billets(p: PackedVector3Array, r: Anim.Rig, t: float, _k: flo
 	p[J.HIPR] = Vector3(0.05 + down * 0.36 + take * 0.34, turn * 0.5, 0)
 	p[J.CHEST] = Vector3(0.08 + down * 0.5 + take * 0.46, turn * 0.5, 0)
 	p[J.HEAD] = Vector3(0.05 - down * 0.2 - take * 0.2, turn * 0.25, 0)
-	var hold := Vector3(0.0, 0.25, 0.115)
+	var hold := Vector3(0.0, 0.225, 0.15)
 	var stand := Vector3(0.0, 0.125, 0.235)               # the billet's middle where it is left leaning
 	var heap := Vector3(0.17, 0.085, -0.02)
 	var mid := hold.lerp(stand, down).lerp(heap, take)
