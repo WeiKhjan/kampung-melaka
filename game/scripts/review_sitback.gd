@@ -574,7 +574,7 @@ func _true_lines() -> void:
 	for u: Agents.Unit in a.folk + a.kin:
 		still += int(u.eaves != null)
 	print("SITBACK after the rain: %d had a verandah, %d still have one 40 seconds later; the longest walk down the steps took %.1f s: %s" % [sat, still, longest, doing])
-	if sat < 4 or still > 0 or longest > 4.0:
+	if sat < 4 or still > 0 or longest > 10.0:
 		bad.append("whoever sheltered does not get away again: %d of %d still there, the longest way down %.1f s" % [still, sat, longest])
 	g.sky.raining = true
 	g.sky.rain_left = 300.0

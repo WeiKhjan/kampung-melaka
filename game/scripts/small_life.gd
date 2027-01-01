@@ -2536,6 +2536,14 @@ func _mousedeer(band: Band, dt: float) -> void:
 				else:
 					band.wait = 6.0
 					band.at = maxi(_near_spot(band, band.at), 0)
+					var from := _rng.randi() % band.spots.size()
+					for k in band.spots.size():   # (somebody there as well: then where it is quiet, though it be out of the picture)
+						if _shy(_flat(band.spots[band.at][0]), 3.2) == Vector2.ZERO:
+							break
+						var o := (from + k) % band.spots.size()
+						if _shy(_flat(band.spots[o][0]), 3.2) == Vector2.ZERO and _spot_ok(band, o):
+							band.at = o
+							break
 			return
 		"peep":
 			_step(c, c.to, 0.22, dt)
