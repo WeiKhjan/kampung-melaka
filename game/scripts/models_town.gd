@@ -1128,7 +1128,7 @@ static func _hill(b: MB) -> void:
 			var x := 3.0 * ix / nx
 			var z := 3.0 * iz / nz
 			if ix == 0 or ix == nx or iz == 0 or iz == nz:   # the foot of the hill wears away into the land (MB.soil)
-				var h := MB.PLOT_WEAR * clampf(Models._w_h(ix * 7 + iz * 3, 12) * 0.6 + 0.4 * ((ix + iz) % 2), 0.0, 1.0)
+				var h := 0.04 + 0.022 * sin((ix + iz) * 0.9) + 0.022 * sin((ix + iz) * 2.3 + 1.0)   # (less than a step of the grid)
 				x += h * (float(ix == 0) - float(ix == nx))
 				z += h * (float(iz == 0) - float(iz == nz))
 			s.v.append(b.base * Vector3(x, _hy(x, z), z))

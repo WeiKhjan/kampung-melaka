@@ -17,7 +17,7 @@ const OLD := 14.0             # days until a roof looks as old as it ever will
 const TIRED := 0.46           # the grass of a tile that is walked on a lot (the path itself is narrower: Trails)
 
 # how strongly the ground round a building is trodden (default 0.85, decorations 0.4)
-const WEAR := {"jalan": 0.0, "kelapa": 0.0, "pelita": 0.3, "sawah": 0.3, "taman": 0.35, "istana": 0.7, "kebun": 0.8, "kubur": 0.34, "kubur_cina": 0.34, "kubur_india": 0.34, "kubur_kadazan": 0.34, "kubur_iban": 0.34, "laluan": 0.2, "bunga": 0.0, "pokok": 0.1, "pokok_hujan": 0.3, "kolam_teratai": 0.1}
+const WEAR := {"jalan": 0.0, "kelapa": 0.0, "pelita": 0.3, "sawah": 0.3, "taman": 0.35, "istana": 0.7, "kebun": 0.8, "kubur": 0.2, "kubur_cina": 0.2, "kubur_india": 0.2, "kubur_kadazan": 0.2, "kubur_iban": 0.2, "laluan": 0.2, "bunga": 0.0, "pokok": 0.1, "pokok_hujan": 0.3, "kolam_teratai": 0.1}
 # lamplight round a building at night (0..1); decorations use the "glow" of their catalogue entry
 const LAMP := {"istana": 1.0, "rumah": 0.8, "kedai": 1.0, "pelita": 1.0, "gelanggang": 0.9, "pelabuhan": 0.9, "menara": 0.6, "gudang": 0.6, "balak": 0.5, "wakaf": 0.8, "padang": 0.7, "sepak_raga": 0.6, "sasar": 0.6, "tepian": 0.7, "ikan_bakar": 1.0, "wayang": 1.0, "tukar": 0.9, "akademi": 0.8, "rumah_pelawat": 1.0, "semaian": 0.4,
 	"pemburu": 0.6, "jeti": 0.6, "taman": 0.5, "kandang": 0.5, "kebun": 0.5, "balai": 0.9, "warung": 1.0, "pasar": 0.9, "tabib": 0.7, "hospital": 0.8, "sekolah": 0.6,
@@ -181,7 +181,7 @@ func _paint_buildings(g: Game) -> void:
 					_roof[k] = maxf(_roof[k], height)
 				elif r == 1 and wear > 0.6:
 					_wear[k] = maxf(_wear[k], 0.36 if dx == 0 or dy == 0 else 0.16)
-				elif r == 1 and wear > 0.3 and not decor:   # a quiet plot: the grass before it is only thin in places
+				elif r == 1 and b.id.begins_with("kubur"):   # a quiet plot, its own grass kept: what lies round it is thin in places
 					_wear[k] = maxf(_wear[k], 0.2 if dx == 0 or dy == 0 else 0.1)
 				_lamp[k] += lamp * (LAMP_FALLOFF[r] as float) * (0.7 if dx > 0 and dy > 0 else 1.0)
 	if g.repave != null:   # a town being rearranged: its lanes go, and come back, in a wave rather than all at once
