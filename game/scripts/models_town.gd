@@ -87,23 +87,75 @@ static func _skirt(b: MB, x1: float, z1: float, w: float, d: float, h: float) ->
 	for k in int(w / 0.5):   # ventilation slots
 		Models._h_card(b, 0.16, 0.055, x1 - 0.27 - k * 0.55, h * 0.42, z1 - 0.012, Color(0.25, 0.2, 0.17), MB.IRON)
 
-## Cloth awning falling toward +z in n coloured stripes, with a scalloped hem (which can glow with the lamps behind it).
-static func _sail(b: MB, x0: float, x1: float, zb: float, zf: float, yb: float, yf: float, n: int, c0: Color, c1: Color, sag := 0.05, lit := false, mat := MB.CLOTH) -> void:
+## Strips of batik joined along the fall of the awning. The cloth gives between the seams,
+## tucked over the two rails. Look up from under it and the pattern is still visible.
+static func _sail(b: MB, x0: float, x1: float, zb: float, zf: float, yb: float, yf: float, n: int, c0: Color, c1: Color, sag := 0.05, lit := false) -> void:
 	var w := (x1 - x0) / n
+	var buf := b.solid
 	for i in n:
 		var c := c0 if i % 2 == 0 else c1
-		var xa := x0 + w * i
-		for k in 3:
-			var t0 := k / 3.0
-			var t1 := (k + 1) / 3.0
-			var p0 := Vector3(xa, lerpf(yb, yf, t0) - sag * 4.0 * t0 * (1.0 - t0), lerpf(zb, zf, t0))
-			var p1 := Vector3(xa, lerpf(yb, yf, t1) - sag * 4.0 * t1 * (1.0 - t1), lerpf(zb, zf, t1))
-			var r := Vector3(w, 0, 0)
-			Models._w_poly(b, PackedVector3Array([p0, p1, p1 + r, p0 + r]), c.darkened(0.12 * t0), mat, Vector3(0, zf - zb, yb - yf).normalized())
 		var hem := c1 if i % 2 == 0 else c0
 		if lit:
-			hem = LAMPC.lerp(hem, 0.35)
-		Models._w_poly(b, PackedVector3Array([Vector3(xa, yf, zf + 0.003), Vector3(xa, yf - 0.045, zf + 0.003), Vector3(xa + w * 0.5, yf - 0.075, zf + 0.003), Vector3(xa + w, yf - 0.045, zf + 0.003), Vector3(xa + w, yf, zf + 0.003)]), hem, MB.GLOW if lit else MB.COL, Vector3(0, 0, 1))
+			hem = hem.lerp(LAMPC, 0.18)
+		var fold := 0.009 + 0.004 * sin(i * 3.8)
+		for side: float in [1.0, -1.0]:
+			var start := b.mark()
+			for k in 4:
+				var t := k / 3.0
+				var free := 4.0 * t * (1.0 - t)
+				var z := lerpf(zb, zf, t)
+				for j in 3:
+					var u := j * 0.5
+					var x := x0 + w * (i + u)
+					var dip := sag + (fold if j == 1 else 0.0)
+					var y := lerpf(yb, yf, t) - dip * free
+					var dx := 4.0 * (1.0 - 2.0 * u) * fold * free / w
+					var dz := (yb - yf + 4.0 * dip * (1.0 - 2.0 * t)) / (zf - zb)
+					var shade := (1.0 if side > 0.0 else 0.78) - 0.09 * t - (0.04 * free if j != 1 else 0.0)
+					buf.v.append(b.base * Vector3(x, y, z))
+					buf.n.append((b.base.basis * Vector3(dx, 1, dz)).normalized() * side)
+					buf.uv.append(Vector2(x, z))
+					buf.uv2.append(Vector2(MB.CLOTH, 4.0))   # wind_sway: the belly rises with a gust
+					buf.c.append(Color(c.r * shade, c.g * shade, c.b * shade, 1.0 - 0.16 * free))
+			_sew(b, start, 4)
+			# The bound scallops hang free below the front rail. The lamps behind them
+			# light the stall; the hem itself casts no halo over the vendor's face.
+			start = b.mark()
+			for k in 3:
+				for j in 3:
+					var x := x0 + w * (i + j * 0.5)
+					var drop := 0.043 + (0.031 if j == 1 else 0.0)
+					var h := 0.0 if k == 0 else (drop - 0.009 if k == 1 else drop)
+					var curl := h * (0.18 if j == 1 else 0.035)
+					var dye := (c if k == 2 else hem).darkened(0.17 if k == 0 or side < 0.0 else 0.0)
+					buf.v.append(b.base * Vector3(x, yf - h, zf + curl))
+					buf.n.append((b.base.basis * Vector3(0, 0.12, 1)).normalized() * side)
+					buf.uv.append(Vector2(x, h))
+					buf.uv2.append(Vector2(MB.COTTON, 0))
+					buf.c.append(Color(dye.r, dye.g, dye.b, 1.0 - 3.4 * h))
+			_sew(b, start, 3)
+
+## Join rows of three points with the winding of this side.
+static func _sew(b: MB, start: int, rows: int) -> void:
+	for k in rows - 1:
+		for j in 2:
+			var i := start + k * 3 + j
+			b._face(b.solid, i, i + 1, i + 3)
+			b._face(b.solid, i + 3, i + 1, i + 4)
+
+## A soot-dark mouth behind a raised clay lip. The embers and the short flames share the
+## building's work switch, so the lamps can stay lit after the stove has gone cold.
+static func _firebox(b: MB, x: float, y: float, z: float, size := 1.0) -> void:
+	var old := Models._h_in(b, x, y, z)
+	b.base.basis = b.base.basis.scaled(Vector3.ONE * size)
+	Models._c_arch(b, 0.156, 0.142, 0, 0, 0, Color(0.115, 0.075, 0.052))
+	Models._c_archrim(b, 0.156, 0.142, 0, 0, 0.012, 0.014, CLAY.darkened(0.29), MB.CLAY)
+	Models._c_arch(b, 0.122, 0.085, 0, 0.005, 0.003, Color(0.53, 0.13, 0.035), MB.FIRE)
+	b.flame(0, 0.021, 0.012, 0.065, 0.081, 3)
+	for k in 4:
+		b.box(0.027, 0.017 + 0.006 * (k % 2), 0.021, k * 0.031 - 0.046, 0.005, 0.021, Color(0.21, 0.135, 0.09), MB.WOOD, Vector3(0, 0.12 * k, 0.24 * sin(k * 4.0)))
+	b.box(0.18, 0.017, 0.05, 0, -0.012, 0.015, CLAY.darkened(0.15), MB.CLAY)
+	b.base = old
 
 ## Hanging brass oil lamp; y is where it hangs from.
 static func _oil(b: MB, x: float, y: float, z: float, s := 1.0) -> void:
@@ -701,6 +753,9 @@ static func warung(b: MB, lvl: int) -> void:
 	Models._h_roof(b, 1.66, 0.42 + 0.03 * lvl, 1.06, 0.82, 0.07 + hb, 0.58, roof, false, 0.1, _ro(trim, lvl))
 	# cloth awning over the counter
 	var reach := 1.24 + 0.05 * lvl
+	b.box(1.5, 0.02, 0.022, 0.82, 0.874, reach - 0.018, WL, MB.BAMBOO)
+	for x: float in [0.14, 1.5]:
+		Models._w_bar(b, Vector3(x, 0.76, 0.96), Vector3(x, 0.886, reach - 0.018), 0.012, post)
 	_sail(b, 0.06, 1.58, 1.02, reach, 0.05 + hb - 0.03, 0.9, 8, ca, cb, 0.02, lvl >= 2)
 	# The cook's shelf under the back window. Earthenware bowls of ground spices, jars and stacked plates.
 	_bench(b, 0.82, 0.05, 0.36, 1.18, 0.22, 0.15, 0.0, post)
@@ -715,7 +770,7 @@ static func warung(b: MB, lvl: int) -> void:
 	b.box(1.2, 0.27, 0.24, 0.82, 0.05, 1.02, Color(0.72, 0.42, 0.28), MB.BRICK if lvl >= 2 else MB.CLAY)
 	b.box(1.26, 0.03, 0.36, 0.82, 0.32, 1.02, STONEC if lvl < 3 else Color(0.3, 0.5, 0.52), MB.DRESSED if lvl < 3 else MB.GLAZE)
 	for k in 4:
-		Models._h_card(b, 0.13, 0.12, 0.4 + k * 0.28, 0.1, 1.142, Color(1.0, 0.46, 0.12), MB.FIRE, 1.0, 0.0)
+		_firebox(b, 0.4 + k * 0.28, 0.095, 1.142)
 	b.cyl(0.155, 0.14, 0.022, 0.44, 0.35, 1.02, Color(0.2, 0.19, 0.2), MB.IRON, 12)
 	for q: Vector2 in [Vector2(-0.06, 0.02), Vector2(0.06, -0.05), Vector2(0.05, 0.07)]:   # flatbreads on the griddle
 		b.cyl(0.045, 0.048, 0.01, 0.44 + q.x, 0.372, 1.02 + q.y, Color(0.96, 0.8, 0.48), MB.COL, 7)
@@ -779,12 +834,15 @@ static func warung(b: MB, lvl: int) -> void:
 	for x: float in [0.08, 1.92]:
 		b.cyl(0.016, 0.022, 1.02, x, 0, 1.93, post, MB.WOOD, 5)
 		b.box(0.05, 0.03, 0.05, x, 1.02, 1.93, ROYAL, MB.GOLD)
-		Models._w_rope(b, Vector3(x, 1.0, 1.93), Vector3(0.14 if x < 1 else 1.5, 1.05, 0.98), 0.07)
-		Models._h_lantern(b, x + (0.0 if x < 1 else -0.18), 0.94, 1.5, 0.95, Color(1.0, 0.42, 0.14))
+		var post_top := Vector3(x, 1.0, 1.93)
+		var eave := Vector3(0.14 if x < 1 else 1.5, 1.05, 0.98)
+		Models._w_rope(b, post_top, eave, 0.07)
+		var knot := Models._w_knot(post_top, eave, 0.07, 0.45)
+		Models._h_lantern(b, knot.x, knot.y, knot.z, 0.95, Color(1.0, 0.42, 0.14))
 	Models._w_rope(b, Vector3(0.08, 1.0, 1.93), Vector3(1.92, 1.0, 1.93), 0.09)
 	for k in 5:
-		var t := (k + 1) / 6.0
-		Models._h_lantern(b, lerpf(0.08, 1.92, t), 1.0 - 0.36 * t * (1.0 - t), 1.93, 0.85, [Color(1.0, 0.27, 0.15), Color(1.0, 0.6, 0.16)][k % 2])
+		var knot := Models._w_knot(Vector3(0.08, 1.0, 1.93), Vector3(1.92, 1.0, 1.93), 0.09, (k + 1) / 6.0)
+		Models._h_lantern(b, knot.x, knot.y, knot.z, 0.85, [Color(1.0, 0.27, 0.15), Color(1.0, 0.6, 0.16)][k % 2])
 	if lvl == 2:
 		return
 	# --- level 3: second roof tier, gilding, pennants, big brass urn, painted screen
@@ -871,10 +929,11 @@ static func _stall(b: MB, x: float, z: float, kind: String, hi: float, lvl: int,
 	b.box(w - 0.1, ty - 0.05, 0.02, 0, 0.02, 0.145, c[0], MB.CLOTH, Vector3.ZERO, 0.3)
 	b.box(0.02, ty - 0.05, 0.24, w * 0.5 - 0.06, 0.02, 0.012, (c[0] as Color).darkened(0.1), MB.CLOTH, Vector3.ZERO, 0.3)
 	for s: float in [-1.0, 1.0]:
-		b.cyl(0.014, 0.018, hi, s * w * 0.48, 0, -0.27, WD.lightened(0.1), MB.WOOD, 4)
+		b.cyl(0.014, 0.018, hi - 0.024, s * w * 0.48, 0, -0.27, WD.lightened(0.1), MB.WOOD, 4)
 		b.cyl(0.014, 0.018, hi - 0.2, s * w * 0.48, 0, 0.17, WD.lightened(0.1), MB.WOOD, 4)
 	_sail(b, -w * 0.54, w * 0.54, -0.3, 0.2, hi + 0.01, hi - 0.2, 6, c[0], c[1], 0.035, true)
-	b.box(w * 1.1, 0.02, 0.02, 0, hi - 0.215, 0.18, WL, MB.WOOD)
+	b.box(w * 1.07, 0.022, 0.025, 0, hi - 0.035, -0.28, WL, MB.WOOD)
+	b.box(w * 1.1, 0.02, 0.02, 0, hi - 0.223, 0.18, WL, MB.WOOD)
 	_goods(b, kind, ty)
 	_oil(b, -w * 0.3, hi - 0.2, 0.2, 1.1)
 	_oil(b, w * 0.12, hi - 0.2, 0.2, 1.1)
@@ -891,9 +950,9 @@ static func _string(b: MB, p0: Vector3, p1: Vector3, n: int, sag := 0.12, k0 := 
 	Models._w_rope(b, p0, p1, sag, 0.005, WD)
 	for k in n:
 		var t := (k + 0.5) / n
-		var p := p0.lerp(p1, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		var p := Models._w_knot(p0, p1, sag, t)
 		var c: Color = [Color(1.0, 0.27, 0.13), Color(1.0, 0.62, 0.16), Color(0.95, 0.4, 0.3), Color(0.55, 0.78, 0.3)][(k + k0) % 4]
-		b.lathe(PackedVector2Array([Vector2(0.02, 0), Vector2(0.045, 0.035), Vector2(0.02, 0.075)]), p.x, p.y - 0.085, p.z, c, MB.GLOW, 6, Vector3.ZERO, 0.0)
+		Models._h_lantern(b, p.x, p.y, p.z, 0.75, c, true)
 
 static func pasar(b: MB, lvl: int) -> void:
 	# people: aisle one runs along z 1.1 and aisle two along z 2.18 (both x 0.2..2.8, about 0.5 wide); cross aisles join them at x 1.1 and x 1.95.
