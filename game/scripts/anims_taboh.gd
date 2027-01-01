@@ -234,7 +234,7 @@ static func _pua(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	Anim.hand(p, R, Vector3(-0.152, 0.255 - 0.03 * x, 0.1), CHEST, 0.3)
 	p[J.HND_L] = Vector3(0.3 * sin(u * PI * 0.25), 0, 0.9)
 	p[J.HND_R] = Vector3(-0.3 * sin(u * PI * 0.25), 0, 0.9)
-	p[J.LOAD_P] = Vector3(0, 0.012, 0.018)
+	p[J.LOAD_P] = Vector3(0, 0.004, 0.002)
 	p[J.LOAD_R] = Vector3(0, 0, 0.19 * x)
 	p[J.FACE].x = 0.25
 	p[J.EXPR].x = 1.0

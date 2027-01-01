@@ -137,6 +137,7 @@ static func _item(id: String) -> ArrayMesh:
 			b.torus(0.045, 0.014, 0, 0.004, 0, Color(0.78, 0.26, 0.2), MB.CLOTH, 10, 4)
 			b.lathe(PackedVector2Array([Vector2(0.03, 0.005), Vector2(0.075, 0.035), Vector2(0.085, 0.07), Vector2(0.06, 0.108), Vector2(0.034, 0.122), Vector2(0.036, 0.135), Vector2(0.048, 0.146), Vector2(0.038, 0.142)]), 0, 0, 0, Color(0.72, 0.38, 0.24), MB.CLAY, 12)
 			b.lathe(PackedVector2Array([Vector2(0.0835, 0.056), Vector2(0.088, 0.064), Vector2(0.0835, 0.074)]), 0, 0, 0, Color(0.95, 0.84, 0.62), MB.CLAY, 12)
+			Heft.ends(b, Color(0.78, 0.26, 0.2), MB.CLOTH)
 		"head_basket":   # wide basket of fruit
 			b.torus(0.045, 0.014, 0, 0.004, 0, Color(0.2, 0.45, 0.6), MB.CLOTH, 10, 4)
 			b.lathe(PackedVector2Array([Vector2(0.06, 0.012), Vector2(0.115, 0.035), Vector2(0.13, 0.062), Vector2(0.12, 0.062)]), 0, 0, 0, cane, MB.WEAVE, 12)
@@ -145,17 +146,17 @@ static func _item(id: String) -> ArrayMesh:
 				var q := 0.075 if k < 7 else 0.0
 				b.sph(0.036, cos(a) * q, 0.075 + (0.03 if k == 7 else 0.0), sin(a) * q, [Color(0.95, 0.74, 0.2), Color(0.85, 0.25, 0.18), Color(0.5, 0.68, 0.25)][k % 3], MB.PEEL, Vector3.ONE, 6, 4)
 		"pole_loads":   # kandar: a springy pole along z with a load at each end
-			b.tube(PackedVector3Array([Vector3(0, -0.028, -0.3), Vector3(0, 0.0, -0.14), Vector3(0, 0.0, 0.14), Vector3(0, -0.028, 0.3)]), 0.0105, cane.darkened(0.1), MB.WOOD, 5)
+			b.tube(PackedVector3Array([Vector3(0, -0.046, -0.3), Vector3(0, -0.006, -0.14), Vector3.ZERO, Vector3(0, -0.006, 0.14), Vector3(0, -0.046, 0.3)]), 0.0105, cane.darkened(0.1), MB.WOOD, 5)
 			for s: float in [-1.0, 1.0]:
 				var z := s * 0.285
 				for q in 3:
 					var a := TAU * q / 3.0
-					b.tube(PackedVector3Array([Vector3(0, -0.024, z), Vector3(cos(a) * 0.066, -0.175, z + sin(a) * 0.066)]), 0.003, wood, MB.WOOD, 3)
-				b.lathe(PackedVector2Array([Vector2(0.04, -0.24), Vector2(0.074, -0.172), Vector2(0.066, -0.172)]), 0, 0, z, cane, MB.WEAVE, 9)
+					b.tube(PackedVector3Array([Vector3(0, -0.042, z), Vector3(cos(a) * 0.066, -0.193, z + sin(a) * 0.066)]), 0.003, wood, MB.WOOD, 3)
+				b.lathe(PackedVector2Array([Vector2(0.04, -0.258), Vector2(0.074, -0.19), Vector2(0.066, -0.19)]), 0, 0, z, cane, MB.WEAVE, 9)
 				for q in 4:
 					var a := TAU * q / 3.0
 					var rr := 0.032 if q < 3 else 0.0
-					b.sph(0.031, cos(a) * rr, -0.168 + (0.026 if q == 3 else 0.0), z + sin(a) * rr, Color(0.42, 0.66, 0.26) if s > 0.0 else Color(0.93, 0.72, 0.24), MB.PEEL, Vector3.ONE, 6, 3)
+					b.sph(0.031, cos(a) * rr, -0.186 + (0.026 if q == 3 else 0.0), z + sin(a) * rr, Color(0.42, 0.66, 0.26) if s > 0.0 else Color(0.93, 0.72, 0.24), MB.PEEL, Vector3.ONE, 6, 3)
 		"mat":   # sleeping mat with a bolster, head towards -z
 			b.box(0.34, 0.008, 0.72, 0, 0.0, -0.03, Color(0.86, 0.74, 0.46), MB.PANDAN)
 			for s: float in [-1.0, 1.0]:
@@ -351,7 +352,7 @@ static func _run(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> vo
 
 static func _carry(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	var q := _haste(r)
-	var s := lerpf(0.05, 0.082, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
+	var s := lerpf(0.05, 0.082, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0) * Heft.steps(r)
 	var duty := lerpf(0.56, 0.4, q)
 	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
@@ -360,14 +361,15 @@ static func _carry(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> 
 	_step(p, R, fposmod(r.ph + 0.5, 1.0), s, 0.026 + q * 0.01, duty, 0.008)
 	# the load rides on the belly and arrives a little late
 	var b := cos(a * 2.0 - 1.1) * 0.005
-	Anim.hand(p, BOTH, Vector3(0.1, 0.2 + b, 0.115), CHEST, 0.5)
-	p[J.LOAD_P] = Vector3(0, 0.032, 0.048)
+	Anim.hand(p, BOTH, Vector3(0.078, 0.2 + b, 0.147), CHEST, 0.5)   # (round it from below, not behind it)
+	p[J.LOAD_P] = Vector3(0, 0.032, 0.02)
 	p[J.LOAD_R] = Vector3(b * 5.0, 0, sin(a) * 0.05)
 	p[J.HEAD].x += 0.05
+	Heft.bear(p, r, -0.16)
 
 static func _carry_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var q := _haste(r)
-	var s := lerpf(0.048, 0.08, q) * (lerpf(0.82, 0.9, q) if r.skirt else 1.0)
+	var s := lerpf(0.048, 0.08, q) * (lerpf(0.82, 0.9, q) if r.skirt else 1.0) * Heft.steps(r)
 	var duty := lerpf(0.57, 0.42, q)
 	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
@@ -379,10 +381,11 @@ static func _carry_head(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	p[J.LOAD_R] = Vector3(cos(a * 2.0) * 0.02, 0, sin(a - 0.6) * 0.035)
 	var side := R if r.seed % 2 == 0 else L
 	var x := -1.0 if side == R else 1.0
-	Anim.hand(p, side, Vector3(x * 0.163, 0.5, 0.035), HEAD, 0.35)
+	Heft.at_cloth(p, r, side)
 	Anim.palm(p, side, Vector3(-0.3, 0, 0))
 	Anim.arm(p, 1 - side, -cos(a) * 0.4 * x, 0.2, 0.1, 0.35)
 	p[J.HEAD].y += smoothstep(0.6, 0.95, sin(t * 0.6)) * 0.35
+	Heft.bear(p, r, 0.0)
 
 ## Every so often the pole is slid across the back of the neck to the other shoulder, without a break in the step: the
 ## head ducks, both hands are on it for a moment, the loads swing. r.pole says where it lies (Cargo's standing, taking up and
@@ -419,7 +422,7 @@ static func pole_across(p: PackedVector3Array, s: float, lift: float, t: float) 
 
 static func _carry_pole(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	var q := _haste(r)
-	var s := lerpf(0.05, 0.084, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
+	var s := lerpf(0.05, 0.084, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0) * Heft.steps(r)
 	var duty := lerpf(0.54, 0.4, q)
 	r.stride = 2.0 * s / duty
 	var a := r.ph * TAU
@@ -432,6 +435,8 @@ static func _carry_pole(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float)
 	Anim.arm(p, R, cos(a) * 0.55, 0.22, 0.1, 0.4)
 	p[J.LOAD_R] = Vector3(sin(a * 2.0 - 1.0) * 0.045 - 0.05, 0, 0)
 	pole_across(p, side, -cos(a * 2.0 - 1.9) * 0.008, t)
+	Heft.bear(p, r, 0.2)
+	Heft.level(p)
 
 static func _skip(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> void:
 	# step-hop on one foot, step-hop on the other, the free knee flung up
@@ -1124,6 +1129,7 @@ static func _cheer(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> v
 	Anim.foot(p, BOTH, ft, air * 0.8, 0.2, 0.3)
 	Anim.hand(p, BOTH, Vector3(0.175, 0.455 - sq * 0.07 + air * 0.02, 0.03), CHEST, 0.3)
 	p[J.TGT_R].y += sin(t * 9.0) * 0.012
+	p[J.TGT_R].x -= 0.05 * r.hangs[0]   # (a basket swung beside the head)
 	p[J.ITEM_R] = Vector3(0.0, 0, 0.2)
 	p[J.FACE].y = 0.6 + air * 0.4
 

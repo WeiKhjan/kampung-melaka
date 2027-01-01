@@ -84,7 +84,7 @@ static func _bear(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> vo
 	p[J.EXPR].x = 1.0
 
 static func _pot_hand(p: PackedVector3Array, r: Anim.Rig, side: int) -> void:
-	Anim.hand(p, side, Vector3(0.16 if side == L else -0.16, 0.5, 0.035), HEAD, 0.35)
+	Heft.at_cloth(p, r, side)
 	p[J.LOAD_R] = Vector3(-(p[J.CHEST].x + p[J.HIPR].x), 0, -(p[J.CHEST].z + p[J.HIPR].z))
 
 ## Standing with the pot on the head. cue.y: the foot held out.
@@ -92,8 +92,6 @@ static func _pot(p: PackedVector3Array, r: Anim.Rig, t: float, _k: float) -> voi
 	AnimsCore._stand(p, t * 0.8)
 	_foot_out(p, r, r.cue.y, t)
 	_pot_hand(p, r, BOTH if r.seed % 3 == 2 else (R if r.seed % 2 == 0 else L))
-	if r.seed % 3 == 2:
-		Anim.hand(p, BOTH, Vector3(0.158, 0.5, 0.03), HEAD, 0.35)
 	p[J.HEAD] = Vector3(0.02, 0.04 * sin(t * 0.6), 0)
 	p[J.FACE].x = 0.25 + 0.3 * absf(r.cue.y)
 	p[J.EXPR].x = 1.0

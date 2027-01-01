@@ -394,6 +394,10 @@ static func _hang(b: MB, i0: int, bone: int, y0: float, y1: float) -> void:
 	_marks.append([i0, b.solid.v.size(), bone, y0, y1])
 
 ## Marks everything added since vertex i0 as moving rigidly with a bone.
+## The same a little, all of it alike: a knot of hair, earrings (w: 1 goes with the bone, 0 with the head).
+static func _loose(b: MB, i0: int, w: float) -> void:
+	_marks.append([i0, b.solid.v.size(), Anim.B.SOFT_E, -INF, w])
+
 static func _rigid(b: MB, i0: int, bone: int) -> void:
 	_marks.append([i0, b.solid.v.size(), bone, INF, INF])
 
@@ -526,7 +530,10 @@ static func _ears(h: MB, skin: Color, ring := false) -> void:
 	for s: float in [-1.0, 1.0]:
 		_ball(h, 0.026, s * 0.15, 0.096, -0.006, skin, MB.SKIN, Vector3(0.5, 1.0, 0.8), 6, 4, 0.0, 0, 0.15)
 		if ring:
-			_ball(h, 0.0095, s * 0.158, 0.066, 0.0, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
+			_ball(h, 0.0085, s * 0.157, 0.07, 0.0, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
+			var i0 := h.solid.v.size()
+			_ball(h, 0.0095, s * 0.16, 0.05, 0.0, GOLD, MB.GOLD, Vector3(0.9, 1.35, 0.9), 5, 3)   # a drop below it, that swings
+			_loose(h, i0, 1.0)
 
 ## Hair cap with a hairline at height front over the brow and nape at the back. Uncovered hair falls in soft points
 ## over the brow, or is parted in the middle and drawn aside, and has a sheen round the crown.
@@ -585,7 +592,9 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			_ears(h, skin, gold)
 			_hair(h, hl, 0.176, 0.045, Color(0.42, 0.38, 0.36) if gold else _hc, 0.012, true)
 			if gold:   # Mak Timah keeps her grey hair in a bun
+				var i0 := h.solid.v.size()
 				_ball(h, 0.05, 0, 0.07, -0.158, Color(0.42, 0.38, 0.36), MB.HAIR, Vector3.ONE, 8, 5)
+				_loose(h, i0, KNOT)
 			_turn(h, Vector3(0, 0.178, -0.012), Vector3(-0.1, 0, 0))
 			var r := 0.225
 			h.lathe(PackedVector2Array([Vector2(0.12, 0.012), Vector2(r - 0.004, -0.012), Vector2(r, 0.0)]), 0, 0, 0, CANE.darkened(0.35), MB.WEAVE, 14)
@@ -721,6 +730,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 			_ears(h, skin, true)
 			_hair(h, hl, 0.18, 0.04, _hc, 0.016, false, true)
 			_strands(h, hl, 0.205, 0.0195)
+			var i0 := h.solid.v.size()
 			_ball(h, 0.075, 0, 0.278, -0.058, _hc, MB.HAIR, Vector3(1.1, 0.8, 1.0), 9, 5)
 			h.torus(0.058, 0.0125, 0, 0.246, -0.054, Color(0.99, 0.95, 0.88), MB.COL, 10, 3, Vector3(-0.15, 0, 0))   # jasmine garland
 			for k in 5:   # fan of gold hairpins
@@ -728,6 +738,7 @@ static func _headgear(h: MB, hl: Loft, cs: Dictionary, kind: String, top: Color,
 				var tip := Vector3(sin(f) * 0.118, 0.278 + cos(f) * 0.092, -0.052)
 				h.tube(PackedVector3Array([Vector3(0, 0.285, -0.055), tip]), 0.004, GOLD, MB.GOLD, 3, -1.0, 0.1, false)
 				_ball(h, 0.0125, tip.x, tip.y, tip.z, GOLD, MB.GOLD, Vector3.ONE, 5, 3)
+			_loose(h, i0, KNOT)
 			for k in 5:   # hibiscus behind the ear
 				var f := TAU * k / 5.0
 				_ball(h, 0.0165, 0.142 + cos(f) * 0.006, 0.175 + sin(f) * 0.0185, 0.054 + cos(f) * 0.0165, Color(0.96, 0.22, 0.3), MB.COL, Vector3(0.6, 1, 1), 5, 3)
@@ -1097,6 +1108,7 @@ static func _leg(l: MB, cs: Dictionary, kind: String, bot: Color, skin: Color) -
 			_ball(l, 0.034, 0, -0.1275, 0.017, TIMBER.darkened(0.25), MB.LEATHER, Vector3(0.84, 0.22, 1.28), 8, 3)
 			l.torus(0.0245, 0.005, 0, -0.121, 0.026, TIMBER.darkened(0.25), MB.LEATHER, 6, 3, Vector3(-PI * 0.5, 0, 0), PI)
 
+const KNOT := 0.22   # how much a knot of hair gives
 const ELDER_HAIR := Color(0.74, 0.72, 0.69)
 enum { ON_BODY, ON_HEAD, ON_ARM, ON_LEG }
 
@@ -1112,6 +1124,7 @@ class Weld:
 	var bones := PackedInt32Array()
 	var wts := PackedFloat32Array()
 	var skirt := 0.5   # how far cloth below the waist follows the legs
+	const HEM := 0.3
 
 	func add(b: MB, part: int, off := Vector3.ZERO, side := 0) -> void:
 		var q := b.solid
@@ -1155,7 +1168,7 @@ class Weld:
 			if float(mark[3]) == INF:
 				_put(sb, 1.0)
 				return
-			sw = smoothstep(float(mark[3]), float(mark[4]), p.y)
+			sw = float(mark[4]) if float(mark[3]) == -INF else smoothstep(float(mark[3]), float(mark[4]), p.y)
 		var k := 1.0 - sw
 		match part:
 			ON_HEAD:
@@ -1178,6 +1191,10 @@ class Weld:
 				else:            # seat and skirts are pushed about by the thighs
 					var lg := smoothstep(0.15, 0.06, p.y) * skirt
 					var le := smoothstep(-0.055, 0.055, p.x)
+					if sw == 0.0 and skirt > 0.6:   # the hem of a wrap goes with what hangs loose before and behind, a little
+						sb = Anim.B.SOFT_F
+						sw = HEM * smoothstep(0.11, 0.04, p.y)
+						k = 1.0 - sw
 					_put(Anim.B.HIPS, (1.0 - lg) * k, Anim.B.THIGH_L, lg * le * k, Anim.B.THIGH_R, lg * (1.0 - le) * k, sb, sw)
 
 	func build() -> ArrayMesh:
@@ -1908,15 +1925,19 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 			_ears(h, skin, true)
 			_hair(h, hl, 0.182, 0.04, _hc, 0.015, false, true)
 			_strands(h, hl, 0.205, 0.0185)
+			var i0 := h.solid.v.size()
 			_ball(h, 0.066, 0, 0.125, -0.165, _hc, MB.HAIR, Vector3(1.1, 1, 0.85), 9, 5)
 			for k in 10:   # string of jasmine buds, seen from the sides
 				var f := TAU * k / 10.0
 				_ball(h, 0.0165, cos(f) * 0.074, 0.125 + sin(f) * 0.068, -0.15, JASMINE if k % 3 else Color(1.0, 0.6, 0.16), MB.COL, Vector3.ONE, 5, 3)
+			_loose(h, i0, KNOT)
 			for k in 4:
 				_ball(h, 0.0175, 0.105 - 0.006 * k, 0.205 - 0.03 * k, -0.085 - 0.014 * k, JASMINE, MB.COL, Vector3.ONE, 5, 3)
 			hl.line(h, hl.uy(0.21, FRONT), FRONT, [Vector2(0, -0.024), Vector2(0, 0.0), Vector2(0, 0.03)], 0.006, GOLD, 0.019, 0.8, MB.GOLD)   # parting jewel
-			for s: float in [-1.0, 1.0]:
-				h.cyl(0.004, 0.012, 0.018, s * 0.158, 0.042, 0.0, GOLD, MB.GOLD, 6)
+			i0 = h.solid.v.size()
+			for s: float in [-1.0, 1.0]:   # the bells of her earrings, under the drops
+				h.cyl(0.004, 0.012, 0.018, s * 0.16, 0.028, 0.0, GOLD, MB.GOLD, 6)
+			_loose(h, i0, 1.0)
 		"sami":   # hair drawn to a knot at the back, ash on the brow
 			_ears(h, skin, true)
 			_hair(h, hl, 0.192, 0.045, _hc, 0.012)
@@ -2000,6 +2021,7 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 			_ears(h, skin, true)
 			_hair(h, hl, 0.182, 0.04, _hc, 0.015, false, true)
 			_strands(h, hl, 0.206, 0.0185)
+			var i0 := h.solid.v.size()
 			_ball(h, 0.07, 0, 0.278, -0.055, _hc, MB.HAIR, Vector3(1.1, 0.85, 1), 9, 5)
 			h.torus(0.054, 0.011, 0, 0.245, -0.052, cloth, MB.SONGKET, 10, 3, Vector3(-0.15, 0, 0))
 			for k in 3:
@@ -2007,6 +2029,7 @@ static func _folk_hat(h: MB, hl: Loft, cs: Dictionary, kind: String, variant: in
 				var tip := Vector3(sin(f) * 0.12, 0.275 + cos(f) * 0.1, -0.05)
 				h.tube(PackedVector3Array([Vector3(0, 0.285, -0.055), tip]), 0.0045, GOLD, MB.GOLD, 3, -1.0, 0.1, false)
 				_ball(h, 0.014, tip.x, tip.y, tip.z, GOLD if k != 1 else MB.C("d8342a"), MB.GOLD if k != 1 else MB.COL, Vector3.ONE, 5, 3)
+			_loose(h, i0, KNOT)
 			for q in 1:   # bloom at the side
 				for k in 5:
 					var f := TAU * k / 5.0
@@ -2337,7 +2360,7 @@ const BONES := [
 	[Anim.B.CHEST, Vector3(-0.093, 0.29, 0)], [Anim.B.UARM_R, Vector3(-0.115, 0.222, 0.002)], [Anim.B.FARM_R, Vector3(-0.119, 0.182, 0.018)],
 	[Anim.B.HIPS, Vector3(0.045, 0.135, 0)], [Anim.B.THIGH_L, Vector3(0.045, 0.072, 0)], [Anim.B.SHIN_L, Vector3(0.045, 0.027, 0)],
 	[Anim.B.HIPS, Vector3(-0.045, 0.135, 0)], [Anim.B.THIGH_R, Vector3(-0.045, 0.072, 0)], [Anim.B.SHIN_R, Vector3(-0.045, 0.027, 0)],
-	[Anim.B.HEAD, Anim.P_LID],
+	[Anim.B.HEAD, Anim.P_LID], [Anim.B.HEAD, Vector3(0, 0.385, 0)],
 ]
 
 static var _skin: Skin   # every figure has the same joints, so they share the binding

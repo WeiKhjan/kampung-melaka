@@ -5,7 +5,7 @@ extends RefCounted
 ## The sign of the wound is a thing in a slot of the figure, not part of its dress, so it sits on any warrior whatever
 ## he wears: the arm in a cloth sling ("sling", on the chest; Anim.pose lays the left arm into it in every animation,
 ## see wear) or a white band wound aslant round the head, with a pad over the ear ("head_wrap"). A plain walking
-## staff ("tongkat") for the way, a water gourd ("labu") for a drink on the mat, and over the knees of who sits and
+## staff ("tongkat") for the way, a water gourd ("gourd") for a drink on the mat, and over the knees of who sits and
 ## waits the same cloth the sick have over them in the Infirmary ("lap_cloth", "lap_cloth_edge").
 ##
 ## Nobody here is in pain: the faces are calm, the movements those of somebody resting and being looked after.
@@ -38,11 +38,11 @@ static func install() -> void:
 	Anim.register_item("sling", _sling, "back")
 	Anim.register_item("head_wrap", _head_wrap, "head")
 	Anim.register_item("tongkat", _tongkat, "r")
-	Anim.register_item("labu", _labu, "r")
+	Anim.register_item("gourd", _labu, "r")
 	Anim.register_item("lap_cloth", _lap_cloth.bind(false), "prop")
 	Anim.register_item("lap_cloth_edge", _lap_cloth.bind(true), "prop")
 	Anim.register("hurt_sit", {"fn": _sit, "len": 30.0, "seated": true, "face": "calm", "blend": 0.5})
-	Anim.register("hurt_drink", {"fn": _drink, "len": DRINK, "seated": true, "loop": false, "face": "calm", "items": {"r": "labu"}, "blend": 0.4})
+	Anim.register("hurt_drink", {"fn": _drink, "len": DRINK, "seated": true, "loop": false, "face": "calm", "items": {"r": "gourd"}, "blend": 0.4})
 	Anim.register("hurt_hail", {"fn": _hail, "len": 2.6, "seated": true, "face": "happy", "blend": 0.3})
 	Anim.register("hurt_doze", {"fn": _doze, "len": 9.0, "seated": true, "face": "sleep", "blend": 0.6})
 	Anim.register("hurt_lie", {"fn": _lie, "len": 6.0, "lying": true, "face": "sleep", "items": {"prop2": "blanket"}, "blend": 0.6})
