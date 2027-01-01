@@ -74,7 +74,7 @@ void vertex() {
 	float wet = wetness * smoothstep(-0.1, 0.6, up);
 	float lamp = night_glow > 0.01 ? textureLod(land_map, wp.xz / map_size, 0.0).g * textureLod(dusk_map, wp.xz / map_size, 0.0).r * night_glow : 0.0;
 	vec3 own = c * vec3(0.17, 0.2, 0.1) * day;
-	own += c * vec3(1.0, 0.6, 0.27) * lamp * lamp * (1.0 - smoothstep(0.3, 1.5, wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
+	own += c * vec3(1.0, 0.6, 0.27) * lamp * (0.3 + 0.7 * lamp) * (1.0 - smoothstep(0.3, 1.5, wp.y)) * (0.55 + 0.45 * max(1.0 - up, 0.0));
 	float edge = 1.0 - clamp(nv.z, 0.0, 1.0);
 	float toward = dot(nw, sun_key.xyz);
 	// a narrow warm edge where the crown turns to the sun
