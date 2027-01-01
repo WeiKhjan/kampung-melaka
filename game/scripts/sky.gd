@@ -425,7 +425,7 @@ func apply(dt: float) -> void:
 	env.ambient_light_energy *= 1.0 + 0.2 * dawn * (1.0 - gloom)   # (it was the grey veil that lit the shadows of the morning; now the air itself does)
 	gold = maxf(1.0 - smoothstep(0.03, 0.12, absf(t - 0.06)), 1.0 - smoothstep(0.04, 0.12, absf(t - 0.46)))
 	# Amber sunlight, skylight in the shade. Cloud cover cools both and closes the contrast.
-	var low_sun := gold * smoothstep(0.0, 0.05, minf(absf(t - 0.6), minf(t, 1.0 - t))) * (1.0 - gloom)   # (slower than the swap: it is a strong light that comes)
+	var low_sun := gold * smoothstep(0.0, 0.05, minf(absf(t - 0.6), minf(t, 1.0 - t))) * (1.0 - smoothstep(0.0, 0.48, gloom))   # (slower than the swap: it is a strong light that comes; and gone before the first drop falls)
 	golden = low_sun
 	var early := t < 0.25
 	sun.light_color = sun.light_color.lerp(SUN_MORNING if early else SUN_EVENING, low_sun * 0.74)

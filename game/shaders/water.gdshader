@@ -288,7 +288,7 @@ void fragment() {
 		// sun and lamp glints that catch the bloom, and the path of the low sun
 		if (fine_detail > 0.5 && night_glow < 0.9) {
 			float sparks = water_sparks(q + (b.ba - 0.5) * vec2(2.2, 0.5));   // (no two rows of them alike)
-			EMISSION = sun_path.rgb * sun_streak((SCREEN_UV * 2.0 - 1.0) * vec2(1.0, sign(PROJECTION_MATRIX[1][1])), sparks, mix(ripple.r * 0.7 + b.r * 0.3, 0.35 + 0.3 * b.r, high), high) * much * (1.0 - 0.4 * pond);
+			if (sun_path.r > 0.0) EMISSION = sun_path.rgb * sun_streak((SCREEN_UV * 2.0 - 1.0) * vec2(1.0, sign(PROJECTION_MATRIX[1][1])), sparks, mix(ripple.r * 0.7 + b.r * 0.3, 0.35 + 0.3 * b.r, high), high) * much * (1.0 - 0.4 * pond);
 			EMISSION += vec3(1.0, 0.95, 0.84) * smoothstep(1.27, 1.55, sparks) * smoothstep(0.48, 0.68, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
 		}
 		EMISSION += lit + light + above + shown.rgb * shown.a;

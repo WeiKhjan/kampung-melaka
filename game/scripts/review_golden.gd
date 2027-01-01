@@ -102,7 +102,6 @@ static func _day(m: Node) -> void:
 		var moved := 0.0
 		for rain: float in [0.24, 0.65, 1.0]:
 			ReviewWet.hold(m.game, e[1], rain, 0.0)
-			sky.overcast = 1.0
 			var wet := _at(sky, e[1])
 			moved = maxf(moved, rad_to_deg((dry.to as Vector3).angle_to(wet.to)))
 			if wet.golden > 0.0 or sky.sun_path.x > 0.0 or wet.warm > 0.3:
