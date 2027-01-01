@@ -12,6 +12,7 @@ extends RefCounted
 const OUT := 0.32            # seconds in which a part goes...
 const BACK := 0.5            # ...and comes back
 const HOLD := 0.45           # so long after it was last in the way
+const HOLD_MANY := 0.7       # ...of a company: of each of them two rays are followed at a look, and the other two at the next
 const NOT := ["jalan", "sawah", "pelita"]   # (low things)
 
 class Wear:
@@ -27,6 +28,7 @@ var rig: CamRig
 var sight: Sight
 var worn := {}               # Game.Bld -> Wear
 var _t := 0.0
+var _turn := 0               # which two
 var _pool: Array = []        # sets of materials to be used again
 var _woods_on := false
 var _woods_t := 0.0
@@ -85,12 +87,14 @@ func _posts(b: Game.Bld) -> Array:
 				out.append([beat.x, beat.z, beat.y])
 	return out
 
+const FEW := [[Vector2(0, 0.36), Vector2(0, 0.52)], [Vector2(-0.1, 0.45), Vector2(0.1, 0.45)]]   # (the same four that in_front asks about)
+
 ## Rays from a person at `p` (on the ground, y their feet) toward the eye: what they meet of this building (SeeParts.hit).
 func _rays(b: Game.Bld, m: SeeParts.Map, p: Vector3, d: Vector3, side: Vector3, few: bool) -> int:
 	var inv := b.mesh.global_transform.affine_inverse()
 	var dl := inv.basis * d
 	var out := 0
-	for q: Vector2 in ([Vector2(0, 0.3), Vector2(0, 0.52)] if few else [Vector2(0, 0.12), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]):
+	for q: Vector2 in (FEW[_turn] if few else [Vector2(0, 0.12), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]):
 		out |= SeeParts.hit(m, inv * (p + side * q.x + Vector3(0, q.y, 0)), dl)
 	return out
 
@@ -115,6 +119,8 @@ func _look() -> void:
 	var d := _way()
 	var side := Vector3(-d.z, 0, d.x)
 	var mid := Vector2(sight.at.x, sight.at.z)
+	var few := sight.eyes.size() > 3
+	_turn = 1 - _turn
 	for b in g.blds:
 		if b == sight.keep or Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(mid) > 9.0 + sight.wide or not solid_thing(b):
 			continue
@@ -129,7 +135,7 @@ func _look() -> void:
 				if not m.ready:
 					SeeParts.first(m)
 					break
-			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, sight.eyes.size() > 3)
+			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, few)
 		if all > 1 and m.ready:
 			var x: Wear = worn.get(b)
 			if x == null or x.map != m:
@@ -138,7 +144,7 @@ func _look() -> void:
 				x = _dress(b, m)
 			for k in range(1, m.n):
 				if all & (1 << k):
-					x.held[k] = HOLD
+					x.held[k] = HOLD_MANY if few else HOLD
 
 func _four() -> Array:
 	if not _pool.is_empty():
@@ -311,11 +317,13 @@ func _trees(dt: float) -> void:
 		var d := _way()
 		var dir := Vector2(d.x, d.z)
 		var side := Vector2(-dir.y, dir.x)
-		var p := sight.at if sight.on else sight.woods_at
-		var wide := (sight.wide + 1.4) if sight.on else sight.woods_r + 1.0
+		var p := sight.wood_at if sight.on else sight.woods_at
+		var wide := maxf(sight.wide + 1.4, sight.wood_r) if sight.on else sight.woods_r + 1.0
 		var mid := Vector2(p.x, p.z)
 		var c := Vector2i(mid.floor())
 		var q := _before(c, dir, 3 + ceili(wide - 1.4))
+		if sight.on and sight._back > 0.0:
+			q = q.merge(_before(Vector2i(Vector2(sight.at.x, sight.at.z).floor()), dir, 3 + ceili(wide - 1.4)))
 		for j in range(q.position.y, q.end.y):
 			for i in range(q.position.x, q.end.x):
 				var key := j * Terrain.N + i
@@ -340,6 +348,10 @@ func _trees(dt: float) -> void:
 
 ## Does something that is there now stand before a person at p (their feet)? Their face counts, not their feet.
 func covered(p: Vector3) -> bool:
+	return in_front(p) != ""
+
+## What it is, in a word for a log ("": nothing).
+func in_front(p: Vector3) -> String:
 	var d := _way()
 	var side := Vector3(-d.z, 0, d.x)
 	var q := Vector2(p.x, p.z)
@@ -359,15 +371,13 @@ func covered(p: Vector3) -> bool:
 					behind += 1
 					break
 		if behind >= 3:
-			return true
+			return "%s at %d,%d" % [b.id, b.i, b.j]
 	return _in_leaves(q, p.y + 0.45, d)
 
 ## Is the way from there to the eye barred by the crown of a wild tree?
-func _in_leaves(q: Vector2, y: float, d: Vector3) -> bool:
+func _in_leaves(q: Vector2, y: float, d: Vector3) -> String:
 	var dir := Vector2(d.x, d.z)
 	var side := Vector2(-dir.y, dir.x)
-	if sight.on and Vector2(sight.at.x, sight.at.z).distance_to(q) < sight.r * 0.8:
-		return false   # (they have stepped aside)
 	var c := Vector2i(q.floor())
 	var near_ := _before(c, dir, 1)
 	for j in range(near_.position.y, near_.end.y):
@@ -389,5 +399,34 @@ func _in_leaves(q: Vector2, y: float, d: Vector3) -> bool:
 				var s := v.dot(dir)
 				var at := y + s * d.y
 				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45:
-					return true
-	return false
+					var told: Variant = _told(e[0]) if sight.on else null
+					if told is Vector4 and (at < xf.origin.y + (told as Vector4).y * xf.basis.y.length() or _aside(told, xf)):
+						continue   # (under its crown, or it has stepped aside)
+					return "a tree at %.1f,%.1f" % [xf.origin.x, xf.origin.z]
+	return ""
+
+## What the graphics chip is told of this tree, if it wears what lets it go (Terrain.see_mesh): null, or its see_crown.
+static func _told(mm: MultiMesh) -> Variant:
+	var mat := mm.mesh.surface_get_material(0) as ShaderMaterial
+	return mat.get_shader_parameter("see_crown") if mat != null else null
+
+## Has this tree stepped aside? Reckoned as the graphics chip does it (see_way.gdshaderinc, crown_gone): the two must agree.
+func _aside(crown: Vector4, xf: Transform3D) -> bool:
+	if not sight.on or sight.wood_r <= 0.02:
+		return false
+	var size := xf.basis.y.length()
+	var wide := crown.x * size
+	var low := crown.y * size
+	var top := crown.z * size
+	var d := rig.dir()
+	var flat := Vector2(d.x, d.z)
+	var rise := d.y / flat.length()
+	var way := flat.normalized()
+	var to := xf.origin - sight.wood_at
+	var s := to.x * way.x + to.z * way.y
+	var side := absf(to.x * way.y - to.z * way.x)
+	var clear := sight.wood_r * lerpf(0.25, 0.8, smoothstep(0.5, 1.2, top))
+	var high := 0.35 + 0.35 * clear
+	var in_way := minf(minf(clear + wide - side, s + wide - 0.25), minf(to.y + top + high - maxf(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low))
+	var trunk := minf(minf(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise)
+	return smoothstep(0.0, 0.3, maxf(in_way, trunk)) * smoothstep(0.02, 0.5, sight.wood_r) > 0.5

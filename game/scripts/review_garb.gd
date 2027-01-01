@@ -866,9 +866,9 @@ static func check(m: Node) -> void:
 		_ok("a Malay woman with a house for the jetty and a Malay man are found in the demo kampung", false)
 		print("GARB %d wrong: %s" % [_bad.size(), ", ".join(_bad)])
 		return
-	if y.work != null and Agents.WORK_DRESS.has(y.work.id):
-		a._quit(y)
-		a._reskin(y, a._kind(y))
+	if y.work == null or Agents.WORK_DRESS.has(y.work.id):   # (never without work: the kampung would soon give him some, and it might be the jetty)
+		if not _work(g, y, "sawah"):
+			_ok("there is work in the fields for the Malay man", false)
 	var xs := "melayu_f_good"
 	var ys := "melayu_m_fine"
 	var x_node := x.node

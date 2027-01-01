@@ -156,6 +156,10 @@ how() {
 	case "${ARGS[*]}" in *--check=*) ARGS+=(--shot="$LOGS/$1.png" --wait=2) ;; esac
 }
 
+# How the checks write down what they found wrong, and what the engine says while it goes: for the message of one that failed.
+export FOUND='^([A-Z]+ )? *(BAD|FAIL)\b|^[A-Z]+ [1-9][0-9]* (things )?wrong'
+export LEAVING='leaked at exit|resources still in use|Pages in use exist|^ +at: '
+
 # Plays one, once, into a log.
 play() {   # name, log
 	local home rc server=""
@@ -195,7 +199,10 @@ one() {
 	bad=$(grep -m1 -E "$WRONG" "$log" | tr '\t' ' ' | cut -c1-300)
 	if [ -z "$bad" ]; then
 		if [ $rc = 124 ]; then bad="stopped: not at its end after $LIMIT seconds"
-		elif ! grep -qE "$WELL" "$log"; then bad="did not end well (exit $rc): $(tail -n 1 "$log" | tr '\t' ' ' | cut -c1-200)"
+		elif ! grep -qE "$WELL" "$log"; then
+			# what the check itself found wrong; not the last line, which is what the engine says of its memory on the way out of any check, good or bad
+			bad=$(grep -m1 -E "$FOUND" "$log" | tr '\t' ' ' | sed -E 's/^ +//' | cut -c1-280)
+			bad="did not end well (exit $rc): ${bad:-$(grep -vE "$LEAVING" "$log" | grep -v '^ *$' | tail -n 1 | tr '\t' ' ' | cut -c1-200)}"
 		elif [ $rc != 0 ]; then bad="said that all is well, but ended with exit $rc"; fi
 	fi
 	local again="tools/check.sh --seed=$SEED --pace=$PACE $1"

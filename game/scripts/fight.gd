@@ -162,16 +162,25 @@ static func berths(a: Agents, dt: float) -> void:
 			else:
 				u.berth_a = lerp_angle(u.berth_a, way, minf(1.0, dt * 0.4))
 		if a.g.run == null and by.size() > 1:   # (in a short run they face as they always did, so nobody goes round it)
-			by.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool: return fposmod(x.berth_a, TAU) < fposmod(y.berth_a, TAU))
+			for u: Agents.Unit in by:
+				u.berth_a = fposmod(u.berth_a, TAU)
+			by.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool: return x.berth_a < y.berth_a)
 			var room := minf(ASIDE, TAU * 0.92 / by.size())
-			for k in by.size():
-				var x: Agents.Unit = by[k]
-				var y: Agents.Unit = by[(k + 1) % by.size()]
-				var gap := fposmod(y.berth_a - x.berth_a, TAU)
-				if gap < room and x != y:
-					var go := minf((room - gap) * 0.5, dt * 1.6)
-					x.berth_a -= go
-					y.berth_a += go
+			# First where each would have room, then a step that way. (When each push was no longer than a step, one between two
+			# was pushed as hard from either side however near the one and far the other, and two stood in each other for as
+			# long as the fight went on.)
+			var to := PackedFloat32Array()
+			for u: Agents.Unit in by:
+				to.append(u.berth_a)
+			for sweep in 8:
+				for k in to.size():
+					var o := (k + 1) % to.size()
+					var gap := to[o] - to[k] + (TAU if o == 0 else 0.0)   # (less than nothing when he was pushed past the next)
+					if gap < room:
+						to[k] -= (room - gap) * 0.5
+						to[o] += (room - gap) * 0.5
+			for k in to.size():
+				(by[k] as Agents.Unit).berth_a += clampf(to[k] - (by[k] as Agents.Unit).berth_a, -dt * 1.6, dt * 1.6)
 		for u: Agents.Unit in by:
 			var sway := 0.0 if a.g.run != null else 0.2 * sin(a.clock * 0.55 + u.serial * 1.7)
 			var way := Vector2.from_angle(u.berth_a + sway)
