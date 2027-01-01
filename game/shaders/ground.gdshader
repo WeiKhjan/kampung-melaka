@@ -296,14 +296,15 @@ void fragment() {
 		// after rain a film of water stands on the stones and the trodden ground: it shows the pale sky, and the sun in a sharp light
 		float film = max(wetness, 0.75 * puddle) * fine_detail * (1.0 - UV.y) * step(0.0, wd);
 		vec3 shone = vec3(0.0);
+		bool flat_lens = PROJECTION_MATRIX[3][3] > 0.5;   // (not out of somebody's own eyes: Eyes)
+		vec3 eye = flat_lens ? INV_VIEW_MATRIX[2].xyz : normalize(-(mat3(INV_VIEW_MATRIX) * VERTEX));
 		vec3 heaven = sky_reflection;   // what stands on the ground shows the sky, and the clouds in it
 		if (max(film, puddle) > 0.01 && sky_clouds.w * fine_detail > 0.0) {
-			vec2 at = sky_over(p, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) * 2.0;   // (a puddle is small: its sky is drawn closer together)
+			vec2 at = (flat_lens ? sky_over(p, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) : sky_real(-reflect(eye, nw))) * 2.0;   // (a puddle is small: its sky is drawn closer together)
 			float n = texture(noise_tex, at * 0.17 + sky_clouds.xy * 0.28).r;
 			heaven = mix(heaven * 0.72, mix(heaven, cloud_light.rgb, 0.6) * 1.25, smoothstep(0.58 - 0.3 * sky_clouds.z, 0.88 - 0.3 * sky_clouds.z, n) * sky_clouds.w);
 		}
 		if (film > 0.01) {
-			vec3 eye = INV_VIEW_MATRIX[2].xyz;
 			vec3 nf = normalize(vec3(nw.x, nw.y * 1.6, nw.z));
 			vec3 r = reflect(-eye, nf);
 			float lies = mix(0.12, 1.0, max(paved, puddle)) * film * (0.45 + 0.85 * smoothstep(0.38, 0.62, mid.r));   // it gathers here and there
@@ -318,7 +319,7 @@ void fragment() {
 		EMISSION = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35) * lamp_col * lamp * night_glow * (1.5 + puddle);
 		EMISSION += shone;
 		// Shallow pools pick up the changing sky, especially at the low street-level angle.
-		EMISSION += heaven * puddle * (0.07 + 0.22 * (1.0 - abs(INV_VIEW_MATRIX[2].y)));
+		EMISSION += heaven * puddle * (0.07 + 0.22 * (1.0 - abs(eye.y)));
 		EMISSION += sky_reflection * sheet * 0.05 + vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the sheet takes the sky, the foam the moon
 	}
 	ALBEDO = c;

@@ -1062,6 +1062,8 @@ func card(w: Walk) -> void:
 ## His buttons while the player walks him, in the place of a villager's (Walk._actions).
 func buttons(w: Walk) -> void:
 	var l := offers()
+	if w.eyes.offered():
+		l.append("eyes_out" if Eyes.on else "eyes")
 	var key := "court" + str(l) + str(L.lang)
 	w.acts.visible = not w.ui.hidden
 	if key == w._acts_key:
@@ -1071,6 +1073,11 @@ func buttons(w: Walk) -> void:
 		w.acts.remove_child(c)
 		c.queue_free()
 	for what: String in l:
+		if what.begins_with("eyes"):
+			var e := w.ui.ibtn("eye", w.eyes.toggle, 1, L.t("act_" + what), 34, true)
+			e.custom_minimum_size = Vector2(84, 78)
+			w.acts.add_child(e)
+			continue
 		var b := w.ui.ibtn({"alms": "coin", "bless": "star", "seat": "sit", "rise": "up"}[what], do.bind(what), 1 if what == "rise" else 2, t(what), 34, true)
 		b.custom_minimum_size = Vector2(84, 78)
 		w.acts.add_child(b)

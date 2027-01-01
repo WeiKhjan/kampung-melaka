@@ -915,7 +915,7 @@ void fragment() {
 			float mud = vnoise(uv * 2.3);
 			vec3 r1 = dnoise(uv * 1.6 + vec2(TIME * 0.04, TIME * 0.025));
 			// the clouds over it, drifting, a little broken by what stirs the water; on Saver a soft light that wanders
-			vec2 at = sky_clouds.w > 0.0 ? sky_over(v_wp.xz, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) * 2.4 + sky_clouds.xy * 2.0 + r1.yz * 0.08 : uv * 0.7 + 7.0;
+			vec2 at = sky_clouds.w > 0.0 ? (PROJECTION_MATRIX[3][3] > 0.5 ? sky_over(v_wp.xz, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) : sky_real(normalize(v_wp - CAMERA_POSITION_WORLD) * vec3(1.0, -1.0, 1.0))) * 2.4 + sky_clouds.xy * 2.0 + r1.yz * 0.08 : uv * 0.7 + 7.0;
 			float sky = smoothstep(0.3, 0.85, r1.x * 0.35 + 0.65 * vnoise(at));   // soft: no edges
 			float furrow = abs(fract(uv.y * 4.4) - 0.5);   // the plough's lines under the water
 			d = 0.84 + 0.12 * mud - 0.05 * (1.0 - smoothstep(0.0, 0.2, furrow)) * seen(4.4, px);

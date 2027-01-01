@@ -946,6 +946,10 @@ func _ready() -> void:
 			await by("review_turnview").pictures(self, arg("around"))
 			get_tree().quit()
 			return
+		if arg("eyes") != "":   # review: pictures out of the eyes of somebody who walks (ReviewEyes)
+			await by("review_eyes").film(self, arg("eyes"))
+			get_tree().quit()
+			return
 		if arg("golden") != "":   # review: the same place some pictures long, a moment apart (ReviewGolden)
 			await by("review_golden").film(self, arg("golden"))
 		if arg("wet") != "":   # review: grass, water and wet ground at an hour and in a weather (ReviewWet)
