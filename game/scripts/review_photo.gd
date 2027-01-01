@@ -247,6 +247,24 @@ static func _differ(a: Image, b: Image, r: Rect2i) -> Vector2:
 			n += 1
 	return Vector2(sum / maxi(n, 1), most)
 
+## Which pixels they are, and what stands or flies there: for whoever has only the log.
+func _tell(a: Image, b: Image, r: Rect2i, who: Agents.Unit) -> void:
+	var l: PackedStringArray = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if a.get_pixel(x, y).to_html(false) != b.get_pixel(x, y).to_html(false):
+				l.append("%d,%d %s>%s" % [x - r.position.x, y - r.position.y, a.get_pixel(x, y).to_html(false), b.get_pixel(x, y).to_html(false)])
+	print("PHOTO the pixels that differ, in %s: %s" % [r, "; ".join(l)])
+	var by := rig.vp_size() / Vector2(a.get_size())
+	var at := Rect2(Vector2(r.position) * by, Vector2(r.size) * by)
+	var from := rig.cam.project_ray_origin(at.get_center())
+	l.clear()
+	for n: Node in m.get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var v := n as GeometryInstance3D
+		if v.is_visible_in_tree() and v.get_aabb().size.length() < 12.0 and (v.global_transform * v.get_aabb()).grow(0.1).intersects_segment(from, who.node.global_position + Vector3(0, 0.2, 0)) != null:
+			l.append("%s %s (%s)" % [v.get_parent().name, v.name, v.get_class()])
+	print("PHOTO before them: %s" % "; ".join(l))
+
 ## How much there is to see in the small: neighbouring pixels against each other.
 static func _fine(a: Image, r: Rect2i) -> float:
 	var sum := 0.0
@@ -390,6 +408,8 @@ func _one(what: String) -> void:
 			var head := rig.screen_of(u.node.global_position + Vector3(0, 0.5 * u.node.scale.y, 0)) * by
 			var d := _differ(sharp, soft, Rect2i(Vector2i(int(foot.x) - 3, int(head.y)), Vector2i(7, int(foot.y - head.y))))
 			least = minf(least, d.y)
+			if d.y >= 0.012:
+				_tell(sharp, soft, Rect2i(Vector2i(int(foot.x) - 3, int(head.y)), Vector2i(7, int(foot.y - head.y))), u)
 			if what == "person":
 				print("PHOTO the villager from feet to hat, %d pixels high: differs by %.4f, %.4f at the most" % [int(foot.y - head.y), d.x, d.y])
 		_ok(least < 0.012, "who the picture is of is not as sharp as before: %.4f" % least)
