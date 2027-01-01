@@ -77,7 +77,7 @@ Give a surface that holds water a positive `film` in the rain section of the sha
 
 ## After the rain
 
-Two values say how wet the world is. `wetness` is the film that stands on tile, glaze and stone in a shower; it is gone 40 seconds after it. `soaked` is what thatch, timber, woven walls, stone, soil and turf have drunk; it goes over two minutes and more, slower at night and under cloud. `damp.gdshaderinc` says how dark a spot still is: the open and sunny side is dry first, the ground under trees last. Kinds 1 to 4, 13, 14, 33, 40 and 41 darken by it. Cloth, skin, metal and sand do not.
+Two values say how wet the world is. `wetness` is the film that stands on tile, glaze and stone in a shower; it is gone 40 seconds after it. `soaked` is what thatch, timber, woven walls, stone, soil and turf have drunk; it goes over two minutes and more, slower at night and under cloud. `damp.gdshaderinc` says how dark a spot still is: the open and sunny side is dry first, the ground under trees last. Kinds 1 to 4, 13, 14, 33, 40 and 41 darken by it. Cloth, skin, metal and sand do not. The land and the plots that wear out into it (`MB.soil`, UV2.y) ask the same `damp_soil`, so that no edge shows between them while they are wet.
 
 ## Which way it runs
 

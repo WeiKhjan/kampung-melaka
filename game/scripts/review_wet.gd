@@ -499,15 +499,10 @@ static func _dries(m: Node) -> void:
 		if sky.soaked > 0.0:
 			gone[1] = k * 0.1
 	_ok("the film dries within a minute, the earth over minutes", gone[0] < 70.0 and mid > 0.5 and gone[1] > gone[0] * 2.0 and gone[1] < 300.0, "%.0f s and %.0f s; %.2f is left of the one when the other is gone" % [gone[0], gone[1], mid])
-	# the picture: a road, trodden earth and a thatched roof, dark after the rain, half dry, dry
+	# the picture: a road, a path, the ground of a plot, sand: after the rain, half dry, dry
 	var spots := {}
 	var road := place(m, "road")
 	spots["the road"] = Vector3(road.x, 0.0, road.y)
-	for j in range(4, Terrain.N - 4):
-		for i in range(4, Terrain.N - 4):
-			var q := Vector2(i + 0.5, j + 0.5)
-			if not spots.has("trodden earth") and g.terrain.tile(i, j) == Terrain.GRASS and g.terrain.look.wear_at(q) > 0.55 and not g.occ.has(Vector2i(i, j)) and g.terrain.look._roof[j * Terrain.N + i] <= 0.0:
-				spots["trodden earth"] = Vector3(q.x, 0.0, q.y)
 	var beach := place(m, "sand")
 	if beach != Vector2.INF:
 		spots["sand"] = Vector3(beach.x, 0.0, beach.y - 0.8)
