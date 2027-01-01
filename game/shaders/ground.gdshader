@@ -22,6 +22,7 @@ global uniform vec4 season;   // the year (scripts/year.gd): x wet months, y dry
 varying vec3 wp;
 #include "shore.gdshaderinc"
 #include "damp.gdshaderinc"
+#include "sky_seen.gdshaderinc"
 varying float wave_ph;   // the clock of the waves here (it changes slowly from place to place: once a vertex is enough)
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -295,13 +296,19 @@ void fragment() {
 		// after rain a film of water stands on the stones and the trodden ground: it shows the pale sky, and the sun in a sharp light
 		float film = max(wetness, 0.75 * puddle) * fine_detail * (1.0 - UV.y) * step(0.0, wd);
 		vec3 shone = vec3(0.0);
+		vec3 heaven = sky_reflection;   // what stands on the ground shows the sky, and the clouds in it
+		if (max(film, puddle) > 0.01 && sky_clouds.w * fine_detail > 0.0) {
+			vec2 at = sky_over(p, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) * 2.0;   // (a puddle is small: its sky is drawn closer together)
+			float n = texture(noise_tex, at * 0.17 + sky_clouds.xy * 0.28).r;
+			heaven = mix(heaven * 0.72, mix(heaven, cloud_light.rgb, 0.6) * 1.25, smoothstep(0.58 - 0.3 * sky_clouds.z, 0.88 - 0.3 * sky_clouds.z, n) * sky_clouds.w);
+		}
 		if (film > 0.01) {
 			vec3 eye = INV_VIEW_MATRIX[2].xyz;
 			vec3 nf = normalize(vec3(nw.x, nw.y * 1.6, nw.z));
 			vec3 r = reflect(-eye, nf);
 			float lies = mix(0.12, 1.0, max(paved, puddle)) * film * (0.45 + 0.85 * smoothstep(0.38, 0.62, mid.r));   // it gathers here and there
 			float turn = 1.0 - clamp(dot(nf, eye), 0.0, 1.0);
-			shone = sky_reflection * (0.3 + 1.1 * turn * turn) * smoothstep(0.1, 0.7, r.y) * lies;
+			shone = heaven * (0.3 + 1.1 * turn * turn) * smoothstep(0.1, 0.7, r.y) * lies;
 			c *= 1.0 - 0.2 * lies;
 			shone += vec3(1.0, 0.86, 0.62) * pow(max(dot(r, sun_key.xyz), 0.0), 36.0) * sun_key.w * 0.8 * lies;
 		}
@@ -311,7 +318,7 @@ void fragment() {
 		EMISSION = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), 0.35) * lamp_col * lamp * night_glow * (1.5 + puddle);
 		EMISSION += shone;
 		// Shallow pools pick up the changing sky, especially at the low street-level angle.
-		EMISSION += sky_reflection * puddle * (0.07 + 0.22 * (1.0 - abs(INV_VIEW_MATRIX[2].y)));
+		EMISSION += heaven * puddle * (0.07 + 0.22 * (1.0 - abs(INV_VIEW_MATRIX[2].y)));
 		EMISSION += sky_reflection * sheet * 0.05 + vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the sheet takes the sky, the foam the moon
 	}
 	ALBEDO = c;

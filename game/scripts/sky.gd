@@ -64,7 +64,7 @@ const KEYS := [
 	[1.00, Color(1.0, 0.72, 0.5), 1.05, Color(0.7, 0.68, 0.92), 1.0, Color(0.68, 0.55, 0.55), 0.4],
 ]
 
-const SUN_LOW := 16.0        # height of the sun at sunrise and sunset, degrees
+const SUN_LOW := 22.0        # height of the sun at sunrise and sunset, degrees (lower, and the shadows of the far trees cover the village)
 const SUN_HIGH := 63.0       # short shadows under the midday sun
 # The haze on the far side of the view. Up to the middle of the picture there is none, and at its upper edge a quarter of these
 # (in rain half): the colours of the day stay fresh. What is thick is not this but the banks that drift over the low places (Fx).
@@ -90,6 +90,18 @@ var _back_mat: ShaderMaterial
 var dawn := 0.0              # 0..1 how much this is the misty hour after sunrise (Fx reads it)
 var gold := 0.0              # 0..1 low golden sun, morning or evening
 var noon := 0.0              # clear light at the top of the sun's arc
+var golden := 0.0            # 0..1 the golden hour as one sees it: `gold` under an open sky (none of it in rain, nor while sun and moon change places)
+var cloud_light := Color(1.12, 1.16, 1.2)   # the clouds at this hour, as water and glaze show them
+var sky_clouds := Vector4.ZERO              # (show_clouds)
+var sun_path := Vector4.ZERO                # (_lay_path)
+
+const SUN_MORNING := Color(1.0, 0.83, 0.58)    # pale gold...
+const SUN_EVENING := Color(1.0, 0.66, 0.34)    # ...and amber
+const PATH_MORNING := Color(1.5, 1.08, 0.6)     # the light it throws on the water (linear)
+const PATH_EVENING := Color(1.6, 0.86, 0.3)
+const CLOUD_MORNING := Color(1.0, 0.80, 0.68)
+const CLOUD_EVENING := Color(1.1, 0.62, 0.48)  # (amber first...
+const CLOUD_LATE := Color(1.05, 0.44, 0.52)    # ...then rose)
 
 func setup(camera: Camera3D) -> void:
 	cam = camera
@@ -355,6 +367,30 @@ func _make_flies() -> void:
 	flies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flies)
 
+## How high the sun stands at that hour of the day, in degrees: quickly up in the morning, and the whole golden hour long down by
+## the land's edge, so that the shadows are long then. It knows the hour alone: no cloud and no rain moves a shadow.
+static func sun_height(hour: float) -> float:
+	return lerpf(SUN_LOW, SUN_HIGH, smoothstep(0.02, 0.24, hour) * (1.0 - smoothstep(0.29, 0.52, hour)))
+
+## Where the low sun's path lies on the water (sun_streak in water_look.gdshaderinc). This view has no one point it looks from, so every
+## spot of the water mirrors the same piece of the sky, and the sun would be on all of it or on none. The path is laid as an eye would see
+## it that stands before the picture: toward the sun, the farther aside the more the sun stands aside, and none with the sun behind it.
+func _lay_path(key: Vector3) -> void:
+	sun_path = Vector4.ZERO
+	if cam != null:
+		var back := cam.global_basis.z
+		var aside := Vector2(-back.x, -back.z).angle_to(Vector2(key.x, key.z))   # (0: the sun stands straight ahead)
+		var much := golden * (1.0 - smoothstep(1.3, 1.62, absf(aside)))   # (nothing of it once the sun stands behind)
+		var c := PATH_MORNING if t < 0.25 else PATH_EVENING
+		sun_path = Vector4(c.r * much, c.g * much, c.b * much, clampf(aside * 0.45, -0.72, 0.72))
+	RenderingServer.global_shader_parameter_set("sun_path", sun_path)
+
+## The clouds that water and glaze show (sky_seen.gdshaderinc), drifted so far (Fx).
+func show_clouds(at: Vector2, on: bool) -> void:
+	var much := lerpf(1.0, 0.15, night * (1.0 - golden)) * lerpf(1.0, 0.6, overcast) if on else 0.0
+	sky_clouds = Vector4(at.x, at.y, lerpf(0.54, 1.0, overcast), much)
+	RenderingServer.global_shader_parameter_set("sky_clouds", sky_clouds)
+
 func is_night() -> bool:
 	return night > 0.6
 
@@ -389,9 +425,14 @@ func apply(dt: float) -> void:
 	env.ambient_light_energy *= 1.0 + 0.2 * dawn * (1.0 - gloom)   # (it was the grey veil that lit the shadows of the morning; now the air itself does)
 	gold = maxf(1.0 - smoothstep(0.03, 0.12, absf(t - 0.06)), 1.0 - smoothstep(0.04, 0.12, absf(t - 0.46)))
 	# Amber sunlight, skylight in the shade. Cloud cover cools both and closes the contrast.
-	var low_sun := gold * swap * (1.0 - gloom)
-	sun.light_color = sun.light_color.lerp(Color(1.0, 0.70, 0.41), low_sun * 0.52)
-	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.64, 0.74, 0.81), (0.52 - 0.16 * noon) * (1.0 - night) * (1.0 - gloom))
+	var low_sun := gold * smoothstep(0.0, 0.05, minf(absf(t - 0.6), minf(t, 1.0 - t))) * (1.0 - smoothstep(0.0, 0.48, gloom))   # (slower than the swap: it is a strong light that comes; and gone before the first drop falls)
+	golden = low_sun
+	var early := t < 0.25
+	sun.light_color = sun.light_color.lerp(SUN_MORNING if early else SUN_EVENING, low_sun * 0.74)
+	sun.light_energy = lerpf(sun.light_energy, 2.1 if early else 2.35, low_sun * (1.0 - _flash))   # (it falls flat on the land, and full on the walls that face it)
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.64, 0.74, 0.81), (0.52 - 0.16 * noon) * (1.0 - night) * (1.0 - gloom) * (1.0 - low_sun))
+	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.62, 0.70, 1.0) if early else Color(0.64, 0.67, 1.0), low_sun * 0.6)   # the shade is the blue of the sky: warm and cool stand against each other
+	env.ambient_light_energy *= 1.0 + 0.34 * low_sun   # (and as much of it lies in the shade now, there must be something to see in there)
 	var air := (a[5] as Color).lerp(b[5], f)
 	air = air.lerp(Color(0.57, 0.75, 0.84), 0.46 * (1.0 - night) * (1.0 - gold))
 	air = air.lerp(Color(1.0, 0.63, 0.47).lerp(Color(1.0, 0.85, 0.72), dawn), low_sun * (0.35 + 0.25 * dawn))   # (rose at dawn, amber in the evening)
@@ -438,13 +479,17 @@ func apply(dt: float) -> void:
 	# the sun swings across the back-left so shadows fall toward the viewer's right
 	var day := t < 0.6
 	var ang := (t / 0.6) if day else ((t - 0.6) / 0.4)
-	var elev := deg_to_rad(lerpf(SUN_LOW, SUN_HIGH, sin(ang * PI)) - 7.0 * low_sun if day else lerpf(30.0, 56.0, sin(ang * PI)))
+	var elev := deg_to_rad(sun_height(t) if day else lerpf(30.0, 56.0, sin(ang * PI)))
 	var az := deg_to_rad(lerpf(-118.0, -46.0, ang) if day else lerpf(-150.0, -60.0, ang))
 	sun.rotation = Vector3(-elev, az, 0)
 	# The water, leaves and rim light share the actual direction and visibility of the sun.
 	var key := sun.global_basis.z
 	var strength := (1.0 - gloom) * swap * (1.0 - night) if day else 0.0
 	RenderingServer.global_shader_parameter_set("sun_key", Vector4(key.x, key.y, key.z, strength))
+	cloud_light = Color(1.12, 1.16, 1.2).lerp(CLOUD_MORNING if early else CLOUD_EVENING.lerp(CLOUD_LATE, smoothstep(0.45, 0.53, t)), low_sun)
+	cloud_light = cloud_light.lerp(Color(0.44, 0.49, 0.54), gloom) * lerpf(1.0, 0.3, night * (1.0 - low_sun))
+	RenderingServer.global_shader_parameter_set("cloud_light", Vector4(cloud_light.r, cloud_light.g, cloud_light.b, low_sun))
+	_lay_path(key)
 	env.glow_enabled = (not Prefs.low or night > 0.2) and not Stumble.off.has("bloom")   # Saver: bloom only when there are lamps to bloom
 	env.glow_hdr_threshold = lerpf(0.97 - 0.05 * low_sun, 0.84, night)   # flames and lamps, not white walls and pale roofs
 	env.glow_intensity = lerpf(lerpf(0.36, 0.5, low_sun), 1.05, night)

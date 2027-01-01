@@ -82,6 +82,18 @@ Rain darkens porous materials such as cloth, thatch, rope and unglazed clay. A f
 glaze and individual leaves, with less on rough stone and bare timber. New materials absorb rain by default.
 Give a surface that holds water a positive `film` in the rain section of the shader. Check it with `tools/test_surfaces.gd`.
 
+## The sky in the water
+
+What mirrors shows the clouds (`sky_seen.gdshaderinc`): the sea, rivers, ponds, puddles, flooded paddies and, faintly, the clear coat. They are the clouds whose shadows cross the land: `Fx` moves both with one value (`sky_clouds`), and `DaySky` gives them the colour of the hour (`cloud_light`).
+
+- `sky_over` says which part of the sky a level mirror shows at a spot of the picture. The view has no vanishing point, so every spot of flat water would show the same bit of sky; the clouds are therefore laid out over the picture, as a far thing is, and only a little of their way goes with the land. `tall` must keep its sign: it turns the picture the right way up.
+- Whatever shows them takes them away where the mirror has found something (`bare` in `water.gdshader`): a house stands before the sky, however faintly the water shows it.
+- Saver sets `sky_clouds.w` to 0 and `fine_detail` to 0. Ask both before reading a texture.
+- The path of the low sun (`sun_streak` in `water_look.gdshaderinc`) is laid across the picture where the sun stands (`sun_path.w`, from `DaySky._lay_path`), and is gone when the view is turned so that the sun stands beside or behind it.
+- `DaySky.golden` is 1 in the golden hour and 0 at noon, at night and in rain; `cloud_light.a` tells the shaders. Warm rims hang on it, not on the clock.
+
+`--check=golden` looks at all of it.
+
 ## After the rain
 
 Two values say how wet the world is. `wetness` is the film that stands on tile, glaze and stone in a shower; it is gone 40 seconds after it. `soaked` is what thatch, timber, woven walls, stone, soil and turf have drunk; it goes over two minutes and more, slower at night and under cloud. `damp.gdshaderinc` says how dark a spot still is: the open and sunny side is dry first, the ground under trees last. Kinds 1 to 4, 13, 14, 33, 40 and 41 darken by it. Cloth, skin, metal and sand do not. The land and the plots that wear out into it (`MB.soil`, UV2.y) ask the same `damp_soil`, so that no edge shows between them while they are wet.
