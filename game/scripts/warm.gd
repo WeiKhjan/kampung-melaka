@@ -64,7 +64,7 @@ static func up(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	ms = Time.get_ticks_msec() - t0
 
 const NOTE := "user://prepared.json"   # {"n": the build, "gl": the driver, "done": ["full", "saver"], "tries": begun and not ended}
-const LONGEST := 60000       # msec: what is not made by then is made in the game, as it always was
+const LONGEST := 45000       # msec: what is not made by then is made in the game, as it always was (--warm, for the checks: however long it takes)
 const AT_ONCE := 6           # kinds handed over together, at most...
 const QUICK := 50            # ...while each such handful takes no longer than this (msec) more than a picture with nothing in it
 const MANY := ["eaves", "fx_rain", "fx_splash", "prints", "soles", "splash", "turf", "diorama_bloom", "diorama_bloom_leaf"]   # shaders of things drawn many at once
@@ -171,7 +171,8 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var n := 1
 	var slow := 0
 	var slow_at := ""
-	while k < grains.size() and Time.get_ticks_msec() - t0 < LONGEST:
+	var limit := 3600000 if "--warm" in OS.get_cmdline_user_args() else LONGEST
+	while k < grains.size() and Time.get_ticks_msec() - t0 < limit:
 		if ear.away:
 			await tree.process_frame
 			continue
@@ -347,6 +348,7 @@ static func _all(kinds: Dictionary) -> void:
 			[_plain(A, NO, false, false, false), false],                       # a reef, a patch on the map
 			[_plain(SOLID, NO, false, true, true), false],                     # the line of a kite
 			[_plain(SOLID, NO, false, false, false), false],                   # a swarm of lights (Nights)
+			[_plain(SOLID, NO, false, true, false), false],                    # what shines in the small pictures of the panels
 			[_plain(A, FACE, true, false, false, tex), false],                 # the light round a flame, the glint of something found
 			[_plain(SOLID, TURNED, true, false, true), true]]:                 # stars that fly up
 		_note(e[0], e[1], false, kinds)

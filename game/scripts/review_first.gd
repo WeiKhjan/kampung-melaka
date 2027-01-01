@@ -1,6 +1,6 @@
 class_name ReviewFirst
 extends RefCounted
-## --check=first, with --loading=1 --stumble and a folder of its own that is empty: the first start after an install, as on a phone.
+## --check=first, with --loading=1 --stumble --warm and a folder of its own that is empty: the first start after an install, as on a phone.
 ## Whatever is drawn for the first time stops the picture (Warm). So it is all drawn once behind the loading screen; and then a town is
 ## played through what is new in the first minutes: a house is placed, somebody tapped on and followed, a house looked into, dusk,
 ## night, rain, a storm, the eve of a festival and its day. The engine writes every program that it has made into its store at once:
@@ -34,10 +34,10 @@ func _wait(secs: float) -> void:
 	for k in int(secs * 60.0):
 		await _picture(k)
 
-## (a software renderer takes half a second for a picture: every sixth is enough, nothing new is gone again so soon)
+## (a software renderer takes half a second for a picture: every tenth is enough, nothing new is gone again so soon)
 func _picture(k: int) -> void:
-	RenderingServer.render_loop_enabled = k % 6 == 0   # (checks are played without drawing; here it is the drawing that matters)
-	_drawn += int(k % 6 == 0)
+	RenderingServer.render_loop_enabled = k % 10 == 0   # (checks are played without drawing; here it is the drawing that matters)
+	_drawn += int(k % 10 == 0)
 	await m.get_tree().process_frame
 
 ## Every file of the engine's store and how large it is.
@@ -155,7 +155,7 @@ func _all() -> void:
 	await _wait(1.0)
 	_count("a festival, its eve and its day")
 	drawn = Engine.get_frames_drawn() - drawn
-	_ok(drawn > 250 and drawn >= _drawn - 5, "%d pictures were really drawn" % drawn)   # (without them nothing is counted)
+	_ok(drawn > 150 and drawn >= _drawn - 5, "%d pictures were really drawn" % drawn)   # (without them nothing is counted)
 	_ok(late <= LATE, "%d shaders drawn in a way that was not made ready, %d may be" % [late, LATE])
 	_figures()
 

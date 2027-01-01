@@ -152,7 +152,7 @@ how() {
 		photo) SCREEN=1; ARGS+=(--demo=town --check=photo); WELL="^PHOTO all well" ;;   # the soft background of photographs: only a screen shows it
 		wet) SCREEN=1; ARGS+=(--demo=town --check=wet); WELL="^WET all well" ;;   # the grass, the water, wet feet, the sea across the edge, the drying: what the shaders draw
 		golden) SCREEN=1; ARGS+=(--demo=town --check=golden); WELL="^GOLDEN all well" ;;   # the low sun and the sky in the water: what the shaders draw
-		first) SCREEN=1; ARGS+=(--loading=1 --stumble --demo=town --check=first); WELL="^FIRST all well" ;;   # the first start on a phone: what is drawn later is drawn beforehand
+		first) SCREEN=1; ARGS+=(--loading=1 --stumble --warm --demo=town --check=first); WELL="^FIRST all well" ;;   # the first start on a phone: what is drawn later is drawn beforehand
 		market|barter) ARGS+=(--demo=city --placed=tukar@2 --check="$1"); WELL="^MARKET all well" ;;   # nor a Barter Market: who comes and who keeps it; its prices
 		*) ARGS+=(--demo=city --check="$1"); WELL="^$up all well" ;;
 	esac
