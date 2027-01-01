@@ -95,9 +95,11 @@ Script time on the build machine (`--check=feet` prints it): holding the feet ta
 - **The slow drying** is a few sums in the shaders of the ground and of everything built (`damp.gdshaderinc`), from maps they read already.
 - From zoom 13 outward, and on Saver, there is no leaning, no ring, no print and no drop.
 
-The same seven pictures before and after (1280 x 720, a large town by the sea), draw calls: shore by day 250 and 250, at dusk 268 and 268, in rain 266 and 266, at night 259 and 259, the other shore 193 and 193, far out 645 and 645, turned 238 and 239.
+Pictures before and after (1280 x 720, a large town by the sea), draw calls: shore by day 253 and 253, at dusk 270 and 270, in rain 267 and 267, at night 262 and 262, the other shore 201 and 201, far out 654 and 654, turned 238 and 240; among the houses after rain, with prints and drops, 431 and 433.
 
-Script time of `Wake` on a busy build machine with 69 people and animals in the picture: 0.28 ms in the middle one of 600 frames (`--check=wet` prints it). The ground under somebody is only looked at again when they have gone on a little; asked every frame it was 1.6 ms.
+The shader of everything built, `test_surfaces.gd --against` with the one before, in dry weather: -0.6 %, -1.2 % and +0.6 % at zoom 3, 8 and 16, which is as much as two runs of the same differ. No phone was measured.
+
+Script time of `Wake` on a busy build machine with 69 people and animals in the picture: 0.26 ms in the middle one of 600 frames (`--check=wet` prints it). The ground under somebody is only looked at again when they have gone on a little; asked every frame it was 1.6 ms.
 
 ## Crowds that live, and fights in two parts
 
