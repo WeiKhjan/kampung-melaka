@@ -105,13 +105,13 @@ func paint() -> void:
 	_job = {}   # (seen from elsewhere: once more for that, see follow())
 	_still = 0.0
 	var img := Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, data)
-	if tex != null and g.terrain != null and g.terrain.water_mat != null:
-		g.terrain.water_mat.set_shader_parameter("glim_dir", v)
+	if tex != null:
+		_aim(v)
 	if tex == null:
 		tex = ImageTexture.create_from_image(img)
 		if g.terrain != null and g.terrain.water_mat != null:
 			g.terrain.water_mat.set_shader_parameter("glim_tex", tex)
-			g.terrain.water_mat.set_shader_parameter("glim_dir", v)
+			_aim(v)
 			g.terrain.water_mat.set_shader_parameter("glim_n", float(Terrain.N))
 	else:
 		tex.update(img)
@@ -170,10 +170,18 @@ func follow(dt: float) -> void:
 
 func _show(data: PackedByteArray, v: Vector2, a: float) -> void:
 	tex.update(Image.create_from_data(Terrain.N * PX, Terrain.N * PX, false, Image.FORMAT_RGBA8, data))
-	if g.terrain != null and g.terrain.water_mat != null:
-		g.terrain.water_mat.set_shader_parameter("glim_dir", v)
+	_aim(v)
 	_lies = a
 	_job = {}
+
+## Which way the lights lie: for the water here and for the sea beyond the edge.
+func _aim(v: Vector2) -> void:
+	if g.terrain == null:
+		return
+	if g.terrain.water_mat != null:
+		g.terrain.water_mat.set_shader_parameter("glim_dir", v)
+	if g.terrain.outland != null:
+		g.terrain.outland._mat.set_shader_parameter("glim_dir", v)
 
 func _begin() -> Dictionary:
 	var n := Terrain.N * PX

@@ -500,6 +500,7 @@ static func _lights(m: Node) -> void:
 	await _wait(m, 4.0)
 	var way: Vector2 = mat.get_shader_parameter("glim_dir")
 	_ok("the lights on the water lie toward the turned view", way.distance_to(CamRig.toward()) < 0.01 and absf(g.glim._lies - CamRig.spin) < 0.001, "%s, the view %s" % [way, CamRig.toward()])
+	_ok("on the sea beyond the edge too", (g.terrain.outland._mat.get_shader_parameter("glim_dir") as Vector2).distance_to(way) < 0.001)
 	_ok("the places to look at them from are the same", g.glim.spots == spots)
 	m.rig.home()
 	await _wait(m, 2.0)
