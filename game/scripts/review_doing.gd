@@ -302,15 +302,32 @@ static func _live(m: Node) -> void:
 	_ok(dg.again == 0 and int(st["off"]) == 0 and int(st["most"]) <= cap and int(st["new"]) <= dg.begun, "from the usual height (zoom 13) only what somebody begins is shown, nothing told again: %d pills in twenty seconds (%s); %d people in the whole kampung began something, no pill for: %s" % [int(st["new"]), _kinds(st), dg.begun, str(dg.why)])
 	# a crowd all beginning at once: the cap holds, the nearest the middle are the ones shown
 	m.rig.zoom = 14.0
-	var ist := g.find("istana")
-	m.rig.target = ist.center()
-	m.rig._has_goal = false
-	await ReviewTalk._frames(m, 20)
 	var size := _size(m)
 	var crowd: Array = []
-	for u in a.folk:
-		if bub._can(u, size):
-			crowd.append(u)
+	var spots: Array = [g.find("istana")]
+	for b: Game.Bld in g.blds:   # (before the palace, or, on a morning when hardly anybody is there, where the most people are about)
+		spots.append(b)
+	var about := func(b: Game.Bld) -> int:
+		var n := 0
+		for u in a.folk:
+			n += int(u.node.visible and u.pos.distance_to(Vector2(b.center().x, b.center().z)) < 5.0)
+		return n
+	for k in 6:
+		if k == 1:
+			var many := {}
+			for b: Game.Bld in spots:
+				many[b] = about.call(b)
+			spots.sort_custom(func(x: Game.Bld, y: Game.Bld) -> bool: return many[x] > many[y])
+		m.rig.target = (spots[k] as Game.Bld).center()
+		m.rig._has_goal = false
+		await ReviewTalk._frames(m, 20)
+		size = _size(m)
+		crowd.clear()
+		for u in a.folk:
+			if bub._can(u, size):
+				crowd.append(u)
+		if crowd.size() > cap + 1:
+			break
 	_reset(dg)
 	for u: Agents.Unit in crowd:
 		dg.put(u, ["carry:padi:gudang", ["padi", "right", "gudang"], ""])
