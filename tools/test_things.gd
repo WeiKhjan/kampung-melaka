@@ -18,7 +18,7 @@ const NO_STUFF := ["padi", "padi_cut", "rice_bowl", "fly", "leaf_rice", "dough",
 # held things built by the files of the figures (chars.gd, court_figs.gd, models_sport.gd), not gone through yet
 const LENT_HELD := ["spear", "rod", "rod_cast", "fan", "lamp", "sabre", "load_wood", "load_meat", "load_ore", "sash_0_g", "sash_1_g", "sash_2_g", "ry_payung"]
 # these must have one
-const BURNS := ["feast fire_pit", "feast oil_lamp_hand", "held camp_fire", "held hand_torch", "held taper", "held stove_fire", "decor rumah_api"]
+const BURNS := ["feast fire_pit", "feast oil_lamp_hand", "held camp_fire", "held hand_torch", "held dusk_lamp", "held stove_fire", "decor rumah_api"]
 const PLAY := ["ladang", "semaian", "tukar", "wayang", "ikan_bakar", "akademi", "wakaf", "rumah_pelawat"]
 const SHRINES := ["datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]      # (looked at by test_buildings.gd)
 const YARD := ["basket", "empty", "sack", "jar", "crate", "barrel", "tempayan", "pelita", "serkap", "lesung", "sheaf", "cloth_bolts", "plant_pot",

@@ -377,7 +377,7 @@ static func _item(id: String) -> ArrayMesh:
 			for k in 11:
 				var a := k * 2.4
 				var r := 0.021 * sqrt(k + 0.5)
-				b.box(0.032, 0.003, 0.015, cos(a) * r * 1.5, 0.003 + 0.002 * (k % 3), sin(a) * r, [Color(0.72, 0.5, 0.2), Color(0.56, 0.36, 0.18), Color(0.82, 0.66, 0.26)][k % 3], MB.COL, Vector3(0.1, a, 0.15))
+				b.frond(0.034, 0.018, -0.3, cos(a) * r * 1.5, 0.004 + 0.003 * (k % 3), sin(a) * r, a, 0.12, [Color(0.72, 0.5, 0.2), Color(0.56, 0.36, 0.18), Color(0.82, 0.66, 0.26)][k % 3], Color(-1, 0, 0), true, 0.25)
 		"water":   # poured water, one unit long, hanging from the origin
 			b.tube(_pts([Vector3.ZERO, Vector3(0, -0.5, 0), Vector3(0, -1, 0)]), 0.0065, Color(0.72, 0.88, 0.95), MB.GLAZE, 5, 0.009)
 		"kendi":   # clay water jug, held by the neck; the spout towards +z
