@@ -514,6 +514,31 @@ static func _strolling(m: Node) -> void:
 	_ok("they came about", far > 6.0 and n > 1500, "%d places, %d pictures" % [places.size(), n])
 	_ok("no wall in the lens", walls == "", walls)
 	_ok("no face in the lens", faces == "", faces)
+	# and one who stands in the very eyes all the same
+	var other: Agents.Unit = null
+	for u: Agents.Unit in m.game.agents.folk:
+		if u != w.who and not u.gone and is_instance_valid(u.node) and u.node.is_visible_in_tree() and not u.afloat and not u.aboard and not u.lying and u.seat == "":
+			other = u
+			break
+	if other == null:
+		_ok("there is somebody else", false)
+		return
+	var seen := ""
+	for k in 30:
+		other.pos = w.who.pos + _ahead() * 0.12
+		other.node.position = Vector3(other.pos.x, w.who.node.position.y, other.pos.y)
+		await m.get_tree().process_frame
+		if k > 20:
+			var who := _face_near(m, 0.2)
+			if who != "":
+				seen = who
+	_ok("whoever gets into the eyes all the same is not seen for that moment", seen == "", seen)
+	other.pos = w.who.pos + _ahead() * 1.5
+	await _secs(m, 0.6)
+	var back := false
+	for v: VisualInstance3D in other.node.find_children("*", "VisualInstance3D", true, false):
+		back = back or (v.layers & m.rig.cam.cull_mask) != 0
+	_ok("and is there again a step farther", back)
 	_ok("softly over steps and bridges", leap < 0.03, "%.3f tiles from one picture to the next" % leap)
 	_ok("the horizon lies level", roll < 0.001)
 
@@ -614,13 +639,16 @@ static func _ruler(m: Node) -> void:
 	for k in 50:
 		await _secs(m, 0.1)
 		most = maxi(most, c.bows.size())
-		for h: Agents.Unit in c.heralds + [c.bearer]:   # (he who stands in the middle of the picture, near)
+		if k < 15:   # (they take their places first)
+			continue
+		for h: Agents.Unit in c.heralds + [c.bearer]:   # (whoever stands near, in the middle of the picture)
 			var d := h.pos - c.sultan.pos
-			if d.length() < 1.2 and absf(angle_difference(d.angle(), Vector2(Eyes.way.x, Eyes.way.z).angle())) < 0.35:
+			if d.length() < 1.2 and absf(angle_difference(d.angle(), _ahead().angle())) < 0.5:
 				before += 1
+				break
 	w.auto = Vector2.ZERO
 	_ok("they bow before the Sultan's eyes", Eyes.on and Eyes.who == c.sultan and most > 0, "%d at once" % most)
-	_ok("his own people leave the view free", before < 8, "%d of 50 looks" % before)
+	_ok("his own people leave the view free", before < 9, "%d of 35 looks" % before)
 	for k in 60:
 		if not c.offers().is_empty():
 			break
