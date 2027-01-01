@@ -87,7 +87,7 @@ func _posts(b: Game.Bld) -> Array:
 				out.append([beat.x, beat.z, beat.y])
 	return out
 
-const FEW := [[Vector2(0, 0.34), Vector2(0, 0.52)], [Vector2(-0.1, 0.45), Vector2(0.1, 0.45)]]   # (the same four that in_front asks about)
+const FEW := [[Vector2(0, 0.36), Vector2(0, 0.52)], [Vector2(-0.1, 0.45), Vector2(0.1, 0.45)]]   # (the same four that in_front asks about)
 
 ## Rays from a person at `p` (on the ground, y their feet) toward the eye: what they meet of this building (SeeParts.hit).
 func _rays(b: Game.Bld, m: SeeParts.Map, p: Vector3, d: Vector3, side: Vector3, few: bool) -> int:
