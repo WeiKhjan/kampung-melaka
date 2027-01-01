@@ -102,7 +102,7 @@ var crew_row: Control
 var tutor
 var news                    # a newer version of the game
 var code_note                 # once: would the player like a code for this kampung?
-var turn_note: TurnNote       # an upright phone: it shows more when it is turned
+var turn_note                 # an upright phone: it shows more when it is turned
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
