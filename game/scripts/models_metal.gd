@@ -269,7 +269,7 @@ static func _relau(b: MB, lvl: int) -> void:
 	Models._h_roof(b, x1 - x0 + 0.36, 0.4 + 0.04 * lvl, z1 - z0 + 0.3, cx, ph + 0.05, cz, Models._th(1), false, 0.09, ro)
 	if lvl == 3:   # a second, smaller roof over the ridge lets the heat out
 		Models._h_roof(b, 0.8, 0.18, 0.46, cx, ph + 0.5, cz, Models._th(1).lightened(0.05), false, 0.05, {"trim": trim, "vent": false, "fin": true, "thick": 0.035})
-	b.box(x1 - x0, 0.5, 0.03, cx, 0.0, z0 + 0.02, Color(0.8, 0.66, 0.42), MB.WEAVE)   # a back wall of woven bamboo
+	Models._h_blinds(b, cx, 0.0, z0, x1 - x0, ph, 2, post, Color(0.8, 0.66, 0.42))
 	# ---- under the roof: charcoal in baskets, ore as it comes from the mine, spare moulds, the tools
 	for k in 2 + lvl:
 		coal_basket(b, 0.34 + 0.2 * (k % 3), 0.42 + 0.18 * (k / 3), 1.15)

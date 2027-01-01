@@ -3,7 +3,7 @@ extends RefCounted
 ## Who is to be seen, whatever stands before them: the one place that says so, for those who ask for it:
 ##   * Walk, every frame, for the villager who is followed or walked (frame);
 ##   * EventCam, for the people of an event the camera has been taken to (show, hide);
-##   * and with nobody to watch, the ground one looks at when the view has come down close over the forest (woods).
+##   * and with nobody to follow, the ground under the trees (woods) and the people at work in the one place in view.
 ## Whoever is followed or walked goes first. It never jumps from the one to the other: it shuts, and opens again.
 ## SeeThrough then lets the roofs, walls and trees go that are in the way, going by what is written here.
 
@@ -33,6 +33,47 @@ var _ramp := 1.0
 var _was := 0.0
 var _view := Vector4.INF     # the view for which woods_at was found
 var _again := 0.0
+var shop: Game.Bld           # the workplace in the free view
+var _settled := false
+
+## Asked at the same rate as the rays. Pause over a workplace before looking in, so sweeping the view across
+## the village leaves its roofs on. An open building card can put the workshop off centre.
+func workplace(g: Game, rig: CamRig, selected: Game.Bld) -> Array:
+	if not woods or is_instance_valid(rig.front_row):
+		return []
+	var b := selected
+	if b == null and rig.zoom <= CamRig.CLOSE + (0.4 if _settled else 0.0):
+		# From where the centre ray meets the hillside, come back up to chest height.
+		var dir := rig.dir()
+		var p := woods_at + dir * (rig.lift() / dir.y)
+		b = g.occ.get(Vector2i(floori(p.x), floori(p.z)))
+	if b != shop:
+		shop = b
+		_settled = false
+		return []
+	if b == null or b.slots == 0 or b.woe != "" or not is_instance_valid(b.node) or not b.node.is_visible_in_tree():
+		return []
+	_settled = true
+	var plot := Rect2(b.i, b.j, b.w(), b.d()).grow(0.2)
+	var screen := Rect2(Vector2.ZERO, rig.vp_size())
+	var out: Array = []
+	for u: Agents.Unit in g.agents.folk:
+		var working := u.work == b and (u.state == "work" or u.state == "work_walk")
+		if not working and not (u.visit == b and u.state == "ev_at"):
+			continue
+		if u.gone or not plot.has_point(u.pos) or not u.node.is_visible_in_tree():
+			continue
+		var feet := u.node.global_position
+		if screen.has_point(rig.screen_of(feet + Vector3.UP * 0.3)):
+			# A weaver's shuttle, for example, moves well below a standing person's chest.
+			# Read both palms once per look, after the pose is complete. Customs.palm is in parent space.
+			var hands: Array[Vector3] = []
+			if working and not u.walking and u.node.has_meta(&"rig"):
+				var parent := u.node.get_parent_node_3d()
+				for side in 2:
+					hands.append(parent.to_global(Customs.palm(u.node, side)))
+			out.append([u.pos, feet.y, hands])
+	return out
 
 ## The people of an event: the middle of them, how wide a window takes them all in, and [where, how high] for each.
 func show(p: Vector3, size: float, who: Array, but: Game.Bld = null) -> void:
@@ -72,10 +113,13 @@ func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, rw: float,
 		at = _at if event else p
 		eyes = _eyes if event else who
 		wide = maxf(0.0, _size - 1.2) if event else 0.0
-		keep = _keep if event else null
+	keep = _keep if on and event else null
 	_company(dt, rig.dir())
 	# over the forest, with nobody to watch
 	woods = wood and not on and not _want and r <= 0.0 and rig.zoom < LEAVES
+	if not woods:
+		shop = null
+		_settled = false
 	var size := rig.zoom * 0.42 * smoothstep(LEAVES, LEAVES - 1.5, rig.zoom) if woods else 0.0
 	woods_r = lerpf(woods_r, size, 1.0 - exp(-dt * (5.0 if woods else 10.0)))
 	if not woods and woods_r < 0.04:

@@ -664,7 +664,7 @@ func _duck(dt: float) -> void:
 		mode == "" and ui.title == null and ui.placing.is_empty() and not shy)   # (from here on it may be an event's: EventCam)
 	if through == null:
 		through = SeeThrough.new(g, rig, sight)
-	through.frame(dt)
+	through.frame(dt, ui.sel)
 
 ## Does a building on this plot, so tall, stand before somebody at p0?
 static func _hides(r: Rect2, top: float, p0: Vector2, y0: float, dir: Vector2, rise: float, reach: float) -> bool:

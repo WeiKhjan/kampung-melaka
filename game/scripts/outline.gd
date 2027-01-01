@@ -32,6 +32,7 @@ var _kids := 0
 var _look_t := 0.0
 var _age := 0.0
 var _style := ""
+var _cut := Vector2i.ZERO
 
 static var _chains := {}     # style -> [the chain for all that is modelled, the same for the cloth of a flag]
 
@@ -66,18 +67,21 @@ func _process(dt: float) -> void:
 		_for = c
 		_age = 0.0
 	var root := _node_of(c)
+	var wear: SeeThrough.Wear = walk.through.worn.get(c) if c is Game.Bld and walk.through != null else null
+	var cut := wear.cut if wear != null else Vector2i.ZERO
 	_look_t -= real
-	if root != _root or _look_t <= 0.0 or (root != null and root.get_child_count() != _kids):
+	if root != _root or cut != _cut or _look_t <= 0.0 or (root != null and root.get_child_count() != _kids):
 		_look_t = LOOK
 		_root = root
 		_kids = root.get_child_count() if root != null else 0
-		_wear()
+		_wear(wear)
 	if _age <= GLOW:
 		_age += real
 		_shine(1.0 - minf(_age / GLOW, 1.0))
 
 ## Takes the line off everything.
 func clear() -> void:
+	_trim(Vector2i.ZERO)
 	for n in on:
 		if is_instance_valid(n):
 			_lay(n, null)
@@ -108,16 +112,23 @@ static func look(c: Object) -> String:
 	return "light" if phone and c is Game.Bld else "full"
 
 ## Lays the line over all that belongs to the thing, and takes it off what no longer does.
-func _wear() -> void:
+func _wear(wear: SeeThrough.Wear = null) -> void:
 	var was := on
 	on = []
 	var cloth: Array[GeometryInstance3D] = []
 	if _root != null:
 		_gather(_root, cloth)
+	if wear != null:   # things hung on the roof, such as the tavern sign
+		for n in wear.kids:
+			var part: int = wear.kids[n][0]
+			if part > 0 and wear.gone[part] > 0.5 and is_instance_valid(n):
+				on.erase(n)
 	var style := look(_for)
 	if style != _style:
+		_trim(Vector2i.ZERO)
 		_style = style
 		_shine(maxf(0.0, 1.0 - _age / GLOW))
+	_trim(wear.cut if wear != null else Vector2i.ZERO)
 	var mats := _chain(style)
 	for n in on:
 		var m: Material = mats[1] if cloth.has(n) else mats[0]
@@ -125,6 +136,17 @@ func _wear() -> void:
 	for n in was:
 		if is_instance_valid(n) and not on.has(n):
 			_lay(n, null)
+
+## A roof that has stepped aside must leave no line hanging in the air. The stencil and
+## every pass round it follow the same part numbers as the building (SeeParts).
+func _trim(cut: Vector2i) -> void:
+	if _cut == cut:
+		return
+	_cut = cut
+	var m: ShaderMaterial = _chain(_style)[0]
+	while m != null:
+		m.set_shader_parameter("cut_parts", cut)
+		m = m.next_pass as ShaderMaterial
 
 ## The line's material on one mesh (null: none), on itself or on its twin.
 func _lay(n: GeometryInstance3D, m: Material) -> void:
