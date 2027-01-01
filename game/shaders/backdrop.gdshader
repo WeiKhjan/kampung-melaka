@@ -55,7 +55,7 @@ void fragment() {
 	float m = smoothstep(0.42, 0.78, n) * mix(1.0, 0.45, y);
 	c = mix(c, puff, m * cover);
 	if (veil > 0.0) {
-		c = mix(c, puff * (0.74 + 0.3 * n), veil * smoothstep(0.3, 0.75, UV.y));
+		c = mix(c, puff * vec3(0.9, 0.98, 1.07) * (0.74 + 0.3 * n), veil * smoothstep(0.3, 0.75, UV.y));
 	}
 	// Dense banks have dark undersides. Light spreads through the cloud from behind.
 	c *= 1.0 - storm * (0.1 + 0.46 * smoothstep(0.34, 0.7, n + 0.12 * b));
