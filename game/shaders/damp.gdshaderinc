@@ -3,9 +3,9 @@
 global uniform float soaked;
 
 // How dark it still is here. cover: 0 open to the sky .. 1 under trees or close to a wall; sun: 0..1, how the sun falls on it;
-// patchy: a noise about 0.5, so that it dries in spots
+// patchy: a noise about 0.5, so that it dries in spots. (`last`: it is dry here when so much is left elsewhere.)
 float damp_left(float cover, float sun, float patchy) {
-	float last = 0.52 - 0.4 * cover + 0.16 * sun + (patchy - 0.5) * 0.5;   // it is dry here when so much is left elsewhere
+	float last = 0.52 - 0.4 * cover + 0.16 * sun + (patchy - 0.5) * 0.5;
 	return smoothstep(last, last + 0.42, soaked * 1.42);
 }
 

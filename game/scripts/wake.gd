@@ -16,7 +16,7 @@ const LINGER := 0.9          # seconds after which most of the grass behind some
 const SWELL := 1.7           # seconds a ring lives
 const DRIES := 11.0          # seconds until a print has dried
 const WET_STEPS := 0.86      # what is left of the wet on a foot after each step
-const DAMP := 0.5            # the feet of somebody who comes off wet grass, against somebody who comes out of the water (1)
+const DAMP := 0.75           # the feet of somebody who comes off wet grass, against somebody who comes out of the water (1)
 
 ## Somebody who is near.
 class Goer:
@@ -67,7 +67,7 @@ func _init(of: Node) -> void:
 	_mat.shader = load("res://shaders/prints.gdshader")
 	_mat.render_priority = -1
 	var q := PlaneMesh.new()
-	q.size = Vector2(0.05, 0.085)
+	q.size = Vector2(0.066, 0.11)
 	q.material = _mat
 	mm.mesh = q
 	mm.instance_count = PRINTS
@@ -178,7 +178,7 @@ func _go(dt: float, middle: Vector2) -> void:
 			w.ring -= dt * (0.55 + 2.4 * clampf(w.pace * 1.6, 0.0, 1.0))
 			if w.ring <= 0.0:
 				w.ring = _dice.randf_range(0.8, 1.1)
-				_ring(p + fwd * w.half * (1.0 if _dice.randf() < 0.5 else -1.0), (0.5 + 0.5 * clampf(w.pace * 1.6, 0.0, 1.0)) * clampf(0.6 + w.half * 2.0, 0.6, 1.0))
+				_ring(p + fwd * w.half * (1.0 if _dice.randf() < 0.5 else -1.0), (0.6 + 0.4 * clampf(w.pace * 1.6, 0.0, 1.0)) * clampf(0.8 + w.half, 0.8, 1.0))
 		else:
 			w.ring = minf(w.ring, 0.1)
 			var green := (t == Terrain.GRASS or t == Terrain.JUNGLE) and absf(gt.origin.y - land._look_h(p.x, p.y)) < 0.08 and w.here

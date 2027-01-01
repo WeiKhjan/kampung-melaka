@@ -223,8 +223,9 @@ void fragment() {
 		}
 		if (p.x > wade_box.x && p.y > wade_box.y && p.x < wade_box.z && p.y < wade_box.w) {   // somebody wades here
 			vec2 wade = wading(p);
-			c = mix(c * (1.0 - 0.3 * wade.y), vec3(0.8, 0.93, 0.92), wade.x * 0.42);
+			c = mix(c * (1.0 - 0.4 * wade.y), vec3(0.8, 0.93, 0.92), wade.x * 0.6);
 			ring_lit = wade.x;
+			shown.a *= 1.0 - 0.7 * max(wade.x, wade.y);   // (the mirror breaks on them)
 		}
 		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), precipitation);
 		// the hour of the low sun: the ripples that lean to the light take its colours, the water between them keeps its own
