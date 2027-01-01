@@ -188,18 +188,40 @@ static func _at(m: Node, img: Image, p: Vector3) -> Vector3:
 			n += 1
 	return sum / maxf(1.0, n)
 
-## How much the picture changes across a line x (from north to south along the water), in 255ths: the mean of short stretches, so that a
-## wave that happens to lie there does not count, and a line that runs the whole way does.
-static func _step(m: Node, img: Image, x: float, from: float, to: float) -> float:
+## Where the sea begins along a line x.
+static func _waterline(x: float) -> float:
+	var z := Terrain.SEA_Z - 2.0
+	while z < Terrain.N - 2.0 and Terrain.water_dist(x, z) > -0.25:
+		z += 0.05
+	return z
+
+static var _worst := 0.0   # (where along the line it was)
+
+## How much the picture changes across a line x, in 255ths: along the line in short stretches from north to south, each the middle one of
+## many steps at several moments. A glint, or a wave that happens to lie there, is gone from that; a line that stays is not.
+static func _step(m: Node, moments: Array, x: float, from: float, to: float) -> float:
 	var most := 0.0
+	var last := 0.0
 	var z := from
 	while z < to:
-		var d := Vector3.ZERO
-		for k in 12:
-			var zz := z + k * 0.05
-			d += _at(m, img, Vector3(x + 0.14, Terrain.WATER_Y, zz)) - _at(m, img, Vector3(x - 0.14, Terrain.WATER_Y, zz))
-		d /= 12.0
-		most = maxf(most, (absf(d.x) + absf(d.y) + absf(d.z)) / 3.0)
+		var d := [[], [], []]
+		for img: Image in moments:
+			for k in 12:
+				var zz := z + k * 0.05
+				var c4: Array = [-0.42, -0.14, 0.14, 0.42].map(func(o: float) -> Vector3: return _at(m, img, Vector3(x + o, Terrain.WATER_Y, zz)))
+				# the step here without the slope to its left and right: weed on the sea bed has soft sides, a line has none
+				var e: Vector3 = (c4[2] - c4[1]) - 0.5 * ((c4[3] - c4[2]) + (c4[1] - c4[0]))
+				for c in 3:
+					(d[c] as Array).append(e[c])
+		var sum := 0.0
+		for c in 3:
+			var l: Array = d[c]
+			l.sort()
+			sum += absf(float(l[l.size() / 2])) / 3.0
+		if minf(sum, last) > most:   # two stretches one after the other: a line runs on, a scrap of foam or a glint does not
+			most = minf(sum, last)
+			_worst = z
+		last = sum
 		z += 0.6
 	return most
 
@@ -216,24 +238,25 @@ static func _sea(m: Node) -> void:
 			hidden.append(n)
 	for e: Array in [["east", float(Terrain.N)], ["west", 0.0]]:
 		var x0: float = e[1]
-		var z0 := Terrain.SEA_Z - 2.0   # the waterline where it crosses the edge
-		while z0 < Terrain.N - 2.0 and t.water_dist(x0, z0) > -0.25:
-			z0 += 0.1
+		var z0 := _waterline(x0)
 		for look: Array in [["by day", 0.3, 0.0, 0.0], ["at dusk", 0.49, 0.0, 0.0], ["in the rain", 0.3, 0.8, 0.0], ["at night", 0.9, 0.0, 0.0], ["turned round", 0.3, 0.0, 45.0]]:
 			hold(g, look[1], look[2], 0.0)
 			aim(m, Vector2(x0, z0 + 1.6), 4.6, look[3])
-			var edge := 0.0
-			var beside := 0.0
-			for again in 2:   # two moments of the waves
-				var img: Image = await _shot(m)
-				var l := PackedFloat32Array()
-				for d: float in [-2.0, -1.5, -1.0, 1.0, 1.5, 2.0]:
-					l.append(_step(m, img, x0 + d, z0 - 0.3, z0 + 3.0))
-				l.sort()
-				edge += _step(m, img, x0, z0 - 0.3, z0 + 3.0) * 0.5
-				beside += (l[2] + l[3]) * 0.25   # (the middle one: a rock or a roof in the way of the others does not count)
-				await _wait(m, 1.3)
-			_ok("no line in the sea at the %s edge %s" % [e[0], look[0]], edge < beside * 1.5 + 3.0, "%.1f of 255 across it, %.1f beside it" % [edge, beside])
+			var seen: Array = []
+			for again in 4:   # so many moments of the waves
+				seen.append(await _shot(m))
+				await _wait(m, 1.1)
+			var edge := _step(m, seen, x0, z0 - 0.3, z0 + 3.0)
+			var where := _worst
+			var l := PackedFloat32Array()
+			for d: float in [-2.0, -1.5, -1.0, 1.0, 1.5, 2.0]:
+				var zd := _waterline(x0 + d)   # (the shore runs aslant: each of them begins at its own)
+				l.append(_step(m, seen, x0 + d, zd - 0.3, zd + 3.0))
+			l.sort()
+			var beside := (l[2] + l[3]) * 0.5   # (the middle one: a rock or a roof in the way of the others does not count)
+			if m.arg("keep") != "" and (edge >= beside * 1.5 + 6.0):   # --keep=1: what it looked like
+				(seen[0] as Image).save_png(m.arg("shot").replace(".png", "_%s_%s.png" % [e[0], String(look[0]).replace(" ", "")]))
+			_ok("no line in the sea at the %s edge %s" % [e[0], look[0]], beside > 0.0 and edge < beside * 1.5 + 6.0, "%.1f of 255 across it (%.1f tiles from the waterline, %s in the picture), %.1f beside it" % [edge, where - z0, m.rig.cam.unproject_position(Vector3(x0, Terrain.WATER_Y, where)).round(), beside])
 	for n: Node3D in hidden:
 		n.visible = true
 
@@ -268,6 +291,18 @@ static func _grass(m: Node) -> void:
 	var wind := maxf(_dull(up, still_, m, there, 0.15, y), _dull(up, still_, m, beast, 0.25, y))
 	_ok("a person's legs press it down", _dull(down, up, m, there, 0.15, y) > wind * 1.5 + 2.0, "%.1f of 255, the wind alone %.1f" % [_dull(down, up, m, there, 0.15, y), wind])
 	_ok("and a buffalo's", _dull(down, up, m, beast, 0.25, y) > wind * 1.5 + 2.0, "%.1f" % _dull(down, up, m, beast, 0.25, y))
+	# what it costs, among the people of a market (docs/PERFORMANCE.md)
+	var b := g.find("pasar")
+	aim(m, Vector2(b.node.position.x, b.node.position.z) + b.plan() * 0.5, 6.0)
+	m.rig.refresh()
+	for k in 30:
+		w.tick(STEP)
+	var t0 := Time.get_ticks_usec()
+	for k in 600:
+		w.tick(STEP)
+	print("TIMING Wake: %.0f us a frame for %d people and animals in the picture" % [(Time.get_ticks_usec() - t0) / 600.0, w.near.size()])
+	aim(m, at, 2.6)
+	m.rig.refresh()
 	# the grass behind somebody comes up in its own time
 	go_about(m, "grass", at, 1.0, false)
 	var one: Variant = w.near[_folk[0].node.get_instance_id()]

@@ -60,7 +60,9 @@ vec4 wave_on_sand(vec2 p, float up, float ph, float sea, float rain, float rag, 
 	vec4 o = vec4(0.0, 0.0, damp, 0.0);
 	if (w.z > 0.0) {
 		// the sheet of water: glassy, with a little of the sea's colour where it is deepest
-		o.x = smoothstep(0.03, -0.05, at - w.y);
+		// (only from the waterline up, and it comes and goes softly: else the whole bed of the shallows shines from one moment to the
+		// next as the wave breaks, and a hard bright end runs along the shore)
+		o.x = smoothstep(0.03, -0.05, at - w.y) * smoothstep(-0.4, -0.05, up) * smoothstep(0.0, 0.12, w.z) * (1.0 - smoothstep(0.86, 1.0, w.z));
 		o.w = clamp((w.y - at) * 2.5, 0.0, 1.0);
 		// its front: a white rim while it climbs, lace behind the rim; then it stays where it stopped and melts
 		float behind = w.x - at;

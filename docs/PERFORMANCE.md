@@ -65,7 +65,7 @@ What the mirror in the water (`still_water.gd`), the clear coat, the film of wat
 
 - **The shadows of all people are one draw** (`crowd_shade.gd`). Each figure casts its shadow with an unseen ball; they were a hundred draws of the same ball.
 - **The mirror** draws nothing twice: a spot of still water looks up its own column of the picture. A spot of water reads the depth at most 15 times and the picture 4 times. With the same water without it, in one run at 1280 × 720: +4 % work at the harbour, +5 % at the bridge. A second, mirrored picture of a quarter the size was measured beside it: +10 % and +16 %, and 184 and 280 draw calls more (218 to 402, 285 to 565). It needs a copy of the picture and its depth, which phones have to write out in the middle of a frame, so the water wears that shader only with water at 8 or more of 81 places of the screen, nearer than zoom 30, never on Saver; it goes when the picture has to be drawn coarser to keep up, and after the second time it stays away.
-- **The water's own look** (`water_look.gdshaderinc`, one text for the water of the map and the water beyond its edge): 12 texture reads are written in `water.gdshader` and 13 in `outland.gdshader`, as many as before; a spot of the sea by day makes one fewer, in Saver fewer still. No draw call more. `--check=waves` counts them.
+- **The water's own look** (`water_look.gdshaderinc`): 12 texture reads are written in `water.gdshader`, as many as before (the water beyond the edge is the same mesh now: see "Grass, water and wet ground"); a spot of the sea by day makes one fewer, in Saver fewer still. No draw call more. `--check=waves` counts them.
 - **The clear coat** is one more branch, with no texture read. `test_surfaces.gd --against` with the older shader in the town: +1.4 %, +1.6 % and -2.1 % at zoom 3, 8 and 16.
 - **After rain** the ground works out one reflection more; no texture read.
 - **Lamps in damp air** use the cards that were there, up to 1.8 times as wide in heavy rain. In dry air they are a tenth wider.
@@ -85,6 +85,17 @@ The same town (`test_rendering.gd --bench=1 --demo=city`, seed 835) without and 
 | Whole settled island | 1,007 | 1,014 | 2,533,018 | 2,537,534 |
 
 Script time on the build machine (`--check=feet` prints it): holding the feet takes 6 of the 70 microseconds of posing one person in full; who is small in the picture is posed without it. The shades of 25 people take 37 microseconds in a frame, and looking who is in the picture up to another 106 in a few frames four times a second. From zoom 11 outward there is none of it. Saver draws one soft patch under each person, as before. What the larger patches cost the graphics chip of a phone has not been measured.
+
+## Grass, water and wet ground
+
+- **The sea beyond the edge** is part of the map's own water mesh (`Terrain.widen_water`): one draw and one shader for all of it, where there was a second sea in the shader of the land beyond. `outland.gdshader` has 5 texture reads written in it now, it had 13; `water.gdshader` has 12, as before. `--check=waves` counts them. The strip along the coast is finer out there: 2,000 triangles more in the whole picture.
+- **The grass that leans** is told of at most 10 places (`Wake`), and reads no texture for it. A blade outside the box round all of them does no more than that one comparison. No draw call more.
+- **Rings round who wades**: at most 16, worked out in `water.gdshader` inside the box round them, without a texture read and without a draw call.
+- **Wet prints** are one draw, and **the drops from the eaves** another, each only while there are any: 72 drops at most, from the five houses nearest the middle of the picture. The roofs are read from the models a little in every frame and once for each model.
+- **The slow drying** is a few sums in the shaders of the ground and of everything built (`damp.gdshaderinc`), from maps they read already.
+- From zoom 13 outward, and on Saver, there is no leaning, no ring, no print and no drop.
+
+SPEEDTABLE
 
 ## Crowds that live, and fights in two parts
 

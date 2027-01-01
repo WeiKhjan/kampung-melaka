@@ -9324,7 +9324,7 @@ static func _water_and_air(m: Node) -> int:
 		for f: String in ["hint_screen_texture", "hint_depth_texture"]:
 			if code.contains(f):
 				bad.append("%s.gdshader reads the picture back (%s)" % [n, f])
-		reads[n] = code.count("texture(") + said.sub(look, "", true).count("texture(")
+		reads[n] = code.count("texture(") + (said.sub(look, "", true).count("texture(") if code.contains("water_look.gdshaderinc") else 0)
 	if int(reads["water"]) > 12 or int(reads["outland"]) > 5:   # (the water: as many as before it was made clear. The land beyond had 13 as long as it drew a sea too)
 		bad.append("the water reads more textures than it did: %s" % reads)
 	if tr.outland != null:
