@@ -182,6 +182,17 @@ static func _tasks(m: Node) -> void:
 
 # ---------- in the living town ----------
 
+## Who is at work there without a pill, and what keeps it from them (for the log).
+static func _why_not(m: Node, shop: Game.Bld) -> void:
+	var g: Game = m.game
+	var dg: Doing = m.walk.doing
+	var size := _size(m)
+	for u: Agents.Unit in g.agents.folk:
+		if u.work == shop:
+			print("DOING      %s at %s, %s: %s; may have one %s, in the picture %s, by a scene %s, hushed '%s', last told %s" % [u.kind, u.pos.snappedf(0.1), u.state, str(dg.task(g, u)), dg.may(u, size), m.walk.bubbles._can(u, size),
+				dg._at_scene(u), Says.hush(g, u), str(dg._told.get(u.serial, []))])
+	print("DOING      about it: scenes %s; %d pills up; allowed %s" % [str(g.fest.acts.map(func(a: Festival.Act) -> String: return a.key + "/" + a.topic)), dg.showing().size(), dg.allowed()])
+
 ## Watches the pills for n frames. What it counts: "new" pills that came up, "most" at once, "long" the longest any
 ## stayed (frames), "talk" frames a pill was to be seen over somebody speaking, "off" pills whose pictures were not
 ## those of what the person was doing, "scene" pills that came up where they must not (a scene, a funeral), and the
@@ -266,10 +277,10 @@ static func _live(m: Node) -> void:
 	while hands < 3 and waited < 3600:   # (they are on their way still: it is an ordinary morning when they have come to their work)
 		await ReviewTalk._frames(m, 30)
 		waited += 30
-		for b: Game.Bld in g.blds:   # (the place with the most people at work in it just now)
+		for b: Game.Bld in g.blds:   # (the place with the most people at work in it just now; not one that stands still for want of wood or iron)
 			var n := 0
 			for u in a.folk:
-				n += int(u.work == b and u.state == "work" and u.node.visible)
+				n += int(u.work == b and u.state == "work" and u.node.visible and not Doing.task(g, u).is_empty())
 			if n > hands:
 				hands = n
 				shop = b
@@ -277,6 +288,8 @@ static func _live(m: Node) -> void:
 		shop = g.find("istana")
 	_reset(dg)
 	var st := await _watch(m, 900, func() -> Vector3: return shop.center(), 7.0)
+	if int(st["new"]) < 2:
+		_why_not(m, shop)
 	_ok(int(st["new"]) >= 2 and int(st["off"]) == 0, "an ordinary morning, the view near on the %s (%d at work): %d pills in fifteen seconds (%s), each with the pictures of what that person was doing; %d of them for work begun, %d told again" % [L.t("b_" + shop.id), hands, int(st["new"]), _kinds(st), int(st["new"]) - dg.again, dg.again])
 	_ok(int(st["most"]) <= cap and int(st["most"]) >= 1, "...never more than %d at once on this screen (%d at the most)" % [cap, int(st["most"])])
 	_ok(int(st["long"]) <= most_frames, "...and each was gone after %.1f seconds at the longest" % (int(st["long"]) / 60.0))

@@ -435,9 +435,12 @@ func _night() -> void:
 		await _wait(0.03)
 	_mouse(at, false)
 	await _wait(0.5)
-	print("SITBACK a drag: touring %s, interface back %s, the view %.1f tiles from the picture it was at and %.1f from the old place (the picture was %.1f away)" % [mo.touring, not ui.hidden,
-		rig.target.distance_to(before), rig.target.distance_to(home), far_off])
-	if mo.touring or ui.hidden or rig.target.distance_to(before) > 3.0 or rig.target.distance_to(before) < 0.02 or (far_off > 4.0 and rig.target.distance_to(home) < 1.0):
+	# (how far the finger takes it hangs on how near the picture was: the land that was under it is under it still)
+	var pulled := rig.ground_at(size * 0.5) - rig.ground_at(at)
+	var beside := (rig.target - before - pulled).length()
+	print("SITBACK a drag: touring %s, interface back %s, the view %.1f tiles from the picture it was at, %.2f beside where the finger took it (%.1f, zoom %.1f), and %.1f from the old place (the picture was %.1f away)" % [mo.touring, not ui.hidden,
+		rig.target.distance_to(before), beside, pulled.length(), rig.zoom, rig.target.distance_to(home), far_off])
+	if mo.touring or ui.hidden or beside > 0.6 or pulled.length() < 0.5 or (far_off > 4.0 and rig.target.distance_to(home) < 1.0):
 		bad.append("a drag while sitting back does not leave the view where the player took it")
 	# ---- by itself after the wait: not with a panel open, not in walk mode, not when switched off, not in a short run ----
 	# (the clock of it is watched for a while, and then put forward to just short of the wait: the check must not take all day)
