@@ -108,6 +108,7 @@ static func _item(id: String) -> ArrayMesh:
 		"bundle":   # what was saved from the house, tied up in a cloth and carried on the head
 			b.sph(0.062, 0, 0.03, 0, Color(0.72, 0.3, 0.26), MB.WEAVE, Vector3(1.15, 0.72, 1.0), 8, 5)
 			b.sph(0.02, 0, 0.078, 0, Color(0.6, 0.24, 0.2), MB.WEAVE, Vector3(1, 0.8, 1), 5, 3)
+			Heft.ends(b, Color(0.72, 0.3, 0.26), MB.WEAVE)
 	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 
@@ -267,7 +268,7 @@ static func _wade_load(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 	var a := _wade_legs(p, r)
 	p[J.CHEST].z *= 0.4
 	p[J.HEAD] = Vector3(0.02, 0, 0)
-	Anim.hand(p, R, Vector3(-0.075, 0.6, 0.02), CHEST, 0.6)
+	Heft.at_cloth(p, r, R)
 	Anim.hand(p, L, Vector3(0.17, 0.2 + sin(a) * 0.02, 0.05), CHEST, 0.6)
 	p[J.LOAD_P] = Vector3(0, cos(a * 2.0) * 0.003, 0)
 

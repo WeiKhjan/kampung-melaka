@@ -760,8 +760,13 @@ static func kavadi(b: MB) -> void:
 	b.extrude(PackedVector2Array([Vector2(0, 0), Vector2(0.03, 0.035), Vector2(0.034, 0.055), Vector2(0.0, 0.13), Vector2(-0.034, 0.055), Vector2(-0.03, 0.035)]), 0.012, 0, top + 0.09, 0.05, GOLD, MB.GOLD)
 	b.sph(0.012, 0, top + 0.145, 0.06, Color(0.85, 0.1, 0.12), MB.GLAZE, Vector3.ONE, 6, 4)
 
-## Brass milk pot carried on the head; origin at its base.
+## Brass milk pot carried on the head, with the ends of its cloth; origin at its base.
 static func paal_kudam(b: MB) -> void:
+	milk_pot(b)
+	Heft.ends(b, YELLOW, MB.SONGKET)
+
+## The same between two hands.
+static func milk_pot(b: MB) -> void:
 	b.torus(0.045, 0.012, 0, 0.008, 0, YELLOW, MB.SONGKET, 9, 4)
 	b.lathe(PackedVector2Array([Vector2(0.034, 0.008), Vector2(0.072, 0.045), Vector2(0.074, 0.07), Vector2(0.036, 0.108), Vector2(0.05, 0.122)]), 0, 0, 0, BRASS, MB.GOLD, 11)
 	b.lathe(PackedVector2Array([Vector2(0.062, 0.106), Vector2(0.05, 0.126), Vector2(0.0, 0.142)]), 0, 0, 0, YELLOW, MB.SONGKET, 9)

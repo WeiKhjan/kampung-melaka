@@ -173,7 +173,7 @@ static func _tread(p: PackedVector3Array, r: Anim.Rig, s: float, duty: float, li
 ## A log over the right shoulder, the head tilted out of its way, the free arm swinging wide.
 static func _carry_log(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float) -> void:
 	var q := AnimsCore._haste(r)
-	var s := lerpf(0.05, 0.084, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0)
+	var s := lerpf(0.05, 0.084, q) * (lerpf(0.82, 0.88, q) if r.skirt else 1.0) * Heft.steps(r)
 	AnimsCore._gait(p, r.ph * TAU, 0.0075, 0.008, 0.08, 0.06)
 	var a := _tread(p, r, s, lerpf(0.56, 0.4, q), 0.027 + q * 0.008)
 	p[J.LOAD_P] = Vector3(0, -cos(a * 2.0 - 1.4) * 0.005, 0)
@@ -182,6 +182,7 @@ static func _carry_log(p: PackedVector3Array, r: Anim.Rig, _t: float, _k: float)
 	Anim.arm(p, L, -cos(a) * 0.6, 0.26, 0.1, 0.4)
 	p[J.CHEST].z += 0.07
 	p[J.HEAD] += Vector3(0.03, 0.06, -0.14)
+	Heft.bear(p, r, 0.22)
 
 ## The pair turn towards the shared pole and pass it between shoulders.
 ## Both hands take the weight halfway through the turn.
