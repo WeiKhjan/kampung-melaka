@@ -695,6 +695,10 @@ func _ready() -> void:
 			await by("review_raya").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "crowds":   # nobody in step, and heads that turn to whoever speaks (ReviewCrowds)
+			await by("review_crowds").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "feet":   # planted feet that stay put, the soft shade under everybody (ReviewFeet)
 			await by("review_feet").check(self)
 			get_tree().quit()

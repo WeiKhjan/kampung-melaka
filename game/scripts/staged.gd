@@ -682,7 +682,7 @@ class Tale extends FestActs.Scene:
 		if o.has("look"):
 			var l: Vector3 = o["look"]
 			Chars.look(p.u.node, world(l.x, l.y, l.z))
-		elif rig.look_on and not o.has("aim"):
+		elif rig.look_on and rig.look_by == 1 and not o.has("aim"):
 			Chars.look(p.u.node, null)
 	## Points one of them somewhere else than the score says, for this step.
 	func aim(r: String, at: Vector3, y := 0.0, z := 0.0) -> void:
