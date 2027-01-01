@@ -1880,6 +1880,11 @@ func _villager(u: Unit, dt: float, night: bool) -> void:
 		if night or u.src == null or u.dst == null or not g.blds.has(u.src) or not g.blds.has(u.dst):
 			_unload(u)   # nothing in hand yet: the job is simply dropped
 		elif step(u, dt):
+			# A workshop can lose its last worker while a carrier is walking to the pile.
+			# Leave uncollected ingredients available, just as Game.to_fetch does for a new trip.
+			if u.dst.workers <= 0 and g.is_recipe(u.dst):
+				_unload(u)
+				return
 			var got := g.pickup(u.src, u.cargo, u.want)
 			if got > 0.0:
 				_carry(u, u.src, u.cargo, got, u.dst)
