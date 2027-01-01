@@ -2677,6 +2677,7 @@ static func check_fight(m: Node) -> void:
 	if tiger == null or not a.foes.is_empty():
 		bad += 1
 	Engine.time_scale = 1.0
+	bad += ReviewFight.pairs(m)
 	bad += _held_up(m)
 	print("FIGHT all well" if bad == 0 else "FIGHT %d wrong" % bad)
 

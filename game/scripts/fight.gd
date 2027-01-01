@@ -59,7 +59,6 @@ static func begin(a: Agents, u: Agents.Unit, foe: Agents.Unit, dmg: float, rest:
 	u.side = -u.side
 	if kind == "" and foe != null and not foe.animal and foe.role != "villager":   # (he sees it coming: dodge)
 		foe.threat = u
-		foe.fighter = true
 		foe.side = -foe.side
 	seen["begun"] += 1
 	if kind == "" and u.near:
@@ -208,6 +207,8 @@ static func clear(a: Agents) -> void:
 # which takes him out of the weight of it; then he staggers, and is steady again. All of it is drawn and nothing else: when a
 # blow begins, whether it lands and what it does is decided as ever.
 
+static var plain := false      # without any of it (only for the check, which compares what comes of a fight)
+
 const CROUCH := 0.5            # seconds before her blow she goes down for it
 const ASIDE_BY := [0.07, 0.15] # how far one steps aside, and back, from a man, from a beast
 
@@ -216,6 +217,8 @@ static func dodge(u: Agents.Unit, dt: float) -> void:
 	var want := Vector2.ZERO
 	if u.threat != null and (not is_instance_valid(u.threat.node) or u.threat.dead or u.threat.swing < 0.0):
 		u.threat = null
+	if plain:
+		return
 	var t := u.threat
 	if t != null and not u.animal and not t.gun:
 		var c: float = CONTACT[t.swing_kind]
@@ -239,7 +242,7 @@ static func dodging(u: Agents.Unit) -> bool:
 ## round and back; and a jerk of the head when it is struck. Over what Chars.pose_animal has made of it.
 static func spring(u: Agents.Unit, dt: float) -> void:
 	var n := u.node
-	if n.get_child_count() < 7:
+	if plain or n.get_child_count() < 7:
 		return
 	var s := u.swing
 	var c: float = CONTACT["attack_heavy"]

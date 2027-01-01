@@ -111,7 +111,7 @@ func _still(u: Agents.Unit, m: Mind) -> bool:
 	for s in a.crowd.shows:
 		if s.id == u.look and u.look != 0 and m.act == null:
 			m.act = instance_from_id(s.id)
-		if s.solemn and (u.look == s.id or (m.act != null and m.act.get_instance_id() == s.id) or u.pos.distance_squared_to(s.c) < (s.r + 1.3) * (s.r + 1.3)):
+		if s.solemn and (u.look == s.id or (m.act != null and m.act.get_instance_id() == s.id) or u.pos.distance_squared_to(s.c) < (s.r + 2.0) * (s.r + 2.0)):
 			return true
 	return u.state == "ev_at" and u.visit != null and u.visit.id in PRAY
 
@@ -154,13 +154,13 @@ func _choose(u: Agents.Unit, m: Mind, doing: Array, idle: Array) -> void:
 			m.next = a.clock + 2.0 + 2.0 * dice
 			return
 	# now and then the one beside them
-	if dice < 0.24 and not m.r.hush:
+	if dice < 0.3 and not m.r.hush:
 		for v: Agents.Unit in idle:
 			if v != u and v.pos.distance_squared_to(u.pos) < 1.2 and _off(u, v.pos) < 1.8 and u.pos.distance_squared_to(v.pos) < bd:
 				bd = u.pos.distance_squared_to(v.pos)
 				m.to = v
 		if m.to != null:
-			m.next = a.clock + 0.9 + 3.0 * dice
+			m.next = a.clock + 1.1 + 5.0 * dice
 			return
 	# whoever does something before them: in a scene any of those in it, else only what is quite near
 	var far := LOOK if m.act != null or u.visit != null else 1.6
@@ -180,7 +180,7 @@ func _choose(u: Agents.Unit, m: Mind, doing: Array, idle: Array) -> void:
 			if s.id == m.act.get_instance_id() and u.pos.distance_squared_to(s.c) > 0.1 and _off(u, s.c) < 1.5:
 				m.at = Vector3(s.c.x, 0.1 if m.r.hush else 0.36, s.c.y)
 	if m.to != null or m.at != Vector3.INF:
-		m.next = a.clock + 3.5 + 4.5 * dice
+		m.next = a.clock + 2.5 + 4.5 * dice
 	else:   # nothing: the eyes wander (Agents._look_about)
 		m.next = a.clock + 1.5 + 3.0 * dice
 

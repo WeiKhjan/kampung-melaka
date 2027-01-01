@@ -392,7 +392,7 @@ func _place(u: Unit) -> void:
 	var p := Vector3(u.pos.x + u.off.x + u.sep.x, u.gy + u.sl + u.sep_y - (0.17 if u.afloat and u.animal else 0.0), u.pos.y + u.off.y + u.sep.y) + u.dv
 	if u.aboard:
 		p.y = u.deck_y
-	if u.fighter:
+	if u.fighter or u.dodge != Vector2.ZERO:
 		p += Vector3(u.push.x + u.lunge.x + u.shake.x + u.dodge.x, u.hop, u.push.y + u.lunge.y + u.shake.y + u.dodge.y)
 	if u.berth != Vector2.ZERO:
 		p += Vector3(u.berth.x, ground_y(u.pos + u.berth) - u.gy, u.berth.y)
@@ -1687,7 +1687,8 @@ func _look_about(u: Unit) -> void:
 	if best != null:
 		if not minds:
 			Chars.look(u.node, best.node.position + Vector3(0, 0.45 if best.age > 0 else 0.3, 0))
-			r.look_by = 2
+			if r != null:
+				r.look_by = 2
 		u.glance = clock + randf_range(1.0, 2.2)
 	else:
 		if not minds:
@@ -1742,6 +1743,8 @@ func _animate(u: Unit, dt: float) -> void:
 				u.anim = "dodge"
 				Chars.set_cue(u.node, Vector3(u.side, 1.0 if u.threat.animal else 0.6, 0))
 	else:
+		if u.threat != null or u.dodge != Vector2.ZERO:   # (nobody has touched him yet)
+			Fight.dodge(u, dt)
 		u.at += dt
 	if u.animal:
 		var moving := 0.0
