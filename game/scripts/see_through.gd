@@ -370,8 +370,6 @@ func in_front(p: Vector3) -> String:
 func _in_leaves(q: Vector2, y: float, d: Vector3) -> String:
 	var dir := Vector2(d.x, d.z)
 	var side := Vector2(-dir.y, dir.x)
-	if sight.on and Vector2(sight.at.x, sight.at.z).distance_to(q) < sight.r * 0.8:
-		return ""   # (they have stepped aside)
 	var c := Vector2i(q.floor())
 	var near_ := _before(c, dir, 1)
 	for j in range(near_.position.y, near_.end.y):
@@ -392,6 +390,30 @@ func _in_leaves(q: Vector2, y: float, d: Vector3) -> String:
 				var v := Vector2(xf.origin.x, xf.origin.z) - q
 				var s := v.dot(dir)
 				var at := y + s * d.y
-				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45:
+				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45 and not _aside(e[0], xf):
 					return "a tree at %.1f,%.1f" % [xf.origin.x, xf.origin.z]
 	return ""
+
+## Has this tree stepped aside? Reckoned as the graphics chip does it (diorama_inc.gdshaderinc, see_crown): the two must agree.
+func _aside(mm: MultiMesh, xf: Transform3D) -> bool:
+	if not sight.on or sight.r <= 0.02:
+		return false
+	var mat := mm.mesh.surface_get_material(0) as ShaderMaterial
+	var told: Variant = mat.get_shader_parameter("see_crown") if mat != null else null
+	if told == null:   # (it does not wear what lets it go)
+		return false
+	var size := xf.basis.y.length()
+	var wide: float = told.x * size
+	var top: float = told.z * size
+	var d := rig.dir()
+	var flat := Vector2(d.x, d.z)
+	var rise := d.y / flat.length()
+	var way := flat.normalized()
+	var to := xf.origin - sight.at
+	var s := to.x * way.x + to.z * way.y
+	var side := absf(to.x * way.y - to.z * way.x)
+	var clear := sight.r * lerpf(0.25, 0.8, smoothstep(0.5, 1.2, top))
+	var high := 0.35 + 0.35 * clear
+	var in_way := minf(minf(clear + wide - side, s + wide - 0.25), minf(to.y + top + high - maxf(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - told.y * size))
+	var trunk := minf(minf(0.62 - side, s - 0.15), to.y + told.y * size + 0.5 - s * rise)
+	return smoothstep(0.0, 0.3, maxf(in_way, trunk)) * smoothstep(0.02, 0.5, sight.r) > 0.5

@@ -280,7 +280,14 @@ func _stage(kind: String) -> void:
 			one.pin = true
 			g.hayat.mile(one, "job", ["b:sawah"])
 			await _tap_note()
-			end_ = func() -> void: pass
+			var still := one   # (on their feet where they are: on the way to work they would walk out from behind the house that is set before them)
+			still.director = m
+			still.walking = false
+			still.vel = 0.0
+			Chars.pose(still.node, "idle", 1.0)
+			end_ = func() -> void:
+				if still.director == m:
+					still.director = null
 		"kancil":
 			a.spawn_kancil()
 			one = a.kancil
