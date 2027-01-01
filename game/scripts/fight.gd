@@ -11,6 +11,10 @@ extends RefCounted
 ##
 ## Knock-back, the step into a blow and the shudder are drawn only (Unit.push, lunge, shake): nobody is moved
 ## through a wall, and the paths stay as they were.
+##
+## With a great beast it is the same: what is reckoned with is a place upon it, but it is drawn with a fighting distance
+## between them (berths): as far as the beast is long that way and the weapon reaches, those who are at it spread round it
+## and going a little to and fro, and the thrust and the paw each cover what is left, to the skin and no further.
 
 const CONTACT := {"attack": 0.27, "attack_heavy": 0.43, "throw": 0.5, "shoot": 0.74}
 const LENGTH := {"attack": 0.62, "attack_heavy": 0.86, "throw": 1.05, "shoot": 1.3}
@@ -26,6 +30,15 @@ const STIFF := 170.0
 const DAMP := 13.0
 const PARRY := 0.2             # chance that somebody on guard meets a blow with the blade
 const REACH := 1.3             # a blow lands only on somebody still this near
+
+# A beast in a fight, for its size 1 (it is drawn larger): how far it reaches from its middle to the front, to the side and to the back.
+const BULK := {"harimau": [0.47, 0.27, 0.36]}
+const PAW := 0.1               # how far the paw strikes beyond the nose
+const CHEST := 0.12            # from the middle of a man to where he is struck
+const SPARE := 0.17            # what a thrust still has to go, standing on guard
+const BLADE := {"keris": 0.4, "parang": 0.41, "sabre": 0.44, "spear": 0.6, "staff": 0.52, "sumpit": 0.5, "musket": 0.5}
+const ASIDE := 0.85            # those round one beast stand so far apart, radians (closer when there are many)
+const RING := 1.7              # tiles: who is nearer than this and at it has a place in the ring
 
 ## What has happened so far (for Review.check_fight).
 static var seen := {"begun": 0, "landed": 0, "heavy": 0, "parried": 0, "cut_short": 0, "missed": 0, "thrown": 0, "shots": 0, "fell": 0, "late": 0.0}
@@ -80,7 +93,13 @@ static func tick(a: Agents, u: Agents.Unit, dt: float) -> bool:
 		if u.swing_kind != "throw" and there:
 			# the step in: under way while the blow gathers, the foot planted as it lands, then back
 			var k := smoothstep(0.0, c, u.swing) - smoothstep(c + 0.1, LENGTH[u.swing_kind], u.swing)
-			u.lunge = (f.pos - u.pos).normalized() * k * (0.34 if u.animal else (0.16 if u.swing_kind == "attack_heavy" else 0.1))
+			var step_ := 0.34 if u.animal else (0.16 if u.swing_kind == "attack_heavy" else 0.1)
+			var to := at(f) - at(u)
+			if u.animal:
+				step_ = clampf(to.length() - bulk(u, to) - (PAW + CHEST) * u.node.scale.y, 0.04, 0.34)
+			elif f.animal and BULK.has(f.kind):   # as far as the point comes to its hide
+				step_ = clampf(to.length() - bulk(f, -to) - blade(u), 0.02, 0.36)
+			u.lunge = to.normalized() * k * step_
 			if u.animal:   # the tiger springs
 				u.hop = sin(clampf(u.swing / c, 0.0, 1.0) * PI) * 0.16
 		if was < c and u.swing >= c:
@@ -90,6 +109,107 @@ static func tick(a: Agents, u: Agents.Unit, dt: float) -> bool:
 			u.lunge = Vector2.ZERO
 			u.hop = 0.0
 	return false
+
+# ---------- round a beast ----------
+
+## Where somebody is seen to stand (without the step into a blow).
+static func at(u: Agents.Unit) -> Vector2:
+	return u.pos + u.berth + u.push
+
+## How far a beast reaches from its middle towards `way`, as it is turned and drawn.
+static func bulk(u: Agents.Unit, way: Vector2) -> float:
+	var l: Array = BULK.get(u.kind, [0.1, 0.1, 0.1])
+	var y := u.node.rotation.y
+	var w := way.normalized()
+	var on := w.dot(Vector2(sin(y), cos(y))) / float(l[0] if w.dot(Vector2(sin(y), cos(y))) > 0.0 else l[2])
+	var off := w.dot(Vector2(cos(y), -sin(y))) / float(l[1])
+	return u.node.scale.y / maxf(sqrt(on * on + off * off), 0.01)
+
+## How far the point of somebody's weapon is before them as the blow lands.
+static func blade(u: Agents.Unit) -> float:
+	return float(BLADE.get((u.node.get_meta(&"rig") as Anim.Rig).own, 0.36)) * u.node.scale.y
+
+static var _ring: Array = []      # who has a place round a beast just now, or is on the way back from one
+
+## Once a frame, before anybody is drawn: a place in the picture for all who are at a beast. Nothing is decided by it.
+static func berths(a: Agents, dt: float) -> void:
+	if a.foes.is_empty() and _ring.is_empty():
+		return
+	var was := _ring
+	_ring = []
+	for t: Agents.Unit in a.foes:
+		if t.dead or not BULK.has(t.kind):
+			continue
+		var by: Array = []
+		for l: Array in [a.heroes, a.guards]:
+			for u: Agents.Unit in l:
+				if u.foe == t and u.state == "fight" and u.pos.distance_squared_to(t.pos) < RING * RING:
+					by.append(u)
+		if by.is_empty():
+			continue
+		for u: Agents.Unit in by:
+			var d := u.pos - t.pos
+			var way := d.angle() if d.length_squared() > 0.0025 else u.serial * 2.4
+			if not was.has(u) or a.g.run != null:
+				u.berth_a = way
+			else:
+				u.berth_a = lerp_angle(u.berth_a, way, minf(1.0, dt * 0.4))
+		if a.g.run == null and by.size() > 1:   # (in a short run they face as they always did, so nobody goes round it)
+			by.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool: return fposmod(x.berth_a, TAU) < fposmod(y.berth_a, TAU))
+			var room := minf(ASIDE, TAU * 0.92 / by.size())
+			for k in by.size():
+				var x: Agents.Unit = by[k]
+				var y: Agents.Unit = by[(k + 1) % by.size()]
+				var gap := fposmod(y.berth_a - x.berth_a, TAU)
+				if gap < room and x != y:
+					var go := minf((room - gap) * 0.5, dt * 1.6)
+					x.berth_a -= go
+					y.berth_a += go
+		for u: Agents.Unit in by:
+			var sway := 0.0 if a.g.run != null else 0.2 * sin(a.clock * 0.55 + u.serial * 1.7)
+			var way := Vector2.from_angle(u.berth_a + sway)
+			var far := maxf(u.pos.distance_to(t.pos), bulk(t, way) + blade(u) + SPARE)
+			u.berth = u.berth.lerp((t.pos + way * far - u.pos).limit_length(1.5), 1.0 - exp(-dt * 7.0))
+			_ring.append(u)
+	for u: Agents.Unit in was:   # it is over: back to where they are, at a slow step
+		if not _ring.has(u) and is_instance_valid(u.node) and u.berth != Vector2.ZERO:
+			u.berth = u.berth.move_toward(Vector2.ZERO, dt * (0.9 if u.vel > 0.1 else 0.35))
+			_ring.append(u)
+
+## And after all are drawn: whatever the blows did to them, nobody is seen inside the beast.
+static func clear(a: Agents) -> void:
+	for t: Agents.Unit in a.foes if not _ring.is_empty() else []:
+		if t.dead or not BULK.has(t.kind):
+			continue
+		for u: Agents.Unit in _ring:
+			var d := Vector2(u.node.position.x - t.node.position.x, u.node.position.z - t.node.position.z)
+			if u.foe != t or d.length_squared() > 2.0:
+				continue
+			if d.length_squared() < 0.0001:
+				d = Vector2.from_angle(u.berth_a)
+			var short := bulk(t, d) + CHEST * u.node.scale.y - d.length()
+			if short > 0.0:
+				d = d.normalized() * short
+				u.node.position += Vector3(d.x, 0, d.y)
+
+## The tiger's blow: up on its hind legs, one paw out and down.
+static func paw(u: Agents.Unit) -> void:
+	if u.swing < 0.0 or u.node.get_child_count() < 7:
+		return
+	var c: float = CONTACT[u.swing_kind]
+	var up := smoothstep(0.0, c * 0.7, u.swing) * (1.0 - smoothstep(c + 0.05, c + 0.3, u.swing))
+	var down := smoothstep(c * 0.7, c, u.swing)
+	var hip: float = Chars.ANIMALS[u.kind]["legs"]
+	var back := Vector3(0, hip, float((Chars.ANIMALS[u.kind]["back"] as Array)[1]))
+	var rear := Transform3D(Basis(Vector3.RIGHT, -0.42 * up), back) * Transform3D(Basis(), -back)
+	for k in 7:
+		if k == 3 or k == 4:   # (the hind legs stay on the ground)
+			continue
+		var n := u.node.get_child(k) as Node3D
+		if n != null:
+			n.transform = rear * n.transform
+	var leg := u.node.get_child(1 + u.serial % 2) as Node3D
+	leg.transform = leg.transform * Transform3D(Basis(Vector3.RIGHT, (-1.75 + 0.75 * down) * up), Vector3.ZERO)
 
 ## The body rocked about its feet, the way the blow went.
 static func lean(u: Agents.Unit) -> void:
@@ -168,8 +288,8 @@ static func impact(a: Agents, v: Agents.Unit, dir: Vector2, heavy: bool, by: Age
 		v.swing = -1.0          # the blow he was about to strike is knocked out of him
 		v.lunge = Vector2.ZERO
 		v.cd = maxf(v.cd, 0.35)
-	var at := v.pos - dir * 0.09
-	Fx.hit(a, Vector3(at.x, a.ground_y(v.pos) + (0.16 if v.animal else 0.26), at.y), Vector3(dir.x, 0.45, dir.y), heavy, Color(1.0, 0.95, 0.82))
+	var on := at(v) - dir * (bulk(v, -dir) if BULK.has(v.kind) else 0.09)
+	Fx.hit(a, Vector3(on.x, a.ground_y(v.pos) + (0.24 if BULK.has(v.kind) else 0.16 if v.animal else 0.26), on.y), Vector3(dir.x, 0.45, dir.y), heavy, Color(1.0, 0.95, 0.82))
 	if heavy:
 		Fx.dust(a, Vector3(v.pos.x, a.ground_y(v.pos) + 0.02, v.pos.y), 5)
 	a.g.sound.emit("hit_heavy" if heavy else "hit", Vector3(v.pos.x, 0.4, v.pos.y))

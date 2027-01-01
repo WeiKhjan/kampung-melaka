@@ -87,6 +87,8 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wave_ph = wave_clock(wp.xz, TIME, fine_detail);
 	float amp = mix(0.028 * surf, 0.004, COLOR.g) * (1.0 + 0.55 * precipitation);
+	vec2 rim = min(wp.xz, vec2(map_size) - wp.xz);
+	amp *= smoothstep(0.0, 3.0, min(rim.x, rim.y));   // at the edge of the map it lies level with the water beyond (Outland)
 	if (COLOR.a > 0.5 || UV.y > 0.5) VERTEX.y += (sin(TIME * 0.9 + wp.x * 0.7) + 0.5 * sin(TIME * 1.3 + wp.z * 1.7 - wp.x * 0.4)) * amp;
 }
 void fragment() {
@@ -215,21 +217,42 @@ void fragment() {
 			c += vec3(0.5) * ring * (1.0 - rt) * precipitation * (1.0 - high);
 		}
 		c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.76), precipitation);
-		// after dark the water lies still and black, and the lights of the bank lie on it in long broken columns
+		// the hour of the low sun: the water takes the colours of the sky, amber where a ripple leans to the light, rose and a cool
+		// violet in the hollows between (and is not the grey of the mud below it)
+		float low_sun = (1.0 - smoothstep(0.45, 0.8, sun_key.y)) * smoothstep(0.0, 0.3, sun_key.w) * (1.0 - precipitation);
+		vec3 evening = vec3(0.0);
+		if (low_sun > 0.01) {
+			vec2 across_ = INV_VIEW_MATRIX[0].xz, on_ = normalize(INV_VIEW_MATRIX[2].xz);
+			vec2 q = vec2(dot(across_, p), dot(on_, p));
+			float big = texture(noise_tex, q * vec2(0.02, 0.05) + vec2(TIME * 0.004, -TIME * 0.007)).r;
+			float small_ = texture(noise_tex, q * vec2(0.3, 1.05) + (b.ba - 0.5) * 0.2 + vec2(0.0, TIME * 0.03)).g;
+			float lean = clamp(0.5 + (big - 0.5) * 1.1 + (mix(small_, 0.5, high) - 0.5) * 1.1 + g.y * 0.3, 0.0, 1.0);
+			evening = mix(vec3(0.24, 0.27, 0.5), vec3(0.78, 0.36, 0.38), smoothstep(0.1, 0.62, lean));
+			evening = mix(evening, vec3(1.0, 0.62, 0.34), smoothstep(0.42, 0.95, lean));
+			float much = low_sun * open_sky * (1.0 - foam) * smoothstep(0.02, 0.6, s) * (1.0 - 0.6 * pond) * thin;
+			c *= 1.0 - 0.62 * much;
+			evening *= 0.6 * much;
+		}
+		// after dark the water lies still and black, and the lights of the bank lie on it, broken by the ripples into soft glints
+		// that come and go: close together in the middle of a light, few and scattered at its edge
 		vec3 lit = vec3(0.0);
 		if (night_glow > 0.02) {
 			vec2 pe = vec2(-glim_dir.y, glim_dir.x);
 			float al = dot(p, glim_dir), ac = dot(p, pe);
-			vec4 r1 = texture(noise_tex, vec2(ac * 0.07, al * 0.55 - TIME * 0.035));   // thin ripples lying across the column, drifting
-			vec4 r2 = texture(noise_tex, vec2(ac * 0.045 + 0.37, al * 0.23 + TIME * 0.021));
-			float slide = (r1.r - 0.5) * 0.34 + (r2.g - 0.5) * 0.22;                    // each one slides the light sideways
+			vec2 way = (b.ba - 0.5) * 0.32;      // (no ripple lies quite straight)
+			vec4 r1 = texture(noise_tex, vec2(ac * 0.17, al * 0.5) + way + vec2(TIME * 0.007, -TIME * 0.031));
+			vec4 r2 = texture(noise_tex, vec2(ac * 0.3 + 0.37, al * 0.78) - way.yx + vec2(-TIME * 0.011, TIME * 0.026));
+			float slide = (r1.r - 0.5) * 0.4 + (r2.g - 0.5) * 0.26;                    // each one slides the light sideways
 			vec4 gt = texture(glim_tex, (p + pe * slide) / glim_n);
-			float dash = 0.6 + 1.2 * smoothstep(0.36, 0.7, r1.g * 0.6 + r2.r * 0.4);
+			float facet = r1.g * 0.55 + r2.r * 0.45;
+			float much = clamp(max(gt.r, gt.g) * 1.5, 0.0, 1.0);
+			vec2 edge_ = mix(vec2(0.6, 0.52), vec2(0.36, 0.38), vec2(much, clamp(gt.a * 2.4, 0.0, 1.0)));
+			vec2 dash = mix(vec2(0.24, 0.1) + 1.9 * smoothstep(edge_, edge_ + 0.26, vec2(facet)), vec2(0.9), high);
 			// the lights lie on the water from the hour the lamps are lit until first light, not only in the dead of night;
 			// a shower breaks them up but does not put them out
 			float calm = (1.0 - foam) * mix(1.0, 0.5, precipitation) * smoothstep(0.1, 0.6, night_glow);
-			lit = gt.rgb * dash * 2.4 * calm;
-			lit += vec3(0.62, 0.74, 0.95) * gt.a * dash * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
+			lit = gt.rgb * dash.x * 2.1 * calm;
+			lit += vec3(0.5, 0.66, 0.95) * gt.a * dash.y * 0.8 * smoothstep(0.35, 0.85, night_glow) * (1.0 - foam) * (1.0 - wetness) * (1.0 - flow);
 		}
 		ALBEDO = c * dim * (1.0 - shown.a);
 		ALPHA = clamp(mix(0.34, 0.92, smoothstep(0.0, 1.0, s + full)) * thin + foam * 0.55 * mix(1.0, thin, 0.5) + web * 0.2 * thin, 0.0, 0.97);
@@ -241,7 +264,7 @@ void fragment() {
 			float gl = texture(noise_tex, p * vec2(1.5, 2.1) + TIME * vec2(0.02, 0.013)).r + texture(noise_tex, p * vec2(1.9, 1.3) - TIME * vec2(0.017, 0.021)).r;
 			EMISSION = vec3(1.0, 0.95, 0.84) * smoothstep(1.3, 1.4, gl) * smoothstep(0.5, 0.62, b.r) * (1.0 - foam) * (1.0 - wetness) * mix(0.9, 0.08, night_glow) * (1.0 - smoothstep(0.02, 0.06, fwidth(p.x)) * 0.6) * (1.0 - high * 0.6) * (1.0 - pond * 0.7) * open_sky;
 		}
-		EMISSION += lit + light + shown.rgb * shown.a;
+		EMISSION += lit + light + evening + shown.rgb * shown.a;
 		EMISSION += vec3(0.3, 0.38, 0.5) * surf_w * night_glow;   // the foam catches the moon
 	}
 }

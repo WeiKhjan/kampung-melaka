@@ -6,7 +6,7 @@ extends RefCounted
 ## the ponds and the sea goes under for a while, the workshops standing there wait until it is dry again, and the
 ## fields it covered bear more for the next days (the silt). In the same rain lightning may set a roof alight: the
 ## neighbours come running with water. With a staffed fire watch (bomba) in reach the fire is out before it has done
-## anything; without one the roof is scorched and is mended with a little wood. Nobody is hurt and nothing is lost.
+## anything; without one the rain often puts it out in time, or else the roof is scorched and is mended with a little wood. Nobody is hurt and nothing is lost.
 ##
 ## Game owns one (g.haz): Game._step calls tick(), Game._new_day calls new_day(). Switched off in Settings
 ## (Prefs.hazards) no new storm is called; one that has begun runs its course.
@@ -21,6 +21,7 @@ const REACH := 3.0              # tiles from open water that go under at the hig
 const HIGH := 0.05              # ground higher than this (a rise, a hill) stays dry
 const BURN := 48.0              # seconds a roof burns if nobody comes (see Rescue for who shortens it, and by how much)
 const SCORCH_AFTER := 30.0      # a roof that burns longer than this is scorched, unless the fire watch is at it
+const RAIN := [0.35, 1.2]       # how much faster a fire goes out in the heavy rain itself, by where it burns: often it alone saves the roof
 const EVAC_AT := 0.8            # share of the flood's height at which the sampans come out
 const MEND := 40.0              # seconds to mend a scorched roof
 const SILT := 0.25              # more from a field the flood has covered
@@ -39,6 +40,7 @@ class Fire:
 	var node: HouseFire
 	var splash := 0.0
 	var age := 0.0               # seconds it has burnt
+	var wet := 0.0               # how much the rain did to it
 
 var g: Game
 var next_in := -1              # days until a storm is called (-1: not set yet)
@@ -468,15 +470,23 @@ func _burn(f: Fire, dt: float) -> void:
 			rate += Rescue.TEAM * (1.0 + Rescue.hero(g))
 	elif team > 0:
 		rate += Rescue.HERO_ALONE * (1.0 + Rescue.hero(g))
+	if g.run == null and g.sky.heavy:   # the long rain beats it down, one roof more than another (not in a short run, whose results stay)
+		var by := rain_on(b) * g.sky.rain_strength * smoothstep(3.0, 9.0, f.age)
+		rate += by
+		f.wet += by * dt
 	f.left -= dt * rate
 	f.splash -= dt
 	if hands > 0 and f.splash <= 0.0:
 		f.splash = randf_range(1.6, 3.0)
 		g.sound.emit("pour_water", b.center())
 	if f.node != null and is_instance_valid(f.node):
-		f.node.led(clampf(f.left / 8.0, 0.25, 1.0), g.sky.rain_strength * (1.0 if g.sky.heavy else 0.6), dt)   # (dying down at the end)
+		f.node.led(clampf(f.left / (24.0 if f.wet > 0.0 else 8.0), 0.25, 1.0), g.sky.rain_strength * (1.0 if g.sky.heavy else 0.6), dt)   # (dying down at the end, and all the while where the long rain works on it)
 	if f.left <= 0.0:
 		_out(f, true)
+
+## How much the heavy rain helps at this roof on this day (its own small dice: the kampung's luck is not touched).
+func rain_on(b: Game.Bld) -> float:
+	return lerpf(RAIN[0], RAIN[1], float(posmod(hash([b.i, b.j, g.day]), 1000)) / 999.0)
 
 func _out(f: Fire, done: bool) -> void:
 	fires.erase(f)
@@ -507,7 +517,7 @@ func _out(f: Fire, done: bool) -> void:
 		b.woe = ""
 		saved += 1
 		g.stats["fires_saved"] = int(g.stats.get("fires_saved", 0)) + 1
-		g.toast.emit(L.t("fire_saved", [L.t("b_" + b.id)]) + ("\n" + L.t("spirit_fire", [came]) if came >= 8 else ""), 0)
+		g.toast.emit(L.t("fire_rained" if f.watch == null and f.wet > 8.0 else "fire_saved", [L.t("b_" + b.id)]) + ("\n" + L.t("spirit_fire", [came]) if came >= 8 else ""), 0)
 	else:
 		b.woe = "scorch"
 		b.woe_t = 0.0

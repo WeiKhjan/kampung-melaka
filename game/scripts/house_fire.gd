@@ -36,7 +36,7 @@ func _process(dt: float) -> void:
 		_build()
 		_scan = null
 	_age += dt
-	var goal := 0.0 if _out else want * smoothstep(-1.5, CATCH, _age) * (1.0 - 0.36 * rain)
+	var goal := 0.0 if _out else want * smoothstep(-1.5, CATCH, _age) * (1.0 - 0.42 * rain)
 	heat = lerpf(heat, goal, 1.0 - exp(-dt * 1.8))
 	_mat.set_shader_parameter("heat", heat)
 	_mat.set_shader_parameter("thin", rain)
@@ -90,7 +90,7 @@ func _build() -> void:
 	_smoke.position = Vector3(lerpf(mid.x, top.x, 0.5), top.y + 0.5, lerpf(mid.z, top.z, 0.5))
 	add_child(_smoke)
 	_steam = Hazard.puffs(14 if not Prefs.low else 6, 1.7, half * 1.5, 0.5, [0.5, 0.85],
-		[Color(0.86, 0.9, 0.94, 0.0), Color(0.86, 0.9, 0.94, 0.42), Color(0.9, 0.93, 0.96, 0.0)], false)
+		[Color(0.86, 0.9, 0.94, 0.0), Color(0.86, 0.9, 0.94, 0.6), Color(0.9, 0.93, 0.96, 0.0)], false)
 	_steam.position = Vector3(_smoke.position.x, top.y + 0.22, _smoke.position.z)
 	_steam.emitting = false
 	add_child(_steam)

@@ -2639,16 +2639,110 @@ static func check_fight(m: Node) -> void:
 	a.spawn_tiger()
 	var tiger: Agents.Unit = a.foes[0] if not a.foes.is_empty() else null
 	var leap := 0.0
+	var by := 0             # so many at it at once, those nearest to it, and two of them side by side
+	var near_ := 9.0
+	var side := 9.0
+	var thrust := 9.0       # how near a point comes to its hide as the blow lands
+	if tiger != null:   # held at bay, so that there is something to look at
+		var men_ := a._defenders().slice(0, 4)
+		tiger.hp = 900.0
+		tiger.hp_max = 900.0
+		tiger.pos = men_[0].pos + Vector2(1.6, 0.0)
+		for k in men_.size():
+			men_[k].hp = 9000.0
+			men_[k].pos = men_[0].pos + Vector2(0.0, 0.05 * k)   # all from one side: they have to spread out
 	w = 0.0
 	while w < 120.0 and not a.foes.is_empty():
 		w += await _frame(m)
 		if tiger != null and is_instance_valid(tiger.node) and not tiger.dead:
 			leap = maxf(leap, tiger.hop)
+			if w > 14.0:
+				tiger.hp = minf(tiger.hp, 40.0)
+			var at_it: Array = []
+			for u: Agents.Unit in a.guards + a.heroes:
+				if u.foe == tiger and u.state == "fight" and u.pos.distance_to(tiger.pos) < 0.7:
+					var d := Vector2(u.node.position.x - tiger.node.position.x, u.node.position.z - tiger.node.position.z)
+					near_ = minf(near_, d.length() - Fight.bulk(tiger, d) - Fight.CHEST * u.node.scale.y)
+					if u.swing > float(Fight.CONTACT[u.swing_kind]) - 0.05 and u.swing <= float(Fight.CONTACT[u.swing_kind]):
+						thrust = minf(thrust, absf(d.length() - Fight.bulk(tiger, d) - Fight.blade(u)))
+					for o: Agents.Unit in at_it:
+						if w > 4.0:
+							side = minf(side, Vector2(o.node.position.x - u.node.position.x, o.node.position.z - u.node.position.z).length())
+					at_it.append(u)
+			by = maxi(by, at_it.size())
+	print("FIGHT tiger: up to %d at it at once, none nearer to its hide than %.2f (want 0 or more), side by side %.2f or more, a thrust ended %.2f from the hide" % [by, near_, side, thrust])
+	if by < 2 or near_ < -0.01 or side < 0.2 or thrust > 0.15:
+		bad += 1
 	print("FIGHT tiger: gone after %.0f s, sprang %.2f high, its blows %d of them heavy %d; on its side %s" % [w, leap, s["landed"] - landed0, s["heavy"] - heavy0, "yes" if tiger != null and tiger.dead else "no (it got away)"])
 	if tiger == null or not a.foes.is_empty():
 		bad += 1
 	Engine.time_scale = 1.0
+	bad += _held_up(m)
 	print("FIGHT all well" if bad == 0 else "FIGHT %d wrong" % bad)
+
+## Whoever is held up stands: the one the player walks as, pushed against the walls and fences of the kampung from all sides,
+## either comes along them or stands still; and anybody whose feet get nowhere is drawn standing, not stepping on the spot.
+static func _held_up(m: Node) -> int:
+	var g: Game = m.game
+	var a = g.agents
+	var bad := 0
+	var u: Agents.Unit = null
+	for v: Agents.Unit in a.folk:
+		if v.age == 1 and v.role == "villager" and u == null:
+			u = v
+	m.walk.open(u)
+	m.walk.walk()
+	var stood := 0
+	var along := 0
+	var on_spot := 0
+	for b: Game.Bld in g.blds:
+		if stood + along + on_spot >= 60 or D.flat(b.id):
+			continue
+		for k in 4:
+			var d := Vector2.from_angle(k * PI * 0.5 + 0.2)
+			var at := Vector2(b.center().x, b.center().z) - d * 2.6
+			if m.walk.stand(at, 0.0) < -0.5:
+				continue
+			u.pos = at
+			u.lift = 0.0
+			u.vel = 0.0
+			u.state = "led"
+			m.walk._joy_v = Vector2(d.x - d.y, d.x + d.y) * 0.70711
+			for q in 150:   # five seconds against it
+				m.walk._drive(u, 1.0 / 30.0)
+			var was := u.pos
+			var steps := 0
+			for q in 45:
+				m.walk._drive(u, 1.0 / 30.0)
+				steps += int(u.anim != "idle")
+			if steps == 0:
+				stood += 1
+			elif u.pos.distance_to(was) > 0.12:
+				along += 1
+			else:
+				on_spot += 1
+	m.walk.leave()
+	m.walk.close()
+	# the figure itself: a second of walking, then a second held fast
+	var n := Chars.make("petani", 1, 1)
+	m.add_child(n)
+	Chars.set_person(n, 7)
+	var rg: Anim.Rig = n.get_meta(&"rig")
+	var moved := [0.0, 0.0]
+	for part in 2:
+		for q in 60:
+			var foot := rg.p[Anim.J.FOOT_L]
+			if part == 0:
+				n.position.x += 0.6 / 60.0
+			Chars.pose_lod(n, "walk", (part * 60 + q) / 60.0, 0)
+			if q > 30:
+				moved[part] += rg.p[Anim.J.FOOT_L].distance_to(foot)
+	n.queue_free()
+	print("FIGHT held up: walked against %d walls: stood %d, went along %d, stepped on the spot %d; the foot of a walker goes %.2f in half a second, of one who is held %.3f" % [stood + along + on_spot, stood, along, on_spot, moved[0], moved[1]])
+	if stood + along < 12 or stood < 1 or on_spot > 0 or moved[0] < 0.05 or moved[1] > 0.004:
+		print("bad: somebody who is held up goes on stepping on the spot")
+		bad += 1
+	return bad
 
 ## --check=wounded: warriors struck down go to a sick-bed for days, share the beds with the sick, sit it out far
 ## longer when there is none, and are not counted among the defenders meanwhile.
@@ -6535,6 +6629,48 @@ static func check_hazard(m: Node) -> void:
 	watch.workers = 0
 	if hz.watch_for(roof) != null:
 		print("bad: an empty fire watch answers")
+		bad += 1
+	# 4b. the heavy rain helps where nobody of the fire watch is at hand: every fire is out sooner and some roofs come off
+	# unhurt; without the rain, and in a short run, all is as it was
+	var roofs: Array[Game.Bld] = []
+	for b in g.blds:
+		if hz.can_burn(b) and roofs.size() < 12:
+			roofs.append(b)
+	var lasts := func(b: Game.Bld, wet: bool) -> float:   # seconds until it is out
+		hz.strike(b)
+		var secs := 0.0
+		while not hz.fires.is_empty() and secs < 90.0:
+			g.sky.heavy = wet
+			g.sky.raining = wet
+			g.sky.rain_strength = 1.0 if wet else 0.0
+			hz._burn(hz.fires[0], 0.2)
+			secs += 0.2
+		return secs
+	var dry_secs := 0.0
+	var wet_secs := 0.0
+	var spared := 0
+	var slower := 0
+	for b in roofs:
+		var one: float = lasts.call(b, false)
+		b.woe = ""
+		var two: float = lasts.call(b, true)
+		spared += 1 if b.woe == "" else 0
+		b.woe = ""
+		dry_secs += one
+		wet_secs += two
+		slower += 1 if two > one - 1.0 else 0
+	g.run = Cabaran.new()
+	var run_dry: float = lasts.call(roofs[0], false)
+	roofs[0].woe = ""
+	var run_wet: float = lasts.call(roofs[0], true)
+	roofs[0].woe = ""
+	g.run = null
+	g.sky.heavy = false
+	g.sky.raining = false
+	g.sky.rain_strength = 0.0
+	print("HAZARD fire in heavy rain, no watch: %d roofs, out in %.0f s on average (dry %.0f s), %d unhurt, %d no sooner; in a short run %.1f s dry and %.1f s wet" % [roofs.size(), wet_secs / roofs.size(), dry_secs / roofs.size(), spared, slower, run_dry, run_wet])
+	if roofs.size() < 3 or slower > 0 or spared < 1 or not is_equal_approx(run_dry, run_wet):
+		print("bad: the heavy rain does not help against a fire, or it does in a short run")
 		bad += 1
 	# 5. pulling down a burning house ends its fire; a scorched roof and the next storm survive a save
 	hz.strike(roof)

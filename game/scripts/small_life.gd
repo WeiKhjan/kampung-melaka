@@ -121,6 +121,8 @@ class Critter:
 	var gz := -99.0
 	var gy := 0.0
 	var gwet := false
+	var tilt := 0.0      # how far it leans to one side (the height of its right side)
+	var over := 0.0        # in the air: how far it climbs on this flight, or the height it keeps now
 	var off := false       # no room for it where the others have gone: it is away until they move again
 
 class Band:
@@ -629,6 +631,7 @@ func _show(band: Band, c: Critter, pose: int, xf := Transform3D.IDENTITY) -> voi
 		c.pose = pose
 	if pose >= 0:
 		band.mms[pose].multimesh.set_instance_transform(c.k, xf)
+		c.tilt = xf.basis.x.normalized().y
 
 ## Along the way it flies: a bird's frame at p, looking where it goes.
 func _flying(p: Vector3, ahead: Vector3, s := 1.0, bank := 0.0) -> Transform3D:
@@ -642,6 +645,34 @@ func _flying(p: Vector3, ahead: Vector3, s := 1.0, bank := 0.0) -> Transform3D:
 	if bank != 0.0:
 		b = b * Basis(Vector3.BACK, bank)
 	return Transform3D(b.scaled(Vector3(s, s, s)) if s != 1.0 else b, p)
+
+const LEAN := 0.6          # radians: no bird or bat tips further over than this in a turn
+
+## How far a flier leans into a turn, by its heading now and a moment later.
+static func lean(d: Vector3, e: Vector3, much := 1.0) -> float:
+	if Vector2(d.x, d.z).length_squared() < 1e-8 or Vector2(e.x, e.z).length_squared() < 1e-8:
+		return 0.0
+	return clampf(-angle_difference(atan2(d.x, d.z), atan2(e.x, e.z)) * much, -LEAN, LEAN)
+
+const HEADS := 1.0         # above the ground: over the heads of people and what they carry there
+
+## What a flier has to stay above at a place: the heads of people, a roof, a hill.
+func below(p: Vector3) -> float:
+	var y := maxf(ground_y(Vector2(p.x, p.z)), 0.0)
+	var b: Game.Bld = game.occ.get(Vector2i(floori(p.x), floori(p.z))) if game != null else null
+	if b != null and b.mesh != null and is_instance_valid(b.mesh) and b.mesh.mesh != null and not D.flat(b.id):
+		return y + maxf(HEADS, b.mesh.mesh.get_aabb().end.y)
+	return y + HEADS
+
+## How high a bow from a to b has to rise to clear all that lies between the two (but for the climb and the landing themselves).
+func clear_lift(a: Vector3, b: Vector3, lift: float, swirl: float, ph: float) -> float:
+	var out := lift
+	for k in 11:
+		var u := 0.14 + 0.72 * k / 10.0
+		var p := arc(a, b, u, 0.0, swirl, ph)
+		if Vector2(p.x - a.x, p.z - a.z).length() > 0.5 and Vector2(p.x - b.x, p.z - b.z).length() > 0.5:
+			out = maxf(out, (below(p) + 0.25 - p.y) / sin(u * PI))
+	return minf(out, 6.0)
 
 ## From a to b through the air: up, a turn round and down again. u 0..1.
 static func arc(a: Vector3, b: Vector3, u: float, lift: float, swirl: float, ph: float) -> Vector3:
@@ -994,7 +1025,8 @@ func _in_air(band: Band, dt: float, fly_pose: int, perch: Callable, speed: float
 			if c.off:
 				c.to = _afar(c.from)
 			c.n = -2
-			c.wait = maxf(1.2, c.from.distance_to(c.to) / speed + swirl * 2.0)
+			c.over = clear_lift(c.from, c.to, lift, swirl, c.ph)
+			c.wait = maxf(1.2, (c.from.distance_to(c.to) + c.over - lift) / speed + swirl * 2.0)
 		var u := c.t / c.wait
 		if u >= 1.0:
 			c.pos = c.to
@@ -1008,10 +1040,10 @@ func _in_air(band: Band, dt: float, fly_pose: int, perch: Callable, speed: float
 				_show(band, c, -1)
 			continue
 		down = false
-		var p := arc(c.from, c.to, u, lift, swirl, c.ph)
-		var q := arc(c.from, c.to, minf(u + 0.02, 1.0), lift, swirl, c.ph)
+		var p := arc(c.from, c.to, u, c.over, swirl, c.ph)
+		var q := arc(c.from, c.to, minf(u + 0.02, 1.0), c.over, swirl, c.ph)
 		c.pos = p
-		_show(band, c, fly_pose, _flying(p, q - p, s, clampf((q - p).x * 6.0, -0.5, 0.5) if swirl > 0.0 else 0.0))
+		_show(band, c, fly_pose, _flying(p, q - p, s, lean(q - p, arc(c.from, c.to, minf(u + 0.04, 1.0), c.over, swirl, c.ph) - q, 3.0) * smoothstep(1.0, 0.9, u) if swirl > 0.0 else 0.0))
 	return down
 
 ## Comes in from afar to one of its spots.
@@ -2504,6 +2536,14 @@ func _mousedeer(band: Band, dt: float) -> void:
 				else:
 					band.wait = 6.0
 					band.at = maxi(_near_spot(band, band.at), 0)
+					var from := _rng.randi() % band.spots.size()
+					for k in band.spots.size():   # (somebody there as well: then where it is quiet, though it be out of the picture)
+						if _shy(_flat(band.spots[band.at][0]), 3.2) == Vector2.ZERO:
+							break
+						var o := (from + k) % band.spots.size()
+						if _shy(_flat(band.spots[o][0]), 3.2) == Vector2.ZERO and _spot_ok(band, o):
+							band.at = o
+							break
 			return
 		"peep":
 			_step(c, c.to, 0.22, dt)
@@ -3000,10 +3040,13 @@ func _heron(band: Band, dt: float) -> void:
 		c.pos = c.from
 		c.state = "fly"
 		c.t = 0.0
+		c.over = 0.0
 		band.state = "on"
 	c.t += dt
 	match c.state:
 		"fly":
+			if c.over <= 0.0:
+				c.over = clear_lift(c.from, c.to, 0.7, 0.0, 0.0)
 			var secs := maxf(1.6, c.from.distance_to(c.to) / 2.0)
 			var u := c.t / secs
 			if u >= 1.0:
@@ -3019,9 +3062,9 @@ func _heron(band: Band, dt: float) -> void:
 				c.yaw = float(band.spots[band.at][1])
 				c.aux.y = c.yaw
 				return
-			var p := arc(c.from, c.to, u, 0.7, 0.0, 0.0)
+			var p := arc(c.from, c.to, u, c.over, 0.0, 0.0)
 			c.pos = p
-			_show(band, c, 2, _flying(p, arc(c.from, c.to, minf(u + 0.02, 1.0), 0.7, 0.0, 0.0) - p))
+			_show(band, c, 2, _flying(p, arc(c.from, c.to, minf(u + 0.02, 1.0), c.over, 0.0, 0.0) - p))
 		"stand", "strike", "stalk":
 			c.wait -= dt
 			var who := person_near(_flat(c.pos), 1.7, true)
@@ -3029,6 +3072,7 @@ func _heron(band: Band, dt: float) -> void:
 				c.from = c.pos
 				c.state = "fly"
 				c.t = 0.0
+				c.over = 0.0
 				var to := _near_spot(band, band.at) if band.want else -1
 				band.at = to
 				c.to = band.spots[to][0] if to >= 0 else _afar(c.pos)
@@ -3063,6 +3107,8 @@ func _loop(c: Critter, t: float, mid: Vector3, r: float, h: float, w: float, swi
 	var b := w * 1.37 * (1.0 + 0.2 * fmod(c.ph * 7.0, 1.0)) * t + c.ph * 91.0
 	return mid + Vector3(r * sin(a), h + swing * sin(w * 0.9 * t + c.ph * 17.0) + 0.25 * swing * sin(w * 7.1 * t + c.ph * 5.0), r * 0.8 * sin(b))
 
+const BATS_OVER := 2.6     # above the ground: over the houses, though none stands just there
+
 static func _bat_dip(t: float, phase: float) -> float:
 	return pow(maxf(0.0, sin(t * 0.45 + phase * 30.0)), 10.0)
 
@@ -3087,16 +3133,27 @@ func _bats(band: Band, dt: float) -> void:
 	var next_t := move_toward(band.t, 1.0 if band.want else 0.0, AHEAD * 0.4)
 	for c in band.all:
 		var radius := 3.0 + c.ph * 2.5
-		var height := 3.4 + c.ph * 0.8
+		var height := 0.8 + c.ph * 0.8
 		var p := _loop(c, clock, _air_mid, radius, height, 0.8, 0.3)
 		var q := _loop(c, clock + AHEAD, _air_mid, radius, height, 0.8, 0.3)
+		var on_ := _loop(c, clock + AHEAD * 4.0, _air_mid, radius, height, 0.8, 0.3)
+		# over the hills, the roofs and the trees that lie here and a little way on, never among them
+		var want := BATS_OVER + maxf(ground_y(Vector2(p.x, p.z)), 0.0)
+		for k in 3:
+			var o := _loop(c, clock + 0.45 * k, _air_mid, radius, height, 0.8, 0.3)
+			want = maxf(want, below(o))
+		c.over = want if c.over <= 0.0 else move_toward(c.over, want, dt * 1.6)
+		p.y += c.over
+		q.y += c.over
 		var dip := _bat_dip(clock, c.ph)
 		p.y += (1.0 - band.t) * 5.0 - 0.55 * dip
 		q.y += (1.0 - next_t) * 5.0 - 0.55 * _bat_dip(clock + AHEAD, c.ph)
 		if dip > 0.8 and c.k == 0:
 			_note(band, "swoop", 2.0)
 		c.pos = p
-		_show(band, c, 0, _flying(p, q - p, 1.0, clampf((q - p).x * 9.0, -0.6, 0.6)))
+		var way := q - p
+		way.y = clampf(way.y, -0.45 * Vector2(way.x, way.z).length() - 0.01, 0.45 * Vector2(way.x, way.z).length() + 0.01)   # (it never stands on its head where it turns)
+		_show(band, c, 0, _flying(p, way, 1.0, lean(q - p, on_ - q, 1.6)))
 	if fmod(clock, 5.0) < dt:
 		_note(band, "hunt", 3.0)
 
@@ -3172,12 +3229,18 @@ func _swallows(band: Band, dt: float) -> void:
 				c.to = c.to.move_toward(c.home, dt * 1.2)   # (the middle of its loops, drifting to where they hunt now)
 				var p := _loop(c, clock, c.to, r, 0.42, 1.5, 0.13)
 				var q := _loop(c, clock + 0.04, c.to, r, 0.42, 1.5, 0.13)
+				var on_ := _loop(c, clock + 0.12, c.to, r, 0.42, 1.5, 0.13)
 				if c.t < c.wait:   # still on its way in
 					var u := maxf(c.t, 0.0) / c.wait
-					p = c.from.lerp(p, u * u * (3.0 - 2.0 * u))
-					q = c.from.lerp(q, minf(1.0, u + 0.02))
+					var v := minf(1.0, u + 0.02)
+					var home_ := p
+					if c.over <= 0.0:
+						c.over = clear_lift(c.from, home_, 0.4, 0.0, 0.0)
+					p = arc(c.from, home_, u, c.over, 0.0, 0.0)
+					q = arc(c.from, q, v, c.over, 0.0, 0.0)
+					on_ = q + (q - p)
 				c.pos = p
-				_show(band, c, 1, _flying(p, q - p, 1.0, clampf((q - p).x * 12.0, -0.8, 0.8)))
+				_show(band, c, 1, _flying(p, q - p, 1.0, lean(q - p, on_ - q, 1.2)))
 			if fmod(clock, 6.0) < dt:
 				_note(band, "skim", 3.0)
 
@@ -3196,6 +3259,7 @@ func _skim(band: Band, fresh: bool) -> void:
 		c.from = _afar(mid) + Vector3(_rng.randf_range(-1.0, 1.0), 0, _rng.randf_range(-1.0, 1.0)) if fresh else c.pos
 		c.pos = c.from
 		c.state = "skim"
+		c.over = 0.0
 		c.t = -_rng.randf() * 1.2
 		c.wait = 3.5 if fresh else 2.0
 
@@ -3218,8 +3282,14 @@ func _hornbills(band: Band, dt: float) -> void:
 			var dir := Vector3(cos(a), 0, sin(a))
 			var h := 5.6
 			var lift := h / CamRig.DIR.y   # (towards the camera, so that they cross the middle of the picture)
-			var eye := CamRig.out(Vector3(lift, 0, lift))
 			var near: Vector3 = rig.target if rig != null else band.spots[0]
+			var hill := 0.0
+			for k in 9:   # (above the highest hill on the way)
+				var q := near + dir * CROSSING * (k - 4) / 4.0
+				hill = maxf(hill, ground_y(Vector2(clampf(q.x, 1.0, Terrain.N - 1.0), clampf(q.z, 1.0, Terrain.N - 1.0))))
+			h += hill
+			lift = h / CamRig.DIR.y
+			var eye := CamRig.out(Vector3(lift, 0, lift))
 			var mid := near + Vector3(eye.x + _rng.randf_range(-2.5, 2.5), h, eye.z + _rng.randf_range(-2.5, 2.5))
 			band.all[0].from = mid - dir * CROSSING
 			band.all[0].to = mid + dir * CROSSING

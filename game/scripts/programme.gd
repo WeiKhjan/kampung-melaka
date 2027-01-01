@@ -378,6 +378,12 @@ func event(where: Callable, zoom: float) -> void:
 		return
 	_take(where, zoom)
 
+## The player asks for it (DangerSign): there at once, and it is held to no turn.
+func look(where: Callable) -> void:
+	if on and where.call() != Vector3.INF:
+		_later = []
+		_take(where, Moments.DRAMA_ZOOM)
+
 func _take(where: Callable, zoom: float) -> void:
 	var p: Vector3 = where.call()
 	if now != null and not log.is_empty() and (t < stay or held):
@@ -398,6 +404,11 @@ func _take(where: Callable, zoom: float) -> void:
 
 ## The words for an event: what those whom the camera has found there are doing, or the place and the hour.
 func _event_line() -> String:
+	for f in g.haz.fires:   # (a fire is what the picture is about, whoever stands there)
+		if g.blds.has(f.b) and f.b.center().distance_to(_p) < 3.0:
+			return shots.fire_line(f.b)
+	if g.haz.evac != null and g.haz.evac.where().distance_to(_p) < 3.0:
+		return L.t("tv_evac")
 	var who: Array = []
 	for u in eye.who:
 		if Shots.seen(u):

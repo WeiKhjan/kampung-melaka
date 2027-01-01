@@ -69,6 +69,9 @@ class Unit:
 	var lunge := Vector2.ZERO       # the step into a blow (drawn only)
 	var shake := Vector2.ZERO
 	var hop := 0.0
+	var berth := Vector2.ZERO       # a fighting distance from a beast (drawn only: Fight.berths), and which side of it
+	var berth_a := 0.0
+	var eaves: Game.Bld             # on whose verandah they sit out the rain (Dry)
 	var bend := Vector2.ZERO        # the body rocked by a blow: which way and how far (radians)
 	var bend_v := Vector2.ZERO
 	var blow := Vector2.ZERO        # the way the last blow went
@@ -386,6 +389,8 @@ func _place(u: Unit) -> void:
 		p.y = u.deck_y
 	if u.fighter:
 		p += Vector3(u.push.x + u.lunge.x + u.shake.x, u.hop, u.push.y + u.lunge.y + u.shake.y)
+	if u.berth != Vector2.ZERO:
+		p += Vector3(u.berth.x, ground_y(u.pos + u.berth) - u.gy, u.berth.y)
 	if u.node.position != p:
 		u.node.position = p
 
@@ -1362,6 +1367,7 @@ func _tick(dt: float) -> void:
 		if not asleep:
 			_keeper(u, dt)
 			_animate(u, dt)
+	Fight.berths(self, dt)
 	for u in heroes:
 		if _held(u):
 			continue
@@ -1379,6 +1385,7 @@ func _tick(dt: float) -> void:
 		_animate(u, dt)
 	_beasts(dt)
 	_foes(dt)
+	Fight.clear(self)
 	_towers(dt)
 	_shots(dt)
 	_ship(dt)
@@ -1757,6 +1764,8 @@ func _animate(u: Unit, dt: float) -> void:
 		if u.pi < u.path.size() and not u.dead:
 			moving = u.speed
 		Chars.pose_animal(u.node, moving, u.at)
+		if u.swing >= 0.0 and u.role == "tiger":
+			Fight.paw(u)
 		u.afloat = not g.terrain.ferry.is_empty() and _afloat(u)   # boats: a beast swims across
 	else:
 		var up := 0.0 if u.aboard else _floor(u) if (u.director == null or u.director == g.works or (u.director == g.day_life and u.lift == 0.0)) and (u.vel > 0.05 or (u.lift == 0.0 and u.beat == null and not u.lying)) else u.lift   # stand
@@ -1764,6 +1773,8 @@ func _animate(u: Unit, dt: float) -> void:
 			_shrink(u, 1.0)   # called away in the doorway
 		if u.state == "enter" or u.state == "exit":
 			up = u.lift   # (the steps and the verandah of a house are not on the map of floors villagers walk)
+		if u.eaves != null:
+			up = Dry.feet(self, u)
 		if u.perch_y > 0.0:
 			up = maxf(up, _boards(u))   # on the way to a place behind the screen of the shadow play, or away from it
 		if u.sl != up:
@@ -2045,6 +2056,8 @@ func _morning(u: Unit, dt: float) -> void:
 
 ## Out of the rain: under the eaves of the nearest house.
 func shelter(u: Unit) -> void:
+	if Dry.send(self, u):
+		return
 	var best: Game.Bld = u.home
 	var bd := u.pos.distance_squared_to(g.door(u.home)) if u.home != null else 1e9
 	for b in g.blds:
@@ -2065,6 +2078,8 @@ func shelter(u: Unit) -> void:
 	u.speed = 1.25
 
 func _sheltering(u: Unit, dt: float) -> void:
+	if Dry.tick(self, u, dt):
+		return
 	if u.pi < u.path.size():
 		u.anim = "run"
 		step(u, dt)
@@ -3529,7 +3544,7 @@ func _foes(dt: float) -> void:
 				near = d
 		if near != null and u.state != "leave":
 			u.anim = "guard"
-			_face(u, near.pos - u.pos, dt)
+			_face(u, near.pos + (near.berth if g.run == null else Vector2.ZERO) - u.pos, dt)
 			if u.gun and (nd > 0.85 or (u.cd <= 0.0 and Fight.ready(u) and randf() < 0.5)):
 				# a musket: one shot is three blows' worth, and takes three blows' time to load again; with
 				# somebody upon them it is fired point-blank as often as it is swung by the barrel
@@ -3631,7 +3646,7 @@ func _fighter(u: Unit, dt: float, rest_anim: String) -> bool:
 		var dist := f.pos.distance_to(u.pos)
 		if dist < 0.7:
 			u.anim = "guard"
-			_face(u, f.pos - u.pos, dt)
+			_face(u, f.pos - u.pos - (u.berth if g.run == null else Vector2.ZERO), dt)
 			if u.cd <= 0.0 and Fight.ready(u):
 				Fight.begin(self, u, f, u.atk * randf_range(0.8, 1.25) * (1.5 if rally_t > 0.0 else 1.0), 0.8)
 		else:

@@ -642,6 +642,7 @@ func go_see(p: Vector3, z := 6.5, where := Callable()) -> void:
 
 var tour_btn: Button
 var tour_cap: Label
+var danger: DangerSign      # a fire or a flood elsewhere, while the interface is hidden
 
 const FAINT := 0.5          # the few buttons left while sitting back keep out of the picture
 
@@ -703,7 +704,7 @@ func sit_up() -> void:
 
 ## Is this place of the screen on one of the few buttons left while sitting back?
 func on_watch(at: Vector2) -> bool:
-	return watch_box.visible and watch_box.get_global_rect().grow(6.0).has_point(at)
+	return (watch_box.visible and watch_box.get_global_rect().grow(6.0).has_point(at)) or (danger != null and danger.has(at))
 
 func tour_caption(text: String) -> void:
 	if tour_cap.text != text:
@@ -935,6 +936,7 @@ func rebuild() -> void:
 	eye_btn = ibtn("close", _back_to_play, 1)
 	eye_btn.modulate.a = FAINT
 	watch_box.add_child(eye_btn)
+	danger = DangerSign.new(self)
 	tour_cap = lbl("", 24, CREAM)
 	tour_cap.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.03))
 	tour_cap.add_theme_constant_override("outline_size", 5)
@@ -1547,6 +1549,7 @@ func _process(dt: float) -> void:
 	code_note.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	tutor.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	lay.tick()
+	danger.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	if not placing.is_empty() and ghost:
 		ghost.position.y = 0.06 + 0.04 * sin(Luck.ms() * 0.005)
 		about.tick()

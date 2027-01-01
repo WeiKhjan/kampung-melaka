@@ -317,7 +317,7 @@ func _frame(dt: float) -> void:
 		box = Rect2(_p.dot(right), _p.dot(up) + 0.3 * up.y, 0, 0)
 	else:
 		if fire != null:   # and the roof it is all about
-			pts.append(Vector3(_p.x, 0.5, _p.z))
+			pts.append(Vector3(_p.x, maxf(0.5, g.haz._top(fire) * 0.85), _p.z))
 		z = clampf(_zoom if _seen else 5.0, least, FARTHEST)
 		for round_ in 2:   # (how near it is decides how steep it looks down, and that how much room they take)
 			d = _dir(z, rig.heading())
@@ -330,7 +330,7 @@ func _frame(dt: float) -> void:
 					break
 				var far := 0   # too wide for one picture: without whoever is furthest off
 				var m := box.get_center()
-				for k in pts.size():
+				for k in (pts.size() if fire == null else pts.size() - 1):   # (never the roof)
 					if Vector2(pts[k].dot(right), pts[k].dot(up)).distance_to(m) > Vector2(pts[far].dot(right), pts[far].dot(up)).distance_to(m):
 						far = k
 				pts.remove_at(far)
