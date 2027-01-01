@@ -32,7 +32,7 @@ export GODOT=${GODOT:-godot}
 
 # --check=NAME in the game, one after the other as a player would do it. The long ones first, so that none is left alone at the end.
 ROLEPLAY="eventcam carry panels customs guide sport stock buildcard goodslist wood life update wayang feel kisah deeds view fell games notes loading
-	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter sitback moving armour sitnight onewell dayrhythm album dress rivers court hands raya taboh begin templeroad turn mountains photo resident thrift close picbook sight fight around feet crowds"
+	shore fate finds yards sail flags hallflag outline front waves year calendar feast burial paddy hazard land shops garb talk wounded sultan pen waterplay repave boattrip smalllife homewater cloth metal market barter sitback moving armour sitnight onewell dayrhythm album dress rivers court hands raya taboh begin templeroad turn mountains photo resident thrift close picbook sight fight around feet crowds homescreen"
 # tools/test_NAME.gd
 TESTS="font sound models motion weather rendering saves places boats cabaran surfaces buildings things nature start"
 # visitors at each of the twelve places
@@ -61,8 +61,8 @@ LENGTHS="carry:290 eventcam:283 market:240 pen:227 homewater:200 onewell:200 rep
 	wood:127 waterplay:127 sport:123 guide:120 buildcard:118 stock:108 life:105 wounded:96 wayang:75 sultan:74 update:70
 	deeds:67 shore:63 smalllife:63 view:61 kisah:55 feel:54 garb:54 loading:48 games:47 fate:45 barter:43 calendar:43 burial:39
 	notes:38 paddy:36 hallflag:35 hazard:33 sail:32 waves:32 finds:31 shops:31 year:31 feast:135 outline:27 goodslist:26
-	flags:25 front:25 yards:24 land:19 sitback:130 sitnight:200 armour:73 dayrhythm:250 album:300 dress:240 rivers:200 court:220 hands:40 raya:100 taboh:95 begin:66 templeroad:108 turn:60 mountains:195 photo:85 resident:150 thrift:160 close:155 picbook:120 sight:90 fight:72 around:230 feet:40 crowds:74
 	saves:93 surfaces:80 cabaran:29 models:25 boats:18 rendering:15 motion:14 buildings:12 nature:12 start:160 font:11 sound:100 places:11 weather:9
+	flags:25 front:25 yards:24 land:19 sitback:130 sitnight:200 armour:73 dayrhythm:250 album:300 dress:240 rivers:200 court:220 hands:40 raya:100 taboh:95 begin:66 templeroad:108 turn:60 mountains:195 photo:85 resident:150 thrift:160 close:155 picbook:120 sight:90 fight:72 around:230 feet:40 crowds:74 homescreen:40
 	tours-0:25 tours-1:25 tours-2:25 tours-3:25 tours-4:26 tours-5:25 tours-6:26 tours-7:23 tours-8:21 tours-9:19 tours-10:20 tours-11:25
 	play:111 run-rimba:54 run-pelabuhan:53 run-gunung:47 run-sungai:42 run-pulau:41"
 
@@ -144,7 +144,7 @@ how() {
 		land) ARGS+=(--check=land); WELL="^LAND all well" ;;   # in a new kampung, not in the big town
 		wayang) ARGS+=(--demo=city --placed=wayang --check=wayang); WELL="^WAYANG all well" ;;   # the big town has no shadow-play stage: one is placed
 		shore) ARGS+=(--demo=city --placed=wakaf,ikan_bakar --check=shore); WELL="^SHORE all well" ;;   # the two places on the shore as well
-		boattrip|dayrhythm|raya|resident|picbook|around) ARGS+=(--demo=town --check="$1"); WELL="^$up all well" ;;   # a kampung of some fifty people, as most are
+		boattrip|dayrhythm|raya|resident|picbook|around|homescreen) ARGS+=(--demo=town --check="$1"); WELL="^$up all well" ;;   # a kampung of some fifty people, as most are
 		mountains) ARGS+=(--site=11 --demo=city --check=mountains); WELL="^MOUNTAINS all well" ;;   # a town in the mountains
 		close) ARGS+=(--site=11 --demo=city --placed=wakaf,ikan_bakar --check=close); WELL="^CLOSE all well" ;;   # the town in the mountains, with a landing to sit on
 		feet) ARGS+=(--demo=city --placed=wakaf --check=feet); WELL="^FEET all well" ;;   # with a deck to stand on
