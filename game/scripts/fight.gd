@@ -222,10 +222,10 @@ static func dodge(u: Agents.Unit, dt: float) -> void:
 	var t := u.threat
 	if t != null and not u.animal and not t.gun:
 		var c: float = CONTACT[t.swing_kind]
-		if t.swing_foe == u and u.swing < 0.0 and t.swing > c * 0.4 and t.swing < c + 0.12:
+		if t.swing_foe == u and t.swing > c * 0.35 and t.swing < c + 0.12:
 			var away := (at(u) - at(t)).normalized()
 			var far: float = ASIDE_BY[1 if t.animal else 0]
-			want = (away.orthogonal() * u.side * 0.85 + away * 0.5) * far
+			want = (away.orthogonal() * u.side * 0.85 + away * 0.5) * far * (0.7 if u.swing >= 0.0 else 1.0)   # (less when he is striking himself)
 	elif u.foe != null and u.foe.role == "tiger" and u.foe.swing >= 0.0 and u.foe.swing_foe != u and u.state == "fight" and is_instance_valid(u.foe.node):
 		want = (u.pos - u.foe.pos).normalized() * 0.06
 	if want == Vector2.ZERO and u.dodge == Vector2.ZERO:
@@ -247,11 +247,11 @@ static func spring(u: Agents.Unit, dt: float) -> void:
 	var s := u.swing
 	var c: float = CONTACT["attack_heavy"]
 	var down := 0.0
-	if s < 0.0 and u.anim == "guard" and u.reel <= 0.0 and not u.dead:
+	if s < 0.0 and u.anim == "guard" and u.reel <= 0.25 and not u.dead:
 		down = 1.0 - smoothstep(CROUCH * 0.25, CROUCH, u.cd)
 	elif s >= 0.0:
 		down = 1.0 - smoothstep(0.0, 0.09, s)
-	u.coil = move_toward(u.coil, down, dt * (12.0 if s >= 0.0 else 4.5))
+	u.coil = move_toward(u.coil, down, dt * (12.0 if s >= 0.0 else 6.0))
 	var air := Anim.hill(s, 0.03, 0.14, c, c + 0.1) if s >= 0.0 else 0.0
 	var squat := Anim.bump(s, c + 0.03, c + 0.28) if s >= 0.0 else 0.0
 	var hurt := smoothstep(0.0, 0.3, u.reel) if s < 0.0 or s > c else 0.0
@@ -270,7 +270,7 @@ static func spring(u: Agents.Unit, dt: float) -> void:
 		var q := n.get_child(k) as Node3D
 		var own := q.transform
 		if k == 5:   # the head low and forward, up as it leaps, thrown aside when it is struck
-			own.basis = Basis.from_euler(Vector3(0.28 * u.coil + 0.25 * air - hurt * 0.3, hurt * 0.55 * u.side, 0)) * own.basis
+			own.basis = Basis.from_euler(Vector3(0.02 * u.coil + 0.25 * air - hurt * 0.3, hurt * 0.55 * u.side, 0)) * own.basis
 			own.origin += Vector3(0, -0.03 * u.coil, 0.025 * u.coil + 0.02 * air)
 		elif k == 6:
 			own.basis = Basis.from_euler(Vector3(0.5 * air - 0.25 * u.coil, sin(u.at * 9.0) * 0.5 * u.coil, 0)) * own.basis

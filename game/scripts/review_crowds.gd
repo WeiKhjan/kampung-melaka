@@ -315,10 +315,9 @@ static func _grave(m: Node) -> void:
 	var films := {}
 	ReviewClose.run(m, 8.0, func() -> void: _film(us, films))
 	var ways := {}
+	us = us.filter(func(u: Agents.Unit) -> bool: return _rig(u).loose == 1)   # (the rest have begun to do something: the earth, the prayer)
 	for u: Agents.Unit in us:
 		var r := _rig(u)
-		if r.loose != 1:
-			continue
 		quiet += int(r.hush)
 		lively += int(r.w_on in [AnimsWait.HOP, AnimsWait.SWING, AnimsWait.SHADE, AnimsWait.FAN, AnimsWait.HIP, AnimsWait.FOLD])
 		ways[AnimsWait.NAMES[r.w_on]] = true

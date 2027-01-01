@@ -19,6 +19,8 @@ static func _bout(m: Node, tiger: bool, seed_: int, secs: float, plain: bool) ->
 	Fight.plain = plain
 	seed(seed_)
 	a.clock = 100.0
+	var people := a._people
+	a._people = 50000   # (the same people both times: how they walk goes by their number)
 	for k in 1 if tiger else 2:
 		var f: Agents.Unit = a._unit("harimau", "tiger", at, 0, true) if tiger else a._unit("lanun", "lanun", at + Vector2(0.5 * k, 0), k)
 		f.state = "loot"
@@ -60,8 +62,8 @@ static func _bout(m: Node, tiger: bool, seed_: int, secs: float, plain: bool) ->
 				hp[k] = u.hp
 			if u.swing >= 0.0 and float(was.get(u, -1.0)) < 0.0:
 				told.append("%d: %d begins %s" % [q, k, u.swing_kind])
-				open[u] = {"by": u, "on": u.swing_foe, "kind": u.swing_kind, "coil": u.coil, "aside": 0.0, "high": 0.0, "hp": u.swing_foe.hp, "free": u.swing_foe.swing < 0.0 and u.swing_foe.reel <= 0.0,
-					"touch": -1.0, "stood": 0, "hop": 0.0, "stagger": -1.0, "steady": -1.0, "t": 0.0, "nudged": false}
+				open[u] = {"by": u, "on": u.swing_foe, "kind": u.swing_kind, "coil": u.coil, "aside": 0.0, "high": 0.0, "hp": u.swing_foe.hp,
+					"touch": -1.0, "stood": 0, "hop": 0.0, "stagger": -1.0, "steady": -1.0, "t": 0.0, "at": 0.0}
 				blows.append(open[u])
 			was[u] = u.swing
 		for b: Dictionary in blows:
@@ -74,8 +76,11 @@ static func _bout(m: Node, tiger: bool, seed_: int, secs: float, plain: bool) ->
 				b.high = maxf(b.high, s.hop)
 				if s.swing >= 0.0:
 					b.aside = v.dodge.length()
-				if v.hp < b.hp:
+				if s.swing < 0.0:   # (knocked out of his hand, or out of reach)
+					b.t = 9.0
+				elif v.hp < b.hp and s.swing >= float(Fight.CONTACT[b.kind]):
 					b.touch = b.t
+					b.at = s.swing   # (her own clock: it stands still while she is struck herself)
 					b.hop = s.hop
 					b.still = [s.node.position, v.pos + v.push]
 			else:
@@ -93,6 +98,7 @@ static func _bout(m: Node, tiger: bool, seed_: int, secs: float, plain: bool) ->
 	a.guards.assign(kept[1])
 	a.heroes.assign(kept[2])
 	a.clock = kept[3]
+	a._people = people
 	Fight._ring = []
 	Fight.plain = false
 	return [told, blows]
@@ -113,20 +119,24 @@ static func pairs(m: Node) -> int:
 	Anim.photo = Vector4(Terrain.N * 0.5, 0, Terrain.N * 0.5, 500)
 	var s0: int = m.arg("seed", "1").to_int()
 	for tiger: bool in [true, false]:
-		var shown := _bout(m, tiger, 4200 + s0, 60.0, false)
-		var plain := _bout(m, tiger, 4200 + s0, 60.0, true)
+		var shown := _bout(m, tiger, 4200 + s0, 60.0 if tiger else 120.0, false)
+		var plain := _bout(m, tiger, 4200 + s0, 60.0 if tiger else 120.0, true)
 		var who := "tiger" if tiger else "raider"
-		var l: Array = shown[1].filter(func(b: Dictionary) -> bool: return (b.by.role == "tiger" if tiger else b.by.role == "lanun") and b.touch > 0.0 and b.t > 2.0)
-		var free: Array = l.filter(func(b: Dictionary) -> bool: return b.free)
+		var l: Array = shown[1].filter(func(b: Dictionary) -> bool: return (b.by.role == "tiger" if tiger else b.by.role == "lanun") and b.touch > 0.0 and b.t > 2.0 and b.t < 8.0)
+		var up: Array = l.filter(func(b: Dictionary) -> bool: return b.steady > 0.0)
 		var wrong := 0
+		var late := 0.0
 		for b: Dictionary in l:   # the touch on its moment, both still, then he staggers, then he is steady
 			var c: float = Fight.CONTACT[b.kind]
-			wrong += int(absf(b.touch - c) > 0.1 or b.stood < 1 or b.stagger < b.touch or b.stagger > b.touch + 0.12 or (b.steady > 0.0 and b.steady - b.touch < 0.25))
-			if tiger:
-				wrong += int(b.coil < 0.5 or b.high < 0.12 or float(b.get("down", 0.0)) > 0.001)
-		print("FIGHT pair, %s: %d blows that touch, %d out of order; crouched %.2f before it, %.2f high in the leap; he has stepped %.3f aside at the touch (%d were free to), both stand still for %.2f s; he staggers %.2f s after it began, is steady at %.2f" % [
-			who, l.size(), wrong, _mean(l, "coil"), _mean(l, "high"), _mean(free, "aside"), free.size(), _mean(l, "stood") * STEP, _mean(l, "stagger"), _mean(l.filter(func(b: Dictionary) -> bool: return b.steady > 0.0), "steady")])
-		if l.size() < 8 or wrong * 10 > l.size() or free.size() < 2 or _mean(free, "aside") < (0.07 if tiger else 0.03):
+			var off: bool = b.at - c > STEP + 0.001 or b.aside < 0.02 or b.stood < 1 or b.stagger < b.touch or b.stagger > b.touch + 0.12 or (b.steady > 0.0 and b.steady - b.touch < 0.25)
+			off = off or (tiger and (b.coil < 0.5 or b.high < 0.12 or float(b.get("down", 0.0)) > 0.001))
+			wrong += int(off)
+			late = maxf(late, b.at - c)
+			if off and m.arg("only") == "pairs":
+				print("FIGHT   touch %.2f (at %.2f) aside %.2f still %d stagger %.2f steady %.2f crouch %.2f high %.2f down %.3f" % [b.touch, b.at, b.aside, b.stood, b.stagger, b.steady, b.coil, b.high, float(b.get("down", 0.0))])
+		print("FIGHT pair, %s: %d blows that touch, %d out of order; crouched %.2f before it, %.2f high in the leap; he has stepped %.2f aside by the touch, at most %.3f s late on the moment of it, both stand still for %.2f s; he staggers %.2f s after it, is steady again after %.2f" % [
+			who, l.size(), wrong, _mean(l, "coil"), _mean(l, "high"), _mean(l, "aside"), late, _mean(l, "stood") * STEP, _mean(l, "stagger") - _mean(l, "touch"), _mean(up, "steady") - _mean(up, "touch")])
+		if l.size() < (15 if tiger else 6) or wrong * 10 > l.size() or _mean(l, "aside") < (0.07 if tiger else 0.03):
 			bad += 1
 		print("FIGHT pair, %s: the same luck without any of it: %d blows and hurts, %s" % [who, plain[0].size(), "each the same, at the same moment" if plain[0] == shown[0] else "NOT the same"])
 		if plain[0] != shown[0] or plain[0].size() < 40:

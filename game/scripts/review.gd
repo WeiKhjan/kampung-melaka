@@ -2539,6 +2539,9 @@ static func check_fight(m: Node) -> void:
 	var g: Game = m.game
 	var a: Agents = g.agents
 	var bad := 0
+	if m.arg("only") == "pairs":   # (the two parts of a fight alone, while working on them)
+		print("FIGHT only these, %d wrong" % ReviewFight.pairs(m))
+		return
 	g.peace = true
 	g.sky.raining = false
 	g.sky.next_rain = 9999.0
