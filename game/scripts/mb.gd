@@ -74,6 +74,7 @@ var _flames: Array = []  # where it burns, see flame()
 var _shines: Array = []  # ...and where that is a lamp whose light hangs in the night air: like _lamps
 var _smokes: Array = []  # where it smokes: [place, kind, size, strength, ahead], see smoke()
 var _stands: Array = []  # what stands on something in a building: [middle of its foot, half its width and depth, turn, height], see stands()
+var lies := 0.0          # how large the ground is that it brings with it, in square tiles: see soil()
 var _walls: Array = []   # large upright boxes of this mesh, see _join
 var grain := 1.0   # how fine the kinds from COTTON on are drawn on a lathe, tube, torus or cyl (figures: 1.6, as Chars.Loft)
 var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitives
@@ -243,6 +244,8 @@ func _xf(pos: Vector3, rot: Vector3) -> Transform3D:
 
 ## Box anchored at its bottom centre. Its edges are bevelled where it is thick enough, and shaded round where it is not.
 func box(w: float, h: float, d: float, x: float, y: float, z: float, col: Color, mat := COL, rot := Vector3.ZERO, shade := 0.22) -> MB:
+	if y >= 0.0 and y <= 0.01 and rot == Vector3.ZERO and _plot(w, d, y + h, mat):
+		return quad(w, d, x, y + h, z, col, mat)
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
 	var hw := w * 0.5
@@ -330,6 +333,11 @@ func box(w: float, h: float, d: float, x: float, y: float, z: float, col: Color,
 
 ## Cylinder / cone anchored at its bottom centre (rt = top radius, rb = bottom radius). Thick ones have a rounded rim.
 func cyl(rt: float, rb: float, h: float, x: float, y: float, z: float, col: Color, mat := COL, seg := 8, rot := Vector3.ZERO, shade := 0.22) -> MB:
+	if y == 0.0 and rb >= 0.5 and rt > rb * 0.8 and rot.x == 0.0 and rot.z == 0.0 and _plot(rb, rb, h, mat):
+		var round_ := PackedVector2Array()
+		for c in ring(16):
+			round_.append(Vector2(x, z) + c * rb)
+		return soil(round_.slice(0, 16), h, col, mat)
 	var gr := grain if mat > CRAG else 1.0
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), rot)
@@ -589,8 +597,10 @@ func frond(length: float, wid: float, droop: float, x: float, y: float, z: float
 			b.idx.append(a0); b.idx.append(a0 + row); b.idx.append(a0 + 1); b.idx.append(a0 + 1); b.idx.append(a0 + row); b.idx.append(a0 + row + 1)
 	return self
 
-## Flat quad on the ground plane (decals, paths), facing up.
+## Flat quad on the ground plane (decals, paths), facing up. The own ground of a plot gets a worn edge (soil).
 func quad(w: float, d: float, x: float, y: float, z: float, col: Color, mat := COL) -> MB:
+	if _plot(w, d, y, mat):
+		return soil(PackedVector2Array([Vector2(x - w * 0.5, z - d * 0.5), Vector2(x + w * 0.5, z - d * 0.5), Vector2(x + w * 0.5, z + d * 0.5), Vector2(x - w * 0.5, z + d * 0.5)]), y, col, mat)
 	var b := _buf(mat)
 	var t := _xf(Vector3(x, y, z), Vector3.ZERO)
 	var m2 := Vector2(mat, 0)
@@ -604,6 +614,78 @@ func quad(w: float, d: float, x: float, y: float, z: float, col: Color, mat := C
 	for k in 4:
 		b.n.append(nn); b.c.append(c); b.uv2.append(m2)
 	b.idx.append(i0); b.idx.append(i0 + 2); b.idx.append(i0 + 1); b.idx.append(i0); b.idx.append(i0 + 3); b.idx.append(i0 + 2)
+	return self
+
+# ---------- the own ground of a plot ----------
+# Trodden earth and mown grass do not end along a ruler. Whoever lays a large flat piece of EARTH or TURF on the land (quad, a
+# thin box or drum, Models._w_poly) gets this instead: an edge that wanders in and out, and toward it the colour of the
+# ground outside (UV2.y = how far toward that, from 0 to 1: diorama_inc.gdshaderinc), so that one wears away into the other.
+
+const PLOT := 0.42           # from so large on both ways: smaller ones are beds, heaps and spots on the plot
+const PLOT_STEP := 0.13      # a point of the edge every so many tiles...
+const PLOT_WEAR := 0.13      # ...moved in by up to this
+const PLOT_SOFT := 0.26      # over so much the colour goes over into that of the land
+
+## Is this a plot's own ground, lying on the land?
+func _plot(w: float, d: float, y: float, mat: float) -> bool:
+	return (mat == EARTH or mat == TURF) and minf(w, d) >= PLOT and y > 0.0 and y <= 0.036 and absf(base.origin.y) < 0.001 and base.basis.y.is_equal_approx(Vector3.UP)
+
+## The ground within `outline` (x, z; round it one way or the other), its surface at y. It never reaches over the outline.
+## wear: how far the edge wanders; own: a number that stands for its shape, when another piece shall have the same.
+func soil(outline: PackedVector2Array, y: float, col: Color, mat := EARTH, wear := PLOT_WEAR, own := INF) -> MB:
+	var b := _buf(mat)
+	var mid := Vector2.ZERO
+	var long := 0.0
+	var box := Rect2(outline[0], Vector2.ZERO)
+	for p in outline:
+		box = box.expand(p)
+	var half := minf(box.size.x, box.size.y) * 0.5
+	lies = maxf(lies, box.get_area())
+	wear = minf(wear, half * 0.3)
+	var soft := minf(PLOT_SOFT, half * 0.55)
+	for k in outline.size():
+		mid += outline[k] / outline.size()
+		long += outline[k].distance_to(outline[(k + 1) % outline.size()])
+	# as many points as it needs, evenly round it, the corners taken off
+	var n := maxi(16, roundi(long / PLOT_STEP))
+	var at := PackedVector2Array()
+	var k0 := 0
+	var gone := 0.0
+	for q in n:
+		var to := long * q / n
+		while gone + outline[k0].distance_to(outline[(k0 + 1) % outline.size()]) < to and k0 < outline.size() - 1:
+			gone += outline[k0].distance_to(outline[k0 + 1])
+			k0 += 1
+		at.append(outline[k0].move_toward(outline[(k0 + 1) % outline.size()], to - gone))
+	for turn in 2:
+		var was := at.duplicate()
+		for q in n:
+			at[q] = (was[(q + n - 1) % n] + was[q] * 2.0 + was[(q + 1) % n]) * 0.25
+	if own == INF:
+		own = outline[0].x * 3.1 + outline[0].y * 7.7 + long * 1.3
+	var i0 := b.v.size()
+	var low := y if y < 0.022 else 0.006   # (a raised ground runs out to the land, it has no step)
+	var core := 0.7 if mat == TURF else 0.1   # (a mown lawn is of the same grass as the land round it)
+	var nn := (base.basis * Vector3.UP).normalized()
+	for ring_ in 2:
+		for q in n:
+			var along := (at[(q + 1) % n] - at[(q + n - 1) % n]).normalized()
+			var into := Vector2(-along.y, along.x)
+			if into.dot(mid - at[q]) < 0.0:
+				into = -into
+			# broad bays, and between them tongues from one point to the next
+			var h := fposmod(sin(q * 12.9898 + own) * 43758.5453, 1.0)
+			var worn := wear * clampf(0.5 + 0.17 * sin(q * 0.43 + own) + 0.1 * sin(q * 1.07 + own * 2.3) + (0.3 if q % 2 == 0 else -0.3) * (0.3 + 0.7 * h), 0.0, 1.0)
+			var p := at[q] + into * (worn if ring_ == 0 else soft + worn * 0.4)
+			b.v.append(base * Vector3(p.x, low if ring_ == 0 else y, p.y)); b.n.append(nn)
+			b.c.append(_shaded(col, 1.0)); b.uv.append(Vector2(p.x, -p.y)); b.uv2.append(Vector2(mat, 1.0 if ring_ == 0 else core))
+	for q in n:
+		var o := (q + 1) % n
+		_face(b, i0 + q, i0 + o, i0 + n + o)
+		_face(b, i0 + q, i0 + n + o, i0 + n + q)
+	b.v.append(base * Vector3(mid.x, y, mid.y)); b.n.append(nn); b.c.append(_shaded(col, 1.0)); b.uv.append(Vector2(mid.x, -mid.y)); b.uv2.append(Vector2(mat, core))
+	for q in n:
+		_face(b, i0 + n + q, i0 + n + (q + 1) % n, i0 + n * 2)
 	return self
 
 # ---------- richer primitives ----------
@@ -877,6 +959,44 @@ func extrude(outline: PackedVector2Array, depth: float, x: float, y: float, z: f
 static func edge_mat(mat: float) -> float:
 	return mat if mat == THATCH or mat == COL else (CLAY if mat == TILE else WOOD)
 
+const FRAY := 0.1   # from one straw end to the next along an eave
+
+## The lower edge of a roof of leaf. Under `line`, its eave, hang the ends of the thatch, each of its own length (drop: what they hang
+## down on the whole): one triangle to an end. `out` is where the eave looks; t: where all this lies (nothing: the builder's own place).
+func fringe(line: PackedVector3Array, drop: float, out: Vector3, col: Color, t := Transform3D(Basis(), Vector3.INF)) -> MB:
+	if t.origin == Vector3.INF:
+		t = base
+	var b := _buf(THATCH)
+	var n := (t.basis * out).normalized()
+	var m := Vector2(THATCH, 0)
+	var run := 0.0
+	var at := 0
+	for k in line.size() - 1:
+		var p := line[k]
+		var q := line[k + 1]
+		var long := p.distance_to(q)
+		var ends := maxi(1, int(round(long / FRAY)))
+		var i0 := b.v.size()
+		for e in 2:
+			b.v.append(t * (p if e == 0 else q)); b.n.append(n); b.c.append(_shaded(col, 0.5)); b.uv2.append(m)
+			b.uv.append(Vector2(run + long * e, drop))
+		for e in ends + 1:
+			var h := fposmod(sin((at + e) * 12.9898 + line[0].x * 7.1 + line[0].z * 3.7) * 43758.5453, 1.0)
+			var low := drop * ((1.15 + 0.7 * h) if (at + e) % 2 == 0 else (0.35 + 0.45 * h))
+			var u := float(e) / ends
+			if e > 0 and e < ends:
+				u += (h - 0.5) * 0.7 / ends
+			b.v.append(t * (p.lerp(q, u) - Vector3(0, low, 0))); b.n.append(n); b.c.append(_shaded(col, 0.5 + 0.3 * h)); b.uv2.append(m)
+			b.uv.append(Vector2(run + long * u, drop - low))
+		@warning_ignore("integer_division")
+		var half := ends / 2
+		for e in ends:
+			_face(b, i0 + (0 if e < half else 1), i0 + 2 + e, i0 + 3 + e)
+		_face(b, i0, i0 + 1, i0 + 2 + half)
+		at += ends
+		run += long
+	return self
+
 ## Curved Malay roof anchored at the eave centre; the ridge runs along x (or z when axis_z).
 ## curve > 0 makes the slopes sag (steep at the ridge, shallow at the eaves); lift raises the ridge ends;
 ## flare kicks the eave corners up; thick gives the roof a visible edge. ends closes the gables with boards.
@@ -919,12 +1039,17 @@ func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color
 			var mm := Vector2(edge_mat(mat), 0)
 			var ne := (t.basis * Vector3(0, 0, sgn)).normalized()
 			var e0 := b.v.size()
-			for iu in nu + 1:
+			if mat == THATCH:
+				var eave := PackedVector3Array()
+				for iu in nu + 1:
+					eave.append(prof.call(float(iu) / nu, 0.0, sgn))
+				fringe(eave, thick, Vector3(0, 0, sgn), col, t)
+			for iu in nu + 1 if mat != THATCH else 0:
 				var p: Vector3 = prof.call(float(iu) / nu, 0.0, sgn)
 				b.v.append(t * p); b.v.append(t * (p - Vector3(0, thick, 0)))
 				b.n.append(ne); b.n.append(ne); b.c.append(edge); b.c.append(_shaded(col, 0.4))
 				b.uv.append(Vector2(p.x, thick)); b.uv.append(Vector2(p.x, 0)); b.uv2.append(mm); b.uv2.append(mm)
-			for iu in nu:
+			for iu in nu if mat != THATCH else 0:
 				_face(b, e0 + iu * 2, e0 + iu * 2 + 2, e0 + iu * 2 + 3)
 				_face(b, e0 + iu * 2, e0 + iu * 2 + 3, e0 + iu * 2 + 1)
 			# rake edges at both gable ends
@@ -1013,6 +1138,9 @@ func build() -> ArrayMesh:
 		_join()
 	_walls = []
 	var mesh := ArrayMesh.new()
+	if lies > 0.0:
+		mesh.set_meta(&"lies", lies)
+		lies = 0.0
 	if not _stands.is_empty():
 		mesh.set_meta(&"stands", stands())
 		_stands = []

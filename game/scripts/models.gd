@@ -451,7 +451,10 @@ static func _h_loft(b: MB, w0: float, d0: float, w1: float, d1: float, h: float,
 			var pts := PackedVector3Array()
 			for iu in nu + 1:
 				pts.append(at.call(float(iu) / nu, 0.0))
-			_h_strip(b, pts, thick, out, col.darkened(0.45), MB.edge_mat(mat))
+			if mat == MB.THATCH:
+				b.fringe(pts, thick, out, col)
+			else:
+				_h_strip(b, pts, thick, out, col.darkened(0.45), MB.edge_mat(mat))
 
 ## Round caps along the three hips of a loft that the camera can see.
 static func _h_hips(b: MB, w0: float, d0: float, w1: float, d1: float, h: float, x: float, y: float, z: float, col: Color, mat := MB.WOOD, curve := 0.0, flare := 0.0, r := 0.026) -> void:
@@ -1573,7 +1576,7 @@ static func _kebun(b: MB, rng: RandomNumberGenerator) -> void:
 static func _gelanggang(b: MB) -> void:
 	# level 1: beaten earth inside a bamboo rail; 2: raked sand; 3: raised sand court with a dressed stone kerb
 	var sand := Color(0.76, 0.62, 0.42) if LV == 1 else Color(0.84, 0.72, 0.51)
-	b.box(2.84, 0.03, 2.84, 1.5, 0, 1.5, sand, MB.EARTH, Vector3.ZERO, 0.1)
+	b.box(2.84, 0.028, 2.84, 1.5, 0, 1.5, sand, MB.EARTH, Vector3.ZERO, 0.1)
 	if LV >= 3:
 		for k in 2:
 			_w_kerb(b, 0.02, 0.085 + k * 2.83, 2.98, 0.085 + k * 2.83, 0.0, 0.15, 0.075, 8)
@@ -3430,6 +3433,15 @@ static func _w_skin(b: MB, rows: Array, cols: Array, mat: float, a: Vector3, c: 
 
 ## Flat convex polygon facing `face`. With MB.LEAF it is visible from both sides (cloth, hides, blades).
 static func _w_poly(b: MB, pts: PackedVector3Array, col: Color, mat: float, face: Vector3) -> void:
+	if (mat == MB.EARTH or mat == MB.TURF) and face == Vector3.UP:
+		var box := Rect2(pts[0].x, pts[0].z, 0, 0)
+		var line := PackedVector2Array()
+		for p in pts:
+			line.append(Vector2(p.x, p.z))
+			box = box.expand(line[-1])
+		if b._plot(box.size.x, box.size.y, pts[0].y, mat):   # the ground of a whole plot: with a worn edge
+			b.soil(line, pts[0].y, col, mat)
+			return
 	var buf := b._buf(mat)
 	var i0 := buf.v.size()
 	var nn := (b.base.basis * face).normalized()
@@ -3498,7 +3510,9 @@ static func _w_pyr(b: MB, w: float, h: float, d: float, x: float, y: float, z: f
 				row.append(o + p)
 			rows.append(row)
 		_w_skin(b, rows, [col.darkened(0.32), col.darkened(0.2), col.darkened(0.08), col], mat, under, under)
-		if thick > 0.0:
+		if thick > 0.0 and mat == MB.THATCH:
+			b.fringe(rows[0], thick, Vector3(0, 0, 1).rotated(Vector3.UP, s * PI * 0.5), col)
+		elif thick > 0.0:
 			var low := PackedVector3Array()
 			for p: Vector3 in rows[0]:
 				low.append(p - Vector3(0, thick, 0))
