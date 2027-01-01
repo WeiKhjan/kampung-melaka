@@ -9298,7 +9298,141 @@ static func check_waves(m: Node) -> void:
 	if sw < 0.85 or sw > 1.25:
 		print("bad: the surf swells by ", sw)
 		bad += 1
+	bad += await _water_and_air(m)
 	print("WAVES all well" if bad == 0 else "WAVES %d wrong" % bad)
+
+## The rest of `waves`: the water clear at the bank and deeper in colour all the way out, one text for the near and the far
+## sea and no dearer than it was, and the air: clear by day, in the middle of the picture always, mist in the low places.
+static func _water_and_air(m: Node) -> int:
+	var g: Game = m.game
+	var tr: Terrain = g.terrain
+	var bad := PackedStringArray()
+	# --- the two waters
+	var look := FileAccess.get_file_as_string("res://shaders/water_look.gdshaderinc")
+	var mirror := RegEx.create_from_string("(?s)#ifdef MIRROR.*?#endif")
+	var said := RegEx.create_from_string("//[^\\n]*")
+	var reads := {}
+	for n: String in ["water", "outland"]:
+		var code := said.sub(mirror.sub((load("res://shaders/%s.gdshader" % n) as Shader).code, "", true), "", true)
+		for f: String in ["water_body(", "water_hides(", "water_low_sun(", "water_sparks("]:
+			if not code.contains(f):
+				bad.append("%s.gdshader does not ask %s)" % [n, f])
+		for f: String in ["hint_screen_texture", "hint_depth_texture"]:
+			if code.contains(f):
+				bad.append("%s.gdshader reads the picture back (%s)" % [n, f])
+		reads[n] = code.count("texture(") + said.sub(look, "", true).count("texture(")
+	if int(reads["water"]) > 12 or int(reads["outland"]) > 13:   # (as many as before the water was made clear)
+		bad.append("the water reads more textures than it did: %s" % reads)
+	if tr.outland != null:
+		for k: String in ["shallow", "middle", "deep"]:
+			if tr.water_mat.get_shader_parameter(k) != tr.outland._mat.get_shader_parameter(k):
+				bad.append("near and far sea have not the same " + k)
+		if tr._cut != null and tr._stand == null:
+			bad.append("the cut sides of the water still stand in the open sea")
+	var hides: Array = [0.0, 1.0, 4.0].map(func(d: float) -> float: return _shader_says(look, "water_hides", {"d": d, "flow": 0.0}))
+	if float(hides[0]) > 0.15 or float(hides[1]) < 0.4 or float(hides[1]) > 0.75 or float(hides[2]) < 0.88:
+		bad.append("the water hides %s of its bed at the bank, one and four tiles out" % [hides])
+	var steps := 9.0
+	for n in Terrain.SITES.size():
+		var s: Dictionary = Terrain.SITES[n]
+		var last := 0.0
+		for d: float in [0.1, 1.5, 4.0, 10.0]:
+			var with := {"d": d, "flow": 0.0, "night_glow": 0.0}
+			for k: String in ["shallow", "middle", "deep"]:
+				if s.has(k):
+					with[k] = Vector3((s[k] as Color).r, (s[k] as Color).g, (s[k] as Color).b)
+				else:   # (a place without colours of its own has those written in the shader)
+					var at_ := tr.water_mat.shader.code.find("uniform vec3 " + k)
+					var own := tr.water_mat.shader.code.substr(tr.water_mat.shader.code.find("vec3(", at_) + 5).get_slice(")", 0).split_floats(",")
+					with[k] = Vector3(own[0], own[1], own[2])
+			var v: Vector3 = _shader_says(look, "water_body", with)
+			var l := v.dot(Vector3(0.3, 0.59, 0.11))
+			if last > 0.0:
+				steps = minf(steps, last / l)
+				if last < l * 1.1:
+					bad.append("the water of %s is no deeper %.1f tiles out" % [s["id"], d])
+			last = l
+	print("WATER hides %.2f, %.2f, %.2f of its bed at the bank, 1 and 4 tiles out; each step out at least %.2f times darker; %d and %d reads" % [hides[0], hides[1], hides[2], steps, reads["water"], reads["outland"]])
+	# --- the air, by the hour
+	var sky: DaySky = g.sky
+	var keep := [sky.t, sky.overcast, sky.rain_strength, sky.raining, sky.heavy, sky.next_rain, sky.wet, g.is_processing(), sky.cam.size]
+	g.set_process(false)
+	var hung := float(Terrain.site().get("mist", 0.0))
+	var top := {}
+	for size: float in [7.0, 14.0, 26.0]:
+		sky.cam.size = size
+		for hour: Array in [["noon", 0.27, 0.0], ["day", 0.38, 0.0], ["dusk", 0.5, 0.0], ["night", 0.85, 0.0], ["dawn", 0.03, 0.0], ["rain", 0.27, 1.0]]:
+			sky.raining = false
+			sky.rain_strength = hour[2]
+			sky.overcast = hour[2]
+			sky.next_rain = 100.0
+			sky.t = hour[1]
+			sky.apply(0.0)
+			var run := size * 0.5 / tan(-sky.cam.rotation.x)
+			var mid := _haze(sky.env, 90.0, 0.2)
+			var far := _haze(sky.env, 90.0 + run, 0.2)
+			var low := _haze(sky.env, 90.0, -4.0)
+			if size == 14.0:
+				top[hour[0]] = far
+				print("AIR %s: %.3f in the middle of the picture, %.3f at its far edge, %.3f in a deep valley" % [hour[0], mid, far, low])
+			if mid > 0.01:
+				bad.append("haze before what is looked at: %s, %.3f" % [hour[0], mid])
+			if far > ((0.05 if hour[0] in ["noon", "day"] else 0.22 if hour[0] == "rain" else 0.12) + 0.06 * hung):
+				bad.append("a veil over the far side of the picture: %s, %.3f" % [hour[0], far])
+			if size > 9.0 and low < 0.25:
+				bad.append("no mist in the deep valley: %s, %.3f" % [hour[0], low])
+	if float(top["dawn"]) < float(top["noon"]) * 1.5 or float(top["rain"]) < float(top["noon"]) * 2.0:
+		bad.append("the morning or the rain has no more air than noon")
+	sky.t = keep[0]
+	sky.overcast = keep[1]
+	sky.rain_strength = keep[2]
+	sky.raining = keep[3]
+	sky.heavy = keep[4]
+	sky.next_rain = keep[5]
+	sky.wet = keep[6]
+	sky.cam.size = keep[8]
+	sky.apply(0.0)
+	g.set_process(keep[7])
+	# the banks of mist lie low, and in the highlands at the feet of the hills
+	var at: PackedVector3Array = (m.fx as Fx)._banks.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var highest := 0.0
+	for p in at:
+		if p.x > 0.5 and p.z > 0.5 and p.x < Terrain.N - 0.5:
+			highest = maxf(highest, p.y - maxf(0.0, tr.height(p.x, p.z)))
+	print("MIST %d banks, the highest %.2f above the ground" % [at.size() / 4.0, highest])
+	if highest > 1.3:
+		bad.append("mist hangs in the air, not in the low places")
+	for w in bad:
+		print("bad: ", w)
+	return bad.size()
+
+## How much the haze covers at this distance from the eye and this height (as the engine reckons it).
+static func _haze(env: Environment, dist: float, y: float) -> float:
+	var z := smoothstep(env.fog_depth_begin, env.fog_depth_end, dist)
+	return maxf(pow(z, env.fog_depth_curve) * env.fog_density, 1.0 - exp(minf(0.0, (y - env.fog_height) * env.fog_height_density)))
+
+## What a small function of a shader text gives: its lines are sums this language can do as well.
+static func _shader_says(code: String, name_: String, with: Dictionary) -> Variant:
+	var body := code.substr(code.find(" " + name_ + "("))
+	body = body.substr(body.find("{") + 1)
+	body = body.substr(0, body.find("}"))
+	var known := with.duplicate()
+	for line in body.split(";", false):
+		line = line.strip_edges().replace("mix(", "lerp(").replace("vec3(1.0)", "Vector3(1, 1, 1)").replace(" vec3(", " Vector3(")
+		if line == "":
+			continue
+		var into := "return"
+		if line.begins_with("return "):
+			line = line.substr(7)
+		else:
+			into = line.get_slice(" = ", 0).get_slice(" ", line.get_slice(" = ", 0).get_slice_count(" ") - 1)
+			line = line.substr(line.find(" = ") + 3)
+		var e := Expression.new()
+		if e.parse(line, PackedStringArray(known.keys())) != OK:
+			print("bad: cannot reckon: ", line)
+			return 0.0
+		known[into] = e.execute(known.values())
+	return known.get("return", 0.0)
 
 
 ## --check=notes: the messages at the top, one at a time (Notes). Ten at once, on five shapes of screen (one with a camera
