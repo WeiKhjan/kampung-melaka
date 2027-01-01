@@ -731,22 +731,22 @@ void fragment() {
 		d *= mix(0.925, 1.0 - 0.32 * smoothstep(0.5, 1.0, fr) + 0.12 * tips, course);
 		c *= mix(vec3(0.85, 0.81, 0.83), vec3(1.06, 1.02, 1.03), id * 0.6 + straw * 0.4);
 		c *= mix(vec3(0.86, 0.88, 0.91), vec3(1.05, 1.01, 0.95), v_id);                 // no two roofs are of the same leaf
-		c *= mix(vec3(1.06, 1.04, 0.98), vec3(0.86, 0.87, 0.9), v_old.x);               // fresh leaf is golden, the rain greys it
+		c *= mix(vec3(1.17, 1.1, 0.93), vec3(0.87, 0.87, 0.88), v_old.x);               // fresh leaf is golden, the rain greys it
 		// mended here and there: a few lengths of leaf from another year, with the ends of their bundles for an edge
 		vec2 mend = vec2((uv.x + (id - 0.5) * 0.07) * 2.3 + row * 0.31, floor(row * 0.5) + floor(v_id * 90.0));
 		float from = hash21(vec2(floor(mend.x), mend.y));
 		float shown = (0.25 + 0.75 * min(v_old.x * 1.6, 1.0)) * seen(2.3, px);
-		c = mix(c, c * vec3(1.28, 1.17, 0.9), step(0.88, from) * shown);                // newer
+		c = mix(c, c * vec3(1.24, 1.16, 0.94), step(0.87, from) * shown);                // newer
 		c = mix(c, c * vec3(0.66, 0.66, 0.68), step(from, 0.1) * shown);                // older, thin already
 		if (fine_detail > 0.5) {
 			float patch_ = vnoise(uv * 1.3 + 7.0 + v_id * 23.0);
 			c *= 0.86 + 0.28 * patch_;
 			float wear = smoothstep(0.58, 0.86, vnoise(uv * vec2(1.7, 2.3) + v_id * 41.0));
 			float grey = dot(c, vec3(0.3, 0.55, 0.15));
-			c = mix(c, vec3(grey) * vec3(0.94, 0.92, 0.86), wear * (0.2 + 0.35 * v_old.x));   // straw greyed by the rain
+			c = mix(c, vec3(grey) * vec3(0.94, 0.92, 0.86), wear * (0.1 + 0.4 * v_old.x));   // straw greyed by the rain
 			// moss, in cushions with an edge: on the side away from the sun, lowest down first
-			float moss = smoothstep(0.5, 0.62, patch_ * 0.6 + straw * 0.12 + id * 0.1 + v_old.y * 0.3 - uv.y * 0.16 - 0.12) * v_old.y * min(v_old.x * 1.5, 1.0);
-			c = mix(c, vec3(0.5, 0.72, 0.2) * grey, moss * 0.62);
+			float moss = smoothstep(0.5, 0.62, patch_ * 0.85 + straw * 0.14 + id * 0.14 + v_old.y * 0.2 - uv.y * 0.2 - 0.13) * v_old.y * min(v_old.x * 1.5, 1.0);
+			c = mix(c, vec3(0.55, 0.78, 0.22) * grey, moss * 0.66);
 		}
 		float bx = fract(bu + row * 0.37) - 0.5;
 		g = vec2(-bx * 0.56 * bs - fibre.y * 0.18, (-0.14 + 0.82 * tips) * course);

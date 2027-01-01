@@ -982,11 +982,11 @@ func fringe(line: PackedVector3Array, drop: float, out: Vector3, col: Color, t :
 			b.uv.append(Vector2(run + long * e, drop))
 		for e in ends + 1:
 			var h := fposmod(sin((at + e) * 12.9898 + line[0].x * 7.1 + line[0].z * 3.7) * 43758.5453, 1.0)
-			var low := drop * ((0.95 + 0.35 * h) if (at + e) % 2 == 0 else (0.45 + 0.4 * h))
+			var low := drop * ((1.15 + 0.7 * h) if (at + e) % 2 == 0 else (0.35 + 0.45 * h))
 			var u := float(e) / ends
 			if e > 0 and e < ends:
 				u += (h - 0.5) * 0.7 / ends
-			b.v.append(t * (p.lerp(q, u) - Vector3(0, low, 0))); b.n.append(n); b.c.append(_shaded(col, 0.4 + 0.25 * h)); b.uv2.append(m)
+			b.v.append(t * (p.lerp(q, u) - Vector3(0, low, 0))); b.n.append(n); b.c.append(_shaded(col, 0.5 + 0.3 * h)); b.uv2.append(m)
 			b.uv.append(Vector2(run + long * u, drop - low))
 		@warning_ignore("integer_division")
 		var half := ends / 2
