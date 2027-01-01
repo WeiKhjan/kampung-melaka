@@ -57,6 +57,8 @@ func arg(name_: String, def := "") -> String:
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	Prefs.load_all()
+	if Prefs.sideways:
+		TurnNote.apply()
 	Desk.start()
 	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
 	_turns_ok = _measure_speed and arg("check") == "" and Luck.steady == 0.0
