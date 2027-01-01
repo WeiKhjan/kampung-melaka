@@ -407,6 +407,15 @@ func _one(kind: String, tall: bool, way: int) -> void:
 					box = box.expand(rig.screen_of(q.u.node.global_position))
 		if kind == "fire":
 			box = box.expand(rig.screen_of(w))
+			# ...and its roof, which is what it is about: to be seen, in the picture
+			var it: Game.Bld = g.occ.get(Vector2i(Vector2(w.x, w.z).floor()))
+			if it != null and it.woe == "fire":
+				var roof := rig.screen_of(Vector3(w.x, maxf(0.5, g.haz._top(it) * 0.85), w.z))
+				box = box.expand(roof)
+				if not open.has_point(roof):
+					bad.append("%s: the burning roof is outside the picture (%s of %s)" % [what, roof.round(), open])
+			else:
+				bad.append(what + ": no house burns where the camera went")
 	var fill := maxf(box.size.x / open.size.x, box.size.y / open.size.y)
 	var line := "EVENTCAM %-16s zoom %.1f, %d people, %d in the free part, filling %d%% of it" % [what, rig.zoom, pp.size(), inside, int(fill * 100.0)]
 	if place != Vector3.INF:
