@@ -157,7 +157,7 @@ func setup(camera: Camera3D) -> void:
 	layer.add_child(cr)
 	add_child(layer)
 	_make_backdrop()
-	through = EyeSky.new(self)
+	through = Later.of("eye_sky").new(self)
 	_make_rain()
 	_make_flies()
 	# Pin a weather state for review renders. Keep the simulation's random stream independent.
