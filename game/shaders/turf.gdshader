@@ -11,6 +11,7 @@ global uniform float night_glow;
 global uniform float wetness;
 global uniform float wind_power;
 global uniform vec4 season;
+global uniform vec4 cloud_light;   // a: how much of a golden hour it is
 uniform float map_size = 48.0;
 uniform float grown = 1.0;   // 0 sunk into the ground (the view is far) .. 1
 // Who stands or goes in the grass (scripts/wake.gd): it is down from the legs (xy) back to where they were a moment ago (zw)
@@ -69,6 +70,7 @@ void vertex() {
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	float lamp = night_glow > 0.01 ? land.g * textureLod(dusk_map, muv, 0.0).r : 0.0;
 	glow = mix(g, vec3(dot(g, vec3(0.3, 0.59, 0.11))), 0.35) * vec3(1.0, 0.7, 0.4) * lamp * lamp * night_glow * 1.4;
+	glow += tone * vec3(0.5, 0.3, 0.08) * cloud_light.a * t * t;   // the low sun in the tips of the blades
 }
 
 void fragment() {

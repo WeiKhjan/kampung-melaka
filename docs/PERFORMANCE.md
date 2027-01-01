@@ -101,6 +101,30 @@ The shader of everything built, `test_surfaces.gd --against` with the one before
 
 Script time of `Wake` on a busy build machine with 69 people and animals in the picture: 0.26 ms in the middle one of 600 frames (`--check=wet` prints it). The ground under somebody is only looked at again when they have gone on a little; asked every frame it was 1.6 ms.
 
+## The golden hour and the sky in the water
+
+The big demo town, seed 835, 640 x 360, llvmpipe on one thread; work of the processor for one picture. *Shaders*: the older text of all shaders this touches (water, ground, buildings, leaves, crowns, turf, the finish) and the new one in one running game, by turns, the middle of 8 pairs (street at noon 12). *Whole game*: both versions side by side, the middle of 4 rounds and, in brackets, the lowest and the highest; that counts the lower sun and its shadows too.
+
+| View | Draw calls before | After | Shaders | Whole game |
+|---|---:|---:|---:|---:|
+| Sea, noon | 260 | 258 | +1.6 % | +1.3 % (-3.7 to +3.7) |
+| Sea, evening | 207 | 207 | +1.8 % | +0.4 % (-0.6 to +1.8) |
+| River, noon | 401 | 401 | +0.0 % | -2.5 % (-5.9 to +0.5) |
+| River, evening | 422 | 422 | -0.6 % | -2.4 % (-3.0 to +3.6) |
+| Street, noon | 425 | 425 | +0.8 % | +4.3 % (-0.5 to +8.8) |
+| Street, evening | 483 | 487 | +0.0 % | -0.7 % (-3.4 to +9.5) |
+| Whole island, noon | 1,275 | 1,277 | -0.4 % | +1.9 % (-0.3 to +4.1) |
+| Whole island, evening | 1,332 | 1,334 | +0.4 % | +0.7 % (-1.8 to +4.1) |
+
+The same shaders against themselves differ by up to 0.8 % in the first way of measuring. In the second the people do not stand in the same places, and two rounds differ by more than the two versions: the street at noon is not proven to be under 3 % by it.
+
+- **The clouds in the water** are two texture reads; the two that the low sun had before are gone, so `water.gdshader` has 12 as before (`--check=waves` counts them). By day a spot of open water makes two more than it did. Puddles make one, only where they stand. The clear coat and the flooded paddy make none.
+- **The path of the low sun** uses the reads of the glints that were there, and is not worked out while there is none.
+- No pass, no camera, no picture file, no varying and no draw call more. Three global uniforms more: `sky_clouds`, `cloud_light`, `sun_path`.
+- **Saver** has the light of the golden hour and no clouds in the water: none of their reads is made, and its water reads one texture less at the low sun than before.
+
+No phone was measured.
+
 ## Crowds that live, and fights in two parts
 
 Nothing is drawn that was not there before: no mesh, no draw call. Script time on the build machine (`--check=crowds` prints it): a way of standing costs as much as the animation it stands in for, within what the measure can tell (63 microseconds against 63 for one person posed in full in a quiet run, 117 against 108 in a busy one). Whom people look at is settled five times a second, for those in the picture alone and only when a person is at least 36 pixels tall: 176 microseconds for a crowd of 20, so 9 for each of them, in one frame of twelve (at 60 a second). Farther out, and for who is out of sight, there is none of it. The parts of a fight are a few sums a frame for those who fight.

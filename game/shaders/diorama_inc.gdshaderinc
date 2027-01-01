@@ -14,6 +14,7 @@ global uniform float fine_detail;   // 0 in the Saver setting: skips the weather
 global uniform vec3 sky_reflection;   // the colour of the air at this hour (DaySky): what smooth things show of the sky
 global uniform vec4 season;        // the year (scripts/year.gd): x wet months, y dry months, z flowers out for a feast
 #include "damp.gdshaderinc"
+#include "sky_seen.gdshaderinc"
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;   // G = lamplight (scripts/look.gd)
 uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;    // how much of that lamplight is lit already (scripts/day_lamps.gd)
 uniform sampler2D lit_map : repeat_disable, filter_nearest, hint_default_white;    // R: the lamps of the building that stands here
@@ -913,11 +914,13 @@ void fragment() {
 		if (UV2.y > 0.5) {   // the water of a rice field: still and brown with silt, the sky lying in it
 			float mud = vnoise(uv * 2.3);
 			vec3 r1 = dnoise(uv * 1.6 + vec2(TIME * 0.04, TIME * 0.025));
-			float sky = smoothstep(0.3, 0.85, r1.x * 0.6 + 0.4 * vnoise(uv * 0.7 + 7.0));   // soft: no edges
+			// the clouds over it, drifting, a little broken by what stirs the water; on Saver a soft light that wanders
+			vec2 at = sky_clouds.w > 0.0 ? sky_over(v_wp.xz, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX) * 2.4 + sky_clouds.xy * 2.0 + r1.yz * 0.08 : uv * 0.7 + 7.0;
+			float sky = smoothstep(0.3, 0.85, r1.x * 0.35 + 0.65 * vnoise(at));   // soft: no edges
 			float furrow = abs(fract(uv.y * 4.4) - 0.5);   // the plough's lines under the water
 			d = 0.84 + 0.12 * mud - 0.05 * (1.0 - smoothstep(0.0, 0.2, furrow)) * seen(4.4, px);
 			c *= mix(vec3(0.88, 0.86, 0.8), vec3(1.08, 1.04, 0.96), mud);
-			c = mix(c, vec3(0.5, 0.6, 0.66) * mix(1.0, 0.3, night_glow), 0.06 + sky * 0.34);
+			c = mix(c, mix(vec3(0.5, 0.6, 0.66) * mix(1.0, 0.3, night_glow), cloud_light.rgb * 0.8, cloud_light.a), 0.06 + sky * (0.34 + 0.14 * cloud_light.a));
 			g = r1.yz * 0.03;
 			rough = 0.1; spec = 0.6; metal = 0.1; shine = 0.25;
 		} else {
@@ -1163,14 +1166,20 @@ void fragment() {
 #endif
 		float lamps = v_lamp * (1.0 - smoothstep(0.0, 0.35, abs(elevation - 0.12)));
 		c *= 1.0 - 0.11 * coat;
-		em += (sky_reflection * veil * sky_ + vec3(1.0, 0.86, 0.62) * glint * 0.82
+		vec3 heaven = sky_reflection;
+		if (sky_clouds.w > 0.0 && sky_ > 0.0) {   // light and dark go over it as the clouds pass
+			vec3 rw = mat3(INV_VIEW_MATRIX) * r;
+			float cloud = smoothstep(0.3, 0.8, vnoise(rw.xz / (rw.y + 0.7) * 2.6 + v_wp.xz * 0.35 + sky_clouds.xy * 2.0));
+			heaven *= mix(vec3(0.8), 0.7 + cloud_light.rgb * 0.75, cloud * sky_clouds.w);
+		}
+		em += (heaven * veil * sky_ + vec3(1.0, 0.86, 0.62) * glint * 0.82
 			+ vec3(1.0, 0.62, 0.28) * lamps * (0.12 + veil)) * coat;
 	}
 	em += c * sky_reflection * grazing * rim * max(0.0, 0.42 + 0.58 * up) * step(0.0002, bend);
 	// A narrow warm edge on the sunward side of a silhouette. Leave flat walls alone.
 	if (fine_detail > 0.5) {
 		float rim_light = smoothstep(0.12, 0.88, dot(n, key)) * edge * edge * sun_key.w;
-		rim_light *= mix(1.0, 0.24, smoothstep(0.38, 0.88, sun_key.y));
+		rim_light *= mix(1.0, 0.24, smoothstep(0.38, 0.88, sun_key.y)) * (1.0 + 0.9 * cloud_light.a);   // (most of all in the golden hour)
 #ifdef DIORAMA_LEAF
 		rim_light *= 0.42 + 0.5 * dab;
 #else

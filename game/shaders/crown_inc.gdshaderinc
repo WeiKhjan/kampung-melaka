@@ -7,6 +7,7 @@ global uniform float wind_power;
 global uniform float wetness;
 global uniform vec3 sky_reflection;
 global uniform vec4 season;
+global uniform vec4 cloud_light;   // a: how much of a golden hour it is
 uniform sampler2D land_map : repeat_disable, filter_linear, hint_default_black;
 uniform sampler2D dusk_map : repeat_disable, filter_linear, hint_default_white;
 uniform float map_size = 48.0;
@@ -78,7 +79,7 @@ void vertex() {
 	float edge = 1.0 - clamp(nv.z, 0.0, 1.0);
 	float toward = dot(nw, sun_key.xyz);
 	// a narrow warm edge where the crown turns to the sun
-	own += (c + 0.18) * vec3(1.0, 0.73, 0.36) * smoothstep(0.12, 0.88, toward) * edge * edge * sun_key.w * mix(0.66, 0.16, smoothstep(0.38, 0.88, sun_key.y));
+	own += (c + 0.18) * vec3(1.0, 0.73, 0.36) * smoothstep(0.12, 0.88, toward) * edge * edge * sun_key.w * mix(0.66, 0.16, smoothstep(0.38, 0.88, sun_key.y)) * (1.0 + 0.9 * cloud_light.a);
 	own += sky_reflection * wet * (0.03 + 0.1 * edge * edge);   // rain on the leaves shows the sky
 	c *= mix(1.0, 0.62, wet);
 	// and where it turns away from it the light comes through the outermost leaves, yellow and green
