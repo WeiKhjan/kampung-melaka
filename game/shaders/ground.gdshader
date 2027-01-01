@@ -145,6 +145,10 @@ void fragment() {
 		dirt = mix(dirt, vec3(0.5, 0.42, 0.3), smoothstep(0.2, 0.34, fin.g) * smoothstep(0.5, 0.62, mid.r) * 0.6);   // grit
 		c = mix(c, c * vec3(1.18, 0.96, 0.72), thin * dry * UV.x);
 		c = mix(c, dirt, worn * dry * 0.92);
+		// loose stones where the earth runs out into the grass
+		float loose = worn * (1.0 - worn) * 4.0 * dry * (1.0 - shoulder) * smoothstep(0.42, 0.6, mid.r) * paving_detail;
+		float pebble = smoothstep(0.2, 0.3, fin.g) * loose;
+		c = mix(c, mix(vec3(0.3, 0.275, 0.235), vec3(0.5, 0.465, 0.4), fin.r), pebble);
 		bump *= 1.0 - 0.5 * worn;
 
 		float paved = 0.0;

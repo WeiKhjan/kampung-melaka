@@ -548,6 +548,7 @@ func _mend(dt: float) -> void:
 			b.woe_t -= dt * (1.0 + Rescue.hero(g))
 			if b.woe_t <= 0.0:
 				b.woe = ""
+				b.laid = g.day
 				g.stirred.emit(b)   # the little bounce of something new
 				g.sound.emit("hammer_anvil", b.center())
 				g.changed.emit()

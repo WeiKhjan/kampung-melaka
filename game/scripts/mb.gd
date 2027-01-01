@@ -959,6 +959,44 @@ func extrude(outline: PackedVector2Array, depth: float, x: float, y: float, z: f
 static func edge_mat(mat: float) -> float:
 	return mat if mat == THATCH or mat == COL else (CLAY if mat == TILE else WOOD)
 
+const FRAY := 0.1   # from one straw end to the next along an eave
+
+## The lower edge of a roof of leaf. Under `line`, its eave, hang the ends of the thatch, each of its own length (drop: what they hang
+## down on the whole): one triangle to an end. `out` is where the eave looks; t: where all this lies (nothing: the builder's own place).
+func fringe(line: PackedVector3Array, drop: float, out: Vector3, col: Color, t := Transform3D(Basis(), Vector3.INF)) -> MB:
+	if t.origin == Vector3.INF:
+		t = base
+	var b := _buf(THATCH)
+	var n := (t.basis * out).normalized()
+	var m := Vector2(THATCH, 0)
+	var run := 0.0
+	var at := 0
+	for k in line.size() - 1:
+		var p := line[k]
+		var q := line[k + 1]
+		var long := p.distance_to(q)
+		var ends := maxi(1, int(round(long / FRAY)))
+		var i0 := b.v.size()
+		for e in 2:
+			b.v.append(t * (p if e == 0 else q)); b.n.append(n); b.c.append(_shaded(col, 0.5)); b.uv2.append(m)
+			b.uv.append(Vector2(run + long * e, drop))
+		for e in ends + 1:
+			var h := fposmod(sin((at + e) * 12.9898 + line[0].x * 7.1 + line[0].z * 3.7) * 43758.5453, 1.0)
+			var low := drop * ((0.95 + 0.35 * h) if (at + e) % 2 == 0 else (0.45 + 0.4 * h))
+			var u := float(e) / ends
+			if e > 0 and e < ends:
+				u += (h - 0.5) * 0.7 / ends
+			b.v.append(t * (p.lerp(q, u) - Vector3(0, low, 0))); b.n.append(n); b.c.append(_shaded(col, 0.4 + 0.25 * h)); b.uv2.append(m)
+			b.uv.append(Vector2(run + long * u, drop - low))
+		@warning_ignore("integer_division")
+		var half := ends / 2
+		for e in ends:
+			_face(b, i0 + (0 if e < half else 1), i0 + 2 + e, i0 + 3 + e)
+		_face(b, i0, i0 + 1, i0 + 2 + half)
+		at += ends
+		run += long
+	return self
+
 ## Curved Malay roof anchored at the eave centre; the ridge runs along x (or z when axis_z).
 ## curve > 0 makes the slopes sag (steep at the ridge, shallow at the eaves); lift raises the ridge ends;
 ## flare kicks the eave corners up; thick gives the roof a visible edge. ends closes the gables with boards.
@@ -1001,12 +1039,17 @@ func roof(w: float, h: float, d: float, x: float, y: float, z: float, col: Color
 			var mm := Vector2(edge_mat(mat), 0)
 			var ne := (t.basis * Vector3(0, 0, sgn)).normalized()
 			var e0 := b.v.size()
-			for iu in nu + 1:
+			if mat == THATCH:
+				var eave := PackedVector3Array()
+				for iu in nu + 1:
+					eave.append(prof.call(float(iu) / nu, 0.0, sgn))
+				fringe(eave, thick, Vector3(0, 0, sgn), col, t)
+			for iu in nu + 1 if mat != THATCH else 0:
 				var p: Vector3 = prof.call(float(iu) / nu, 0.0, sgn)
 				b.v.append(t * p); b.v.append(t * (p - Vector3(0, thick, 0)))
 				b.n.append(ne); b.n.append(ne); b.c.append(edge); b.c.append(_shaded(col, 0.4))
 				b.uv.append(Vector2(p.x, thick)); b.uv.append(Vector2(p.x, 0)); b.uv2.append(mm); b.uv2.append(mm)
-			for iu in nu:
+			for iu in nu if mat != THATCH else 0:
 				_face(b, e0 + iu * 2, e0 + iu * 2 + 2, e0 + iu * 2 + 3)
 				_face(b, e0 + iu * 2, e0 + iu * 2 + 3, e0 + iu * 2 + 1)
 			# rake edges at both gable ends

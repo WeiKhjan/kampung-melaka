@@ -451,7 +451,10 @@ static func _h_loft(b: MB, w0: float, d0: float, w1: float, d1: float, h: float,
 			var pts := PackedVector3Array()
 			for iu in nu + 1:
 				pts.append(at.call(float(iu) / nu, 0.0))
-			_h_strip(b, pts, thick, out, col.darkened(0.45), MB.edge_mat(mat))
+			if mat == MB.THATCH:
+				b.fringe(pts, thick, out, col)
+			else:
+				_h_strip(b, pts, thick, out, col.darkened(0.45), MB.edge_mat(mat))
 
 ## Round caps along the three hips of a loft that the camera can see.
 static func _h_hips(b: MB, w0: float, d0: float, w1: float, d1: float, h: float, x: float, y: float, z: float, col: Color, mat := MB.WOOD, curve := 0.0, flare := 0.0, r := 0.026) -> void:
@@ -3507,7 +3510,9 @@ static func _w_pyr(b: MB, w: float, h: float, d: float, x: float, y: float, z: f
 				row.append(o + p)
 			rows.append(row)
 		_w_skin(b, rows, [col.darkened(0.32), col.darkened(0.2), col.darkened(0.08), col], mat, under, under)
-		if thick > 0.0:
+		if thick > 0.0 and mat == MB.THATCH:
+			b.fringe(rows[0], thick, Vector3(0, 0, 1).rotated(Vector3.UP, s * PI * 0.5), col)
+		elif thick > 0.0:
 			var low := PackedVector3Array()
 			for p: Vector3 in rows[0]:
 				low.append(p - Vector3(0, thick, 0))
