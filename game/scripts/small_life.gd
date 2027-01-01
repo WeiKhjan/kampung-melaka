@@ -1540,7 +1540,7 @@ func _bare(key: int) -> float:
 		var ys := PackedFloat32Array()
 		var leaves: Array[PackedVector3Array] = []
 		for q in m.get_surface_count():
-			if m.surface_get_material(q) in [MB.mat_leaf, MB.mat_leaf_see]:
+			if m.surface_get_material(q) in [MB.mat_leaf, MB.mat_leaf_see, MB.mat_crown, MB.mat_crown_see]:
 				var v: PackedVector3Array = m.surface_get_arrays(q)[Mesh.ARRAY_VERTEX]
 				leaves.append(v)
 				for p in v:

@@ -27,7 +27,7 @@ const KNOWN := "res://shaders/known/"
 const PAINT := {
 	"ground": ["ground", "patch", "turf", "outland"],
 	"water": ["water", "fall"],
-	"trees": ["diorama"],
+	"trees": ["diorama", "crown", "crown_see"],
 	"houses": ["diorama", "contact", "flag_cloth", "pool", "smoke", "blaze", "diorama_grave"],
 	"people": ["diorama", "blaze"],
 	"small things": ["fx_smoke", "fx_splash", "fx_sunbeams", "fx_wing", "fx_rain", "smoke", "pool", "contact", "blaze", "splash"],
@@ -234,7 +234,7 @@ static func stand_in(id: String, code: String) -> String:
 		return "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(0.0); }\n"
 	if id == "water":
 		return "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(0.1, 0.36, 0.42); ROUGHNESS = 0.4; }\n"
-	if id == "ground" or id.begins_with("diorama"):   # (a third of the colour shines by itself: the fine ones let the light round the corners)
+	if id == "ground" or id.begins_with("diorama") or id.begins_with("crown"):   # (a third of the colour shines by itself: the fine ones let the light round the corners)
 		var road := ["uniform sampler2D path_map : repeat_disable, filter_linear, hint_default_black;\nuniform float map_size = 48.0;\nvarying vec2 at;\nvoid vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz / map_size; }\n",
 			"	c = mix(c, vec3(0.2, 0.13, 0.07), smoothstep(0.1, 0.35, texture(path_map, at).r) * step(0.5, COLOR.a));\n"] if id == "ground" else ["", ""]
 		return "shader_type spatial;\nrender_mode cull_disabled;\n%svoid fragment() {\n	vec3 c = pow(COLOR.rgb, vec3(2.2)) * 1.4;\n%s	ALBEDO = c;\n	EMISSION = c * 0.35;\n	ROUGHNESS = 0.9;\n}\n" % road

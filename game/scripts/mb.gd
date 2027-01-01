@@ -68,6 +68,7 @@ var bodies: MB = null     # the plain forms of the plants of a building, for the
 var cuts := PackedInt32Array()   # indices each belongs (Bodies)
 var _lamps := PackedInt32Array()   # start of each glowing primitive in the solid buffer
 var leaf := Buf.new()
+var crown := Buf.new()    # the cards of a tree's crown (Crowns): a surface of its own, with its own shader
 var base := Transform3D.IDENTITY
 var _flames: Array = []  # where it burns, see flame()
 var _shines: Array = []  # ...and where that is a lamp whose light hangs in the night air: like _lamps
@@ -78,10 +79,12 @@ var sway := 0.0  # 0..1 wind sway baked into vertex alpha for following primitiv
 
 static var mat_solid: ShaderMaterial
 static var mat_leaf: ShaderMaterial
+static var mat_crown: ShaderMaterial
 static var mat_fire: ShaderMaterial        # the fire surface of a building (the same shader as mat_solid)...
 static var mat_cold: ShaderMaterial        # ...and what Fx puts over it when the fire is out
 static var mat_solid_see: ShaderMaterial   # the same two for what may step aside (SeeThrough)
 static var mat_leaf_see: ShaderMaterial
+static var mat_crown_see: ShaderMaterial
 
 static func init_materials() -> void:
 	if mat_solid != null:
@@ -99,6 +102,16 @@ static func init_materials() -> void:
 	mat_solid_see.shader = load("res://shaders/diorama_see.gdshader")
 	mat_leaf_see = ShaderMaterial.new()
 	mat_leaf_see.shader = load("res://shaders/diorama_leaf_see.gdshader")
+	mat_crown = ShaderMaterial.new()
+	mat_crown.shader = load("res://shaders/crown.gdshader")
+	mat_crown.set_shader_parameter("leaves", Crowns.sheet())
+	mat_crown_see = ShaderMaterial.new()
+	mat_crown_see.shader = load("res://shaders/crown_see.gdshader")
+	mat_crown_see.set_shader_parameter("leaves", Crowns.sheet())
+
+## A new material for a plant that may step aside, for a surface that wears `m` in the woods.
+static func see_of(m: Material) -> ShaderMaterial:
+	return (mat_crown_see if m == mat_crown else (mat_leaf_see if m == mat_leaf else mat_solid_see)).duplicate()
 
 static func C(hex: String) -> Color:
 	return Color.html(hex)
@@ -960,11 +973,11 @@ func build() -> ArrayMesh:
 		_lamps.clear()
 		_shines = []
 	var kinds := PackedInt32Array()   # what each surface is: solid, leaf, fire
-	for pair in [[solid, mat_solid], [leaf, mat_leaf], [fire, mat_fire]]:
+	for pair in [[solid, mat_solid], [leaf, mat_leaf], [fire, mat_fire], [crown, mat_crown]]:
 		var b: Buf = pair[0]
 		if b.v.is_empty():
 			continue
-		kinds.append(0 if b == solid else (1 if b == leaf else 2))
+		kinds.append(0 if b == solid else (1 if b == leaf else (2 if b == fire else 3)))
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = b.v

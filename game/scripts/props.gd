@@ -643,7 +643,11 @@ static func mangrove(b: MB, rng: RandomNumberGenerator) -> void:
 	for i in 5:
 		var a := TAU * i / 4.0 + _r(rng, -0.3, 0.3)
 		var rr := 0.36 if i < 4 else 0.0
-		_mass(b, Vector3(cos(a) * rr, 1.12 if i < 4 else 1.42, sin(a) * rr), Vector3(0.36, 0.28, 0.36), 22, 0.24, pal, 0.85, 1.7, rng, 6)
+		var c := Vector3(cos(a) * rr, 1.12 if i < 4 else 1.42, sin(a) * rr)
+		if Bodies.on:
+			_mass(b, c, Vector3(0.36, 0.28, 0.36), 22, 0.24, pal, 0.85, 1.7, rng, 6)
+		else:
+			Crowns.mass(b, c, Vector3(0.33, 0.24, 0.33), 15, 0.19, pal, 0.85, 1.7, rng, [Crowns.BROAD, Crowns.SMALL])
 	b.sway = 0.0
 
 ## Screw-pine (pandan) clump: stiff sword leaves in a spiral, one orange fruit.
@@ -962,7 +966,7 @@ static func tualang(b: MB, rng: RandomNumberGenerator, h := 8.0) -> void:
 				b.sph(0.06, q.x, q.y - 0.12, q.z + 0.03, _g("e0a83c"), MB.LEATHER, Vector3(1.0, 1.0, 0.5), 5, 3)
 		b.sway = 0.4
 		var cr := _r(rng, 0.072, 0.09) * h * (1.15 if top else 1.0)
-		_mass(b, c, Vector3(cr * 1.15, cr * 0.62, cr * 1.15), 46, 0.32, pal, h * 0.76, h * 1.06, rng, 7)
+		Crowns.mass(b, c, Vector3(cr * 1.12, cr * 0.6, cr * 1.12), 26, 0.3, pal, h * 0.76, h * 1.06, rng)
 	b.sway = 0.0
 
 ## Rope walkway through the canopy from p0 to p1: sagging plank deck, hand ropes and a net of hangers.

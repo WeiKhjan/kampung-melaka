@@ -117,7 +117,7 @@ static func piece_of(g: GeometryInstance3D, main: Node) -> String:
 		for id: String in ["water", "fall"]:
 			if id in paint:
 				return "water"
-		if "diorama_leaf" in paint or (g is MultiMeshInstance3D and "diorama" in paint):
+		if "diorama_leaf" in paint or "crown" in paint or (g is MultiMeshInstance3D and "diorama" in paint):
 			return "trees"
 	return "small things"
 
