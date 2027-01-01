@@ -120,7 +120,7 @@ In the usual view nothing is drawn or reckoned for it: at the usual angle pictur
 | Kinabalu, usual (11) | -90 | 259 / 1028 / 1522 | 262 / 1038 / 1275 |
 | Kinabalu, edge in the north (20) | -90 | 323 / 1219 / 1328 | 327 / 1230 / 1245 |
 
-Script time on a busy build machine: 1.2 milliseconds in a picture in which the view turns or moves while it is turned, 0.03 when it is turned and still, 0.01 in the usual view (which is what it was). How high the land rises (`Skyline`) is worked out once after the land has been made, 45 milliseconds spread over about a hundred pictures. `--check=around` looks at places all over the twelve lands from seven sides and holds the turned view to all this.
+Script time on a busy build machine: 1.4 milliseconds in a picture in which the view turns or moves while it is turned, 0.05 when it is turned and still, 0.01 in the usual view (which is what it was). How high the land and its trees rise (`Skyline`) is worked out once after the land has been made, 55 milliseconds spread over some hundred pictures. `--check=around` looks at places all over the twelve lands from seven sides and holds the turned view to all this.
 
 ## Ground updates
 

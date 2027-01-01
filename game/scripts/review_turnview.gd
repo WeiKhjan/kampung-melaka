@@ -537,8 +537,21 @@ class Ground:   # the land and what lies beyond its edge, as they are drawn: ask
 	const W := int(Terrain.N + 2 * AT) * FINE + 1
 	var h := PackedFloat32Array()
 	var top := 0.0
+	var trees := {}   # tile -> how high a tree stands there (a good half of it: its tip hides nothing)
+
+	func wood(x: float, z: float) -> float:
+		return trees.get(Vector2i(floori(x), floori(z)), 0.0)
 
 	func _init(t: Terrain) -> void:
+		var list := t.outland.stand.duplicate()
+		for mm: MultiMesh in t._woods:
+			if t._names[mm] in Outland.TALL:
+				list.append([mm.mesh, t._plants._batches[mm].transforms])
+		for e: Array in list:
+			var tall: float = (e[0] as Mesh).get_aabb().end.y * 0.6
+			for xf: Transform3D in e[1]:
+				var c := Vector2i(floori(xf.origin.x), floori(xf.origin.z))
+				trees[c] = maxf(trees.get(c, 0.0), minf(tall * xf.basis.y.length(), 3.0))
 		h.resize(W * W)
 		for pass_ in 2:
 			for j in W:
@@ -596,8 +609,11 @@ static func _seen(rig: CamRig, land: Ground, p: Vector2, mist: bool) -> String:
 	var s := 0.3
 	while s < 90.0 - rig.cam.near:
 		var q := it + d * s
-		if land.high(q.x, q.z) > q.y:
+		var h := land.high(q.x, q.z)
+		if h > q.y:
 			return "seen"
+		if h > it.y + 2.0 and Vector2(q.x - p.x, q.z - p.y).length() > 4.0 and h + land.wood(q.x, q.z) > q.y:
+			return "clear of the trees on a hill"
 		s += 0.2
 	var from := func(at: Vector2) -> Vector3: return land.meet((rig.ray_at(vp * at)[0] as Vector3) - d * rig.cam.near, -d)
 	for at: Vector2 in [Vector2(0.45, 0.5), Vector2(0.55, 0.5), Vector2(0.5, 0.45), Vector2(0.5, 0.55)]:   # round about it (the first tile beyond the edge is still the land running out)

@@ -14,12 +14,15 @@ const FAR := 42.0              # ...so far
 const AT := 32.0               # the same in broad strokes, as far out as the land goes on: squares of...
 const BROAD := 4.0             # ...so many tiles
 const ACROSS := int((Terrain.N + 2.0 * AT) / BROAD)
+const ROUND := 16              # trees are asked for so many tiles beyond the edge
+const SPAN := Terrain.N + 2 * ROUND
 const ROOM := 0.3              # the line passes so high over the hills
-const WOOD := 3.5              # the trees on a hill, for the picture's sake
+const WOOD := 3.5              # no trees on a hill count for more than this
 
 var t: Terrain
 var _in := PackedFloat32Array()      # the highest ground in each cell of the map
 var _broad := PackedFloat32Array()   # the highest in each broad square
+var _trees := PackedFloat32Array()   # how high the trees stand over the ground, tile by tile, in the map and beyond it
 var _whole := false                  # with what lies beyond the edge
 var _jobs: Array[Callable] = []      # what is still to be done for it
 var _top := 0.0                      # and the highest of all
@@ -48,6 +51,8 @@ func _begin() -> void:
 	_in.fill(-20.0)
 	_broad.resize(ACROSS * ACROSS)
 	_broad.fill(-20.0)
+	_trees.resize(SPAN * SPAN)
+	_trees.fill(0.0)
 	_jobs.clear()
 	for e: Array in t._ground.values():
 		_jobs.append(_lay.bind(e[1]))
@@ -60,6 +65,30 @@ func _begin() -> void:
 	for j in range(0, W, 8):
 		_jobs.append(_broaden.bind(j))
 	_jobs.append(_beyond)
+	for mm: MultiMesh in t._woods:
+		if t._names[mm] in Outland.TALL:
+			_jobs.append(_wood.bind(mm.mesh, t._plants._batches[mm].transforms))
+	if _whole:
+		for e: Array in t.outland.stand:
+			_jobs.append(_wood.bind(e[0], e[1]))
+
+## (Trees that are felled later still count: the view is a little steeper there than it need be.)
+func _wood(mesh: Mesh, where: Array) -> void:
+	var tall := mesh.get_aabb().end.y
+	for xf: Transform3D in where:
+		var i := int(xf.origin.x + ROUND)
+		var j := int(xf.origin.z + ROUND)
+		if i > 0 and j > 0 and i < SPAN - 1 and j < SPAN - 1:
+			var h := minf(tall * xf.basis.y.length(), WOOD)
+			for k: int in [j * SPAN + i, j * SPAN + i - 1, j * SPAN + i + 1, (j - 1) * SPAN + i, (j + 1) * SPAN + i]:
+				if h > _trees[k]:
+					_trees[k] = h
+
+## The trees there.
+func wood(x: float, z: float) -> float:
+	var i := int(x + ROUND)
+	var j := int(z + ROUND)
+	return _trees[j * SPAN + i] if i >= 0 and j >= 0 and i < SPAN and j < SPAN else 0.0
 
 func _lay(v: PackedVector3Array) -> void:
 	for k in (Terrain.CHUNK * Terrain.RES + 1) * (Terrain.CHUNK * Terrain.RES + 1):   # (after these come the cut sides)
@@ -130,10 +159,15 @@ func over(p: Vector2, way: Vector2, wide: float, least: float) -> float:
 		var q := (p + u).clamp(Vector2(0.5, 0.5), Vector2(n, n))
 		var y := ground(q.x, q.y)
 		var s := 0.5
-		while s < FAR and out * s < _top - y:   # (beyond that nothing is high enough)
-			var h := high(q.x + way.x * s, q.y + way.y * s) - y
+		while s < FAR and out * s < _top + WOOD - y:   # (beyond that nothing is high enough)
+			var x := q.x + way.x * s
+			var z := q.y + way.y * s
+			var h := high(x, z) - y
 			if h > 0.0:
-				out = maxf(out, (h + ROOM * smoothstep(0.2, 1.0, h)) / s)
+				h += ROOM * smoothstep(0.2, 1.0, h)
+				if h > 0.5 and s > 1.5:   # (trees on the plain, and those right beside the place, are in the way from every side)
+					h += wood(x, z) * smoothstep(0.5, 2.0, h) * smoothstep(1.5, 4.0, s)
+				out = maxf(out, h / s)
 			s += STEP if s > 3.0 else 0.5 if s > 1.5 else 0.25   # (a wall of rock may stand right before it)
 	return out
 
