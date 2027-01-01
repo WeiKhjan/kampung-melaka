@@ -8,8 +8,15 @@ stencil_mode read, compare_not_equal, 1;
 uniform vec4 tint : source_color = vec4(1.0, 0.62, 0.16, 1.0);
 uniform vec2 aside = vec2(1.0, 0.0);   // which way, on the screen
 global uniform float wind_power;
+#include "res://shaders/card_way.gdshaderinc"
+varying vec2 v_leaf;   // on a card of a crown: where on the sheet of leaves
 
 void vertex() {
+	v_leaf = on_sheet(UV2);
+	bool card = UV2.x < -0.5;
+	if (card) {
+		VERTEX = card_middle(VERTEX, NORMAL, UV);
+	}
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float sway = 1.0 - COLOR.a;
 	if (sway > 0.002) {
@@ -21,6 +28,9 @@ void vertex() {
 		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
 	}
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (card) {
+		at.xy += UV * length(MODEL_MATRIX[1].xyz);
+	}
 	POSITION = PROJECTION_MATRIX * at;
 	vec4 near = PROJECTION_MATRIX * (at + vec4(0.0, 0.0, 0.12, 0.0));   // (as in mark_fill.gdshader)
 	POSITION.z = near.z / near.w * POSITION.w;
@@ -30,6 +40,12 @@ void vertex() {
 }
 
 void fragment() {
+	if (v_leaf.x < 1.5) {
+		vec2 a = dFdx(v_leaf) * vec2(512.0, 256.0), b = dFdy(v_leaf) * vec2(512.0, 256.0);
+		if (no_leaf(texture(leaves, v_leaf).rgb, max(length(a), length(b)))) {
+			discard;
+		}
+	}
 	ALBEDO = tint.rgb;
 	ALPHA = tint.a;
 }

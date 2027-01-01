@@ -24,13 +24,8 @@ varying flat float v_night; // how far the lamps burn: night_glow, and 0 in a ho
 varying float v_lamp;      // lamplight reaching this spot from the houses around it
 varying vec3 v_wp;      // world position before the wind moves it, so patterns never swim
 #ifdef SEE_HOLE
-// Only on what may stand between the camera and somebody one watches (scripts/see_through.gd): it goes as a whole, a roof, a
-// wall, a tree, softly, and nothing is ever cut in two.
-global uniform vec4 see_at;    // xyz: the chest of whoever is watched, w: how wide it is kept clear about them in tiles (0 = not at all)
-global uniform vec3 see_dir;   // from them towards the camera
+#include "see_way.gdshaderinc"
 uniform float see_fade[64];    // a building: how far each of its parts has gone (their numbers are in CUSTOM0: SeeParts)
-uniform vec4 see_crown = vec4(0.0);   // a wild plant: how wide its crown is, how high it begins, how high it ends; w: 1
-uniform vec2 see_haze = vec2(0.0);     // a tree beyond the edge of the land (Outland): from how far out to how far it is lost in the haze
 varying flat float v_gone;
 #endif
 
@@ -116,26 +111,14 @@ void vertex() {
 #ifdef SEE_HOLE
 	v_gone = 0.0;
 	if (see_haze.y > 0.0) {
-		vec2 beyond = max(max(-MODEL_MATRIX[3].xz, MODEL_MATRIX[3].xz - map_size), vec2(0.0));
-		v_gone = smoothstep(see_haze.x, see_haze.y, length(beyond));
+		v_gone = hazed(MODEL_MATRIX[3].xyz, map_size);
 	}
 	// (only in the player's own flat view: its shadow stays, and it stands in the photographs of the album, taken from elsewhere)
 	if (PROJECTION_MATRIX[3][3] > 0.5 && dot(INV_VIEW_MATRIX[2].xyz, see_dir) > 0.9995) {
 		if (see_crown.w < 0.5) {
 			v_gone = see_fade[int(CUSTOM0.r * 255.0 + 0.5)];
 		} else if (see_at.w > 0.02) {
-			// the whole plant is judged by where it stands: does its crown reach into the way from there to the eye?
-			float size = length(MODEL_MATRIX[1].xyz);
-			float wide = see_crown.x * size, low = see_crown.y * size, top = see_crown.z * size;
-			vec3 to = MODEL_MATRIX[3].xyz - see_at.xyz;
-			float flat_ = length(see_dir.xz), rise = see_dir.y / flat_;
-			vec2 way = see_dir.xz / flat_;
-			float s = dot(to.xz, way), side = abs(to.x * way.y - to.z * way.x);
-			float clear = see_at.w * mix(0.25, 0.8, smoothstep(0.5, 1.2, top));   // (a bush only right before them)
-			float high = 0.35 + 0.35 * clear;
-			float in_way = min(min(clear + wide - side, s + wide - 0.25), min(to.y + top + high - max(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low));
-			float trunk = min(min(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise);   // its trunk right before them
-			v_gone = max(v_gone, smoothstep(0.0, 0.3, max(in_way, trunk)) * smoothstep(0.02, 0.5, see_at.w));
+			v_gone = max(v_gone, crown_gone(MODEL_MATRIX[3].xyz, length(MODEL_MATRIX[1].xyz)));
 		}
 	}
 #endif

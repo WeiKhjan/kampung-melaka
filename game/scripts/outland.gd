@@ -231,8 +231,7 @@ func _thin(m: ArrayMesh) -> ArrayMesh:
 		var c: ArrayMesh = m.duplicate()
 		var crown := Terrain.crown_of(m)
 		for k in c.get_surface_count():
-			var mat := ShaderMaterial.new()
-			mat.shader = (MB.mat_leaf_see if c.surface_get_material(k) == MB.mat_leaf else MB.mat_solid_see).shader
+			var mat := MB.see_of(c.surface_get_material(k))
 			mat.set_shader_parameter("see_haze", Vector2(TREES * (0.3 if not Prefs.low else 0.15), TREES * (1.0 if not Prefs.low else 0.5)))
 			mat.set_shader_parameter("see_crown", crown)   # (near the edge they stand before whoever is watched as well)
 			t.look.bind(mat)
