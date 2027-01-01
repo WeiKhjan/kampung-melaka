@@ -4,7 +4,71 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+		<script>
+// The game on the phone's home screen: what this browser can do about it. It stands before everything else, because the
+// browser may make its offer (beforeinstallprompt) long before the engine runs. The game asks here and does all the
+// talking (HomeNote in home_note.gd); nothing of it is sent anywhere.
+window.kmHome = (function () {
+	const ua = navigator.userAgent;
+	const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);   // (an iPad calls itself a Mac)
+	const android = /Android/.test(ua);
+	const looks = (mode) => !!window.matchMedia && matchMedia('(display-mode: ' + mode + ')').matches;
+	// opened from the home screen (a computer's browser on the whole screen, F11, says "fullscreen" as well)
+	const app = navigator.standalone === true || looks('standalone') || looks('minimal-ui') || ((apple || android) && looks('fullscreen'));
+	// A page opened inside another app (Facebook, Instagram, WhatsApp...) has less memory and storage than a real browser,
+	// and cannot be installed. On iPhones only real browsers, and what runs from the home screen, leave out or add "Safari".
+	const inapp = !app && (/FBAN|FBAV|FB_IAB|Instagram|Threads|Line\/|MicroMessenger|WhatsApp|TikTok|musical_ly|Bytedance|Twitter|Telegram|LinkedInApp|; wv\)/i.test(ua)
+		|| (apple && (!/Safari\//.test(ua) || /GSA\//.test(ua))));
+	let offer = null;     // the browser's own question, kept until the player wants it
+	let have = false;     // it was put on the home screen just now
+	let answer = '';      // what came of the question: 'asking', 'yes', 'no', 'refused' (the browser would not ask)
+	window.addEventListener('beforeinstallprompt', (e) => {
+		e.preventDefault();
+		offer = e;
+	});
+	window.addEventListener('appinstalled', () => {
+		offer = null;
+		have = true;
+	});
+	function what() {
+		if (app) return 'app';
+		if (have) return 'have';
+		if (inapp) return apple || android ? 'inapp' : '';
+		if (apple) return 'ios';
+		if (offer) return android ? 'ask' : 'desk';
+		return android ? (/Firefox/.test(ua) ? 'menu' : 'wait') : '';   // (Firefox never makes an offer; the others may yet, or have the game already)
+	}
+	// how much of each side the phone keeps for itself (camera, rounded corners, the line at the bottom): top, right, bottom, left, in the page's points
+	let probe = null;
+	function edges() {
+		if (!probe) {
+			if (!document.body) return [0, 0, 0, 0];
+			probe = document.createElement('div');
+			probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;'
+				+ 'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+			document.body.appendChild(probe);
+		}
+		const c = getComputedStyle(probe);
+		return [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map((v) => parseFloat(v) || 0);
+	}
+	return {
+		app: app,
+		inapp: inapp,
+		tell: () => [what(), answer, edges().join(','), innerWidth, innerHeight].join('|'),
+		// The browser only asks right after a tap. The game gets to this one picture after it, which is soon enough: a tap counts for some seconds.
+		ask: () => {
+			const e = offer;
+			if (!e) return;
+			answer = 'asking';
+			new Promise((done) => done(e.prompt())).then(() => e.userChoice).then((c) => {
+				offer = offer === e ? null : offer;   // (each can be used once; the browser may bring another)
+				answer = c.outcome === 'accepted' ? 'yes' : 'no';
+			}).catch(() => { answer = 'refused'; });
+		},
+	};
+}());
+		</script>
 		<title>$GODOT_PROJECT_NAME</title>
 		<style>
 html, body, #canvas {
@@ -260,8 +324,7 @@ body {
 	};
 	const tongue = (navigator.language || 'ms').slice(0, 2).toLowerCase();
 	const W = WORDS[tongue === 'id' ? 'ms' : tongue] || WORDS.en;
-	// a page opened inside another app (Facebook, Instagram, WhatsApp...) has less memory and storage than a real browser
-	const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Threads|Line\/|MicroMessenger|WhatsApp|TikTok|musical_ly|Bytedance|Twitter|Telegram|LinkedInApp|; wv\)/i.test(navigator.userAgent);
+	const INAPP = kmHome.inapp;
 
 	const overlay = document.getElementById('status');
 	const bar = document.getElementById('status-progress');
@@ -474,6 +537,24 @@ body {
 		return never();
 	});
 
+	// ---- opened from the home screen: the helper that keeps the game on the phone (the service worker) starts before the
+	// download, not after it as Godot does it, so that what comes now is kept and the next start needs no internet. An
+	// iPhone's app begins with an empty store of its own. Whatever goes wrong here only means: as in a browser.
+	function helper() {
+		const sw = navigator.serviceWorker;
+		if (!kmHome.app || !sw || !CONFIG['serviceWorker'] || sw.controller) {
+			return Promise.resolve();
+		}
+		return new Promise((resolve) => {
+			setTimeout(resolve, 5000);
+			sw.addEventListener('controllerchange', resolve, { once: true });
+			sw.register(CONFIG['serviceWorker']).then(() => sw.ready).then((reg) => reg.active.postMessage('claim')).catch(resolve);
+		});
+	}
+	if (kmHome.app && navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) {   // (Firefox would ask the player)
+		navigator.storage.persist().catch(() => {});   // the kampung is not to be cleared away when the phone is full
+	}
+
 	// ---- the download
 	let still = 0;
 	const watch = setInterval(() => {
@@ -492,7 +573,7 @@ body {
 		here();
 		return r;
 	});
-	game.startGame({
+	helper().then(() => game.startGame({
 		'onProgress': (current, total) => {
 			still = 0;
 			if (current > 0 && total > 0) {
@@ -505,7 +586,7 @@ body {
 			loaded = loaded || (total > 0 && current >= total);
 			go_on();
 		},
-	}).then(() => {
+	})).then(() => {
 		if (!over) {
 			over = true;
 			// The game has started, but its first screen is not whole yet, and while it works on that it draws
