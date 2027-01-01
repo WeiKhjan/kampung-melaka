@@ -18,6 +18,8 @@ global uniform float precipitation;
 #include "res://shaders/flag_wave.gdshaderinc"
 #endif
 
+#include "res://shaders/wind_sway.gdshaderinc"
+
 void vertex() {
 #ifdef CLOTH
 	float fold;
@@ -25,16 +27,7 @@ void vertex() {
 #else
 	if (UV2.x > 17.5 && UV2.x < 18.5) VERTEX = vec3(0.0);   // a free-standing flame: the line goes round what it burns on
 	// the sway of diorama_inc.gdshaderinc, so that the line moves with the leaves
-	float sway = 1.0 - COLOR.a;
-	if (sway > 0.002) {
-		vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		float ph = wp.x * 0.7 + wp.z * 0.9;
-		float gust = 0.7 + 0.5 * sin(wp.x * 0.32 + wp.z * 0.21 - TIME * 0.9);
-		float k = sway * (0.6 + wind_power) * gust;
-		vec3 gust_dir = vec3(sin(TIME * 1.3 + ph) * 0.07 + sin(TIME * 4.7 + ph * 5.0) * 0.012,
-			0.0, cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01);
-		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
-	}
+	wind_sway(VERTEX, NORMAL, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, mat3(MODEL_MATRIX), UV, UV2, 1.0 - COLOR.a, TIME, wind_power);
 	int part = int(CUSTOM0.r * 255.0 + 0.5);
 	if (part > 0 && part < 64 && (cut_parts[part >> 5] & (1 << (part & 31))) != 0) VERTEX = vec3(0.0);
 #endif
