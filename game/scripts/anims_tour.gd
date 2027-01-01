@@ -76,6 +76,7 @@ static func _item(id: String) -> ArrayMesh:
 			b.reset()
 		"shell_bag":   # a little woven bag for what the tide left
 			b.lathe(PackedVector2Array([Vector2(0.03, 0), Vector2(0.045, 0.04), Vector2(0.036, 0.08), Vector2(0.0, 0.08)]), 0, -0.1, 0, cane.darkened(0.1), MB.WEAVE, 8)
+			b.tube(PackedVector3Array([Vector3(-0.034, -0.022, 0), Vector3(-0.01, 0.004, 0), Vector3(0.01, 0.004, 0), Vector3(0.034, -0.022, 0)]), 0.0045, cane.darkened(0.35), MB.ROPE, 4)   # the cord it hangs by
 	b.pattern(0, 2.0)   # (small in the hand: the grain is as fine)
 	return b.build()
 

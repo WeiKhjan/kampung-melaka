@@ -178,6 +178,8 @@ static func check(m: Node) -> void:
 		for id: String in SCENES:
 			if m.arg("only") == "" or m.arg("only") == id:
 				_scene(m, id)
+		if m.arg("only") in ["", "hold"]:
+			load("res://scripts/review_hold.gd").check(m)   # what hands hold, what it weighs, what swings late
 		if m.arg("only") == "":
 			_days(m)
 			_apart(m)

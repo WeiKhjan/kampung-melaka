@@ -20,7 +20,7 @@ static func install() -> void:
 	for id: String in ["paper_pinch", "bunga_pinch"]:
 		Anim.register_item(id, ModelsRite.mesh.bind(id), "r")
 	Anim.register_item("bunga_basket", ModelsRite.mesh.bind("bunga_basket"), "l")
-	Anim.register_item("payung_putih", ModelsRite.mesh.bind("payung_putih"), "r")
+	Anim.register_item("payung_kubur", ModelsRite.mesh.bind("payung_kubur"), "r")
 	Anim.register("strew", {"fn": _strew, "len": Later.of("strew").PERIOD, "face": "calm"})
 	Anim.register("strew_w", {"fn": _strew_w, "len": 1.3, "stride": 0.19, "rate_max": 1.4, "pace": 0.18, "face": "calm"})
 

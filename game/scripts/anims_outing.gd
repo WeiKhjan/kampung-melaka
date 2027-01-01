@@ -134,7 +134,7 @@ static func _keeper(p: PackedVector3Array, r: Anim.Rig, _t: float, k: float) -> 
 	p[J.HIPR] = Vector3(0.02, -cos(a) * 0.05 * q, s * 0.02 * q)
 	p[J.CHEST] = Vector3(0.04, cos(a) * 0.04 * q, 0.05)
 	p[J.HEAD] = Vector3(0.0, 0.1, -0.12)
-	Anim.hand(p, R, Vector3(-0.11, 0.35, 0.11), CHEST, 0.25)
+	Anim.hand(p, R, Vector3(-0.15, 0.345, 0.11), CHEST, 0.25)
 	Anim.arm(p, L, 0.05 - cos(a) * 0.2 * q, 0.12, 0.05, 0.2)
 
 ## Standing by with a hand on the steps, or on the elephant, so that nothing moves while somebody climbs.

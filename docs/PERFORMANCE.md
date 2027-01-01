@@ -103,6 +103,10 @@ Script time of `Wake` on a busy build machine with 69 people and animals in the 
 
 Nothing is drawn that was not there before: no mesh, no draw call. Script time on the build machine (`--check=crowds` prints it): a way of standing costs as much as the animation it stands in for, within what the measure can tell (63 microseconds against 63 for one person posed in full in a quiet run, 117 against 108 in a busy one). Whom people look at is settled five times a second, for those in the picture alone and only when a person is at least 36 pixels tall: 176 microseconds for a crowd of 20, so 9 for each of them, in one frame of twelve (at 60 a second). Farther out, and for who is out of sight, there is none of it. The parts of a fight are a few sums a frame for those who fight.
 
+## What is held, what weighs, what swings late
+
+No draw call and no mesh instance more; a load on the head has two more strips of cloth, and a pole is bent in its mesh. Script time on the build machine (`--check=hands --only=hold` prints it), one person near the camera posed in full, before and after: with nothing in hand 48 and 50 microseconds, with a long tool 51 and 60, with a load in the arms 46 and 57, with a pole and two baskets 48 and 64. So 25 people near the camera, a third of them with loads, cost about 0.15 ms a frame more. It is one pendulum for each bearer and one spring for each person (there was one already), and the distance of a long handle from the head. Farther out, where people are posed without their faces, there is none of it, and in Saver nothing swings. The speed of walking is not touched: a loaded person takes more and shorter steps over the same ground.
+
 ## The crowns of the woods
 
 Trees in the woods carry bunches of leaves cut out of one sheet (`leaves.png`, 512 × 256) instead of a few hundred single leaves over a ball. The same pictures with the older trees and with these, 1280 × 720, thousands of faces drawn (shadows included) and milliseconds of processor work per picture of the software renderer. Other programs ran beside it: differences below about a tenth mean nothing.

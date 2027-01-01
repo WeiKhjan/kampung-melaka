@@ -65,6 +65,7 @@ class Map:
 
 static var _all := {}       # mesh -> Map
 static var _busy: Array[Map] = []
+static var read := 0        # so many have been read to the end
 
 ## The map of this model, ready or not; `posts`: where people stand and sit in it ([x, z, how high]).
 static func of(mesh: ArrayMesh, posts: Callable) -> Map:
@@ -96,6 +97,7 @@ static func work(ms := 2.5) -> void:
 			3: _write(m)
 		if m.ready:
 			_busy.remove_at(0)
+			read += 1
 		if Time.get_ticks_usec() >= until:
 			return
 
