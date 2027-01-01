@@ -4,6 +4,7 @@ extends RefCounted
 ##   marks     land marked for clearing: gold only while one chooses, behind what stands nearer; afterwards small pegs; nothing
 ##             in the scenic view and while somebody is watched or walked
 ##   floors    in every building standing here the floor, the deck, the bench under a place where people stand or sit never goes
+##   work      in the free view, see the cook from behind the stall, then leave the building whole again
 ##   hidden    who stands behind a building is hidden until they are watched; then what hides them goes as a whole and nothing
 ##             else, and it is all back afterwards; a word is not shown over a roof
 ##   wheel     the point of the land under the pointer stays there; nine notches or so for the whole range; a fast turn goes
@@ -42,6 +43,7 @@ static func check(m: Node) -> void:
 	await _edge(m)
 	await _marks(m)
 	await _floors(m)
+	_workplace(m)
 	await _hidden(m)
 	await _wheel(m)
 	await _woods(m)
@@ -229,6 +231,65 @@ static func _under(mesh: ArrayMesh, q: Array) -> int:
 				near = gap
 				out = int(roundf(part[idx[k] * step]))
 	return out
+
+## Look in on the cook from the back, without following anybody. Step only the view, so nobody
+## else comes in for a meal and the cook stays at this one place throughout.
+static func _workplace(m: Node) -> void:
+	var g: Game = m.game
+	var a: Agents = g.agents
+	var b := Review._bld(g, "warung")
+	var rig: CamRig = m.rig
+	var w: Walk = m.walk
+	var th := w.through
+	var crew := a.folk
+	var u := Agents.Unit.new()
+	var q: Life.Beat = Life.work(b.id, b.lvl, 0)[0]
+	u.work = b
+	u.pos = a._world(b, q.x, q.z)
+	u.node = Chars.make("petani", 0)
+	a.add_child(u.node)
+	u.node.global_position = Vector3(u.pos.x, q.y, u.pos.y)
+	Chars.pose(u.node, q.anim, 1.0)
+	a.folk = [u]
+	rig.face(PI + b.rot)
+	ReviewSight._look(m, b.center(), 3.5)
+	rig.refresh()
+	for k in 15:
+		w._duck(0.1)
+	_ok("an empty workshop stays whole", not th.worn.has(b))
+	u.state = "work"
+	var eyes := w.sight.workplace(g, rig, null)
+	_ok("both hands are tracked at the griddle", eyes.size() == 1 and eyes[0][2].size() == 2 and eyes[0][2][0].distance_to(u.node.global_position) < 0.65)
+	var d := th._way()
+	var map := th.map_of(b)
+	var bits := th._rays(b, map, u.node.global_position, d, Vector3(-d.z, 0, d.x), false, true)
+	for k in 10:
+		w._duck(0.1)
+	var clear := bits > 1 and not w.sight.on
+	for k in range(1, map.n):
+		clear = clear and is_equal_approx(th.gone(b, k), 1.0 if bits & (1 << k) else 0.0)
+	_ok("only the parts across the cook go in the close view", clear)
+	rig.zoom = 5.5
+	rig.refresh()
+	for k in 15:
+		w._duck(0.1)
+	_ok("the stall closes up at village scale", not th.worn.has(b))
+	m.ui.open_info(b)
+	for k in 10:
+		w._duck(0.1)
+		m.outline._process(0.1)
+	_ok("the selected stall can still be watched", th.worn.has(b) and m.outline._cut != Vector2i.ZERO)
+	u.node.visible = false
+	for k in 15:
+		w._duck(0.1)
+		m.outline._process(0.1)
+	_ok("the stall and its line return when the cook leaves", not th.worn.has(b) and m.outline._cut == Vector2i.ZERO)
+	m.ui.close_sheet()
+	m.outline.clear()
+	a.folk = crew
+	u.node.free()
+	rig.home(true)
+	rig.refresh()
 
 # ---------- what hides somebody ----------
 

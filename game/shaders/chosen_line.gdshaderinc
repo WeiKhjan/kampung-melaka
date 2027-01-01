@@ -9,6 +9,7 @@ stencil_mode read, write, compare_not_equal, 4;
 
 uniform vec4 tint = vec4(1.0, 0.7, 0.2, 1.0);   // (as it goes into the tone curve: Outline.untone)
 uniform vec2 aside = vec2(0.0);                 // which way, on the screen, and how far: 1 = the width of the line
+uniform ivec2 cut_parts = ivec2(0);             // the two halves of SeeThrough's mask
 global uniform float wind_power;
 global uniform float night_glow;
 varying float v_y;
@@ -34,6 +35,8 @@ void vertex() {
 			0.0, cos(TIME * 1.1 + ph * 1.3) * 0.05 + cos(TIME * 5.3 + ph * 6.0) * 0.01);
 		VERTEX += (gust_dir * mat3(MODEL_MATRIX)) * k / max(0.001, length(MODEL_MATRIX[0].xyz));
 	}
+	int part = int(CUSTOM0.r * 255.0 + 0.5);
+	if (part > 0 && part < 64 && (cut_parts[part >> 5] & (1 << (part & 31))) != 0) VERTEX = vec3(0.0);
 #endif
 	v_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);

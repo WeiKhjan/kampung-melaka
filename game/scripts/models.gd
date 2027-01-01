@@ -503,6 +503,28 @@ static func _h_col(b: MB, x: float, y: float, z: float, h: float, col: Color, r 
 	b.cyl(r, r * 1.1, h, x, y, z, col, MB.WOOD if tmat == MB.GOLD else MB.WOOD, 6)
 	b.box(r * 3.2, r * 1.3, r * 3.2, x, y + h - r * 1.3, z, t, tmat)
 
+## Open bays between existing posts. A low woven wall with a timber sill, and split bamboo blinds
+## rolled up under the beam. Keep the opening clear at the height of seated hands and faces.
+static func _h_blinds(b: MB, x: float, y: float, z: float, w: float, h: float, bays: int, post: Color, mat: Color, side := false) -> void:
+	var old := _h_in(b, x, y, z, PI * 0.5 if side else 0.0)
+	var sill := minf(0.24, h * 0.3)
+	b.box(w, sill, 0.026, 0, 0, 0, mat, MB.WEAVE)
+	b.box(w + 0.016, 0.024, 0.046, 0, sill, 0, post, MB.WOOD)
+	var span := w / bays
+	for k in bays:
+		var cx := (k + 0.5) * span - w * 0.5
+		var drop := 0.068 + 0.024 * ((k + int(side)) % 3)
+		var cy := h - drop
+		var reed := mat.lerp(BAMBOO, 0.45).darkened(0.055 * (k % 2))
+		b.box(span - 0.066, drop, 0.012, cx, cy, 0, reed, MB.WEAVE)
+		var half := span * 0.5 - 0.03
+		_w_bar(b, Vector3(cx - half, cy, 0), Vector3(cx + half, cy, 0), 0.031, reed, 8, -1.0, MB.BAMBOO)
+		for s: float in [-1.0, 1.0]:
+			var tie := cx + s * half * 0.68
+			_w_bar(b, Vector3(tie - 0.009, cy, 0), Vector3(tie + 0.009, cy, 0), 0.035, WD, 8, -1.0, MB.ROPE)
+			b.box(0.012, drop, 0.022, tie, cy, 0, WD, MB.ROPE)
+	b.base = old
+
 ## Wall front in the current frame (facing +z, centred): n bays with posts, plank dado, windows, carved frieze.
 ## door = index of the bay that holds the door (-1 for none).
 static func _h_facade(b: MB, ln: float, h: float, n: int, door: int, post: Color, panel: Color, carve: Color, paint: Color, gold := false, hung := false) -> void:
@@ -5153,8 +5175,8 @@ static func _c_tukang(b: MB) -> void:
 	for k in 3:
 		for r in 2:
 			_h_col(b, x0 + 0.04 + (x1 - x0 - 0.08) * k / 2.0, fy, z0 + 0.04 if r == 0 else z1 - 0.04, ph, post, 0.027, trim if lvl == 3 else NOC)
-	b.box(x1 - x0, 0.6, 0.03, cx, fy, z0 + 0.04, Color(0.8, 0.66, 0.42), MB.WEAVE)
-	b.box(0.03, 0.4, z1 - z0 - 0.1, x0 + 0.04, fy, cz, Color(0.8, 0.66, 0.42), MB.WEAVE)
+	_h_blinds(b, cx, fy, z0 + 0.04, x1 - x0 - 0.08, ph, 2, post, Color(0.8, 0.66, 0.42))
+	_h_blinds(b, x0 + 0.04, fy, cz, z1 - z0 - 0.08, ph, 1, post, BAMBOO, true)
 	for z: float in [z0 + 0.04, z1 - 0.04]:
 		b.box(x1 - x0, 0.045, 0.045, cx, fy + ph, z, post, MB.WOOD)
 	for x: float in [x0 + 0.04, x1 - 0.04]:

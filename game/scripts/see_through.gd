@@ -13,12 +13,16 @@ const OUT := 0.32            # seconds in which a part goes...
 const BACK := 0.5            # ...and comes back
 const HOLD := 0.45           # so long after it was last in the way
 const NOT := ["jalan", "sawah", "pelita"]   # (low things)
+const PERSON := [Vector2(0, 0.12), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]
+const CROWD := [Vector2(0, 0.3), Vector2(0, 0.52)]
+const WORK := [Vector2(0, 0.22), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]
 
 class Wear:
 	var map: SeeParts.Map
 	var mats: Array[ShaderMaterial] = []   # solid, leaf, fire, cold, flames
 	var gone := PackedFloat32Array()
 	var held := PackedFloat32Array()
+	var cut := Vector2i.ZERO                  # parts past halfway, for the selection outline
 	var kids := {}                          # MeshInstance3D -> [part it hangs on, its own five materials or [], its layers]
 	var most := 0.0
 
@@ -30,6 +34,7 @@ var _t := 0.0
 var _pool: Array = []        # sets of materials to be used again
 var _woods_on := false
 var _woods_t := 0.0
+var _at_work := false
 var _tall := {}              # mesh -> its box
 var _ask := {}               # Bld -> its map, for covered()
 
@@ -49,12 +54,17 @@ func _kept(mesh: ArrayMesh) -> Array:
 	return out
 
 ## Every frame, from Walk, in the player's own seconds.
-func frame(dt: float) -> void:
-	SeeParts.work(clampf(dt * 200.0, 4.0, 12.0) if sight.on else 1.5)   # (a fifth of the frame: nobody is to stay hidden for long)
+func frame(dt: float, selected: Game.Bld = null) -> void:
+	var budget := 1.5
+	if sight.on:
+		budget = clampf(dt * 200.0, 4.0, 12.0)   # a fifth of the frame for somebody being followed
+	elif _at_work:
+		budget = clampf(dt * 150.0, 1.5, 4.0)
+	SeeParts.work(budget)
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.1 if not sight.event else 0.2
-		_look()
+		_look(selected)
 	for b: Game.Bld in worn.keys():
 		_ease(b, dt)
 	_trees(dt)
@@ -86,13 +96,22 @@ func _posts(b: Game.Bld) -> Array:
 	return out
 
 ## Rays from a person at `p` (on the ground, y their feet) toward the eye: what they meet of this building (SeeParts.hit).
-func _rays(b: Game.Bld, m: SeeParts.Map, p: Vector3, d: Vector3, side: Vector3, few: bool) -> int:
+func _rays(b: Game.Bld, m: SeeParts.Map, p: Vector3, d: Vector3, side: Vector3, few: bool, working := false, hands: Array = []) -> int:
 	var inv := b.mesh.global_transform.affine_inverse()
 	var dl := inv.basis * d
 	var out := 0
-	for q: Vector2 in ([Vector2(0, 0.3), Vector2(0, 0.52)] if few else [Vector2(0, 0.12), Vector2(0, 0.32), Vector2(0, 0.55), Vector2(-0.16, 0.3), Vector2(0.16, 0.3)]):
-		out |= SeeParts.hit(m, inv * (p + side * q.x + Vector3(0, q.y, 0)), dl)
-	return out
+	var twice := 0
+	for q: Vector2 in (WORK if working else (CROWD if few else PERSON)):
+		var hit := SeeParts.hit(m, inv * (p + side * q.x + Vector3(0, q.y, 0)), dl)
+		twice |= out & hit
+		out |= hit
+	if not working:
+		return out
+	# A grazing hit on a sleeve shouldn't take off the whole roof. A neighbour hiding a hand should.
+	# Only check the hands against neighbours so the tools in use can stay in front of them.
+	for hand: Vector3 in hands:
+		twice |= SeeParts.hit(m, inv * hand, dl)
+	return twice
 
 func _way() -> Vector3:
 	var d := rig.dir()
@@ -104,8 +123,10 @@ static func near(b: Game.Bld, p: Vector2, y: float, d: Vector3) -> bool:
 	var out := maxf(maxf(-bx.position.x, bx.end.x - b.w()), maxf(-bx.position.z, bx.end.z - b.d())) if absf(sin(b.rot)) < 0.1 else 0.3
 	return Walk._hides(Rect2(b.i, b.j, b.w(), b.d()).grow(clampf(out, 0.0, 1.5)), bx.end.y + 0.3, p, y, Vector2(d.x, d.z), d.y, 0.2)
 
-func _look() -> void:
-	if not sight.on:
+func _look(selected: Game.Bld = null) -> void:
+	var eyes := sight.eyes if sight.on else sight.workplace(g, rig, selected)
+	_at_work = not sight.on and not eyes.is_empty()
+	if eyes.is_empty():
 		if rig.zoom < 10.0 and SeeParts.idle():   # the houses in the picture are read before anybody asks for them
 			for b in g.blds:
 				if Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(Vector2(rig.target.x, rig.target.z)) < 6.0 and solid_thing(b) and not SeeParts.known(b.mesh.mesh):
@@ -114,13 +135,14 @@ func _look() -> void:
 		return
 	var d := _way()
 	var side := Vector3(-d.z, 0, d.x)
-	var mid := Vector2(sight.at.x, sight.at.z)
+	var mid := Vector2(sight.at.x, sight.at.z) if sight.on else Vector2(eyes[0][0])
+	var reach := 9.0 + (sight.wide if sight.on else 3.0)
 	for b in g.blds:
-		if b == sight.keep or Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(mid) > 9.0 + sight.wide or not solid_thing(b):
+		if b == sight.keep or Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(mid) > reach or not solid_thing(b):
 			continue
 		var m: SeeParts.Map = null
 		var all := 0
-		for e: Array in sight.eyes:
+		for e: Array in eyes:
 			var p: Vector2 = e[0]
 			if not near(b, p, e[1], d):
 				continue
@@ -129,7 +151,8 @@ func _look() -> void:
 				if not m.ready:
 					SeeParts.first(m)
 					break
-			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, sight.eyes.size() > 3)
+			var hands: Array = e[2] if _at_work and b != sight.shop else []
+			all |= _rays(b, m, Vector3(p.x, e[1], p.y), d, side, sight.on and eyes.size() > 3, _at_work, hands)
 		if all > 1 and m.ready:
 			var x: Wear = worn.get(b)
 			if x == null or x.map != m:
@@ -191,7 +214,7 @@ func _clothe(b: Game.Bld, x: Wear) -> void:
 	_lay(b.mesh, x.mats, cold)
 	var inv := b.mesh.global_transform.affine_inverse()
 	for mi: MeshInstance3D in b.node.find_children("*", "MeshInstance3D", true, false):
-		if mi == b.mesh or mi.mesh == null:
+		if mi == b.mesh or mi.mesh == null or (mi.get_parent() == b.mesh and mi.mesh == b.mesh.mesh):   # Outline's twin
 			continue
 		if not x.kids.has(mi):
 			var part := 0
@@ -235,8 +258,11 @@ func _ease(b: Game.Bld, dt: float) -> void:
 		return
 	var out := PackedFloat32Array()
 	out.resize(64)
+	x.cut = Vector2i.ZERO
 	for k in range(1, x.map.n):
 		out[k] = smoothstep(0.0, 1.0, x.gone[k])
+		if out[k] > 0.5:
+			x.cut[k >> 5] |= 1 << (k & 31)
 	x.gone[0] = 1.0   # (told once)
 	for m in x.mats:
 		m.set_shader_parameter("see_fade", out)
@@ -247,6 +273,8 @@ func _ease(b: Game.Bld, dt: float) -> void:
 		var kid: Array = x.kids[mi]
 		if kid[0] == 0:
 			continue
+		if mi.get_parent() is TavernSign:
+			mi.get_parent().lettering(1.0 - out[kid[0]])
 		if (kid[1] as Array).is_empty():
 			(mi as MeshInstance3D).layers = 0 if out[kid[0]] > 0.5 else kid[2]
 		else:
@@ -267,6 +295,8 @@ func _undress(b: Game.Bld) -> void:
 		if not is_instance_valid(mi) or (mi as MeshInstance3D).mesh == null:
 			continue
 		var kid: Array = all[mi]
+		if mi.get_parent() is TavernSign:
+			mi.get_parent().lettering(1.0)
 		if kid[2] != 0:
 			(mi as MeshInstance3D).layers = kid[2]
 		for k in (mi as MeshInstance3D).mesh.get_surface_count():

@@ -426,7 +426,7 @@ static func hospital(b: MB, lvl: int) -> void:
 	var zf := 1.34 if lvl == 1 else 1.22
 	_skirt(b, x1, zf, x1 - x0, zf - zb, st - 0.07)
 	var ry := _hall(b, x0, zb, x1, zf, st, h, post, trim, 0.62)
-	b.box(x1 - x0, h, 0.03, (x0 + x1) * 0.5, st, zb + 0.02, Color(0.9, 0.82, 0.62), MB.WEAVE)
+	Models._h_blinds(b, (x0 + x1) * 0.5, st, zb + 0.03, x1 - x0 - 0.06, h, 4, post, Color(0.9, 0.82, 0.62))
 	b.box(0.03, h, zf - zb, x0 + 0.02, st, (zb + zf) * 0.5, Color(0.9, 0.82, 0.62), MB.WEAVE)
 	Models._h_roof(b, x1 - x0 + 0.3, 0.56, zf - zb + 0.24, (x0 + x1) * 0.5, ry, (zb + zf) * 0.5, roof, false, 0.12, ro)
 	var bz := zf - 0.27
@@ -554,8 +554,8 @@ static func sekolah(b: MB, lvl: int) -> void:
 	_pad(b, 0.06, 2.0, 1.94, 2.95, 0.015, Color(0.7, 0.56, 0.38) if lvl < 3 else Color(0.74, 0.61, 0.42))
 	# hall: open on the two sides toward the yard, sun deck in front
 	var ry := _hall(b, 0.18, 0.28, 1.82, 1.26, st, h, post, trim, 0.55)
-	b.box(1.6, h, 0.03, 1.0, st, 0.31, Color(0.88, 0.76, 0.52), MB.WEAVE)
-	b.box(0.03, h, 0.96, 0.2, st, 0.77, Color(0.88, 0.76, 0.52), MB.WEAVE)
+	Models._h_blinds(b, 1.0, st, 0.31, 1.58, h, 3, post, Color(0.88, 0.76, 0.52))
+	Models._h_blinds(b, 0.21, st, 0.77, 0.92, h, 2, post, Color(0.88, 0.76, 0.52), true)
 	var rh := 0.56
 	var ro := _ro(trim, lvl, {"gable": Color(0.6, 0.42, 0.26), "vent": lvl >= 2})
 	Models._h_roof(b, 1.94, rh, 1.24, 1.0, ry, 0.77, roof, false, 0.14, ro)
@@ -695,15 +695,25 @@ static func warung(b: MB, lvl: int) -> void:
 		Models._h_col(b, x, 0.05, 0.96, hb, post, 0.022, trim)
 	for z: float in [0.2, 0.96]:
 		b.box(1.46, 0.045, 0.045, 0.82, 0.05 + hb, z, post, MB.WOOD)
-	b.box(1.36, 0.8, 0.025, 0.82, 0.05, 0.2, BAMBOO, MB.WEAVE)
-	b.box(0.025, 0.62, 0.74, 0.15, 0.05, 0.58, BAMBOO, MB.WEAVE)
+	Models._h_blinds(b, 0.82, 0.05, 0.2, 1.36, hb, 2, post, BAMBOO)
+	b.box(0.04, 0.045, 0.76, 0.14, 0.05 + hb, 0.58, post, MB.WOOD)
+	Models._h_blinds(b, 0.14, 0.05, 0.58, 0.76, hb, 1, post, BAMBOO, true)
 	Models._h_roof(b, 1.66, 0.42 + 0.03 * lvl, 1.06, 0.82, 0.07 + hb, 0.58, roof, false, 0.1, _ro(trim, lvl))
 	# cloth awning over the counter
 	var reach := 1.24 + 0.05 * lvl
 	_sail(b, 0.06, 1.58, 1.02, reach, 0.05 + hb - 0.03, 0.9, 8, ca, cb, 0.02, lvl >= 2)
+	# The cook's shelf under the back window. Earthenware bowls of ground spices, jars and stacked plates.
+	_bench(b, 0.82, 0.05, 0.36, 1.18, 0.22, 0.15, 0.0, post)
+	for k in 3:
+		var sx := 0.34 + k * 0.164
+		b.cyl(0.074, 0.048, 0.05, sx, 0.2, 0.36, CLAY, MB.CLAY, 8)
+		b.cyl(0.016, 0.064, 0.03, sx, 0.25, 0.36, [TURMERIC, RED, EARTH][k], MB.EARTH, 8)
+		_pot(b, 0.86 + k * 0.134, 0.2, 0.36, 1.45 - 0.16 * k, JARC[k])
+	for k in 2 + lvl:
+		b.cyl(0.084, 0.066, 0.017, 1.296, 0.2 + 0.017 * k, 0.36, LINEN if k % 2 else TEAL, MB.GLAZE, 9)
 	# clay stove: big flat griddle and a row of curry pots over glowing coals
 	b.box(1.2, 0.27, 0.24, 0.82, 0.05, 1.02, Color(0.72, 0.42, 0.28), MB.BRICK if lvl >= 2 else MB.CLAY)
-	b.box(1.26, 0.03, 0.29, 0.82, 0.32, 1.02, STONEC if lvl < 3 else Color(0.3, 0.5, 0.52), MB.DRESSED if lvl < 3 else MB.GLAZE)
+	b.box(1.26, 0.03, 0.36, 0.82, 0.32, 1.02, STONEC if lvl < 3 else Color(0.3, 0.5, 0.52), MB.DRESSED if lvl < 3 else MB.GLAZE)
 	for k in 4:
 		Models._h_card(b, 0.13, 0.12, 0.4 + k * 0.28, 0.1, 1.142, Color(1.0, 0.46, 0.12), MB.FIRE, 1.0, 0.0)
 	b.cyl(0.155, 0.14, 0.022, 0.44, 0.35, 1.02, Color(0.2, 0.19, 0.2), MB.IRON, 12)

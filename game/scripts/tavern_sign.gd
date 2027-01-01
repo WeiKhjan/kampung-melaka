@@ -60,6 +60,12 @@ static func _label(s: Node3D, size: int, y: float) -> Label3D:
 	s.add_child(l)
 	return l
 
+## The board goes with the roof. Its lettering is drawn separately from the timber.
+func lettering(alpha: float) -> void:
+	for label: Label3D in [_big, _small]:
+		label.modulate.a = alpha
+		label.outline_modulate.a = alpha
+
 func _process(_dt: float) -> void:
 	if _lang != L.lang:
 		_say()

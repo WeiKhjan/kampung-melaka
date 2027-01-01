@@ -561,9 +561,18 @@ static func _tenun(b: MB, lvl: int) -> void:
 	var dz := DECK.position.y
 	var dd := DECK.size.y
 	var hx := dx + dw * 0.5
-	var ry := Models._house(b, hx, 0.52, dw - 0.12, 0.62, FLOOR - 0.05, 0.52 + 0.03 * lvl, 0.42 + 0.03 * lvl, wall, Models._th(1), false, 0.09, MB.WEAVE if lvl == 1 else MB.WOOD, {"fin": lvl >= 2, "trim": trim, "dado": post})
-	Models._door(b, hx - 0.3, FLOOR, 0.835, 0.2, 0.38)
-	Models._window(b, hx + 0.32, FLOOR + 0.16, 0.835, 0.24, 0.2)
+	# A through-breeze from the back to the loom. The fibre and rolled mats sit low on the floor,
+	# clear of the spinning wheel seen from the other side of the house.
+	var h := 0.63 + 0.03 * lvl
+	var ry := ModelsTown._hall(b, dx + 0.03, 0.2, dx + dw - 0.03, 0.83, FLOOR, h, post, trim, 0.65)
+	Models._h_blinds(b, hx, FLOOR, 0.23, dw - 0.12, h, 2, post, wall)
+	for s: float in [-1.0, 1.0]:
+		Models._h_blinds(b, hx + s * (dw * 0.5 - 0.06), FLOOR, 0.515, 0.57, h, 1, post, wall, true)
+	Models._h_roof(b, dw + 0.34, 0.42 + 0.03 * lvl, 1.12, hx, ry, 0.52, Models._th(1), false, 0.09, {"fin": lvl >= 2, "trim": trim})
+	basket(b, dx + 0.24, FLOOR, 0.43, 0.12, FIBRE2)
+	mat(b, hx, FLOOR, 0.56, 0.44, 0.34, RATTAN)
+	for k in lvl + 1:
+		mat_roll(b, Vector3(dx + dw - 0.19 - 0.096 * k, FLOOR, 0.5), Vector3(0, 0, 0.33 + 0.05 * (k % 2)), 0.046, [PLAIN, RATTAN, INDIGO, SAPPAN][k])
 	# the deck: planks on a frame, posts under its edge
 	Models._w_planks(b, dx, dx + dw, dz, dz + dd, FLOOR - 0.035, 12, true, WL.darkened(0.04), 0.035, 0.0)
 	b.box(dw + 0.02, 0.05, 0.035, hx, FLOOR - 0.08, dz + dd - 0.02, post, MB.WOOD)
@@ -637,8 +646,6 @@ static func _tenun(b: MB, lvl: int) -> void:
 	if lvl == 3:   # flower pots along the edge
 		for k in 3:
 			Props.plant_pot(b, dx + 0.16 + 0.3 * k, 0, dz + dd + 0.1)
-	if ry < 0.0:
-		return
 
 ## The frame of whoever spins on the verandah, a little turned toward the front right.
 static func spin_frame() -> Transform3D:
