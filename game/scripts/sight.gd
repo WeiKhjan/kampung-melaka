@@ -14,6 +14,10 @@ var at := Vector3.ZERO       # the middle of them: chest height
 var r := 0.0                 # how far about them it is kept clear of trees (0: shut)
 var eyes: Array = []         # those to be seen: [where they stand (Vector2), how high]
 var wide := 0.0              # this much wider than for a single villager
+var wood_at := Vector3.ZERO  # the same for the trees: as far back as the hindmost of them stands, along the way to the eye...
+var wood_r := 0.0            # ...and wide enough for those at the ends of the row (for a single villager: at and r)
+var _back := 0.0
+var _more := 1.0
 var keep: Game.Bld           # never opened: the house the event is about (a roof on fire)
 var woods := false           # nobody to be seen: the ground under the crowns
 var woods_at := Vector3.ZERO
@@ -65,6 +69,7 @@ func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, rw: float,
 		eyes = _eyes if event else who
 		wide = maxf(0.0, _size - 1.2) if event else 0.0
 		keep = _keep if event else null
+	_company(dt, rig.dir())
 	# over the forest, with nobody to watch
 	woods = wood and not on and not _want and r <= 0.0 and rig.zoom < LEAVES
 	var size := rig.zoom * 0.42 * smoothstep(LEAVES, LEAVES - 1.5, rig.zoom) if woods else 0.0
@@ -78,7 +83,35 @@ func frame(dt: float, rig: CamRig, on_: bool, p: Vector3, who: Array, rw: float,
 		_view = view
 		_again = 0.1
 	RenderingServer.global_shader_parameter_set("see_dir", rig.dir())
-	var see := Vector4(at.x, at.y, at.z, r) if woods_r <= 0.0 else Vector4(woods_at.x, woods_at.y, woods_at.z, woods_r)
+	var see := Vector4(wood_at.x, wood_at.y, wood_at.z, wood_r) if woods_r <= 0.0 else Vector4(woods_at.x, woods_at.y, woods_at.z, woods_r)
 	if see.w > 0.0 or _was > 0.0:
 		RenderingServer.global_shader_parameter_set("see_at", see)
 	_was = see.w
+
+## A company takes more room than one villager. The graphics chip knows only one spot and how wide (see_way.gdshaderinc):
+## a tree behind that spot stays, and so does one before the last of a long row. So the spot moves back along the way to the
+## eye to the hindmost of them, and the room grows until it holds them all.
+func _company(dt: float, d: Vector3) -> void:
+	var back := 0.0
+	var more := 1.0
+	if on and event and eyes.size() > 1 and r > 0.3:
+		var flat := Vector2(d.x, d.z)
+		var rise := d.y / flat.length()
+		var way := flat.normalized()
+		var front := 0.0
+		var side := 0.0
+		for e: Array in eyes:
+			var v := (e[0] as Vector2) - Vector2(at.x, at.z)
+			back = maxf(back, -v.dot(way))
+			front = maxf(front, v.dot(way))
+			side = maxf(side, absf(v.cross(way)))
+		back = minf(back, 4.6)
+		more = clampf(maxf((side + 0.15) / 0.8, minf((maxf(front, back) * rise - 0.3) / 0.28, r * 1.25)) / r, 1.0, 1.6)
+	if r <= 0.0 or not event:
+		_back = back
+		_more = more
+	else:
+		_back = move_toward(_back, back, dt * 4.0)
+		_more = move_toward(_more, more, dt * 1.5)
+	wood_r = r * _more
+	wood_at = at - d / Vector2(d.x, d.z).length() * _back

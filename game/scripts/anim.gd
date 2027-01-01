@@ -278,6 +278,8 @@ class Rig extends RefCounted:
 	var head_s := 1.0      # children have bigger heads
 	var head_w := 0.165    # half the width of the head with whatever is on it (ElbowRoom)
 	var head_up := Vector3.UP   # and which way it is up
+	var head_turn := Quaternion.IDENTITY   # and how it is held altogether
+	var head_far := PackedVector3Array()   # what stands out from its middle, to every side (Chars._head_reach; empty: nothing)
 	var head_at := Vector3(0, 0.432, 0)   # the middle of the head as it is held now, in the figure's own space
 	# the current animation
 	var anim := ""
@@ -982,7 +984,8 @@ static func _solve(r: Rig, p: PackedVector3Array, t: float, dt: float, lod: int)
 	var qg := qh * qc
 	var cg := hp + qh * (P_WAIST - P_HIP)
 	r.head_at = cg + qg * (P_NECK - P_WAIST + qn * Vector3(0, 0.12 * r.head_s, 0))
-	r.head_up = qg * (qn * Vector3.UP)
+	r.head_turn = qg * qn
+	r.head_up = r.head_turn * Vector3.UP
 	var holds := not r.active.is_empty()
 	# arms
 	for side in 2:

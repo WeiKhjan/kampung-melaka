@@ -667,8 +667,13 @@ func below(p: Vector3) -> float:
 ## How high a bow from a to b has to rise to clear all that lies between the two (but for the climb and the landing themselves).
 func clear_lift(a: Vector3, b: Vector3, lift: float, swirl: float, ph: float) -> float:
 	var out := lift
-	for k in 11:
-		var u := 0.14 + 0.72 * k / 10.0
+	# (a long way is asked about every half tile, and nearer to its ends: a heron right across the kampung went through the
+	# roof of a longhouse that stood between two of the eleven places looked at)
+	var far := Vector2(a.x - b.x, a.z - b.z).length()
+	var steps := maxi(10, ceili(far * 2.0))
+	var end := minf(0.14, sqrt(0.3 / maxf(far, 0.1)))
+	for k in steps + 1:
+		var u := lerpf(end, 1.0 - end, float(k) / steps)
 		var p := arc(a, b, u, 0.0, swirl, ph)
 		if Vector2(p.x - a.x, p.z - a.z).length() > 0.5 and Vector2(p.x - b.x, p.z - b.z).length() > 0.5:
 			out = maxf(out, (below(p) + 0.25 - p.y) / sin(u * PI))
@@ -2625,6 +2630,14 @@ func _otters(band: Band, dt: float) -> void:
 				band.at = -1
 				return
 			if scare != Vector2.ZERO and lead.state == "swim":   # all under, and up again at the next place
+				if _shy(_flat(goal), 1.6) != Vector2.ZERO:   # (somebody there as well: where it is quiet. They came up and went down again there for as long as he stood on the bank)
+					var least := INF
+					for k in band.spots.size():
+						var w: Vector3 = band.spots[k][0]
+						if w.distance_to(goal) < least and _shy(_flat(w), 1.6) == Vector2.ZERO and calm_water(_flat(w), 0.1):
+							least = w.distance_to(goal)
+							band.next = k
+					goal = band.spots[band.next][0]
 				for c in band.all:
 					if c.state == "swim":
 						ring(c.pos, 0.45)
