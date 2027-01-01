@@ -46,6 +46,7 @@ func _run() -> void:
 	for k in 3:
 		RenderingServer.force_draw(true, 0)
 	_check_looks()
+	_check_rain()
 	_check_cost()
 	print("Surfaces checks finished with %d failures" % failures)
 	quit(1 if failures > 0 else 0)
@@ -212,6 +213,32 @@ func _check_looks() -> void:
 		line += "   brightness near %.0f far %.0f" % [bn, bf]
 		_check(absf(bn - bf) < maxf(9.0, bn * 0.16), "%s changes its brightness as one comes nearer: %.0f, far %.0f" % [name_, bn, bf])
 		print(line)
+
+## Tilt the panel upward to catch rain, then change only the reflected sky.
+func _check_rain() -> void:
+	var centre := Vector3(20, 20, 0)
+	var tilt := Basis(Vector3.RIGHT, -0.6)
+	panel.transform = Transform3D(tilt, centre - tilt * centre)
+	panel.force_update_transform()
+	for kind: float in [MB.COTTON, MB.THATCH, MB.CLAY, MB.HAIR, MB.TILE, MB.GLAZE]:
+		_show(int(kind), CLOSE)
+		RenderingServer.global_shader_parameter_set("sky_reflection", Vector3.ZERO)
+		RenderingServer.global_shader_parameter_set("wetness", 0.0)
+		var dry := _mean(_look())
+		RenderingServer.global_shader_parameter_set("wetness", 1.0)
+		var wet := _mean(_look())
+		RenderingServer.global_shader_parameter_set("sky_reflection", Vector3.ONE)
+		var reflected := _mean(_look()) - wet
+		print("RAIN material %d, dry %.1f, wet %.1f, reflected sky %.1f" % [kind, dry, wet, reflected])
+		if kind == MB.TILE or kind == MB.GLAZE:
+			_check(reflected > 5.0, "wet material %d lost the reflected sky" % kind)
+		else:
+			_check(wet < dry * 0.9, "material %d did not darken in the rain" % kind)
+			_check(absf(reflected) < 1.0, "material %d has a glossy water film" % kind)
+	panel.transform = Transform3D.IDENTITY
+	panel.force_update_transform()
+	for param in ["sky_reflection", "wetness"]:
+		RenderingServer.global_shader_parameter_set(param, ProjectSettings.get_setting("shader_globals/" + param).value)
 
 func _check_cost() -> void:
 	view.size = Vector2i(1024, 1024)   # (large: so that the drawing outweighs everything around it)

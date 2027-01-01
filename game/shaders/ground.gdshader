@@ -97,7 +97,9 @@ void fragment() {
 		vec4 tus = texture(noise_tex, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.85 + mid.ba * 0.09);
 		float clump = smoothstep(0.0, 0.42, tus.g);
 		float broad = big.r + (mid.r - 0.5) * 0.45;
+		// Old blades and leaf litter between the tussocks temper the brightest greens.
 		vec3 g = c * vec3(0.84, 0.86, 0.89);
+		g = mix(g, vec3(dot(g, vec3(0.3, 0.6, 0.1))) * vec3(1.07, 0.99, 0.84), 0.24 - 0.12 * clump);
 		g *= 0.67 + 0.27 * broad + 0.26 * clump * (0.6 + 0.4 * fin.r) + (fin.r - 0.5) * 0.24;
 		g = mix(g, g * vec3(1.12, 1.04, 0.84), smoothstep(0.46, 0.78, broad) * 0.65);          // bleached by the sun
 		g = mix(g, g * vec3(0.62, 0.8, 0.82), smoothstep(0.52, 0.24, broad) * 0.8);            // shade and damp
@@ -283,9 +285,11 @@ void fragment() {
 			puddle = (1.0 - smoothstep(0.29, 0.47, hollow)) * smoothstep(0.15, 0.6, max(worn, shoulder)) * pooled * dry * step(0.0, wd);
 			c *= mix(vec3(1.0), vec3(0.76, 0.78, 0.8), wetness);
 			c *= 1.0 - 0.32 * puddle;
-			rough = mix(rough, 0.5, wetness * 0.8);
+			// Rain beads on paving and pools in the ruts. The surrounding grass stays diffuse.
+			float film = wetness * paved * 0.8;
+			rough = mix(rough, min(rough, 0.48), film);
 			rough = mix(rough, 0.12, puddle);
-			spec = mix(spec, 0.5, wetness * 0.7);
+			spec = mix(spec, 0.5, max(film, puddle));
 			bump *= 1.0 - puddle;
 		}
 		// Soft contact under trunks, including palms planted on pale sand.
