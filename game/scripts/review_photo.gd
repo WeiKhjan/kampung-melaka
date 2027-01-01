@@ -110,11 +110,17 @@ func _put(what: String) -> bool:
 	show.held = true
 	ui.tour_dip(0.0)
 	await _wait(6.0)
-	for k in 1200:   # (what stands before them is read a few thousandths of a second in each picture, by the clock: on a busy machine it may
-		if _parted():   # still be fading after that, and of a thing half gone every other grain is there, near the lens and so soft)
-			break
-		await m.get_tree().process_frame
 	return true
+
+## Until the picture could be taken: what stands before the people is read a few thousandths of a second in each picture, by the clock.
+## On a busy machine it is still fading long after they have come into view, and of a thing half gone every other grain is there, near the
+## lens and so soft.
+func _till_parted() -> void:
+	for k in 3600:
+		if _parted():
+			return
+		await m.get_tree().process_frame
+	_ok(false, "something before the people never stops fading")
 
 ## Has whatever stood before the people gone, or come back, altogether?
 func _parted() -> bool:
@@ -391,6 +397,7 @@ func _all() -> void:
 	Prefs.auto_cam = was[3]
 
 func _one(what: String) -> void:
+	await _till_parted()
 	var f := PhotoLens.of_view(m)
 	_freeze(true)
 	var held := _view()
