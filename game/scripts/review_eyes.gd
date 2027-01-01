@@ -84,6 +84,9 @@ static func film(m: Node, specs: String) -> void:
 		var p := Vector2.ZERO
 		if q[1].is_valid_float():
 			p = Vector2(float(q[1]), float(q[2]))
+		elif q[1] == "deck":   # on the first bridge, so far from its western end
+			var e: Array = g.terrain._decks[0]
+			p = Vector2(float(e[0]) + float(q[2]), float(e[2]))
 		else:
 			var b := g.find(q[1])
 			if b == null:
@@ -100,6 +103,10 @@ static func film(m: Node, specs: String) -> void:
 			m.walk.auto = Vector2(0, -0.6)
 			await _wait(m, 1.4)
 			m.walk.auto = Vector2.ZERO
+		if Prefs.low != (what == "saver"):
+			Prefs.low = what == "saver"
+			m.apply_quality()
+			await _wait(m, 1.0)
 		if what == "boat":   # under sail on the sea
 			var bt: Boating = m.walk.boat
 			bt.lay()
@@ -296,6 +303,7 @@ static func check(m: Node) -> void:
 	await _strolling(m)
 	await _doing(m)
 	await _children(m)
+	await _ruler(m)
 	_dice(m)
 	_kept(m)
 	w.close()
@@ -577,6 +585,66 @@ static func _children(m: Node) -> void:
 	put(m, _square(m), 180.0)
 	await _secs(m, 1.0)
 	_ok("a child looks from lower down", Eyes.on and Eyes.at.y - c.node.position.y < 0.42, "%.2f" % (Eyes.at.y - c.node.position.y))
+
+## On his birthday the Sultan is walked: they bow to those eyes, his own people leave the view free, and for what he does he is seen.
+static func _ruler(m: Node) -> void:
+	var w: Walk = m.walk
+	var g: Game = m.game
+	var c: Court = g.court
+	w.close()
+	ReviewSultan._day(g, true, 0.3)
+	for k in 20:
+		await _secs(m, 0.5)
+		if c.sultan != null and c.state != "":
+			break
+	if c.sultan == null:
+		_ok("the Sultan has come", false)
+		return
+	begin(m, c.sultan)
+	await _secs(m, 1.5)
+	var p := g.door(g.find("istana")) + Vector2(0, 3.4)
+	put(m, p, 180.0)
+	var taken: Array = []
+	for k in 6:
+		ReviewSultan._bring(g, D.COMM[k % 5], 1, p + Vector2(0.75 if k % 2 == 0 else -0.75, -1.3 - 0.5 * k), taken, true)
+	c.met.clear()
+	var most := 0
+	var before := 0
+	w.auto = Vector2(0, -0.4)
+	for k in 50:
+		await _secs(m, 0.1)
+		most = maxi(most, c.bows.size())
+		for h: Agents.Unit in c.heralds + [c.bearer]:   # (he who stands in the middle of the picture, near)
+			var d := h.pos - c.sultan.pos
+			if d.length() < 1.2 and absf(angle_difference(d.angle(), Vector2(Eyes.way.x, Eyes.way.z).angle())) < 0.35:
+				before += 1
+	w.auto = Vector2.ZERO
+	_ok("they bow before the Sultan's eyes", Eyes.on and Eyes.who == c.sultan and most > 0, "%d at once" % most)
+	_ok("his own people leave the view free", before < 8, "%d of 50 looks" % before)
+	for k in 60:
+		if not c.offers().is_empty():
+			break
+		await _secs(m, 0.1)
+	var l := c.offers()
+	if l.is_empty():
+		_ok("he has something to do there", false)
+	else:
+		c.do(l[0])
+		await _secs(m, 0.7)
+		_ok("for what the Sultan does the usual view is there", c.deed != "" and not Eyes.on and m.rig.cam.projection == Camera3D.PROJECTION_ORTHOGONAL, str(l[0]))
+		for k in 80:
+			if c.deed == "" and Eyes.on:
+				break
+			if c.deed == "seat":
+				c.do("rise")
+			await _secs(m, 0.2)
+		_ok("and it is his eyes again", c.deed == "" and Eyes.on)
+	ReviewSultan.pinned = []
+	w.close()
+	ReviewSultan._day(g, false, 0.3)
+	await _secs(m, 1.0)
+	begin(m, _one(m))
+	await _secs(m, 1.0)
 
 ## Nothing of it throws the dice of the game, and it says nothing to the game itself: in and out, a look round, and the same luck follows.
 static func _dice(m: Node) -> void:

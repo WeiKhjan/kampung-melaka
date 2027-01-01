@@ -293,7 +293,7 @@ static func check(m: Node) -> void:
 		w._actions()
 		texts = []
 		_buttons(w.acts, texts)
-		var mine := [Court.t("alms"), Court.t("bless"), Court.t("seat"), Court.t("rise")]
+		var mine := [Court.t("alms"), Court.t("bless"), Court.t("seat"), Court.t("rise"), L.t("act_eyes")]   # (the last is no work: his own eyes)
 		var foreign := texts.filter(func(x: String) -> bool: return not mine.has(x))
 		_ok(w.near_place() == work and texts.has(Court.t("bless")) and foreign.is_empty() and w.act == "", "at the door of the %s a villager is offered its work; he is offered only %s" % [work.id, texts])
 		_ok(g.felling.offer(w) == "" or foreign.is_empty(), "he is offered no tree to fell")
