@@ -237,9 +237,9 @@ void fragment() {
 		if (sky_clouds.w > 0.0 && fine_detail > 0.5) {
 			vec2 at = sky_over(p, SCREEN_UV, PROJECTION_MATRIX[0][0] / PROJECTION_MATRIX[1][1], INV_VIEW_MATRIX);
 			at += ((ripple.ba - 0.5) * 0.8 * (1.0 - 0.7 * high) + g * 0.5) * min(PROJECTION_MATRIX[0][0], 0.3);
-			cloud = texture(noise_tex, at * 0.17 + sky_clouds.xy * 0.14).r * 0.68 + texture(noise_tex, at * 0.47 + sky_clouds.xy * 0.38).r * 0.32;
+			cloud = texture(noise_tex, at * 0.17 + sky_clouds.xy * 0.14).r * 0.68 + texture(noise_tex, at * 0.47 + sky_clouds.xy * 0.387).r * 0.32;
 			cloud = smoothstep(0.59 - 0.3 * sky_clouds.z, 0.94 - 0.3 * sky_clouds.z, cloud);
-			float shows = cloud * sky_clouds.w * (0.6 - 0.45 * INV_VIEW_MATRIX[2].y) * much * (1.0 - cloud_light.a);
+			float shows = cloud * sky_clouds.w * (0.53 - 0.4 * INV_VIEW_MATRIX[2].y) * much * (1.0 - cloud_light.a);
 			c *= 1.0 - shows;
 			above = cloud_light.rgb * shows;
 		}
@@ -286,7 +286,7 @@ void fragment() {
 		// sun and lamp glints that catch the bloom, and the path of the low sun
 		if (fine_detail > 0.5 && night_glow < 0.9) {
 			float sparks = water_sparks(q + (b.ba - 0.5) * vec2(2.2, 0.5));   // (no two rows of them alike)
-			EMISSION = sun_path.rgb * sun_streak((SCREEN_UV * 2.0 - 1.0), sparks, mix(ripple.r, 0.35 + 0.3 * b.r, high), high) * much * (1.0 - 0.4 * pond);
+			EMISSION = sun_path.rgb * sun_streak((SCREEN_UV * 2.0 - 1.0) * vec2(1.0, sign(PROJECTION_MATRIX[1][1])), sparks, mix(ripple.r * 0.7 + b.r * 0.3, 0.35 + 0.3 * b.r, high), high) * much * (1.0 - 0.4 * pond);
 			EMISSION += vec3(1.0, 0.95, 0.84) * smoothstep(1.27, 1.55, sparks) * smoothstep(0.48, 0.68, b.r) * (1.0 - foam) * (1.0 - wetness) * 0.4 * (1.0 - night_glow) * (1.0 - 0.6 * high) * (1.0 - pond * 0.7) * open_sky;
 		}
 		EMISSION += lit + light + above + shown.rgb * shown.a;

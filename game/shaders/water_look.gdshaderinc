@@ -26,13 +26,13 @@ vec4 water_low_sun(float cloud, float lean) {
 }
 
 // The path of the low sun on the water, toward it: where the picture shows it at this hour and from this side (DaySky._lay_path), one
-// long streak of light that the waves break into dashes. s: the place in the picture (-1..1 across), sparks: water_sparks here,
+// long streak of light that the waves break into dashes. s: the place in the picture (-1..1 across, and up), sparks: water_sparks here,
 // band: 0..1 the wind on the water, high: 1 seen from so far up that a wave is smaller than a point of the picture
 float sun_streak(vec2 s, float sparks, float band, float high) {
-	float off = (s.x - sun_path.w * (0.86 + 0.3 * s.y) + (band - 0.5) * 0.34) / (0.24 - 0.05 * s.y);
+	float off = (s.x - sun_path.w * (0.86 + 0.3 * s.y) + (band - 0.5) * 0.26) / (0.24 - 0.05 * s.y);
 	float near = exp(-off * off);
 	float dash = smoothstep(1.27 - 0.33 * near, 1.5 - 0.31 * near, sparks);
-	return near * mix(dash * (0.6 + 1.2 * near * dash) + 0.34 * smoothstep(0.3, 0.75, band), 0.08 + 0.45 * band, high);
+	return near * mix(dash * (0.6 + 1.2 * near * dash) + 0.34 * smoothstep(0.3, 0.75, band), 0.05 + 0.4 * band, high);
 }
 
 // Single ripples, as wide as the view sees them: where the sum is high (1.27 and more), one of them throws the sun back

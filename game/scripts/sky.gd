@@ -388,7 +388,7 @@ func _lay_path(key: Vector3) -> void:
 ## The clouds that water and glaze show (sky_seen.gdshaderinc), drifted so far (Fx).
 func show_clouds(at: Vector2, on: bool) -> void:
 	var much := lerpf(1.0, 0.15, night * (1.0 - golden)) * lerpf(1.0, 0.6, overcast) if on else 0.0
-	sky_clouds = Vector4(at.x, at.y, lerpf(0.45, 1.0, overcast), much)
+	sky_clouds = Vector4(at.x, at.y, lerpf(0.54, 1.0, overcast), much)
 	RenderingServer.global_shader_parameter_set("sky_clouds", sky_clouds)
 
 func is_night() -> bool:
