@@ -349,19 +349,23 @@ static func coconut_palm(b: MB, rng: RandomNumberGenerator, h := 3.0) -> void:
 	var lean := _r(rng, 0.12, 0.3) * h
 	var fw := Vector3(cos(dir), 0, sin(dir))
 	var bark := _g("bda584")
-	var segs := 9
-	var prev := Vector3.ZERO
-	var top := Vector3.ZERO
-	for i in segs:
-		var t := float(i + 1) / segs
-		top = fw * lean * (1.0 - pow(1.0 - t, 2.0)) + Vector3.UP * h * t
-		var d := top - prev
-		var r0 := lerpf(0.1, 0.062, t) + (0.06 if i == 0 else 0.0)
-		# each ring flares a little over the one below
-		var from := b.mark()
-		b.cyl(lerpf(0.105, 0.066, t), r0 * 0.88, d.length() * 1.02, prev.x, prev.y, prev.z, bark.darkened(_r(rng, 0.0, 0.18)), MB.PALM, 6, Quaternion(Vector3.UP, d.normalized()).get_euler(), 0.42)
-		b.pattern(from, maxf(1.0, roundf(d.length() * 1.02 * 13.0)) / (d.length() * 1.02 * 12.0))   # whole rings on every piece
-		prev = top
+	# A continuous trunk, flared at the foot. Keep one random variation per section
+	# so the fronds and all the plants grown after this one keep their seeds.
+	var profile := PackedVector2Array([Vector2(0.14, 0.0), Vector2(0.112, h * 0.045)])
+	for i in 9:
+		var t := float(i + 1) / 9.0
+		profile.append(Vector2(lerpf(0.098, 0.059, t) + _r(rng, -0.004, 0.004), h * t))
+	var from := b.mark()
+	b.lathe(profile, 0, 0, 0, bark, MB.PALM, 6 if Props.lean > 1 else 12, Vector3.ZERO, 0.36, false)
+	# Bend the stem and its normals together. Its leaf scars now run unbroken up the curve.
+	var reach := b.base.basis * (fw * lean)
+	var up := b.base.basis.inverse().transposed().y / h
+	for k in range(from, b.solid.v.size()):
+		var t := up.dot(b.solid.v[k] - b.base.origin)
+		var normal := b.solid.n[k]
+		b.solid.v[k] += reach * t * (2.0 - t)
+		b.solid.n[k] = (normal - up * (2.0 * (1.0 - t) * normal.dot(reach))).normalized()
+	var top := fw * lean + Vector3.UP * h
 	b.sway = 0.9
 	var c0 := _g("3f7d2e")
 	var c1 := _g("8cb544")
@@ -643,7 +647,11 @@ static func mangrove(b: MB, rng: RandomNumberGenerator) -> void:
 	for i in 5:
 		var a := TAU * i / 4.0 + _r(rng, -0.3, 0.3)
 		var rr := 0.36 if i < 4 else 0.0
-		_mass(b, Vector3(cos(a) * rr, 1.12 if i < 4 else 1.42, sin(a) * rr), Vector3(0.36, 0.28, 0.36), 22, 0.24, pal, 0.85, 1.7, rng, 6)
+		var c := Vector3(cos(a) * rr, 1.12 if i < 4 else 1.42, sin(a) * rr)
+		if Bodies.on:
+			_mass(b, c, Vector3(0.36, 0.28, 0.36), 22, 0.24, pal, 0.85, 1.7, rng, 6)
+		else:
+			Crowns.mass(b, c, Vector3(0.33, 0.24, 0.33), 15, 0.19, pal, 0.85, 1.7, rng, [Crowns.BROAD, Crowns.SMALL])
 	b.sway = 0.0
 
 ## Screw-pine (pandan) clump: stiff sword leaves in a spiral, one orange fruit.
@@ -962,7 +970,7 @@ static func tualang(b: MB, rng: RandomNumberGenerator, h := 8.0) -> void:
 				b.sph(0.06, q.x, q.y - 0.12, q.z + 0.03, _g("e0a83c"), MB.LEATHER, Vector3(1.0, 1.0, 0.5), 5, 3)
 		b.sway = 0.4
 		var cr := _r(rng, 0.072, 0.09) * h * (1.15 if top else 1.0)
-		_mass(b, c, Vector3(cr * 1.15, cr * 0.62, cr * 1.15), 46, 0.32, pal, h * 0.76, h * 1.06, rng, 7)
+		Crowns.mass(b, c, Vector3(cr * 1.12, cr * 0.6, cr * 1.12), 26, 0.3, pal, h * 0.76, h * 1.06, rng)
 	b.sway = 0.0
 
 ## Rope walkway through the canopy from p0 to p1: sagging plank deck, hand ropes and a net of hangers.
@@ -1247,8 +1255,10 @@ static func basket(b: MB, x: float, y: float, z: float, fill := Color(-1, 0, 0))
 	# Turn back down inside the mouth so an empty basket has a visible hollow.
 	var fine := b.mark()
 	b.lathe(PackedVector2Array([Vector2(0.055, 0), Vector2(0.07, 0.025), Vector2(0.085, 0.098), Vector2(0.076, 0.098), Vector2(0.06, 0.028)]), x, y, z, MB.C("c8a468"), MB.WEAVE, 12, Vector3.ZERO, 0.25, false)
+	b.pattern(fine, 4.2)
+	var binding := b.mark()
 	b.torus(0.082, 0.009, x, y + 0.099, z, MB.C("9c6938"), MB.ROPE, 12, 4)
-	b.pattern(fine, 2.6)
+	b.pattern(binding, 2.6)
 	if fill.r < 0.0:
 		return
 	# A lower layer in shadow and a loose crown, all in one surface.

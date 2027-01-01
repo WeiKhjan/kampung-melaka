@@ -90,6 +90,26 @@ Script time on the build machine (`--check=feet` prints it): holding the feet ta
 
 Nothing is drawn that was not there before: no mesh, no draw call. Script time on the build machine (`--check=crowds` prints it): a way of standing costs as much as the animation it stands in for, within what the measure can tell (63 microseconds against 63 for one person posed in full in a quiet run, 117 against 108 in a busy one). Whom people look at is settled five times a second, for those in the picture alone and only when a person is at least 36 pixels tall: 176 microseconds for a crowd of 20, so 9 for each of them, in one frame of twelve (at 60 a second). Farther out, and for who is out of sight, there is none of it. The parts of a fight are a few sums a frame for those who fight.
 
+## The crowns of the woods
+
+Trees in the woods carry bunches of leaves cut out of one sheet (`leaves.png`, 512 × 256) instead of a few hundred single leaves over a ball. The same pictures with the older trees and with these, 1280 × 720, thousands of faces drawn (shadows included) and milliseconds of processor work per picture of the software renderer. Other programs ran beside it: differences below about a tenth mean nothing.
+
+| Picture | Faces before | Faces after | ms before | ms after |
+|---|---:|---:|---:|---:|
+| Taman Negara, close (zoom 4) | 1948 | 1098 | 3195 | 3458 |
+| Taman Negara, usual (11) | 1157 | 890 | 3050 | 3038 |
+| Taman Negara, far (30) | 1705 | 1456 | 4265 | 4142 |
+| Taman Negara, whole map (76) | 2009 | 1715 | 4602 | 3853 |
+| ...Saver, far | 1546 | 1320 | 3838 | 4118 |
+| ...Saver, whole map | 1827 | 1562 | 3855 | 3385 |
+| ...Saver, dusk (8) | 939 | 725 | 2505 | 2795 |
+| Grown town, far | 2618 | 2295 | 4255 | 3940 |
+| Grown town, whole map | 2885 | 2510 | 4500 | 3843 |
+| ...Saver, far | 2431 | 2152 | 3912 | 3748 |
+| ...Saver, whole map | 2669 | 2349 | 3795 | 3278 |
+
+The draw calls are two more in each of these pictures. The leaves cover more of the screen than before, counted over one another (at most half as much again, which `--check=nature` holds them to), with a shader that works out far less for a spot. Near by, and on Saver in the middle distance, that comes out a little dearer; from afar, where a frame is dearest, a little cheaper. A phone's graphics chip weighs the two differently, and none was measured.
+
 ## Ground updates
 
 Footsteps and tree cover now reuse the building data. Only changes to the road layout or level trigger a new road texture. Unchanged land pixels skip the cubic resize and texture upload.

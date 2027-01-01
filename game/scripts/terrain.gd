@@ -1012,6 +1012,8 @@ func _ready() -> void:
 	look.bind(MB.mat_cold)
 	look.bind(MB.mat_solid_see)
 	look.bind(MB.mat_leaf_see)
+	look.bind(MB.mat_crown)
+	look.bind(MB.mat_crown_see)
 	_mark = Node3D.new()
 	_mark.position = Vector3(_mo.x, 0, _mo.y)
 	_mark.scale = Vector3.ONE * _ms
@@ -1762,7 +1764,12 @@ const LITTER := ["pebbles", "frond", "clump", "wild", "shells"]   # too small to
 const FAR := 27.0          # zoom from which the woods wear their lighter meshes, grown from fewer and larger leaves
 const LITTER_FAR := 33.0   # zoom (tiles across the short side of the screen)
 
+const COLD := [1, 7, 11]   # the mossy forest of the heights: Kinabalu, Cameron, Bengoh
+
 func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> void:
+	if Crowns.has(kname) and not Bodies.on:   # (below is what the game takes them for, see Bodies)
+		Crowns.tree(b, kname, variant, rng, site_id in COLD)
+		return
 	match kname:
 		"rain": Props.rain_tree(b, rng, 2.7 + variant * 0.35, [0.0, -0.02, 0.025][variant])
 		"rain2": Props.rain_tree(b, rng, 2.0 + variant * 0.3, [-0.045, 0.02][variant])
@@ -1923,7 +1930,7 @@ static func crown_of(m: ArrayMesh) -> Vector4:
 	var box := m.get_aabb()
 	var low := box.end.y * 0.4
 	for k in m.get_surface_count():   # where its leaves begin
-		if m.surface_get_material(k) == MB.mat_leaf:
+		if m.surface_get_material(k) in [MB.mat_leaf, MB.mat_crown]:
 			low = maxf(low, (RenderingServer.mesh_get_surface(m.get_rid(), k).get("aabb", AABB()) as AABB).position.y)
 	return Vector4(maxf(box.size.x, box.size.z) * 0.42, low, box.end.y, 1.0)
 
@@ -1932,8 +1939,7 @@ func see_mesh(m: ArrayMesh) -> ArrayMesh:
 		var c: ArrayMesh = m.duplicate()
 		var crown := crown_of(m)
 		for k in c.get_surface_count():
-			var mat := ShaderMaterial.new()
-			mat.shader = (MB.mat_leaf_see if c.surface_get_material(k) == MB.mat_leaf else MB.mat_solid_see).shader
+			var mat := MB.see_of(c.surface_get_material(k))
 			mat.set_shader_parameter("see_crown", crown)
 			look.bind(mat)
 			c.surface_set_material(k, mat)
@@ -3615,6 +3621,7 @@ func _pick_materials(name: String, ref: int, order: int) -> Array:
 		for k in RIM_SIDES + 1:
 			var m := ShaderMaterial.new()
 			m.shader = both[mini(k, 1)]
+			m.set_shader_parameter("leaves", Crowns.sheet())
 			m.render_priority = order + (0 if k == 0 else 1)   # the line after the wash it is drawn round
 			mats.append(m)
 		_pick_mats[name] = mats

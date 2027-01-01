@@ -8,9 +8,16 @@ stencil_mode read, write, compare_not_equal, 1;
 
 uniform vec4 tint : source_color = vec4(1.0, 0.62, 0.16, 0.1);
 global uniform float wind_power;
+#include "res://shaders/card_way.gdshaderinc"
+varying vec2 v_leaf;   // on a card of a crown: where on the sheet of leaves
 
 void vertex() {
 	// the sway of diorama_inc.gdshaderinc, so that the mark moves with its tree
+	v_leaf = on_sheet(UV2);
+	bool card = UV2.x < -0.5;
+	if (card) {
+		VERTEX = card_middle(VERTEX, NORMAL, UV);
+	}
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float sway = 1.0 - COLOR.a;
 	if (sway > 0.002) {
@@ -23,12 +30,21 @@ void vertex() {
 	}
 	// judged a little nearer than it is: its own leaves and the ground at its foot do not cover it, whatever stands before it does
 	vec4 at = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (card) {
+		at.xy += UV * length(MODEL_MATRIX[1].xyz);
+	}
 	POSITION = PROJECTION_MATRIX * at;
 	vec4 near = PROJECTION_MATRIX * (at + vec4(0.0, 0.0, 0.12, 0.0));
 	POSITION.z = near.z / near.w * POSITION.w;
 }
 
 void fragment() {
+	if (v_leaf.x < 1.5) {
+		vec2 a = dFdx(v_leaf) * vec2(512.0, 256.0), b = dFdy(v_leaf) * vec2(512.0, 256.0);
+		if (no_leaf(texture(leaves, v_leaf).rgb, max(length(a), length(b)))) {
+			discard;
+		}
+	}
 	ALBEDO = tint.rgb;
 	ALPHA = tint.a;
 }
