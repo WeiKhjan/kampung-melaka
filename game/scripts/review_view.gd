@@ -317,6 +317,17 @@ static func _workplace(m: Node) -> void:
 	for k in range(1, map.n):
 		clear = clear and is_equal_approx(th.gone(b, k), 1.0 if bits & (1 << k) else 0.0)
 	_ok("only the parts across the cook go in the close view", clear)
+	# (a feast may begin while one looks in here, and the great hall takes longest to read: it is read beforehand all the same)
+	var hall := g.find("balai")
+	if th.worn.has(hall):
+		th._undress(hall)
+	while not SeeParts.idle():
+		SeeParts.work(50.0)
+	SeeParts._all.erase(hall.mesh.mesh)
+	for k in 5:
+		w._duck(0.1)
+	_ok("the hall is read while one looks into a workshop", th._at_work and SeeParts.known(hall.mesh.mesh))
+	SeeParts.finish(th.map_of(hall))
 	rig.zoom = 5.5
 	rig.refresh()
 	for k in 15:

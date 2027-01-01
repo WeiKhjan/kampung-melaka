@@ -449,9 +449,15 @@ func _one(kind: String, tall: bool, way: int) -> void:
 			bad.append("%s: %d of %d people hidden (sight %.2f about %s): %s" % [what, hid.size(), pp.size(), _r(), m.walk.sight.at.snappedf(0.01), ", ".join(hid)])
 		if kind == "wedding":
 			await _slow(pp)
-		_block(mid)
-		await _along(0.7)
-		var worn := _worn()
+		if kind == "birth":
+			_leaver(what, mid)
+		var worn := []
+		for again in 3:   # (a guest more, and the camera looks down steeper, over the house that was set there: another is set)
+			_block(mid)
+			await _along(0.7)
+			worn = _worn()
+			if worn[1] != "away":
+				break
 		var si := _sight()
 		var seen := 0
 		if si != null:
@@ -466,6 +472,8 @@ func _one(kind: String, tall: bool, way: int) -> void:
 		for k in 2:
 			if worn[k] == "shut":
 				bad.append("%s: %s in front of them stays in the way" % [what, ["a tree", "a house"][k]])
+		if worn[1] == "away":
+			bad.append("%s: the check has set a house before them three times, and none of the three stood there any more when it was asked" % what)
 		if worn[0] == "none" and worn[1] == "none":
 			bad.append(what + ": nothing could be put in the way")
 	# let go
@@ -618,6 +626,32 @@ func _slow(pp: Array) -> void:
 	if before.is_empty() or not hid.is_empty():
 		bad.append("houses read late (%s): %d of %d people hidden: %s" % [", ".join(before), hid.size(), pp.size(), ", ".join(hid)])
 
+## Who walks off to somewhere else does not pull the camera along: in the picture while they are beside the others, and no longer.
+## Who comes walking to a place in the scene is in it from farther off. (All of it within one picture: the kampung does not notice.)
+func _leaver(what: String, mid: Agents.Unit) -> void:
+	var eye: EventCam = mo.eye
+	var p := Vector2(_where().x, _where().z)
+	for q: Festival.Part in act.parts:
+		if q.u == mid or q.inside or not eye.who.has(q.u):
+			continue
+		var was := [q.u.pos, q.mode, q.goal]
+		q.mode = Festival.GO
+		var got: Array = []
+		for e: Array in [[1.5, 9.0], [3.4, 9.0], [3.4, 1.0]]:   # how far off they are, and how far off the place is that they walk to
+			q.u.pos = p + Vector2(e[0], 0)
+			q.goal = p + Vector2(e[1], 0)
+			eye._look()
+			got.append(eye.who.has(q.u))
+		q.u.pos = was[0]
+		q.mode = was[1]
+		q.goal = was[2]
+		eye._look()
+		print("EVENTCAM walking off: %s in the picture beside the others, %s once away from them; coming: %s" % got)
+		if got != [true, false, true]:
+			bad.append("%s: who walks off, and who comes (in the picture beside them, gone from them, on the way to them): %s" % [what, got])
+		return
+	bad.append(what + ": nobody there who could walk off")
+
 # ---------- something in the way ----------
 
 ## A tall tree and a house on the line between the camera and somebody.
@@ -670,14 +704,25 @@ func _block(u: Agents.Unit, tree_at := 1.5, house_at := 2.6) -> void:
 	b.node.add_child(b.mesh)
 	g.add_child(b.node)
 	g.blds.append(b)
-	# (a house goes only where it truly stands before them: a step nearer or farther until it does)
+	# (a house goes only where it truly stands before them, and not by a hair: a step nearer or farther, where it does so for most
+	# of these: a little to the left, to the right, higher and lower, and from as steep as the camera may yet look down)
 	var th: SeeThrough = m.walk.through
 	var map := th.map_of(b)
 	SeeParts.finish(map)
+	var most := -1
+	var best_at := 0.0
 	for s: float in [0.0, -0.4, 0.4, -0.8, 0.8, -1.2]:
 		b.node.position = Vector3(b.i, 0, b.j) + Vector3(way.x, 0, way.y) * s
-		if _before(u, b) > 1:
-			break
+		var n := 100 if _before(u, b) > 1 else 0   # (as it is now comes before all else)
+		for z: float in [rig.zoom, minf(rig.zoom + 1.5, EventCam.FARTHEST), EventCam.FARTHEST]:
+			var d := EventCam._dir(z, rig.heading())
+			d /= Vector2(d.x, d.z).length()
+			for off: Vector2 in [Vector2.ZERO, Vector2(-0.12, 0), Vector2(0.12, 0), Vector2(0, -0.08), Vector2(0, 0.08)]:
+				n += 1 if _before(u, b, d, off) > 1 and SeeThrough.near(b, u.pos, u.node.global_position.y, d) else 0
+		if n > most:
+			most = n
+			best_at = s
+	b.node.position = Vector3(b.i, 0, b.j) + Vector3(way.x, 0, way.y) * best_at
 	_put.append(["house", b, func() -> void:
 		g.blds.erase(b)
 		if th.worn.has(b):
@@ -686,11 +731,12 @@ func _block(u: Agents.Unit, tree_at := 1.5, house_at := 2.6) -> void:
 
 ## Which parts of this house stand before them (SeeParts.hit; more than 1: some part that can go). Of a company the game asks
 ## whether the faces can be seen, of one or a few the whole body: here the same, or a house would do that only their feet are behind.
-func _before(u: Agents.Unit, b: Game.Bld) -> int:
+## (`from`: seen from there and not from where the camera is now; `off`: if they stood so much to the side, so much higher.)
+func _before(u: Agents.Unit, b: Game.Bld, from := Vector3.ZERO, off := Vector2.ZERO) -> int:
 	var th: SeeThrough = m.walk.through
-	var d := th._way()
+	var d := th._way() if from == Vector3.ZERO else from
 	var side := Vector3(-d.z, 0, d.x)
-	var p := u.node.global_position
+	var p := u.node.global_position + side * off.x + Vector3(0, off.y, 0)
 	if m.walk.sight.eyes.size() <= 3:
 		return th._rays(b, th.map_of(b), p, d, side, false)
 	var was := th._turn
@@ -702,7 +748,9 @@ func _before(u: Agents.Unit, b: Game.Bld) -> int:
 	return out
 
 ## So long a wait in which the house goes along with the one it has been set before: a funeral train walks on, and who walks out
-## from behind it says nothing of whether it steps aside.
+## from behind it says nothing of whether it steps aside. The camera may still be drawing back meanwhile: a part of the house that
+## comes before them only then has its time from then on (three seconds in all). The time is counted from a look of the game's:
+## of a company it follows half the rays at each, and when the last look was hangs on the moment the house happened to be set.
 func _along(secs: float) -> void:
 	var house: Game.Bld = null
 	for e: Array in _put:
@@ -711,18 +759,29 @@ func _along(secs: float) -> void:
 	var from := _whom.node.global_position
 	var at := house.node.position
 	var t := 0.0
+	var all := 0.0
+	var hid := _before(_whom, house)
+	m.walk.through._t = 0.0
 	while t < secs:
 		await m.get_tree().process_frame
-		t += minf(m.get_process_delta_time() / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
+		var dt := minf(m.get_process_delta_time() / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
+		t += dt
+		all += dt
 		var gone := _whom.node.global_position - from
 		house.node.position = at + Vector3(gone.x, 0.0, gone.z)
+		var now := _before(_whom, house)
+		if now & ~hid and all < 3.0:
+			t = 0.0
+			m.walk.through._t = 0.0
+		hid |= now
 
 func _unput() -> void:
 	for e: Array in _put:
 		(e[2] as Callable).call()
 	_put.clear()
 
-## Do they wear the window? ["yes" | "shut" | "none"] for the tree and the house.
+## Do they wear the window? ["yes" | "shut" | "none"] for the tree and the house; the house "away": it does not stand before them
+## any more, which says nothing of the game.
 func _worn() -> Array:
 	var out := ["none", "none"]
 	for e: Array in _put:
@@ -736,7 +795,7 @@ func _worn() -> Array:
 			for k in range(1, x.map.n if x != null else 0):
 				if hid & (1 << k) and x.gone[k] < 0.9:   # every part of it that is before them has gone, and as a whole
 					any = false
-			out[1] = "yes" if any else "shut"
+			out[1] = "yes" if any else ("shut" if hid > 1 else "away")
 			if not any:   # (why not)
 				var d: Vector3 = m.walk.through._way()
 				var still: PackedStringArray = []

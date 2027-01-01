@@ -131,18 +131,11 @@ static func near(b: Game.Bld, p: Vector2, y: float, d: Vector3) -> bool:
 func _look(selected: Game.Bld = null) -> void:
 	var eyes := sight.eyes if sight.on else sight.workplace(g, rig, selected)
 	_at_work = not sight.on and not eyes.is_empty()
-	if eyes.is_empty():
+	if not sight.on:
 		if _ahead(sight.coming()):
 			return
-		var hall := g.find("balai") if SeeParts.idle() else null   # (most feasts and weddings are held there, and it takes longest to read: beforehand, wherever one looks)
-		if hall != null and solid_thing(hall) and not SeeParts.known(hall.mesh.mesh):
-			map_of(hall)
-			return
-		if rig.zoom < 10.0 and SeeParts.idle():   # the houses in the picture are read before anybody asks for them
-			for b in g.blds:
-				if Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(Vector2(rig.target.x, rig.target.z)) < 6.0 and solid_thing(b) and not SeeParts.known(b.mesh.mesh):
-					map_of(b)
-					break
+		_beforehand()
+	if eyes.is_empty():
 		return
 	var d := _way()
 	var side := Vector3(-d.z, 0, d.x)
@@ -175,6 +168,20 @@ func _look(selected: Game.Bld = null) -> void:
 			for k in range(1, m.n):
 				if all & (1 << k):
 					x.held[k] = HOLD_MANY if few else HOLD
+
+## With nobody to follow (the player may be looking into a workplace): what is likely to be asked for next, one house at a time
+## and only when nothing else is waiting to be read.
+func _beforehand() -> void:
+	if not SeeParts.idle():
+		return
+	var hall := g.find("balai")   # (most feasts and weddings are held there, and it takes longest to read: beforehand, wherever one looks)
+	if hall != null and solid_thing(hall) and not SeeParts.known(hall.mesh.mesh):
+		map_of(hall)
+	elif rig.zoom < 10.0:   # the houses in the picture are read before anybody asks for them
+		for b in g.blds:
+			if Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5).distance_to(Vector2(rig.target.x, rig.target.z)) < 6.0 and solid_thing(b) and not SeeParts.known(b.mesh.mesh):
+				map_of(b)
+				break
 
 ## The camera is on its way to these people: the next house that will stand before one of them is read now. (The big hall takes a
 ## second and more, and whoever stood behind it at a wedding was hidden for as long after the camera had come.)
