@@ -663,16 +663,10 @@ func on_screen(s: Subject) -> Rect2:
 	var free: Rect2 = m.moments.eye._free()
 	if ui.hidden:   # sitting back: the line of words at the bottom, the few buttons at the top
 		free = Rect2(0, vs.y * 0.09, vs.x, vs.y * 0.79)
-	var w := minf(minf(free.size.x, free.size.y * ASPECT), maxf(box.size.x / 0.7, box.size.y / 0.6 * ASPECT))
-	w = maxf(w, minf(free.size.x, 420.0))
-	var size_ := Vector2(w, w / ASPECT)
-	if size_.y > free.size.y or box.size.x > size_.x or box.size.y > size_.y:
-		return Rect2()
-	var at := (box.get_center() - size_ * 0.5 - Vector2(0, size_.y * 0.05)).clamp(free.position, free.end - size_)
-	var pic := Rect2(at, size_)
-	if not pic.grow(-size_.y * 0.03).encloses(box):
-		return Rect2()
-	if ui.compass.visible and pic.intersects(ui.compass.get_global_rect()):
+	var pic := _within(box, free)
+	if ui.compass.visible and pic.intersects(ui.compass.get_global_rect()):   # (it stands at the right edge: then the picture beside it)
+		pic = _within(box, Rect2(free.position, Vector2(ui.compass.global_position.x - 4.0 - free.position.x, free.size.y)))
+	if pic == Rect2():
 		return Rect2()
 	for e: Array in m.walk.bubbles.says:   # somebody is saying something in the middle of it: a little later
 		if is_instance_valid(e[1]) and (e[1] as Control).visible and pic.intersects((e[1] as Control).get_global_rect()):
@@ -681,6 +675,16 @@ func on_screen(s: Subject) -> Rect2:
 		if p.box != null and p.box.visible and p.box.modulate.a > 0.05 and pic.intersects(p.box.get_global_rect()):
 			return Rect2()
 	return pic
+
+## A picture of that, within this part of the screen; an empty one when it does not go in.
+static func _within(box: Rect2, free: Rect2) -> Rect2:
+	var w := minf(minf(free.size.x, free.size.y * ASPECT), maxf(box.size.x / 0.7, box.size.y / 0.6 * ASPECT))
+	w = maxf(w, minf(free.size.x, 420.0))
+	var size_ := Vector2(w, w / ASPECT)
+	if size_.y > free.size.y or box.size.x > size_.x or box.size.y > size_.y:
+		return Rect2()
+	var pic := Rect2((box.get_center() - size_ * 0.5 - Vector2(0, size_.y * 0.05)).clamp(free.position, free.end - size_), size_)
+	return pic if pic.grow(-size_.y * 0.03).encloses(box) else Rect2()
 
 func _off_screen() -> void:
 	var r := on_screen(_s)

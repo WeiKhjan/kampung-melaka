@@ -1,9 +1,9 @@
 class_name CamRig
 extends Node3D
 ## Isometric orthographic camera with drag-to-pan (a finger, or a button of the mouse), pinch / wheel zoom and tap detection.
-## The usual view comes from one corner of the land (DIR). The player may turn it all the way round (`spin`): two fingers
-## twisted, the middle button or Shift and the right one dragged sideways, Q and E. home() glides back, by the shorter way;
-## so does whatever leads the view to an event. Whoever wants to know where the camera is on the ground asks toward(), and
+## The usual view comes from one corner of the land (DIR). The player may turn it all the way round (`spin`): a thumb that slides
+## on the compass (Compass), two fingers twisted, the middle button or Shift and the right one dragged sideways, Q and E. Two
+## fingers either zoom or turn, never both. home() glides back, by the shorter way; so does whatever leads the view to an event. Whoever wants to know where the camera is on the ground asks toward(), and
 ## what was laid out for the usual view is turned with out() and flat(). The angle is never saved.
 
 signal tapped(screen_pos: Vector2)
@@ -55,17 +55,24 @@ var _held_view := Vector3.INF
 var _held_spin := 0.0
 var _hold := Vector2(-1, -1)   # the point of the screen under which the land stays put meanwhile
 
-const TWIST := 0.16            # (radians) two fingers turned less than that against each other only pinch: nothing turns by accident
+const TWIST := 0.125           # (radians) two fingers turned by more than that against each other mean to turn the view...
+const ASKEW := 1.1             # ...and by so much more the more they pinch: a thumb and a finger seldom pinch quite straight
+const APART := 0.1             # so much farther apart or nearer together (the logarithm of it), and they mean to pinch
+const SURE := 11.0             # (points) ...and in both the way of the fingers has to be longer than a tremble
+enum {UNSURE, PINCH, TURN}
 const SETTLE := 0.09           # let go so near the usual angle, the view settles into it
 const KEY_TURN := 1.7          # radians a second for Q and E
-var _back_from := 0.0          # gliding home: from this angle...
-var _back_t := -1.0            # ...so far on the way (0..1; -1: not going home)
+var _back_from := 0.0          # gliding home, or a quarter round: from this angle...
+var _back_to := 0.0            # ...to this one...
+var _back_t := -1.0            # ...so far on the way (0..1; -1: not gliding)
 var _swing := 0                # the mouse button that turns the view
 var _key_v := 0.0
 var _twist := 0.0              # how far two fingers have turned since they came down
 var _twist_a := 0.0            # the way from the one to the other, last time
 var _twist_d := 0.0            # how far apart they came down
-var _twisting := false
+var _two := UNSURE             # what the two fingers do, until they are lifted
+var _two_z := -1.0             # the zoom they began at, until the view has it again (-1: it has)
+var by_rim := false            # a thumb turns it meanwhile (Compass): two other fingers only pinch
 
 # Turned round, the hills that usually lie behind a place stand before it. So the view looks down more steeply there, by as much
 # as it takes to see over them (Skyline), and it looks at the land itself where it aims, not at the plain beneath a hill.
@@ -195,10 +202,10 @@ func _process(dt: float) -> void:
 			_wheel = -1.0
 		_zoom_to(z, _hold)
 	if _back_t >= 0.0 and not Eyes.on:
-		_back_t = minf(1.0, _back_t + dt / lerpf(0.45, 1.1, absf(_back_from) / PI))
-		_turn_to(_back_from * (1.0 - smoothstep(0.0, 1.0, _back_t)), vp_size() * 0.5)
+		_back_t = minf(1.0, _back_t + dt / lerpf(0.45, 1.1, absf(_back_to - _back_from) / PI))
+		_turn_to(lerpf(_back_from, _back_to, smoothstep(0.0, 1.0, _back_t)), vp_size() * 0.5)
 		if _back_t >= 1.0:
-			spin = 0.0
+			spin = wrapf(_back_to, -PI, PI)
 			_back_t = -1.0
 	if enabled and keys:
 		_keys(dt)
@@ -434,13 +441,23 @@ func home(now := false) -> void:
 	if now:
 		spin = 0.0
 		_back_t = -1.0
-	elif spin != 0.0 and _back_t < 0.0:
+	elif spin != 0.0 and (_back_t < 0.0 or _back_to != 0.0):
 		_back_from = spin
+		_back_to = 0.0
 		_back_t = 0.0
+
+## A calm quarter of the way round, with the clock.
+func quarter() -> void:
+	if Eyes.on:
+		return
+	_key_v = 0.0
+	_back_from = spin
+	_back_to = spin + PI * 0.5
+	_back_t = 0.0
 
 ## The angle the view has, or is on its way to.
 func heading() -> float:
-	return spin if _back_t < 0.0 else 0.0
+	return spin if _back_t < 0.0 else wrapf(_back_to, -PI, PI)
 
 ## Turned to this angle at once (Moments, back from the sitting back).
 func face(a: float) -> void:
@@ -452,29 +469,59 @@ func _settle() -> void:
 	if absf(spin) < SETTLE:
 		home()
 
-## Two fingers at a and b (`fresh`: they have just come down, or one of them is another). The view turns as they are twisted,
-## round the point between them; not before it is plain that they do more than pinch.
-func twist(a: Vector2, b: Vector2, fresh: bool) -> void:
+## What two fingers mean that have turned by so much against each other, have come so much apart or together (the logarithm of it), and
+## are so many points apart. Nothing turns by accident: in doubt they pinch.
+static func meant(turned_: float, apart: float, points: float) -> int:
+	var least := SURE / maxf(points, 1.0)
+	if absf(turned_) > maxf(TWIST, least) + ASKEW * absf(apart):
+		return TURN
+	return PINCH if absf(apart) > maxf(APART, least) else UNSURE
+
+## Two fingers at a and b (`fresh`: they have just come down, or one of them is another). As soon as it is plain that they twist
+## the view turns with them, round the point between them, and they do nothing else until they are lifted; once they pinch they never
+## turn it. True: they twist, and the zoom is not theirs.
+func twist(a: Vector2, b: Vector2, fresh: bool) -> bool:
 	var d := a.distance_to(b)
 	var way := (b - a).angle()
-	if fresh or d < 24.0:
+	if fresh or _two == UNSURE and d < 24.0:
 		_twist = 0.0
 		_twist_d = d
-		_twisting = false
 		_twist_a = way
-		return
+		if fresh:
+			_two = UNSURE
+			_two_z = zoom
+		return false
 	var da := angle_difference(_twist_a, way)
 	_twist_a = way
-	if _twisting:
+	if _two == UNSURE:
+		_twist += da
+		_two = PINCH if by_rim else meant(_twist, log(d / maxf(_twist_d, 1.0)), _twist_d / point())
+	elif _two == TURN and d >= 24.0 and not by_rim:
 		turn_by(da, (a + b) * 0.5)
-		return
-	_twist += da
-	_twisting = absf(_twist) > TWIST + 0.5 * absf(log(d / maxf(_twist_d, 1.0)))   # (fingers that pinch far turn a little, too)
+		if _two_z > 0.0:   # (before it was plain they pinched a little, too: softly back)
+			_zoom_to(lerpf(zoom, _two_z, 0.3) if absf(zoom / _two_z - 1.0) > 0.002 else _two_z, (a + b) * 0.5)
+			if zoom == _two_z:
+				_two_z = -1.0
+	return _two == TURN
 
 func untwist() -> void:
-	if _twisting:
+	if _two == TURN:
+		if _two_z > 0.0 and zoom != _two_z:   # (a short twist: the rest of that softly)
+			_zoom_goal = _two_z
 		_settle()
-	_twisting = false
+	_two = UNSURE
+
+## So many units of the picture are one point of the screen (1/160 inch or so: what a finger feels, however fine the screen is).
+static var dense := 0.0        # checks: as if the screen had so many pixels to a point
+func point() -> float:
+	var fine := dense
+	if fine <= 0.0:
+		fine = maxf(1.0, DisplayServer.screen_get_scale())
+		if OS.has_feature("android"):
+			fine = maxf(fine, DisplayServer.screen_get_dpi() / 160.0)
+	var w := Vector2(get_window().size) / fine
+	var s := vp_size()
+	return minf(s.x, s.y) / maxf(1.0, minf(w.x, w.y))
 
 ## The mouse turning the view: the middle button held, or Shift and the right one. True when the event was that.
 func swing(ev: InputEvent) -> bool:
@@ -613,21 +660,25 @@ func _web_gestures() -> void:
 	win.addEventListener("wheel", wheel, true)
 	_web_tell = str(JavaScriptBridge.eval("window.location.hash")) == "#cam"   # checks: the page can read where the view is
 	# Safari says a pinch in its own words
-	var last := [1.0, 0.0, 0.0]
+	var last := [1.0, 0.0, 0.0, UNSURE]
 	var g_start := JavaScriptBridge.create_callback(func(args: Array) -> void:
 		last[0] = 1.0
 		last[1] = 0.0
 		last[2] = 0.0
+		last[3] = UNSURE
 		args[0].preventDefault())
 	var g_change := JavaScriptBridge.create_callback(func(args: Array) -> void:
 		var sc := maxf(0.05, float(args[0].scale))
 		args[0].preventDefault()
 		if enabled:
-			_zoom_by(last[0] / sc, get_viewport().get_mouse_position())
 			if _touches.is_empty():   # (a trackpad that says how far two fingers were twisted: Safari. A finger on glass is heard above)
 				last[2] += deg_to_rad(float(args[0].rotation)) - last[1]
-				if absf(last[2]) > TWIST:
+				if last[3] == UNSURE:
+					last[3] = meant(last[2], log(sc), 200.0)
+				if last[3] == TURN:
 					turn_by(deg_to_rad(float(args[0].rotation)) - last[1], get_viewport().get_mouse_position())
+			if last[3] != TURN and _two != TURN:
+				_zoom_by(last[0] / sc, get_viewport().get_mouse_position())
 		last[1] = deg_to_rad(float(args[0].rotation))
 		last[0] = sc)
 	win.addEventListener("gesturestart", g_start, true)
@@ -696,10 +747,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if _touches.size() == 2:
 			var k := _touches.values()
 			var d := (k[0] as Vector2).distance_to(k[1])
-			if _pinch_d > 1.0 and d > 1.0:
+			if not twist(k[0], k[1], false) and _pinch_d > 1.0 and d > 1.0:
 				_zoom_by(_pinch_d / d, ((k[0] as Vector2) + k[1]) * 0.5)
 			_pinch_d = d
-			twist(k[0], k[1], false)
 			_moved = true
 			var mid: Vector2 = ((k[0] as Vector2) + k[1]) * 0.5
 			if two_move and mid != _mid:
