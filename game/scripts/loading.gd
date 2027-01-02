@@ -169,6 +169,7 @@ static func preparing(share: float, left := -1) -> void:
 		return
 	if it._share < 0.0:
 		it._keys.append("warm")
+		it._tip.add_theme_color_override("font_color", CREAM)   # (small on a phone held sideways, and here it is what one waits for)
 	it._share = clampf(share, 0.0, 1.0)
 	it._tip.text = ONCE[tongue()] + ("" if left < 0 else "\n" + (SOON[tongue()] if left == 0 else LEFT[tongue()] % left))
 	await step("warm")

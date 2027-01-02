@@ -77,6 +77,40 @@ Spread over the play: figures are made in six pieces, one to a picture, visitors
 
 The check `first` plays all this and counts programs made in play; it lets the preparing run without the limit.
 
+## The first look out of somebody's eyes, and how long the first start takes
+
+Going over into somebody's own eyes for the first time stood still behind the grey veil, although the first start had prepared everything.
+Measured in Cameron Highlands with `--demo=city` (118 people, 219 buildings), 640 x 360, a quarter of the resolution in the land, llvmpipe
+with its own cache off and an empty store; load 4 to 5 on four cores. **These are not a graphics chip's times.** In milliseconds, from the tap
+to the world whole again, and the programs made meanwhile:
+
+| | Before: in all | longest picture | programs | After: in all | longest picture | programs |
+|---|---:|---:|---:|---:|---:|---:|
+| Everything prepared: by day, first time | 27,700 | 18,718 | 23 | 8,050 | 2,580 | 0 |
+| the second time | 5,200 | 1,201 | 0 | 4,900 | 1,172 | 0 |
+| in the rain, first time | 7,700 | 2,885 | 6 | 5,200 | | 0 |
+| in the evening, first time | 5,400 | | 0 | 6,400 | | 1 |
+| Preparing cut off at 45 s: by day, first time | 45,656 | 22,547 | 23 | 11,313 | 5,072 | 2 |
+| in the rain, first time | 7,653 | 2,696 | 6 | 5,963 | 1,417 | 0 |
+
+- **The cause:** out of the eyes the haze is lit by the sun (`fog_sun_scatter`), in no other view. For the engine that is another program for
+  every surface there is, and no start had drawn any with it. Now a trace of it, too little for any pixel, is always there (`EyeSky.LEAST`), so
+  that both views use the same programs. The same pictures with and without it, 1280 x 720, zoom 3, 8 and 16: not one byte differs; -2.8 %,
+  +4.8 % and +2.1 % work, which is within what this measure can tell.
+- **The shader for solid things** came so late in the order that the limit of 45 seconds cut it off. It is now the first.
+- **The plants** were sorted into forms one picture before those forms were made: thousands of errors, and some of them missing in that picture.
+- **The scripts' own work** was not the cause: 80 to 100 ms for a picture at the switch, the second time as the first.
+- **Other views, everything prepared:** the map of the places, sitting back, a house looked into, the album, congkak and wau, a boat and the
+  Sultan's day and walk made no new program. The album's first picture still took 8.5 s here and the second 2.4, with none made: that is this
+  renderer's own first drawing.
+
+**How long it still takes** (`how_long.gd`) is worked out from what has been prepared and how long that took, weighed by what each kind costs, from the
+limit, and from the first picture of the land that comes after. It is first said after 2.5 seconds at the least and a fourteenth of the work;
+it never goes up, and below 4 seconds it says "almost ready". The check `loading` plays it at five speeds and with three kinds of luck.
+
+The check `first` looks out of the eyes by day, in rain, in the evening and at night and lets no program be made; with the code before it
+counts 31, 5 and 23. The check `eyes` counts the plants in the first picture.
+
 ## Light on water, glaze and wet stone
 
 What the mirror in the water (`still_water.gd`), the clear coat, the film of water after rain and the lamps in damp air cost, and what pays for them. The big demo town, seed 835, 896 × 504, llvmpipe; work of the processor for one picture, the best of three. Other programs were running: differences under a tenth mean nothing.
@@ -177,8 +211,8 @@ whole town from above. Before the plants were sorted by distance the square was 
   or ten degrees of turning: 1.0 to 1.4 ms. The two more forms are made when somebody first looks out of their eyes.
 - **Nothing is drawn beyond 50 tiles**, 30 on Saver; the haze has taken it before. Shadows reach 15 tiles, 12 on a phone, 10 on Saver: one
   picture of the shadows serves for all, and farther out the near ones would have steps along their edges.
-- **Solid things are drawn from both sides** by a shader of their own; it is made when the eyes are first used, behind the veil (in a
-  browser with the others behind the loading screen).
+- **Solid things are drawn from both sides** by a shader of their own; it is made behind the loading screen, in an app the first of all.
+- **The first time** used to stand still for long: see "The first look out of somebody's eyes".
 - **In the usual view** there is one comparison more in some shaders and scripts, no draw call and no texture read. Draw calls of the town
   before and after, at zoom 8 and 60: 665 and 671, 1,249 and 1,246 (the people do not stand in the same places). The shader of everything
   built, `test_surfaces.gd --against` with the one before: -3.0 %, +0.6 % and +1.2 % at zoom 3, 8 and 16; against itself it differs by

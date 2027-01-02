@@ -127,6 +127,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var kinds := {}
 	_eyes(kinds)   # (first of all: what stands on the land is drawn under the loading screen in any case, in its first picture, and this is not)
 	_walk(main, kinds)
+	var standing := kinds.size()
 	_soon(kinds)
 	_later(kinds, terrain)
 	_all(kinds)
@@ -139,14 +140,17 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var hold := Node3D.new()
 	hold.position = Vector3(0, 0, -88.0)
 	cam.add_child(hold)
-	var grains: Array = []       # [what it is called, the grain, and another for the small pictures in the panels, or null]
+	var grains: Array = []       # [what it is called, the grain, and another for the small pictures in the panels, or null, how much work it is]
+	var seen := {}
 	var twins: Array = []
 	var meshes := _grain()
 	for k: String in kinds:
 		var e: Array = kinds[k]
 		_kept[k] = e[0]
 		var what := _called(e[0])
-		grains.append([what, _node(e, meshes), null])
+		var same := "%s %s" % [what, e[1]]   # (one that only casts no shadow where the other does is made already)
+		grains.append([what, _node(e, meshes), null, 0.2 if seen.has(same) and not what in ["plain", "made here"] else HowLong.weight(what)])
+		seen[same] = true
 		if not e[1] and (what in ["plain", "made here", "blaze", "contact", "flag_cloth"] or what.begins_with("diorama")):
 			grains[-1][2] = _node(e, meshes)
 			twins.append(["", grains[-1][2], 1.0, Vector3.ZERO])
@@ -177,9 +181,13 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var slow_at := ""
 	var limit := 3600000 if "--warm" in OS.get_cmdline_user_args() else LONGEST
 	var work := 0.0
+	var there := 0.0
 	for g: Array in grains:
-		work += HowLong.weight(g[0])
-	var wait := HowLong.new(work, limit / 1000.0)
+		work += g[3]
+		standing -= 1
+		if standing == 0 and not Stumble.on:   # (on a phone the land has been drawn already: FirstLight)
+			there = work
+	var wait := HowLong.new(work, limit / 1000.0, there)
 	told.clear()
 	while k < grains.size() and Time.get_ticks_msec() - t0 < limit:
 		if ear.away:
@@ -214,11 +222,12 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 			await Loading.preparing(wait.share(), wait.said())
 		work = 0.0
 		for g: Array in some:
-			work += HowLong.weight(g[0])
+			work += g[3]
 		wait.did(work, (Time.get_ticks_msec() - t0) / 1000.0)
 		k += n
 		made += some.size()
 		n = mini(n + 1, AT_ONCE) if longest - empty < QUICK else maxi(1, n / 2)
+	var worked := Time.get_ticks_msec() - t0
 	env.glow_enabled = bloom
 	RenderingServer.free_rid(eye[1])
 	RenderingServer.free_rid(eye[2])
@@ -237,7 +246,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	Stumble.step("light")
 	ms = Time.get_ticks_msec() - t0
 	var first := told.filter(func(e: Array) -> bool: return e[1] > 0)
-	Diag.note("prepared %d of %d kinds (%s) in %d ms, the longest %d ms at %s, with nothing in it %d ms%s" % [made, kinds.size(), _grade(), ms, slow, slow_at, empty,
+	Diag.note("prepared %d of %d kinds (%s) in %d ms and the land in %d, the longest %d ms at %s, with nothing in it %d ms%s" % [made, kinds.size(), _grade(), worked, ms - worked, slow, slow_at, empty,
 		"; after %.1f s it said %d s more" % [first[0][0] / 1000.0, first[0][1]] if not first.is_empty() else ""])
 
 static func _called(m: Material) -> String:
