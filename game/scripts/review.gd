@@ -1880,7 +1880,7 @@ static func check_spirit(m: Node) -> void:
 	Engine.time_scale = 1.0
 	g.recompute()
 	print("SPIRIT pop %d: %d marks at the fire (%d in the line of pails, %d at the alarm); %d of the kampung came, %d were at their places at once; the camera was called %d times" % [g.pop, marks, line, drum, most, there, dramas[0]])
-	print("SPIRIT the fire burnt %.0f s (fire watch: %s, in reach %s); then %d cheered and %d gave thanks, the scene held %s for %.1f s and is closed %s; glad until day %d (today %d, was %d); happiness %d" % [burnt, f.watch != null, f.near, cheering, thanks, held, w2, not g.fest.acts.has(act), g.spirit_day, g.day, day0, int(g.happy)])
+	print("SPIRIT the fire burnt %.0f s (fire watch: %s); then %d cheered and %d gave thanks, the scene held %s for %.1f s and is closed %s; glad until day %d (today %d, was %d); happiness %d" % [burnt, f.watch != null, cheering, thanks, held, w2, not g.fest.acts.has(act), g.spirit_day, g.day, day0, int(g.happy)])
 	if astray > 0:
 		print("bad: somebody stands away from their place")
 		bad += 1
@@ -6617,12 +6617,12 @@ static func check_hazard(m: Node) -> void:
 	if not hit or lit != "fire" or hands < 3 or mid != "fire" or after != "scorch" or waits != "scorch" or mending != "mend" or absf(paid - Hazard.mend_cost(roof)) > 0.01 or roof.woe != "" or not hz.fires.is_empty() or cannot > 0 or notes.is_empty():
 		print("bad: the fire without a watch went wrong (", cannot, " of the things that cannot burn could)")
 		bad += 1
-	# 4. the same with a staffed fire watch near: out sooner, nothing scorched, no wood spent; out of its reach it does not help
+	# 4. the same with a staffed fire watch near: out sooner, nothing scorched, no wood spent; and just so for the house farthest from it
 	var watch := Demo.put_near(g, "bomba", Vector2i(roof.i, roof.j))
 	var far: Game.Bld = null
 	if watch != null:
 		for b in g.blds:
-			if hz.can_burn(b) and Vector2(b.center().x - watch.center().x, b.center().z - watch.center().z).length() > Hazard.reach_of(1) + 1.0:
+			if hz.can_burn(b) and (far == null or g.path_time(g.door(watch), g.door(b)) > g.path_time(g.door(watch), g.door(far))):
 				far = b
 	var wood := float(g.res["kayu"])
 	var answers = hz.watch_for(roof)
@@ -6637,18 +6637,18 @@ static func check_hazard(m: Node) -> void:
 		print("bad: the fire watch was too slow")
 		bad += 1
 	print("HAZARD fire, with a watch: placed %s, answers %s, the roof '%s', wood spent %.0f; a roof %.0f tiles off is %s" % [watch != null, answers == watch, roof.woe, wood - float(g.res["kayu"]),
-		Vector2(far.center().x - watch.center().x, far.center().z - watch.center().z).length() if far != null and watch != null else -1.0, ("answered, and in sure reach" if hz.in_reach(watch, far) else "answered, but beyond sure reach") if far != null and hz.watch_for(far) != null else "not answered"])
-	if watch == null or answers != watch or roof.woe != "" or wood != float(g.res["kayu"]) or (far != null and (hz.watch_for(far) != watch or hz.in_reach(watch, far))) or hz.saved != 1:
+		Vector2(far.center().x - watch.center().x, far.center().z - watch.center().z).length() if far != null and watch != null else -1.0, "answered" if far != null and hz.watch_for(far) != null else "not answered"])
+	if watch == null or answers != watch or roof.woe != "" or wood != float(g.res["kayu"]) or (far != null and hz.watch_for(far) != watch) or hz.saved != 1:
 		print("bad: the fire watch did not save the roof")
 		bad += 1
-	if far != null:   # a fire a long way off: the watch still turns out, and whether it is in time is a matter of the run
+	if far != null:   # a fire a long way off: the men of the watch are there in time, and it is they who put it out
 		hz.strike(far)
 		var fa: Hazard.Fire = hz.fires[0] if not hz.fires.is_empty() else null
 		var fteam := (fa.act as Rescue.FireAct).team.size() if fa != null and fa.act != null else 0
-		var fnear := fa != null and fa.near
 		var ft := 0.0
 		var there := 0
 		var there_at := -1.0
+		var to_burn := 0.0
 		Engine.time_scale = 4.0
 		while not hz.fires.is_empty() and ft < 90.0:
 			ft += await _frame(m)
@@ -6659,11 +6659,12 @@ static func check_hazard(m: Node) -> void:
 						seen += 1
 			if seen > 0 and there_at < 0.0:
 				there_at = ft
+				to_burn = fa.left
 			there = maxi(there, seen)
 		Engine.time_scale = 1.0
-		print("HAZARD fire far off: %d of the fire watch set out, sure reach %s, %d of them at the fire after %.0f s, out in %.0f s, the roof '%s'" % [fteam, fnear, there, there_at, ft, far.woe])
-		if fteam < 2 or fnear or there < 1 or ft >= 60.0:
-			print("bad: the fire watch did not turn out for a far fire")
+		print("HAZARD fire far off: %d of the fire watch set out, %d of them at the fire after %.0f s with %.0f of %.0f still to burn, out in %.0f s, the roof '%s'" % [fteam, there, there_at, to_burn, Hazard.BURN, ft, far.woe])
+		if fteam < 2 or there < 2 or there_at > Hazard.SCORCH_AFTER - 4.0 or to_burn < 5.0 or ft >= 45.0 or far.woe != "":
+			print("bad: the fire watch did not save a far roof")
 			bad += 1
 		far.woe = ""
 	watch.workers = 0

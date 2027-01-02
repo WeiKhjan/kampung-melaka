@@ -841,6 +841,10 @@ func _ready() -> void:
 			await by("review_lumber").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "firewatch":   # the fire watch saves every roof, however far off (ReviewFire)
+			await by("review_fire").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "golden":   # the low sun, its path on the water, the clouds in it (ReviewGolden)
 			await by("review_golden").check(self)
 			get_tree().quit()

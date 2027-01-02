@@ -4077,7 +4077,7 @@ func info_rows(b: Bld) -> Array:
 			out.append(_row("tax", "+%.1f%s" % [tax_rate(), L.t("per_min_s")], "", "tip_tax"))
 			out.append(_row("people", "%d/%d" % [pop, pop_cap], "bad" if homeless > 0 else "", "tip_pop"))
 		"perigi": out.append(_row("up", "+%d%%" % (5 + 5 * b.lvl), "good", "tip_boost"))
-		"bomba": out.append(_row("target", str(int(Later.of("hazard").reach_of(b.lvl))), "", "tip_bomba_range"))
+		"bomba": out.append(_row("fire", L.t("about_s", [Later.of("hazard").out_in(b.lvl)]), "good", "tip_bomba_range"))
 		"menara":
 			out.append(_row("target", str(4 + b.lvl), "", "tip_range"))
 			out.append(_row("hit", str(5 + 4 * b.lvl), "", "tip_dmg"))

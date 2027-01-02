@@ -7,7 +7,7 @@ extends RefCounted
 ##               the placing at once, as it always did, and the facts come along: nobody has to press anything more.
 ##   the card    everything (five facts, the price, the next level) on a card: by the small "i" on a building in the menu, by a
 ##               tap on the strip, and by a tap on a building that cannot be built yet (it says what is missing).
-##   the ring    on the ground, how far a well, a tower, a fire watch, a nursery or a lumber camp reaches.
+##   the ring    on the ground, how far a well, a tower or a nursery reaches.
 ##
 ## The figures are the game's own. `look` puts the building among the others for a moment, lets Game work out the needs and
 ## happiness as it does twice a second, reads them, and puts everything back as it was: nothing is built, nobody is told
@@ -98,7 +98,8 @@ const W := {
 	"about_n": ["约 %d 人", "about %d people", "kira-kira %d orang"],
 	"fields": ["附近田园", "Fields close by", "Sawah berdekatan"],
 	"in_reach": ["范围内 %d 块", "%d in reach", "%d dalam jarak"],
-	"roofs": ["来得及救的房屋", "Roofs in reach", "Bumbung dalam jarak"],
+	"roofs": ["保住全村的屋顶", "Saves every roof in the kampung", "Selamatkan semua bumbung kampung"],
+	"quench": ["灭火", "Fire out in", "Api padam dalam"],
 	"trees": ["砍树", "Fells trees", "Menebang pokok"],
 	"near_first": ["由近到远", "nearest first", "yang terdekat dahulu"],
 	"first_tree": ["最近的树", "Nearest tree", "Pokok terdekat"],
@@ -337,13 +338,8 @@ static func facts(g: Game, id: String, most := MOST, at := Vector2i(-1, -1), tur
 			add.call(99, "well", "up", w("fields"), "+10%" + ("  · " + w("in_reach", [n]) if at.x >= 0 else ""), "good" if at.x < 0 or n > 0 else "")
 		"menara": add.call(76, "reach", "target", w("reach"), w("tiles", [5]))
 		"bomba":
-			add.call(100, "reach", "target", w("reach"), w("tiles", [int(Hazard.reach_of(1))]), "good")
-			if at.x >= 0:
-				var n := 0
-				for o in g.blds:
-					if Works.takes(o.id) and o.center().distance_to(b.center()) <= Hazard.reach_of(1):
-						n += 1
-				add.call(99, "roofs", "home", w("roofs"), str(n), "good")
+			add.call(100, "roofs", "home", w("roofs"), "", "good")
+			add.call(99, "quench", "fire", w("quench"), L.t("about_s", [Hazard.out_in(1)]), "good")
 		"balak":
 			if at.x >= 0:   # how far they have to walk: that is what the place is chosen by
 				var n: int = g.woods.nearest(at.x, at.y, b.w(), b.d())
@@ -495,7 +491,7 @@ static func next_level(id: String) -> String:
 		"jalan": out.append("%s ×%.1f" % [w("walk"), float(D.ROAD_SPEED[2])])
 		"perigi": out.append("%s +15%%" % w("fields"))
 		"menara": out.append("%s %s" % [w("reach"), w("tiles", [6])])
-		"bomba": out.append("%s %s" % [w("reach"), w("tiles", [int(Hazard.reach_of(2))])])
+		"bomba": out.append("%s %s" % [w("quench"), L.t("about_s", [Hazard.out_in(2)])])
 		"pelabuhan": out.append("%s 4" % w("deals"))
 		"tukar": out.append("%s %d%%" % [w("rate"), _pct(float(D.MARKET_RATE[2]))])
 	if _seri(id, 1) > 0 and out.size() < 2:
@@ -509,7 +505,6 @@ static func reach(id: String, lvl := 1) -> float:
 	match id:
 		"perigi": return WELL
 		"menara": return 4.5 + lvl
-		"bomba": return Hazard.reach_of(lvl)
 		"semaian": return D.PLANT_RANGE
 	return 0.0
 

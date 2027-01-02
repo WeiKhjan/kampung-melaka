@@ -2383,7 +2383,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 				out.append(L.t("s_drop"))
 		"perigi": out.append(L.t("s_boost", [5 + 5 * lvl]))
 		"menara": out.append(L.t("s_menara", [4 + lvl, 5 + 4 * lvl]))
-		"bomba": out.append(L.t("s_bomba", [int(Hazard.reach_of(lvl))]))
+		"bomba": out.append(L.t("s_bomba", [Hazard.out_in(lvl)]))
 		"akademi": out.append(L.t("s_akademi"))
 		"rumah_pelawat": out.append(L.t("s_rumah_pelawat"))
 		"tabib": out.append(L.t("s_beds", [1 + (ModelsTown.TABIB_COTS[lvl - 1] as Array).size()]))
@@ -2504,7 +2504,7 @@ func _fallback_rows(b: Game.Bld) -> Array:
 			out.append(row("tax", "+%.1f%s" % [g.tax_rate(), pm], "", "tip_tax"))
 			out.append(row("people", "%d/%d" % [g.pop, g.pop_cap], "bad" if g.homeless > 0 else "", "tip_pop"))
 		"perigi": out.append(row("up", "+%d%%" % (5 + 5 * lvl), "good", "tip_boost"))
-		"bomba": out.append(row("target", str(int(Hazard.reach_of(lvl))), "", "tip_bomba_range"))
+		"bomba": out.append(row("fire", L.t("about_s", [Hazard.out_in(lvl)]), "good", "tip_bomba_range"))
 		"menara":
 			out.append(row("target", str(4 + lvl), "", "tip_range"))
 			out.append(row("hit", str(5 + 4 * lvl), "", "tip_dmg"))
