@@ -49,7 +49,7 @@ const SLACK := 0.9            # share of a working day left after walking betwee
 # ---- felling ----
 const CHOP_TIME := 9.0      # seconds to cut one load of logs
 const TREE_CHOPS := 3       # loads in one tile of trees before it is cleared (was 6: the land is free twice as soon; a load, and so the wood a minute, is what it was)
-const CHOP_RANGE := 9.0     # how far from their camp woodcutters go (tiles)
+const CHOP_RANGE := 9.0     # trees so near to a camp are close at hand (tiles); woodcutters go on to farther ones when these are felled (Woods)
 const SPIRIT_HAPPY := 4.0    # happier for the rest of that day and the next: the whole kampung turned out for a neighbour
 const BUTCHER_SECS := 2.6    # a hunter kneeling over the kill to cut and tie one load of meat
 const KILL_MEAT := 2.0       # a kill cut up properly gives this much more than one carried off whole used to: the trips
@@ -59,7 +59,6 @@ static func cuts(kind: String) -> int:
 	return 3 if kind == "rusa" else 2
 
 const MARK_CHOPS := 1       # loads in a tile the player has marked for clearing: it is felled and dragged off in one go (the land matters there, not the last log)
-const MARK_RANGE := 24.0    # how far from their camp woodcutters go for land marked for clearing
 const PLANT_RANGE := 11.0   # how far from their nursery the foresters go to replant a clearing (tiles)
 const PLANT_TIME := 9.0     # seconds one forester spends setting and watering the saplings of one clearing
 const SAPLING_SECS := 70.0  # a replanted clearing is forest again after this long: about a tenth of the wait when left to itself

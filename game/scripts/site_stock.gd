@@ -142,9 +142,10 @@ func unit(b: Game.Bld) -> float:
 	return g.batch(b)
 
 ## Woodcutters and hunters come out of the wilds with a load: does it go home to their own building, onto its pile?
-## Not while the stores ask for it (then straight to the stores, as it always was), and not when there is no room.
-func goes_home(b: Game.Bld, r: String, n: float) -> bool:
-	var yes := on() and b != null and has_pile(b.id) and r == good(b) and not wanted(r) and not _asked.has(b.uid) \
+## Not while the stores ask for it (then straight to the stores, as it always was), and not when there is no room or when
+## it comes from `far` off: the store nearest to the tree is the shorter way then.
+func goes_home(b: Game.Bld, r: String, n: float, far := false) -> bool:
+	var yes := on() and not far and b != null and has_pile(b.id) and r == good(b) and not wanted(r) and not _asked.has(b.uid) \
 		and g.stock_of(b, r) + n <= unit(b) * room() + 0.01
 	if not yes:
 		past[r] = float(past.get(r, 0.0)) + n

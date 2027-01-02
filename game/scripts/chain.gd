@@ -98,7 +98,7 @@ const T := {
 	"come": ["正在搬来：%s", "Being fetched: %s", "Sedang dibawa: %s"],
 	"slower": ["缺%s，改用%s，慢一些", "No %s: working with %s, slower", "Tiada %s: guna %s, lebih perlahan"],
 	"without": ["缺%s，照样做，慢一些", "No %s: working without it, slower", "Tiada %s: tetap bekerja, lebih perlahan"],
-	"trees": ["附近没有树了，先等等", "No trees in reach: waiting", "Tiada pokok berdekatan: menunggu"],
+	"trees": ["没有树可砍了，先等等", "No trees left: waiting", "Tiada lagi pokok: menunggu"],
 	"spare": ["还没有多余的货可卖", "Nothing to spare yet: waiting", "Belum ada barang lebihan: menunggu"],
 	"plain": ["没有多余的%s：全用%s", "No %s to spare: paid in %s alone", "Tiada %s lebihan: dibayar dengan %s sahaja"],
 	"or": ["或", " or ", " atau "],

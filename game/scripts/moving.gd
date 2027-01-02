@@ -288,10 +288,10 @@ func give_room(s) -> void:
 		return
 	var hv := Sledge._vec(s.H)
 	var sv := Sledge._vec(s.SH)
-	var caps: Array = [[s.P - hv * 0.3, s.P + hv * 0.42, 0.3]]
+	var caps: Array = [[s.P - hv * 0.3, s.P + hv * s.ahead, 0.3]]
 	if s.drawn_by == 2:
-		caps.append([s.S + sv * Sledge.HALF, s.P - hv * 0.3, 0.25])
-	caps.append([s.S - sv * Sledge.HALF, s.S + sv * Sledge.HALF, 0.29])
+		caps.append([s.S + sv * Sledge.HALF, s.P - hv * 0.3, s.girth - 0.04])
+	caps.append([s.S - sv * Sledge.HALF, s.S + sv * Sledge.HALF, s.girth])
 	for list: Array in [g.agents.folk, g.agents.kin]:
 		for u: Agents.Unit in list:
 			if u == s.driver or u.node == null or not u.node.visible:
@@ -315,7 +315,7 @@ func give_room(s) -> void:
 					ref = left * (signf(lat) if absf(lat) > 0.03 else 1.0)
 				var more := _clear(p + old, caps, ref)   # (from where they are seen to stand)
 				if more != Vector2.ZERO:
-					now = old + more * 0.4
+					now = old + more * (0.4 if s.ahead < 0.8 else 0.7)   # (quicker before something that trots)
 				elif old != Vector2.ZERO and (_clear(p, caps, ref) != Vector2.ZERO or _clear(p + old * 0.5, caps, ref) != Vector2.ZERO):
 					now = old   # (their place, or the way back to it, is not free yet)
 				else:
@@ -708,10 +708,13 @@ func _camp(b: Game.Bld) -> Array:
 	var out: Array = [null, 1.0]
 	if on() and b.drop != null and b.trip > 2.0:
 		var best := b.trip * 0.7 - 1.0
+		var from := g.door(b)
+		if b.tree.x >= 0 and not g.woods.at_hand(b, b.tree):   # the trees are a long way off: the loads come from there
+			from = Vector2(b.tree.x + 0.5, b.tree.y + 0.5)
 		for l in _landings:
 			if not g.blds.has(l) or not plan(l).get("ok", false):
 				continue
-			var tt := g.path_time(g.door(b), g.door(l))
+			var tt := g.path_time(from, g.door(l))
 			if tt < best:
 				best = tt
 				out = [l, clampf(tt / b.trip, 0.15, 1.0)]
