@@ -67,7 +67,7 @@ func go(where: Callable, zoom: float, least := 0.0, cast: Array = []) -> void:
 		return
 	_where = where
 	_act = null
-	if g.fest != null:   # (a scene is kept by itself: the next one is another event)
+	if g.fest != null and cast.is_empty():   # (a scene is kept by itself: the next one is another event; and where the director has said whom it shows, a dance beside them is not it)
 		for x: Festival.Act in g.fest.acts:
 			if x.where() != Vector3.ZERO and _flat(x.where()).distance_to(_flat(p)) < SAME and (_act == null or x.parts.size() > _act.parts.size()):
 				_act = x
