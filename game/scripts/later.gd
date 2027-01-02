@@ -18,11 +18,11 @@ class_name Later
 ## in a small file, and the bulk of it in one that is asked for here (DecorList and ModelsDecor, Models and ModelsKampung).
 
 ## What boot.gd reads before main.tscn, in this order. More and smaller parts would need a little less room but more time: the
-## engine reads what two parts share once for each (these: 432 MB at the most and 13 s; when "agents" named something of "ui" by a detour,
-## and both were read in one go: 520 MB, and no faster).
+## engine reads what two parts share once for each (these: 432 MB at the most and 13 s, 439 MB with the loading screen; when "agents" named
+## something of "ui" by a detour, and both were read in one go: 520 MB, and no faster).
 const PARTS: Array[String] = ["models_kampung", "agents", "ui", "the_rest"]
-## ...and before those on a phone, which reads on the thread that draws: the longest time that the picture stands still is two thirds of what
-## it would be, and all of it takes a tenth longer. Elsewhere the picture moves meanwhile, and it would only cost.
+## ...and before those on a phone, which reads on the thread that draws: the longest time that the picture stands still is a little more
+## than half of what it would be, and all of it takes an eighth longer (3.7 s of 15.0 here, not 6.5 of 13.3). Elsewhere the picture moves meanwhile, and it would only cost.
 const BEFORE: Array[String] = ["chars", "the_first"]
 ## How much of the reading is done after each, in hundredths, for the words on the screen.
 const DONE := {"chars": 12, "the_first": 38, "models_kampung": 40, "agents": 56, "ui": 74, "the_rest": 94}

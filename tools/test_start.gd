@@ -7,7 +7,7 @@ extends SceneTree
 ## The most memory (MB, as the engine counts it) that reading the scripts may take. A phone closes the game a little above what
 ## build 274 took (see boot.gd). Over it? Then a circle between scripts has been closed again that later.gd keeps open (its four
 ## rules), or it is time for one more part. Do not simply raise it: no computer here shows the fault.
-const READ_MOST := 450   # build 229, which ran on the phone that closed build 274, took 1015; 288 took 758, 371 about 520, this one 436
+const READ_MOST := 450   # build 229, which ran on the phone that closed build 274, took 1015; 288 took 758, 371 about 520, this one 439
 ## ...and what may be left of it once they are read. More? Then the engine holds on to parsed text: rule 2 or 3 of later.gd.
 const READ_LEFT := 190   # 288 kept 396, this one 150
 
