@@ -50,7 +50,7 @@ func add(reason: int, status := 0, importance := 100, pid := -1, late := 0) -> E
 	e.reason = reason
 	e.status = status
 	e.importance = importance
-	var was: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://start.json"))
+	var was: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://start.json")) if FileAccess.file_exists("user://start.json") else null
 	e.pid = pid if pid >= 0 else int((was as Dictionary).get("pid", 0) if was is Dictionary else 0)
 	e.at = int(Time.get_unix_time_from_system() * 1000.0) + late
 	e.what = "[REMOVE TASK] remove task" if reason == 10 else "played"

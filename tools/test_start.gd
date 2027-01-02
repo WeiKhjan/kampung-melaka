@@ -48,7 +48,8 @@ func _all_in_parts() -> void:
 				if not line.strip_edges().begins_with("#"):
 					for hit in names.search_all(line):
 						asked[hit.get_string(1)] = f
-	for id: String in Later.PARTS:
+	for id: String in Later.BEFORE + Later.PARTS:
+		_check(Later.DONE.has(id), "%s: how far the reading is then is known" % id)
 		Later.of(id)
 	load("res://main.tscn")
 	var out: Array = asked.keys().filter(func(id: String) -> bool: return not ResourceLoader.has_cached("res://scripts/%s.gd" % id))
@@ -232,6 +233,11 @@ func _swiped() -> void:
 		Stumble.begin()
 		_check((clean.call() if k < 2 else Stumble.gentle and Stumble.card and Stumble.fell == k - 1 and Stumble.at == "read") and ("closed by hand %d times" % (k + 1)) in Stumble.report(), "swiped away %d times while reading: %s" % [k + 1, "a fall" if k > 1 else "none"])
 	_check(not Stumble.all and Stumble.off.is_empty() and Stumble.plain.is_empty(), "...and no more than gently for that")
+	for k in 3:   # (also when the game noticed that the player went: the picture may have been black)
+		ended.call("land", {"away": true, "hand": {"at": "land", "k": k}})
+		Stumble.phone = _phone("10,0,400")
+		Stumble.begin()
+		_check((fallen if k == 2 else clean).call(), "gone to the list of apps and swiped away there, %d times at 'land': %s" % [k + 1, "a fall" if k == 2 else "none"])
 	ended.call("draw trees")
 	var steps := 1
 	while not Stumble.plain.has("crown") and steps < 9:
@@ -427,6 +433,12 @@ func _go() -> void:
 	_check(not "prepared " in r[1] and not FileAccess.file_exists(Warm.NOTE), "without a screen nothing is drawn beforehand")
 	_check(not "in the middle of the game" in r[1], "nothing is left to be read once the kampung is there")
 	_all_in_parts()
+	# on a phone the picture stands still while a part is read: none of them is most of it (before there were more of them for a phone: 72 %)
+	var took := RegEx.create_from_string("right here in (\\d+) ms \\(([^)]*)\\)").search(r[1])
+	var longest := 0
+	for part in (took.get_string(2).split(", ") if took != null else PackedStringArray()):
+		longest = maxi(longest, int(part.get_slice(" ", part.get_slice_count(" ") - 1)))
+	_check(longest > 0 and longest * 2 < int(took.get_string(1)), "the longest part is less than half of the reading: %d ms of %s" % [longest, took.get_string() if took != null else "?"])
 	var found := RegEx.create_from_string("(\\d+) MB at the most").search(r[1])
 	var mb := int(found.get_string(1)) if found != null else 0
 	_check(mb > 100 and mb <= READ_MOST, "reading them takes %d MB, no more than the %d a phone has room for" % [mb, READ_MOST])
