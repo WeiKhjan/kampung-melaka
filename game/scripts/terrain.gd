@@ -2025,6 +2025,8 @@ func open_woods(want: Dictionary) -> void:
 func _cull_plants() -> void:
 	if is_inside_tree():
 		var cam := get_viewport().get_camera_3d()
+		if Eyes.on:   # (in the very first picture as well, which comes before the next _process: before they are sorted into near and far)
+			eye_woods()
 		_plants.update(cam, sun, Gorge.slab - 0.6)
 		if _plants.changed:   # (only a kind that is in the picture is worth its many small leaves)
 			_plants.changed = false

@@ -8,6 +8,10 @@ extends RefCounted
 const CLEAR := 5.0            # tiles without any haze
 const CURVE := 1.55           # how long it stays thin after that
 const SCATTER := 0.11         # how much of the sun's light the haze takes, toward it
+## ...and so little of it always, in the usual view too, where nobody can see it. The engine has one set of programs for air that takes none
+## of the sun's light (up to 0.001) and another for air that does: with nothing in the usual view, every surface in the picture needed a
+## program of its own in the moment somebody first looked out of their eyes, twenty-nine of them in one picture.
+const LEAST := 0.0012
 const DAY := Color(0.33, 0.56, 0.82)
 const DAY_MID := Color(0.54, 0.74, 0.90)
 const DAY_HAZE := Color(0.76, 0.86, 0.90)
@@ -45,7 +49,7 @@ func _init(s: DaySky) -> void:
 func rest() -> void:
 	dome.visible = false
 	sky.backdrop.visible = true
-	sky.env.fog_sun_scatter = 0.0
+	sky.env.fog_sun_scatter = LEAST
 	sky.sun.directional_shadow_fade_start = 1.0
 
 static func _mix(a: Color, b: Color, k: float) -> Color:
@@ -89,7 +93,7 @@ func apply(dt: float) -> void:
 	env.fog_depth_end = far * lerpf(lerpf(0.94, 0.8, s.dawn), 0.62, gloom)
 	env.fog_depth_curve = lerpf(CURVE, 1.15, gloom)
 	env.fog_height_density = 0.0
-	env.fog_sun_scatter = SCATTER * (1.0 - gloom) * (1.0 - night)
+	env.fog_sun_scatter = maxf(LEAST, SCATTER * (1.0 - gloom) * (1.0 - night))
 	var key := s.sun.global_basis.z
 	var shine := s.sun.light_color.srgb_to_linear() * s.sun.light_energy
 	_give("haze", rim)

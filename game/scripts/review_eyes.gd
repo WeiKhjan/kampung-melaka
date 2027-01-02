@@ -216,6 +216,28 @@ static func _state(m: Node) -> Dictionary:
 	d["own figure"] = own
 	return d
 
+## Plants that are drawn twice, or not at all although their cell is, or in a place that does not exist.
+static func _plants_odd(m: Node) -> String:
+	var plants: RefCounted = m.game.terrain._plants
+	var twice := 0
+	var none := 0
+	var astray := 0
+	for cell: RefCounted in plants._cells.values():
+		for b: RefCounted in cell.groups:
+			var worn: RefCounted = b.form(cell.how)
+			for i: int in cell.groups[b]:
+				var there: bool = (b.transforms[i] as Transform3D).basis.x != Vector3.ZERO
+				for f: RefCounted in [b, b.near, b.far]:
+					if f == null:
+						continue
+					if f.slot[i] >= 0 and f != worn:
+						twice += 1
+					elif f.slot[i] < 0 and f == worn and there:
+						none += 1
+					if f.slot[i] >= f.count or f.count < 0 or f.count != f.mm.visible_instance_count:
+						astray += 1
+	return "" if twice + none + astray == 0 else "%d drawn twice, %d missing, %d astray" % [twice, none, astray]
+
 static func _differ(a: Dictionary, b: Dictionary) -> String:
 	var out := PackedStringArray()
 	for k: String in a:
@@ -336,6 +358,7 @@ static func _in_and_out(m: Node) -> void:
 		await m.get_tree().process_frame
 		if Eyes.on != was:
 			least = 1.0 - w.eyes._shut()
+			m.game.terrain._cull_plants()   # (as the drawing does at the end of the picture in which the view changed, before anything else has moved on)
 	_ok("one tap and the world is seen out of their eyes", Eyes.on and m.rig.cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "after %.1f s" % ((Luck.ms() - t0) / 1000.0))
 	_ok("the change itself is not seen", least < 0.01, "the veil lets %.2f through" % least)
 	var f := Vector2(sin(u.node.rotation.y), cos(u.node.rotation.y))
@@ -348,6 +371,8 @@ static func _in_and_out(m: Node) -> void:
 	_ok("there is a sky, and the land ends in haze before it ends", m.game.sky.through.dome.visible and m.game.sky.env.fog_depth_end < Eyes.reach() and m.game.sky.env.fog_light_color.is_equal_approx(m.game.sky.env.background_color), "haze from %.0f to %.0f tiles" % [m.game.sky.env.fog_depth_begin, m.game.sky.env.fog_depth_end])
 	_lens(m)
 	var l := _state(m)
+	var odd := _plants_odd(m)
+	_ok("from the first picture on every plant stands there once, in one of its forms", odd == "", odd)
 	_ok("far plants wear plain clothes", int(l["plants in other clothes"]) > 0, "%d of %d" % [l["plants in other clothes"], int(l["plants in other clothes"]) + int(l["plants"])])
 	# out again, by each of the ways
 	await Review._tap(m, _button(m).get_global_rect().get_center())

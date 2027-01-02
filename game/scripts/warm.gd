@@ -19,13 +19,14 @@ extends RefCounted
 
 const SHADERS := {   # what is not on the land when the game begins, and whether it is drawn many at once
 	"blaze": false, "splash": true, "fx_smoke": false, "diorama_see": false, "diorama_leaf_see": false, "crown_see": false, "lens_far": false, "outland": false,
-	"prints": true, "eaves": true, "diorama_both": false}
+	"prints": true, "eaves": true}
 # (Not fireworks, the shadow play, burnt paper and an open grave: each comes once in a season and is five programs, a tenth of a second
 # at the most when it comes. Here all of them would make every start longer.)
 
 static var force := -1                   # checks: 0 never, 1 always
 static var made := 0                     # how many kinds were drawn the last time (checks)
 static var ms := 0                       # ...and how long it took
+static var told: Array = []              # what was said of the time it still takes: [msec since it began, seconds], whenever that changed
 static var _kept := {}                   # kind -> the material
 
 ## In a browser, at every start.
@@ -37,6 +38,7 @@ static func up(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var t0 := Time.get_ticks_msec()
 	var kinds := {}          # kind -> [material, many at once?, does it cast a shadow?]
 	_walk(main, kinds)
+	_eyes(kinds)
 	_later(kinds, terrain)
 	made = kinds.size()
 	var hold := Node3D.new()
@@ -123,7 +125,9 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var ear := Ear.new()
 	tree.root.add_child(ear)
 	var kinds := {}
+	_eyes(kinds)   # (first of all: what stands on the land is drawn under the loading screen in any case, in its first picture, and this is not)
 	_walk(main, kinds)
+	var standing := kinds.size()   # so many of them are there from the first picture on
 	_soon(kinds)
 	_later(kinds, terrain)
 	_all(kinds)
@@ -136,14 +140,17 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var hold := Node3D.new()
 	hold.position = Vector3(0, 0, -88.0)
 	cam.add_child(hold)
-	var grains: Array = []       # [what it is called, the grain, and another for the small pictures in the panels, or null]
+	var grains: Array = []       # [what it is called, the grain, and another for the small pictures in the panels, or null, how much work it is]
+	var seen := {}
 	var twins: Array = []
 	var meshes := _grain()
 	for k: String in kinds:
 		var e: Array = kinds[k]
 		_kept[k] = e[0]
 		var what := _called(e[0])
-		grains.append([what, _node(e, meshes), null])
+		var same := "%s %s" % [what, e[1]]   # (one that only casts no shadow where the other does is made already)
+		grains.append([what, _node(e, meshes), null, 0.2 if seen.has(same) and not what in ["plain", "made here"] else HowLong.weight(what)])
+		seen[same] = true
 		if not e[1] and (what in ["plain", "made here", "blaze", "contact", "flag_cloth"] or what.begins_with("diorama")):
 			grains[-1][2] = _node(e, meshes)
 			twins.append(["", grains[-1][2], 1.0, Vector3.ZERO])
@@ -173,6 +180,14 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var slow := 0
 	var slow_at := ""
 	var limit := 3600000 if "--warm" in OS.get_cmdline_user_args() else LONGEST
+	var work := 0.0
+	var there := 0.0
+	for i in grains.size():
+		work += grains[i][3]
+		if i < standing and not Stumble.on:   # (on a phone the land has been drawn already: FirstLight)
+			there = work
+	var wait := HowLong.new(work, limit / 1000.0, there)
+	told.clear()
 	while k < grains.size() and Time.get_ticks_msec() - t0 < limit:
 		if ear.away:
 			await tree.process_frame
@@ -200,11 +215,27 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 				g[1].visible = false
 				if g[2] != null:
 					g[2].visible = false
-			await Loading.preparing(float(k) / grains.size())
+			wait.look((Time.get_ticks_msec() - t0) / 1000.0)
+			if told.is_empty() or told[-1][1] != wait.said():
+				told.append([Time.get_ticks_msec() - t0, wait.said()])
+			await Loading.preparing(wait.share(), wait.said())
+		work = 0.0
+		for g: Array in some:
+			work += g[3]
+		wait.did(work, (Time.get_ticks_msec() - t0) / 1000.0)
 		k += n
 		made += some.size()
 		n = mini(n + 1, AT_ONCE) if longest - empty < QUICK else maxi(1, n / 2)
+	var worked := Time.get_ticks_msec() - t0
 	env.glow_enabled = bloom
+	if k < standing and not Stumble.on and not ear.away:   # the time was up before all of it was made that is drawn next: in one picture that stands still for long
+		work = maxf(0.0, there - wait.done) / FirstLight.PIECES.size()
+		for p: String in FirstLight.PIECES:
+			FirstLight._show(land[p], true)
+			FirstLight._through(eye, p)
+			FirstLight._show(land[p], false)
+			wait.did(work, (Time.get_ticks_msec() - t0) / 1000.0)
+			await Loading.preparing(wait.share(), wait.said())
 	RenderingServer.free_rid(eye[1])
 	RenderingServer.free_rid(eye[2])
 	RenderingServer.free_rid(eye[0])
@@ -214,14 +245,16 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	for p: String in land:
 		FirstLight._show(land[p], true)
 	main.process_mode = was
-	await Loading.preparing(1.0)
+	await Loading.preparing(1.0, 0)
 	ear.free()
 	d["tries"] = 0
 	d["done"].append(_grade())
 	_write(d)
 	Stumble.step("light")
 	ms = Time.get_ticks_msec() - t0
-	Diag.note("prepared %d of %d kinds (%s) in %d ms, the longest %d ms at %s, with nothing in it %d ms" % [made, kinds.size(), _grade(), ms, slow, slow_at, empty])
+	var first := told.filter(func(e: Array) -> bool: return e[1] > 0)
+	Diag.note("prepared %d of %d kinds (%s) in %d ms and the land in %d, the longest %d ms at %s, with nothing in it %d ms%s" % [made, kinds.size(), _grade(), worked, ms - worked, slow, slow_at, empty,
+		"; after %.1f s it said %d s more" % [first[0][0] / 1000.0, first[0][1]] if not first.is_empty() else ""])
 
 static func _called(m: Material) -> String:
 	if m is ShaderMaterial:
@@ -303,6 +336,14 @@ static func _kind(m: Material) -> String:
 	return "%d %d %d %d %d %d %d %d %d %d %d %d" % [b.transparency, b.blend_mode, b.cull_mode, b.depth_draw_mode, b.shading_mode, b.billboard_mode,
 		int(b.billboard_keep_scale), int(b.no_depth_test), int(b.vertex_color_use_as_albedo), int(b.disable_fog), int(b.disable_receive_shadows), int(b.albedo_texture != null)]
 
+## What the world is drawn with out of somebody's own eyes, and in no other view (EyeWalk): houses and people one by one, goods and trees
+## many at once. (Its sky hangs on the camera from the beginning: _walk.)
+static func _eyes(kinds: Dictionary) -> void:
+	for many: bool in [false, true]:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/diorama_both.gdshader")
+		_note(m, many, true, kinds)
+
 ## For an app, whose time for this is limited: what takes longest of all and is wanted in the first minute comes first.
 static func _soon(kinds: Dictionary) -> void:
 	for id: String in ["diorama_see", "diorama_leaf_see", "crown_see"]:   # many at once, with their shadows
@@ -318,7 +359,7 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	for id: String in SHADERS:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % id)
-		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see", "diorama_both"], kinds)
+		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see"], kinds)
 	for through: bool in [true, false]:   # whatever is chosen has a line round it, a person and a wood alike
 		var m := ShaderMaterial.new()
 		m.shader = Outline._shader(through, false)
