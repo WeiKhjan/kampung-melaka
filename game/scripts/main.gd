@@ -41,6 +41,7 @@ var _scale_wait := 0.0
 var _retry := 12.0
 var _frame_cost := 0.0
 var _measure_speed := false
+var _beats := false      # may the pictures be given an even beat (PaintPace)? On a computer: the phones keep their own, and a browser its
 
 func arg(name_: String, def := "") -> String:
 	if Loading.args.has(name_):   # (a check playing the part of a player's own start)
@@ -61,6 +62,7 @@ func _ready() -> void:
 		TurnNote.apply()
 	Desk.start()
 	_measure_speed = DisplayServer.get_name() != "headless" and arg("shot") == "" and arg("bench") == ""
+	_beats = _measure_speed and OS.has_feature("pc") and arg("check") == ""
 	_turns_ok = _measure_speed and arg("check") == "" and Luck.steady == 0.0
 	Turns.reset()
 	Ahead.reset()
@@ -1031,9 +1033,21 @@ func _follow_now() -> void:
 		rig._has_goal = false
 
 const SLOW_FPS := 24.0
-const RENDER_SCALES := [1.0, 0.92, 0.84]
+var _scales := PaintPace.USUAL     # the sizes the land may be painted at here...
+var _points := 0.0            # ...in a window of so many points
+var _pic := 0.0               # seconds a picture, smoothed...
+var _pic_top := 0.0           # ...and what it was before the land was painted coarser (0: that has been looked at)
+var _in_vain := 0.0           # seconds for which that is not tried again: it had brought nothing
 
-## Auto graphics only. Keep shadows, materials, post-processing and native UI.
+func _fit_scales() -> void:
+	var size := Vector2(get_window().size)
+	_points = size.x * size.y
+	_scales = PaintPace.steps(_points)
+	_auto_scale = PaintPace.first(_points, RenderingServer.get_video_adapter_name()) if _measure_speed else 0
+	_pic_top = 0.0
+	_in_vain = 0.0
+
+## Keep shadows, materials, post-processing and native UI.
 ## Step down after sustained overruns, then probe upward less often after a
 ## failed recovery. This setting belongs to the current session, never the save.
 func _scale_step(seconds: float, target: float) -> bool:
@@ -1041,7 +1055,10 @@ func _scale_step(seconds: float, target: float) -> bool:
 		_under = 0.0
 		_healthy = 0.0
 		_frame_cost = 0.0
+		_pic = 0.0
 		return false
+	_pic = seconds if _pic == 0.0 else lerpf(_pic, seconds, 1.0 - exp(-seconds * 3.0))
+	_in_vain = maxf(0.0, _in_vain - seconds)
 	var cost := minf(seconds * target, 2.0)
 	_frame_cost = cost if _frame_cost == 0.0 else lerpf(_frame_cost, cost, 1.0 - exp(-seconds * 3.0))
 	_scale_wait = maxf(0.0, _scale_wait - seconds)
@@ -1049,9 +1066,15 @@ func _scale_step(seconds: float, target: float) -> bool:
 		return false
 	_under = _under + seconds if _frame_cost > 1.1 else 0.0
 	_healthy = _healthy + seconds if _frame_cost < 1.035 else 0.0
-	if _under > 1.8 and _auto_scale < RENDER_SCALES.size() - 1:
+	if _under > 1.8 and _auto_scale < _scales.size() - 1 and _in_vain <= 0.0:
+		if _auto_scale == 0:
+			_pic_top = _pic
 		_auto_scale += 1
-	elif _healthy > _retry and _auto_scale > 0:
+	elif _under > 1.8 and _pic_top > 0.0 and _auto_scale > 0 and _pic > _pic_top * 0.95:   # all the way down, and no quicker for it: it is not the points
+		_auto_scale = 0
+		_pic_top = 0.0
+		_in_vain = 240.0
+	elif _healthy > _retry and _auto_scale > 0 and PaintPace.at <= 0.0:
 		_auto_scale -= 1
 		_retry = minf(96.0, _retry * 2.0)
 	else:
@@ -1064,10 +1087,12 @@ func _scale_step(seconds: float, target: float) -> bool:
 	return true
 
 ## All through the game, since a kampung that ran well when it was small may not once it is a town: when two stretches of
-## six seconds in a row run slowly on fine graphics, switch to the smooth setting. Never once the player has chosen for themselves.
+## six seconds in a row run slowly on fine graphics, switch to the smooth setting. Never once the player has chosen for themselves:
+## then the land may be painted a little coarser, and the pictures be given an even beat (PaintPace), but all that is in it stays.
 func _speed_check() -> void:
-	if not _measure_speed or Prefs.low or Prefs.by_hand or not playing or _bot:
+	if not _measure_speed or Prefs.low or not playing or _bot:
 		_fps_from = 0
+		PaintPace.let_go()
 		return
 	var now := Time.get_ticks_usec()   # real time: the game's own runs at 1x, 2x, 3x or not at all
 	var gap := now - _fps_at
@@ -1077,13 +1102,26 @@ func _speed_check() -> void:
 		_fps_n = 0
 		_slow = 0
 		return
-	if not Stumble.off.has("bloom") and _scale_step(gap * 0.000001, Anim.wanted_fps()):   # (off: this phone keeps its own size)
-		get_viewport().scaling_3d_scale = RENDER_SCALES[_auto_scale]
+	if not Stumble.off.has("bloom"):   # (off: this phone keeps its own size)
+		var size := get_window().size
+		if size.x * size.y > 0 and absf(size.x * size.y - _points) > _points * 0.15:   # another window than it was
+			_fit_scales()
+			get_viewport().scaling_3d_scale = _scales[_auto_scale]
+		if _scale_step(gap * 0.000001, Anim.wanted_fps()):
+			get_viewport().scaling_3d_scale = _scales[_auto_scale]
+	var spent := _auto_scale == _scales.size() - 1 or _in_vain > 0.0
+	if _beats:
+		PaintPace.judge(gap * 0.000001, DisplayServer.screen_get_refresh_rate(), spent)
+	if Prefs.by_hand:
+		_fps_from = now
+		_fps_n = 0
+		_slow = 0
+		return
 	_fps_n += 1
 	var secs := (now - _fps_from) / 1000000.0
 	if secs < 6.0:
 		return
-	_slow = _slow + 1 if _fps_n / secs < SLOW_FPS else 0
+	_slow = _slow + 1 if _fps_n / secs < SLOW_FPS and spent else 0
 	_fps_from = now
 	_fps_n = 0
 	if _slow < 2:
@@ -1284,6 +1322,7 @@ static func _num(v: Variant) -> bool:
 ## it is on the glass before the long work begins, and it lives through the change of scene. `name_`: what it says
 ## is being opened (nothing: the game's own name).
 func _reload(name_ := "") -> void:
+	PaintPace.let_go()   # (Boot keeps the limit it finds)
 	if Loading.cover(get_tree(), "enter", name_ if name_ != "" else L.t("title")):
 		process_mode = Node.PROCESS_MODE_DISABLED   # the kampung that is left stands still
 		await get_tree().process_frame
@@ -1393,7 +1432,8 @@ func go_home() -> void:
 
 func apply_quality() -> void:
 	var low := Prefs.low
-	_auto_scale = 0
+	PaintPace.let_go()
+	_fit_scales()
 	_scale_wait = 3.0
 	_under = 0.0
 	_healthy = 0.0
@@ -1405,7 +1445,7 @@ func apply_quality() -> void:
 	sky.env.fog_enabled = not no.has("fog")
 	fx.set_low(low)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if low or no.has("bloom") else ScreenCare.edges(Viewport.MSAA_2X)
-	get_viewport().scaling_3d_scale = 0.5 if no.has("size") else (0.75 if low and not no.has("bloom") else 1.0)
+	get_viewport().scaling_3d_scale = 0.5 if no.has("size") else (1.0 if no.has("bloom") else (0.75 if low else _scales[_auto_scale]))
 
 func _process(dt: float) -> void:
 	_cloud_tick(dt)

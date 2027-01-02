@@ -58,6 +58,87 @@ func _pacing() -> void:
 		main._scale_step(1.0 / 60.0, 60.0)
 	_check(main._auto_scale == 0, "Stable delivery should restore native scale")
 	main.free()
+	_big_window()
+	_beat()
+
+## A window of very many points may be painted coarser than an ordinary one, a small chip begins there, and where the points are not what
+## takes the time the picture is sharp again.
+func _big_window() -> void:
+	_check(PaintPace.steps(1920.0 * 1200.0) == PaintPace.USUAL, "An ordinary window keeps its three sizes")
+	var many := PaintPace.steps(2880.0 * 1704.0)
+	_check(many.size() == 5 and many[0] == 1.0 and many[-1] >= PaintPace.LEAST and many[-1] < 0.66, "A window of five million points may be painted at less: %s" % [many])
+	for k in range(1, many.size()):
+		_check(many[k] < many[k - 1] and many[k] > many[k - 1] - 0.14, "...in small steps: %s" % [many])
+	for chip: Array in [["Intel(R) Iris(R) Xe Graphics", true], ["ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0)", true], ["AMD Radeon(TM) Graphics", true],
+			["Intel(R) Arc(TM) A770 Graphics", false], ["AMD Radeon RX 6600", false], ["NVIDIA GeForce RTX 3050/PCIe/SSE2", false], ["Adreno (TM) 619", false], ["Apple M2", false]]:
+		_check(PaintPace.modest(chip[0]) == chip[1], "%s: a small chip? %s" % chip)
+		_check(PaintPace.first(1280.0 * 720.0, chip[0]) == 0, "An ordinary window begins at its full size, whatever the chip")
+	_check(PaintPace.first(2880.0 * 1704.0, "Intel(R) Iris(R) Xe Graphics") == 4 and PaintPace.first(2880.0 * 1704.0, "NVIDIA GeForce RTX 3050") == 0, "Only a small chip begins coarser, and only in a big window")
+	for by_points: bool in [true, false]:   # what takes the time: the points, or something else
+		var main := preload("res://scripts/main.gd").new()
+		main._scales = many
+		var changes := 0
+		var late := 0
+		for i in 40 * 100:   # a minute and a half of it
+			var was: int = main._auto_scale
+			main._scale_step((0.018 + 0.030 * many[was] * many[was]) if by_points else 0.045, 60.0)
+			if main._auto_scale != was:
+				changes += 1
+				late = i
+		_check(main._auto_scale == (4 if by_points else 0), "Painted %s" % ("coarser where that helps" if by_points else "in full where coarser brings nothing"))
+		_check(changes <= 5 and late < 1200, "...and then it stays: %d changes, the last at picture %d" % [changes, late])
+		main.free()
+
+## A screen that shows sixty, a graphics chip that takes 22 to 30 thousandths of a second for a picture, and one picture waiting to be shown,
+## as the drivers have it: how often a picture stays longer or shorter than the one before, as they come and when they are held to a beat.
+func _beat() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var limit := Engine.max_fps
+	Engine.max_fps = 0
+	PaintPace.let_go()
+	var at := 0.0          # when the picture was begun...
+	var due := 0.0         # ...and the soonest the next may be
+	var chip := 0.0        # when the chip is done with it
+	var seen: Array[float] = [0.0, 0.0]
+	var from := -1
+	for i in 2400:
+		chip = maxf(at + 0.004, chip) + dice.randf_range(0.022, 0.030)
+		seen.append(maxf(ceilf(chip * 60.0 - 0.0001) / 60.0, seen[-1] + 1.0 / 60.0))
+		var next := maxf(at + 0.004, seen[-2])
+		if Engine.max_fps > 0:
+			due = maxf(due + 1.0 / Engine.max_fps, next)
+			next = due
+		else:
+			due = next
+		PaintPace.judge(next - at, 60.0, true)
+		at = next
+		if PaintPace.at > 0.0 and from < 0:
+			from = i
+	_check(from > 60 and from < 600, "Between two steps of the screen a beat is taken up after a while: at picture %d" % from)
+	_check(is_equal_approx(PaintPace.at, 30.0) and is_equal_approx(Anim.wanted_fps(), 30.0), "...of 30, and the others want no more: %.1f" % PaintPace.at)
+	var before := _limps(seen, 2, from)
+	var after := _limps(seen, from + 10, 2300)
+	_check(before > 0.6 and after < 0.35, "Of a hundred pictures %.0f limped, with the beat %.0f" % [before * 100.0, after * 100.0])
+	for i in 200:
+		PaintPace.judge(0.05, 60.0, true)
+	_check(PaintPace.at == 0.0 and Engine.max_fps == int(ProjectSettings.get_setting("application/run/max_fps", 0)), "A beat that cannot be held is given up, and the limit with it")
+	for rate: float in [24.0, 50.0, 60.0]:   # too slow for one, or quick enough without
+		PaintPace.let_go()
+		for i in int(rate) * 20:
+			PaintPace.judge(1.0 / rate, 60.0, true)
+		_check(PaintPace.at == 0.0, "No beat at %.0f pictures a second" % rate)
+	for i in 800:
+		PaintPace.judge(1.0 / 36.0, 60.0, false)
+	_check(PaintPace.at == 0.0, "No beat while the picture can still be made lighter")
+	PaintPace.let_go()
+	Engine.max_fps = limit
+
+func _limps(seen: Array[float], a: int, b: int) -> float:
+	var n := 0
+	for i in range(a + 2, b):
+		n += int(absf((seen[i] - seen[i - 1]) - (seen[i - 1] - seen[i - 2])) > 0.005)
+	return float(n) / (b - a - 2)
 
 ## The walk's long move to somebody far off, which it makes whenever it keeps further off than Walk.CLOSE (5.0 was
 ## the old tour's distance; sitting back itself now goes by the director's glide: _sit below).
