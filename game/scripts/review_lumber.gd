@@ -331,7 +331,7 @@ static func pose(m: Node) -> void:
 		return _crew(g, camp).any(func(u: Agents.Unit) -> bool: return u.state == "chop" and u.timer < u.span * 0.6))
 	for u: Agents.Unit in _crew(g, camp):
 		if u.state == "chop":
-			m.rig.zoom = 9.0
+			m.rig.zoom = 6.0
 			m.rig.target = Vector3(u.pos.x, 0, u.pos.y)
 			m.rig.refresh()
 			break

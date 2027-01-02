@@ -411,6 +411,7 @@ static func pose(m: Node) -> void:
 	if m.arg("wet") != "":
 		g.sky.raining = true
 		g.sky.rain_left = 600.0
+		g.sky._peak = g.sky.STORM
 		for k in 600:
 			await Review._frame(m)
 	g.haz.strike(b)
