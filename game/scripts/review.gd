@@ -2676,6 +2676,7 @@ static func check_fight(m: Node) -> void:
 	var near_ := 9.0
 	var side := 9.0
 	var thrust := 9.0       # how near a point comes to its hide as the blow lands
+	var bay := 0.0          # seconds for which somebody has been at it (it may walk through half the town first, with all of them behind it)
 	if tiger != null:   # held at bay, so that there is something to look at
 		var men_ := a._defenders().slice(0, 4)
 		tiger.hp = 900.0
@@ -2686,10 +2687,11 @@ static func check_fight(m: Node) -> void:
 			men_[k].pos = men_[0].pos + Vector2(0.0, 0.05 * k)   # all from one side: they have to spread out
 	w = 0.0
 	while w < 120.0 and not a.foes.is_empty():
-		w += await _frame(m)
+		var dt: float = await _frame(m)
+		w += dt
 		if tiger != null and is_instance_valid(tiger.node) and not tiger.dead:
 			leap = maxf(leap, tiger.hop)
-			if w > 14.0:
+			if bay > 14.0:
 				tiger.hp = minf(tiger.hp, 40.0)
 			var at_it: Array = []
 			for u: Agents.Unit in a.guards + a.heroes:
@@ -2699,10 +2701,11 @@ static func check_fight(m: Node) -> void:
 					if u.swing > float(Fight.CONTACT[u.swing_kind]) - 0.05 and u.swing <= float(Fight.CONTACT[u.swing_kind]):
 						thrust = minf(thrust, absf(d.length() - Fight.bulk(tiger, d) - Fight.blade(u)))
 					for o: Agents.Unit in at_it:
-						if w > 4.0:
+						if bay > 4.0:   # (as they come up they may be one behind the other)
 							side = minf(side, Vector2(o.node.position.x - u.node.position.x, o.node.position.z - u.node.position.z).length())
 					at_it.append(u)
 			by = maxi(by, at_it.size())
+			bay += dt if not at_it.is_empty() else 0.0
 	print("FIGHT tiger: up to %d at it at once, none nearer to its hide than %.2f (want 0 or more), side by side %.2f or more, a thrust ended %.2f from the hide" % [by, near_, side, thrust])
 	if by < 2 or near_ < -0.01 or side < 0.2 or thrust > 0.15:
 		bad += 1
