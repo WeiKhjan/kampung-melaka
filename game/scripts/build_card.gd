@@ -99,9 +99,13 @@ const W := {
 	"fields": ["附近田园", "Fields close by", "Sawah berdekatan"],
 	"in_reach": ["范围内 %d 块", "%d in reach", "%d dalam jarak"],
 	"roofs": ["来得及救的房屋", "Roofs in reach", "Bumbung dalam jarak"],
-	"trees": ["范围内的树", "Trees in reach", "Pokok dalam jarak"],
+	"trees": ["砍树", "Fells trees", "Menebang pokok"],
+	"near_first": ["由近到远", "nearest first", "yang terdekat dahulu"],
+	"first_tree": ["最近的树", "Nearest tree", "Pokok terdekat"],
+	"no_tree": ["走得到的树：没有", "No tree to walk to", "Tiada pokok"],
 	"reach": ["范围", "Reaches", "Jarak"],
 	"tiles": ["%d 格", "%d tiles", "%d petak"],
+	"tile": ["1 格", "1 tile", "1 petak"],
 	"warriors": ["最多武士", "Room for warriors", "Tempat pendekar"],
 	"deals": ["每艘船的买卖", "Deals a ship", "Urus niaga sekapal"],
 	"rate": ["按船价", "Of the ship price", "Daripada harga kapal"],
@@ -341,17 +345,14 @@ static func facts(g: Game, id: String, most := MOST, at := Vector2i(-1, -1), tur
 						n += 1
 				add.call(99, "roofs", "home", w("roofs"), str(n), "good")
 		"balak":
-			var n := 0
-			if at.x >= 0:
-				var c := Vector2(b.center().x, b.center().z)
-				var far := int(D.CHOP_RANGE)
-				for j in range(at.y - far, at.y + far + 2):
-					for i in range(at.x - far, at.x + far + 2):
-						if g.terrain.has_trunk(i, j) and Vector2(i + 0.5, j + 0.5).distance_to(c) <= D.CHOP_RANGE:
-							n += 1
-				add.call(99, "trees", "tree", w("trees"), str(n), "good" if n > 0 else "bad")
+			if at.x >= 0:   # how far they have to walk: that is what the place is chosen by
+				var n: int = g.woods.nearest(at.x, at.y, b.w(), b.d())
+				if n < 0:
+					add.call(99, "trees", "tree", w("no_tree"), "", "bad")
+				else:
+					add.call(99, "trees", "tree", w("first_tree"), w("tile") if n == 1 else w("tiles", [n]), "good" if n <= D.CHOP_RANGE else "")
 			else:
-				add.call(76, "reach", "target", w("reach"), w("tiles", [int(D.CHOP_RANGE)]))
+				add.call(76, "trees", "tree", w("trees"), w("near_first"))
 		"semaian":
 			add.call(100, "regrow", "tree", w("regrow"), w("sooner"), "good")
 			add.call(76, "reach", "target", w("reach"), w("tiles", [int(D.PLANT_RANGE)]))
@@ -509,7 +510,6 @@ static func reach(id: String, lvl := 1) -> float:
 		"perigi": return WELL
 		"menara": return 4.5 + lvl
 		"bomba": return Hazard.reach_of(lvl)
-		"balak": return D.CHOP_RANGE
 		"semaian": return D.PLANT_RANGE
 	return 0.0
 

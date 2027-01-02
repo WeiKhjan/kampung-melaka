@@ -250,10 +250,10 @@ static func _by_jungle(m: Node, u: Agents.Unit, skip: Array = [], quiet := false
 			var d := Vector2(i + 0.5, j + 0.5).distance_to(from)
 			if d >= bd or skip.has(t) or g.occ.has(t) or g.felling._tree(t).is_empty() or g.tree_stand(t, 0).x < 0:
 				continue
-			if quiet:   # out of reach of every Lumber Camp: no woodcutter comes by in the meantime
+			if quiet:   # a long way from every Lumber Camp: they fell many nearer trees before a woodcutter comes by here
 				var busy := g.marked.has(t) or g.tree_hp.has(t)
 				for b in g.blds:
-					busy = busy or (D.B[b.id].get("fell", false) and Vector2(b.i + 1.0, b.j + 1.0).distance_to(Vector2(i + 0.5, j + 0.5)) < maxf(D.CHOP_RANGE, D.MARK_RANGE) + 2.0)
+					busy = busy or (D.B[b.id].get("fell", false) and Vector2(b.i + 1.0, b.j + 1.0).distance_to(Vector2(i + 0.5, j + 0.5)) < 26.0)
 				if busy:
 					continue
 			u.pos = g.terrain.trunk(i, j)[0]

@@ -708,10 +708,13 @@ func _camp(b: Game.Bld) -> Array:
 	var out: Array = [null, 1.0]
 	if on() and b.drop != null and b.trip > 2.0:
 		var best := b.trip * 0.7 - 1.0
+		var from := g.door(b)
+		if b.tree.x >= 0 and not g.woods.at_hand(b, b.tree):   # the trees are a long way off: the loads come from there
+			from = Vector2(b.tree.x + 0.5, b.tree.y + 0.5)
 		for l in _landings:
 			if not g.blds.has(l) or not plan(l).get("ok", false):
 				continue
-			var tt := g.path_time(g.door(b), g.door(l))
+			var tt := g.path_time(from, g.door(l))
 			if tt < best:
 				best = tt
 				out = [l, clampf(tt / b.trip, 0.15, 1.0)]
