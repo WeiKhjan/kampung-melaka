@@ -1,7 +1,8 @@
-• See inside: look closely at a workshop or food stall, and the roof steps aside so you can watch people work.
-• Awnings lift in the wind, paper lanterns swing, and clay stoves burn while someone cooks.
-• Grass bends underfoot, water ripples round wading feet, and the ground dries slowly after rain.
-• Loads look heavy, and hands hold them properly.
-• Paths, roofs and yards look lived in.
-• The event camera stays with the people in the scene.
-• More small fixes.
+• First person: walk the kampung and see it through a villager's eyes.
+• Turn the view with one thumb on the compass.
+• Golden evening light, and clouds mirrored in the water.
+• A new loading screen with scenes from the kampung and the time left. Later starts are quicker.
+• Woodcutters fell the nearest tree first, however far.
+• The Fire Watch saves every roof, by buffalo cart if it is far.
+• Trees step aside, so you never lose whoever you walk with.
+• Many small fixes.
