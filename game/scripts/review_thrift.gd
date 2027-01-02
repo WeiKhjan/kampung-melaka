@@ -39,6 +39,7 @@ static func check(m: Node) -> void:
 	var g: Game = m.game
 	_judges()
 	_ahead(g)
+	await _far_off(m)
 	print("thrift: nobody asked for it")
 	_ok(Turns.now() == 1 and not Turns.allowed, "a check runs without turns")
 	_ok(not Ahead.wanted() and not Warm.wanted(), "nothing is made beforehand in a check")
@@ -256,3 +257,64 @@ static func _ahead(g: Game) -> void:
 		unknown += Chars._cache.size() - n
 		u.node.queue_free()
 	_ok(unknown == 0, "a party of %d comes, and every figure was there already (%d were not)" % [int(size[1]), unknown])
+
+## The view from far off: what is in the picture altogether is drawn together, and close by everything is as it was. And what is changed
+## meanwhile is changed in the joined pieces too.
+static func _far_off(m: Node) -> void:
+	print("thrift: from far off")
+	var g: Game = m.game
+	var t: Terrain = m.terrain
+	var zoom: float = m.rig.zoom
+	var town: FarTown = g.get_node("FarTown")
+	m.rig.zoom = 16.0
+	await _watch(m, 0.5)
+	var near := _stands(g, t)
+	_ok(near[0] == t._ground.size() and near[1] == 0 and near[2] == t.outland._sides.size() and near[3] > 40 and not town.on and t.sun.shadow_caster_mask == 0xFFFFFFFF,
+		"close by: %d pieces of ground, %d kinds of trees beyond it a side each, %d small parts of houses, all shadows" % [near[0], near[2], near[3]])
+	m.rig.zoom = 60.0
+	await _watch(m, 0.5)
+	var far := _stands(g, t)
+	_ok(far[0] == 0 and far[1] == 4, "far off the land is drawn in 4 pieces and not in %d" % near[0])
+	_ok(far[2] == t.outland._wide.size() and far[2] * 2 < near[2], "the trees beyond it in %d and not in %d" % [far[2], near[2]])
+	_ok(town.on and town._joined.size() <= 6 and far[3] * 4 < near[3], "the small parts of houses in %d, and %d of %d by themselves" % [town._joined.size(), far[3], near[3]])
+	_ok(t.sun.shadow_caster_mask & Terrain.SMALL == 0 and t.sun.shadow_caster_mask & 1 == 1, "what is carried throws no shadow there, houses do")
+	var corners := 0
+	for w: Array in t._wides:
+		corners += (w[0].mesh as ArrayMesh).surface_get_array_len(0)
+	for c: Vector2i in t._ground:
+		corners -= (t._ground[c][0].mesh as ArrayMesh).surface_get_array_len(0)
+	_ok(corners == 0, "of the very same corners")
+	_ok(Terrain.heavy_kind("tea"), "a tea bush has a plainer form for it")
+	var c: Vector2i = t._ground.keys()[0]   # the ground is painted afresh while one looks from there
+	var was := (t._wides[0][0].mesh as ArrayMesh)
+	t._repaint([(c.y + 3) * Terrain.N + c.x + 3])
+	_ok(t._wides.any(func(w: Array) -> bool: return w[2]), "ground painted afresh is known to the joined piece")
+	await _watch(m, 1.5)
+	_ok(not t._wides.any(func(w: Array) -> bool: return w[2]) and t._wides.any(func(w: Array) -> bool: return w[0].mesh != was), "...and soon seen there")
+	var first: Array = town._joined.duplicate()
+	for b: Game.Bld in g.blds:   # a door opens
+		if not b.leaves.is_empty():
+			b.ajar = 0.5
+			break
+	await _watch(m, 1.5)
+	_ok(town.on and town._joined != first, "...as is a door that has swung")
+	m.rig.zoom = 16.0
+	await _watch(m, 0.5)
+	var back := _stands(g, t)
+	_ok(back == near and not town.on and town._joined.is_empty() and town._hidden.is_empty(), "nearer again everything is as it was: %s, %s" % [near, back])
+	m.rig.zoom = zoom
+	await _watch(m, 0.5)
+
+## [pieces of ground seen, wide ones seen, groups of trees beyond the land, small parts of houses drawn by themselves]
+static func _stands(g: Game, t: Terrain) -> Array:
+	var out := [0, 0, 0, 0]
+	for c: Vector2i in t._ground:
+		out[0] += int(t._ground[c][0].visible)
+	for w: Array in t._wides:
+		out[1] += int(w[0].cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	for mi in t.outland._sides + t.outland._wide:
+		out[2] += int(mi.visible)
+	for b: Game.Bld in g.blds:
+		for mi: MeshInstance3D in b.trims:
+			out[3] += int(mi.visible)
+	return out

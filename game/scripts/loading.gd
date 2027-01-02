@@ -57,6 +57,8 @@ const ONCE := ["只需这一次，以后打开就快了。", "Only this once. Ne
 ## ...and under that, as soon as it can be told, how long it still takes (HowLong).
 const LEFT := ["还要大约 %d 秒。", "About %d seconds left.", "Kira-kira %d saat lagi."]
 const SOON := ["马上就好。", "Almost ready.", "Hampir siap."]
+## ...and instead of both, when another picture quality has been chosen in the middle of the game (QualityTurn).
+const OTHER := ["正在换成新的画质，请稍等。", "Changing the picture quality. One moment.", "Kualiti gambar sedang ditukar. Sebentar."]
 ## In the place of the tip while a phone reads the scripts, which it does on the thread that draws.
 const STILL := ["画面会停几秒，游戏仍在打开。", "The picture may stand still for a few seconds. It is still opening.", "Gambar mungkin terhenti beberapa saat. Permainan masih dibuka."]
 const NAME := ["甘榜马来西亚", "Kampung Malaysia", "Kampung Malaysia"]
@@ -132,14 +134,14 @@ static func cover(tree: SceneTree, kind_: String, name_: String) -> bool:
 		it._name.text = name_ if name_ != "" else it._name.text
 		busy = true
 		return true
-	if not wanted() or (force < 0 and last_ms >= 0 and last_ms < GRACE):
+	if not wanted() or (force < 0 and last_ms >= 0 and last_ms < GRACE and kind_ != "quality"):
 		return false
 	if it != null and is_instance_valid(it):   # still fading from the time before: that one goes at once
 		it.queue_free()
 	it = Loading.new()
 	it.kind = kind_
 	it._hidden = kind_ == "boot" and OS.has_feature("web")
-	it._keys = STEPS.duplicate() if kind_ == "boot" else STEPS.slice(1)
+	it._keys = STEPS.duplicate() if kind_ == "boot" else ([] if kind_ == "quality" else STEPS.slice(1))
 	_note("cover:" + kind_)
 	it._build()
 	it._name.text = name_ if name_ != "" else NAME[tongue()]
@@ -186,7 +188,7 @@ static func preparing(share: float, left := -1) -> void:
 		it._keys.append("warm")
 		it._tip.add_theme_color_override("font_color", CREAM)   # (small on a phone held sideways, and here it is what one waits for)
 	it._share = clampf(share, 0.0, 1.0)
-	it._tip.text = ONCE[tongue()] + ("" if left < 0 else "\n" + (SOON[tongue()] if left == 0 else LEFT[tongue()] % left))
+	it._tip.text = (OTHER if it.kind == "quality" else ONCE)[tongue()] + ("" if left < 0 else "\n" + (SOON[tongue()] if left == 0 else LEFT[tongue()] % left))
 	await step("warm")
 
 ## The kampung is whole. What is on the land is drawn once under the cover (that first picture is the slowest of
@@ -207,8 +209,9 @@ static func done() -> void:
 		me._still = Time.get_ticks_msec() - me._last_frame
 		me._still_in = "light"
 	me._advance("")
-	last_ms = Time.get_ticks_msec() - me._t0
-	printerr("DIAG %s loading %s %d ms: %s; stood still %d ms at most (%s); whole %d ms after the start" % [Time.get_time_string_from_system(), me.kind, last_ms, ", ".join(me._times), me._still, me._still_in, Time.get_ticks_msec()])
+	if me.kind != "quality":
+		last_ms = Time.get_ticks_msec() - me._t0
+	printerr("DIAG %s loading %s %d ms: %s; stood still %d ms at most (%s); whole %d ms after the start" % [Time.get_time_string_from_system(), me.kind, Time.get_ticks_msec() - me._t0, ", ".join(me._times), me._still, me._still_in, Time.get_ticks_msec()])
 	_note("done")
 	while Time.get_ticks_msec() - me._t0 < STAY:
 		await tree.process_frame
