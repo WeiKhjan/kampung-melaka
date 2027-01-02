@@ -41,7 +41,7 @@ const SLOTS := ["r", "l", "both", "head", "back", "shoulder", "waist", "prop", "
 
 const GO := 0        # walking to the mark
 const AT := 1        # at the mark
-const MARCH := 2     # moved by a procession
+const MARCH := 2     # moved by a procession, or carried (FireCart)
 
 ## One performer: a villager on loan, or an extra (children, kin, players).
 class Part extends RefCounted:

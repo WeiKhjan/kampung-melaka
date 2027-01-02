@@ -216,6 +216,103 @@ static func sledge_load(lk: String, n: int) -> ArrayMesh:
 	_meshes[key] = m
 	return m
 
+# ---------- the cart of the fire watch ----------
+
+const FC_RED := Color(0.78, 0.16, 0.1)
+const FC_BRASS := Color(0.86, 0.64, 0.26)
+const FC_IRON := Color(0.3, 0.3, 0.33)
+
+## Its bed with what lies on it, without the wheels: the axle over the origin, the head toward +z, the boards FireCart.DECK up.
+## Level 1: two water jars, a squirt and a thatch hook; 2: a cask between them and a second squirt; 3: a pump with two brass barrels.
+static func fire_cart(lvl: int) -> ArrayMesh:
+	var key := "fire_cart/%d" % lvl
+	if _meshes.has(key):
+		return _meshes[key]
+	var b := MB.new()
+	var y0: float = Later.of("fire_cart").DECK
+	var wood := SL_WOOD.lightened(0.08) if lvl < 3 else SL_WOOD.lerp(FC_RED, 0.3)
+	b.tube(PackedVector3Array([Vector3(-0.235, 0.17, 0), Vector3(0.235, 0.17, 0)]), 0.014, SL_DARK, MB.WOOD, 6)   # the axle,
+	for s: float in [-1.0, 1.0]:
+		b.box(0.03, 0.03, 0.12, s * 0.13, 0.172, 0, SL_DARK, MB.WOOD)   # its blocks,
+		b.tube(PackedVector3Array([Vector3(s * 0.15, y0 - 0.014, -0.33), Vector3(s * 0.15, y0 - 0.014, 0.33)]), 0.016, SL_WOOD, MB.WOOD, 6)   # the two long bearers
+		b.sph(0.016, s * 0.15, y0 - 0.014, -0.33, SL_WOOD.lightened(0.2), MB.WOOD, Vector3(1, 1, 0.5), 6, 3)
+	var deck := b.mark()
+	for k in 5:
+		b.box(0.07, 0.014, 0.64 - 0.02 * (k % 2), -0.148 + 0.074 * k, y0 - 0.012, 0.006 * (k % 3), wood.darkened(0.07 * (k % 3)), MB.WOOD)
+	b.pattern(deck, 1.0, true)
+	for z: float in [-0.29, 0.0, 0.29]:
+		b.box(0.38, 0.018, 0.03, 0, y0 - 0.03, z, SL_DARK, MB.WOOD)
+	for s: float in [-1.0, 1.0]:   # low rails, open behind and before
+		for z: float in [-0.29, -0.02, 0.26]:
+			b.tube(PackedVector3Array([Vector3(s * 0.178, y0, z), Vector3(s * 0.186, y0 + 0.1, z)]), 0.009, SL_WOOD.lightened(0.1), MB.WOOD, 5)
+		b.tube(PackedVector3Array([Vector3(s * 0.186, y0 + 0.098, -0.31), Vector3(s * 0.186, y0 + 0.098, 0.28)]), 0.0105, FC_RED if lvl > 1 else wood, MB.WOOD, 5)
+	# the water amidships
+	var jar := Color(0.5, 0.29, 0.18) if lvl < 3 else Color(0.16, 0.38, 0.52)
+	for s: float in [-1.0, 1.0]:
+		b.base = Transform3D(Basis().scaled(Vector3.ONE * 0.66), Vector3(s * 0.088, y0 + 0.002, 0.03))
+		if lvl < 3 or s < 0.0:
+			Props.tempayan(b, 0, 0, 0, jar.lightened(0.05 if s > 0.0 else 0.0))
+		b.base = Transform3D.IDENTITY
+	if lvl == 2:   # a cask lying across behind the jars
+		b.cyl(0.062, 0.062, 0.3, -0.15, y0 + 0.064, -0.08, Color(0.56, 0.4, 0.25), MB.WOOD, 12, Vector3(0, 0, -PI * 0.5))
+		for x: float in [-0.1, 0.1]:
+			b.torus(0.063, 0.005, x, y0 + 0.064, -0.08, FC_IRON, MB.IRON, 12, 3, Vector3(0, 0, PI * 0.5))
+	elif lvl == 3:   # the pump: a chest of water, two brass barrels, the rocking beam with a handle at each end
+		b.box(0.15, 0.1, 0.21, 0.07, y0, -0.01, FC_RED, MB.WOOD)
+		b.box(0.16, 0.012, 0.22, 0.07, y0 + 0.1, -0.01, FC_BRASS, MB.GOLD)
+		for z: float in [-0.06, 0.04]:
+			b.cyl(0.024, 0.024, 0.1, 0.07, y0 + 0.11, z, FC_BRASS, MB.GOLD, 10)
+			b.box(0.008, 0.06, 0.008, 0.07, y0 + 0.2, z, FC_IRON, MB.IRON)
+		b.tube(PackedVector3Array([Vector3(0.07, y0 + 0.235, -0.13), Vector3(0.07, y0 + 0.265, 0.11)]), 0.01, SL_WOOD.lightened(0.15), MB.WOOD, 5)
+		for e: Vector2 in [Vector2(-0.125, y0 + 0.236), Vector2(0.105, y0 + 0.264)]:
+			b.tube(PackedVector3Array([Vector3(0.0, e.y, e.x), Vector3(0.14, e.y, e.x)]), 0.008, SL_DARK, MB.WOOD, 5)
+	# the tools along the rails: bamboo squirts on one side, a thatch hook on the other
+	var cane := Color(0.74, 0.66, 0.36)
+	for k in mini(lvl, 2):
+		b.tube(PackedVector3Array([Vector3(0.158, y0 + 0.03 + 0.045 * k, -0.28), Vector3(0.158, y0 + 0.034 + 0.045 * k, 0.16)]), 0.018, cane.darkened(0.08 * k), MB.BAMBOO, 7)
+		b.tube(PackedVector3Array([Vector3(0.158, y0 + 0.034 + 0.045 * k, 0.16), Vector3(0.158, y0 + 0.035 + 0.045 * k, 0.27)]), 0.007, SL_DARK, MB.WOOD, 5)
+	b.tube(PackedVector3Array([Vector3(-0.16, y0 + 0.118, -0.42), Vector3(-0.16, y0 + 0.118, 0.3)]), 0.0085, cane, MB.BAMBOO, 5)
+	b.box(0.012, 0.05, 0.012, -0.16, y0 + 0.085, -0.415, FC_IRON, MB.IRON)
+	b.box(0.05, 0.012, 0.012, -0.14, y0 + 0.085, -0.415, FC_IRON, MB.IRON)
+	# a pail swinging under the tail, and a red pennon
+	b.cyl(0.036, 0.027, 0.062, 0.07, y0 - 0.115, -0.27, FC_RED, MB.WOOD, 9)
+	for s: float in [-1.0, 1.0]:
+		b.tube(PackedVector3Array([Vector3(0.07 + s * 0.033, y0 - 0.055, -0.27), Vector3(0.07, y0 - 0.02, -0.27)]), 0.003, SL_ROPE, MB.ROPE, 3)
+	b.tube(PackedVector3Array([Vector3(-0.18, y0, -0.3), Vector3(-0.19, y0 + 0.42, -0.33)]), 0.0065, SL_DARK, MB.WOOD, 5)
+	b.box(0.006, 0.075, 0.15, -0.189, y0 + 0.33, -0.405, FC_RED, MB.COTTON)
+	var m := _built(b)
+	_meshes[key] = m
+	return m
+
+## One of its wheels, standing, its hub at the origin, turning about x.
+static func cart_wheel() -> ArrayMesh:
+	if _meshes.has("cart_wheel"):
+		return _meshes["cart_wheel"]
+	var b := MB.new()
+	var r: float = Later.of("fire_cart").WHEEL
+	b.torus(r - 0.018, 0.018, 0, 0, 0, SL_WOOD, MB.WOOD, 18, 5, Vector3(0, 0, PI * 0.5))
+	b.torus(r - 0.003, 0.0055, 0, 0, 0, FC_IRON, MB.IRON, 18, 3, Vector3(0, 0, PI * 0.5))
+	for k in 8:
+		var a := TAU * k / 8.0
+		b.tube(PackedVector3Array([Vector3(0, cos(a), sin(a)) * 0.02, Vector3(0, cos(a), sin(a)) * (r - 0.02)]), 0.0085, SL_WOOD.lightened(0.12 if k % 2 == 0 else 0.06), MB.WOOD, 5)
+	b.cyl(0.032, 0.032, 0.06, -0.03, 0, 0, SL_DARK, MB.WOOD, 9, Vector3(0, 0, -PI * 0.5))
+	b.torus(0.032, 0.004, -0.026, 0, 0, FC_IRON, MB.IRON, 9, 3, Vector3(0, 0, PI * 0.5))
+	b.torus(0.032, 0.004, 0.026, 0, 0, FC_IRON, MB.IRON, 9, 3, Vector3(0, 0, PI * 0.5))
+	var m := _built(b)
+	_meshes["cart_wheel"] = m
+	return m
+
+## One shaft, from the origin to one metre along +z (it is stretched to its length).
+static func shaft() -> ArrayMesh:
+	if _meshes.has("shaft"):
+		return _meshes["shaft"]
+	var b := MB.new()
+	b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0, -0.02, 0.45), Vector3(0, 0, 1.0)]), 0.0145, SL_WOOD.lightened(0.05), MB.WOOD, 6)
+	b.torus(0.017, 0.005, 0, 0, 0.97, SL_ROPE, MB.ROPE, 6, 3, Vector3(PI * 0.5, 0, 0))
+	var m := _built(b)
+	_meshes["shaft"] = m
+	return m
+
 # ---------- the Log Landing and the raft ----------
 
 const WET := Color(0.3, 0.21, 0.14)        # bark that has lain in the river

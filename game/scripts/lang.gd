@@ -329,8 +329,9 @@ const T := {
 	"lay_n": ["已铺 %d 格", "Laid: %d", "Diletak: %d"],
 	"up_roads": ["全部升级：%d 格 → %s", "Upgrade all: %d tiles → %s", "Naik taraf semua: %d petak → %s"],
 	"day_avg": ["近几天实际入库 %s / 分钟（昼夜平均）", "Recent days: %s per min delivered (day and night)", "Hari-hari lalu: %s seminit dihantar (siang dan malam)"],
-	"no_tree": ["附近没有树可砍——在旁边建一座苗圃补种，迁移伐木场，或等树林长回来", "No trees nearby — build a Tree Nursery beside it to replant, move the camp, or wait for regrowth", "Tiada pokok berdekatan — bina Tapak Semaian untuk menanam semula, pindahkan pondok atau tunggu pokok tumbuh semula"],
-	"s_fell": ["每趟 %d 木材；在 %d 格内砍树", "%d timber a load; fells trees within %d tiles", "%d kayu semuatan; menebang dalam %d petak"],
+	"no_tree": ["走得到的地方都没有树可砍了——在旁边建一座苗圃补种，迁移伐木场，或等树林长回来", "No trees left that can be walked to — build a Tree Nursery beside it to replant, move the camp, or wait for regrowth", "Tiada lagi pokok yang boleh didatangi — bina Tapak Semaian untuk menanam semula, pindahkan pondok atau tunggu pokok tumbuh semula"],
+	"s_fell": ["每趟 %d 木材；先砍最近的树，再到远处去砍", "%d timber a load; the nearest trees first, then farther out", "%d kayu semuatan; pokok terdekat dahulu, kemudian yang lebih jauh"],
+	"far_trees": ["附近的树砍完了，现在走得远——在树林边建谷仓，或在伐木场旁建苗圃", "The trees close by are felled and the walk is long now — build a Granary near the forest, or a Tree Nursery by the camp", "Pokok berdekatan sudah habis dan perjalanan kini jauh — bina Gudang dekat hutan, atau Tapak Semaian di sebelah pondok"],
 	"timah": ["锡", "Tin", "Timah"],
 	"b_lombong": ["锡矿", "Tin Mine", "Lombong Timah"],
 	"d_lombong": ["矿工在丛林边的矿脉上采锡。锡锭是满剌加的钱币：高级升级和添置武士都要用，商船也肯出高价。", "Miners dig tin from a deposit at the jungle's edge. Tin ingots are Melaka's money: top upgrades and more warriors need them, and ships pay well for them.", "Pelombong menggali bijih timah di pinggir hutan. Jongkong timah ialah wang Melaka: diperlukan untuk naik taraf tertinggi dan pendekar, dan dibeli mahal oleh kapal dagang."],
@@ -351,7 +352,7 @@ const T := {
 	"build_here": ["盖在这里", "Build here", "Bina di sini"],
 	"move_here": ["搬到这里", "Move here", "Pindah ke sini"],
 	"mark_camp": ["先建一座伐木场，伐木工才会来开荒", "Build a Lumber Camp: woodcutters do the clearing", "Bina Pondok Balak: penebang yang membuka tanah"],
-	"mark_far": ["有些标记离伐木场太远，伐木工去不了", "Some marked land is too far from any Lumber Camp", "Ada tanah bertanda terlalu jauh dari Pondok Balak"],
+	"mark_far": ["有些标记的地方，伐木工走不过去", "There is no way for the woodcutters to some of the marked land", "Ada tanah bertanda yang tidak dapat didatangi penebang"],
 	"need_clear": ["这里还有树：先用「开荒」清出来", "Trees stand here: clear them first with Clear Land", "Masih ada pokok di sini: buka dahulu dengan Buka Tanah"],
 	"need_boat": ["还没有路通到这里：先用渡口把这片地连起来", "No way there yet: join this bank with a Boat Landing first", "Belum ada jalan ke sini: hubungkan tebing ini dengan Pangkalan Perahu dahulu"],
 	"boats_hint": ["这里的河上没有桥。在水边建一个渡口，再到对岸建一个，大家就能坐舢板过河。", "No bridges cross these rivers. Build a Boat Landing by the water and another on the far bank, and people will cross by sampan.", "Tiada jambatan merentas sungai di sini. Bina Pangkalan Perahu di tepi air dan satu lagi di tebing seberang, dan orang akan menyeberang dengan sampan."],
@@ -1363,10 +1364,9 @@ const T := {
 	"q_fest30": ["一起过 30 个节日", "Celebrate 30 festivals", "Raikan 30 perayaan"],
 	# the long rain, the flood and the lightning (Hazard)
 	"b_bomba": ["救火亭", "Fire Watch", "Pondok Bomba"],
-	"d_bomba": ["雷电点着屋顶时，救火队带着竹水枪和钩竿赶到，火还没烧坏什么就扑灭了。发大水时，他们撑快船接人，还用沙袋堵住作坊的门。", "When lightning sets a roof alight, its men come running with the bamboo squirt and the thatch hook: the fire is out before it does any harm. In a flood they pole a fast sampan and bank workshop doors with sacks.", "Apabila petir membakar bumbung, pasukannya berlari datang dengan pemancut buluh dan galah cangkuk: api padam sebelum sempat merosakkan apa-apa. Ketika banjir mereka mengayuh sampan laju dan membenteng pintu bengkel dengan guni."],
-	"s_bomba": ["%d 格内必定及时赶到，更远也会出动", "Sure to be in time within %d tiles; turns out farther off too", "Pasti sempat dalam %d petak; lebih jauh pun tetap datang"],
-	"tip_bomba_range": ["这个范围（格）内的房子着火，不等烧坏就扑灭；更远的也会赶去，只是可能来不及", "Fires within this many tiles are out before they do harm. Farther off the watch still comes running, but may be too late for the roof", "Kebakaran dalam jarak ini (petak) dipadamkan sebelum merosakkan. Lebih jauh, pasukan tetap datang, tetapi mungkin terlambat"],
-	"fire_at_far": ["闪电击中了%s！救火亭的人正从远处赶来", "Lightning has struck the %s! The fire watch has a long way to run", "Petir menyambar %s! Penjaga api berlari dari jauh"],
+	"d_bomba": ["雷电点着屋顶时，救火队带着竹水枪和钩竿赶到，火还没烧坏什么就扑灭了。远处起火，他们赶着水牛车去，车上装着水缸。发大水时，他们撑快船接人，还用沙袋堵住作坊的门。", "When lightning sets a roof alight, its men come running with the bamboo squirt and the thatch hook: the fire is out before it does any harm. To a fire far off they drive with the buffalo cart, its water jars aboard. In a flood they pole a fast sampan and bank workshop doors with sacks.", "Apabila petir membakar bumbung, pasukannya berlari datang dengan pemancut buluh dan galah cangkuk: api padam sebelum sempat merosakkan apa-apa. Ke kebakaran yang jauh mereka naik pedati kerbau yang membawa tempayan air. Ketika banjir mereka mengayuh sampan laju dan membenteng pintu bengkel dengan guni."],
+	"s_bomba": ["保住全村每一座房子的屋顶，不论多远；附近的火约 %d 秒扑灭", "Saves every roof in the kampung, however far; a fire close by is out in about %d seconds", "Menyelamatkan setiap bumbung di kampung, sejauh mana pun; api yang dekat padam dalam kira-kira %d saat"],
+	"tip_bomba_range": ["附近的房子着火，这么久就扑灭；远的要多赶一段路，但全村没有一座屋顶会烧坏。升级后扑得更快", "So long until a fire close by is out. Farther off they have a way to go first, but no roof in the kampung is harmed. A higher level is quicker", "Masa untuk memadam kebakaran yang dekat. Yang jauh perlu perjalanan dahulu, tetapi tiada bumbung di kampung yang rosak. Tahap lebih tinggi lebih pantas"],
 	"fire_at_unmanned": ["闪电击中了%s！救火亭没人值守，只有邻居提水来救", "Lightning has struck the %s! Nobody is on duty at the Fire Watch: only the neighbours come with water", "Petir menyambar %s! Pondok Bomba tiada penjaga: hanya jiran membawa air"],
 	"storm_comes": ["乌云压顶，一场大雨要来了", "Dark clouds are gathering: a long rain is coming", "Awan gelap berarak: hujan lebat akan turun"],
 	"flood_rise": ["水漫上岸了！低洼处的作坊先歇一歇，水退了再开工", "The water is over the banks! Workshops on low ground rest until it runs off", "Air melimpahi tebing! Bengkel di tanah rendah berehat hingga air surut"],
@@ -1894,6 +1894,7 @@ const T := {
 	# the cards of the book of culture
 	"card_more": ["多读一点", "Read more", "Baca lagi"],
 	"card_see": ["去看看", "Show me", "Tunjukkan"],
+	"about_s": ["约 %d 秒", "about %d s", "kira-kira %d saat"],
 }
 
 # ---------- where a line of Chinese may be broken ----------

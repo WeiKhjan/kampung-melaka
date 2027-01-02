@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ##   At a fire    the neighbours: one flinging pailfuls, a chain of three passing pails, one beating sparks out with a wet
 ##                sack, one running for more water. They slow the fire a little and no more.
-##                the fire watch (a staffed bomba in reach): its men with the bamboo squirt and the thatch hook. They
+##                the fire watch (a staffed bomba, wherever it stands): its men with the bamboo squirt and the thatch hook. They
 ##                are what puts it out before the roof is harmed. Their captain, the hero Tok Jaga, comes from wherever
 ##                he is and makes them faster.
 ##   In a flood   sampans fetch the people of the houses and workshops under water to the edge of it, and from there
@@ -15,10 +15,13 @@ extends RefCounted
 ## All of it is a Festival.Act, so people are borrowed and given back the way a feast does it.
 
 const HAND := 0.03            # how much faster a fire goes out for each neighbour with a pail (six of them at most)
-const TEAM := 2.0             # the same once the fire watch is at it
+const TEAM := 2.0             # the same once the fire watch is at it (see team)
+const MORE := 0.4             # ...and so much more of it for every level above the first: another squirt, another hook
 const HERO_ALONE := 1.2       # and for its captain alone, where no watch reaches
 const BAIL := 0.3             # tiles of reach the water loses at a workshop whose own people bail
-const RUN := 2.4              # tiles a second at which the fire watch comes
+const RUN := 2.4              # tiles a second at which the fire watch comes,
+const RUN_MOST := 3.4         # ...and at most, when it has far to go
+const THERE_IN := 15.0        # seconds: a way that would take them longer is run faster
 const BANK := 32.0            # seconds for the fire watch to bank a workshop's door
 const BOAT := [0.75, 1.5]     # tiles a second: the neighbours' sampan, the fire watch's
 const FETCH_MAX := 6          # buildings whose people are fetched in one flood
@@ -32,6 +35,16 @@ const SITE_ANIMS := ["sit_floor", "talk", "sit_floor", "listen", "eat", "sit_flo
 const NEAR := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
 static var _boat_mesh: ArrayMesh
+
+static func team(lvl: int) -> float:
+	return TEAM * (1.0 + MORE * (lvl - 1))
+
+## How fast the men of a watch run for a way of so many seconds at a walk (Game.path_time, which knows the roads).
+## Festival.send has whoever has far to go run the first part of the way half as fast again (Festival._part: 1.55).
+static func haste(secs: float) -> float:
+	return clampf(secs * D.WALK / FAR_RUN / THERE_IN, RUN, RUN_MOST)
+
+const FAR_RUN := 1.4          # what that comes to over the whole of a long way
 
 ## How much faster the hero makes rescue work (0 without him).
 static func hero(g: Game) -> float:
@@ -145,6 +158,9 @@ class FireAct extends Urgent:
 				crew.append([v.w * 0.5 - 0.05, z + 0.45, "squirt"])
 			if fire.watch.lvl >= 3:
 				crew.append([v.w + 0.3, z + 0.1, "hook_pull"])
+			var walk := g.path_time(from, v.at(v.w * 0.5, z))
+			var fast := Rescue.haste(walk) * (1.0 + 0.5 * Rescue.hero(g))
+			fire.due = walk * D.WALK / fast + 1.5
 			for k in crew.size():
 				var e: Array = crew[k]
 				var p := f.cast("@bomba", comms, from)
@@ -153,9 +169,12 @@ class FireAct extends Urgent:
 				p.u.pos = from + Vector2(randf_range(-0.25, 0.25), randf_range(0.0, 0.3))
 				g.agents._place(p.u)
 				_seat(p, FestActs.m(e[0], e[1], FestActs.BACK, e[2], {"own": true, "off": k * 0.9, "walk": "run"}))
-				p.speed = Rescue.RUN * (1.0 + 0.5 * Rescue.hero(g))
+				p.speed = fast
 				parts.append(p)
 				team.append(p)
+			var cart: FireCart = hz.carts.get(fire.watch)
+			if cart != null:   # a long way: by cart, if one can get there
+				cart.set_out(fire, self)
 		var cap := Rescue.hero_unit(g)
 		if cap != null and cap.director == null:
 			var p := f._claim(cap)

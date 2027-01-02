@@ -2332,7 +2332,8 @@ static func _pelabuhan(b: MB) -> void:
 	_w_bale(b, 2.22, 0.175, 4.46, 0.2, 0.12, 0.15, RED, MB.SONGKET)
 
 ## The fire watch: water jars under an open shed, a lookout with the alarm drum, red pails, a ladder and thatch hooks.
-## The lookout grows from a climbing mast to a roofed tower, and the water travels: on a hand cart, then in a pump
+## The lookout grows from a climbing mast to a roofed tower. The right of the yard is left free, from under the shed to the
+## gate: there stands the buffalo cart that takes the water to a fire (FireCart), a cask on it, then a pump
 ## (2 x 2 tiles, door side at z = 2).
 # people: they stand at 0.9, 0.95 by the jars, 0.7 and 1.15, 1.4 in the yard and 1.0, 1.9 at the gate: keep those clear.
 static func _bomba(b: MB) -> void:
@@ -2366,10 +2367,7 @@ static func _bomba(b: MB) -> void:
 	# the water: big jars along the back, more of them with every level
 	var n := 2 + lvl
 	for k in n:
-		Props.tempayan(b, 0.82 + 0.88 * k / float(n - 1), fy, 0.43, jar)
-	Props.tempayan(b, 1.62, fy, 0.78, jar)
-	if lvl >= 2:
-		Props.tempayan(b, 1.36, fy, 0.72, jar.lightened(0.08))
+		Props.tempayan(b, 0.82 + 0.88 * k / float(n - 1), fy, 0.37, jar)
 	# pails hung on the back wall, under the painted sign of the water drop
 	for k in 5:
 		_bomba_pail(b, Vector3(0.84 + 0.21 * k, fy + 0.5, 0.29), red, k % 2 == 0)
@@ -2379,7 +2377,7 @@ static func _bomba(b: MB) -> void:
 	b.box(0.035, 0.035, 0.6, 1.86, fy + 0.46, 1.61, post, MB.WOOD)
 	for k in 3:
 		_bomba_pail(b, Vector3(1.86, fy + 0.45, 1.45 + 0.16 * k), red, true)
-	for q: Vector3 in [Vector3(1.6, 0, 1.84), Vector3(1.72, 0, 1.8), Vector3(1.66, 0.085, 1.82)]:
+	for q: Vector3 in [Vector3(0.3, 0, 1.84), Vector3(0.42, 0, 1.8), Vector3(0.36, 0.085, 1.82)]:
 		b.cyl(0.055, 0.04, 0.085, q.x, fy + q.y, q.z, red if q.y > 0.0 else WM, MB.WOOD, 9)
 		b.torus(0.054, 0.005, q.x, fy + q.y + 0.083, q.z, W_IRON if q.y == 0.0 else ROYAL, MB.IRON, 9, 3)
 	# ladder on the eaves, thatch hooks and wet beaters leaning on the lookout
@@ -2434,31 +2432,6 @@ static func _bomba(b: MB) -> void:
 			_h_spire(b, tx, top + 0.76, tz, 0.72)
 			_w_pennant(b, tx + 0.2, top + 0.66, tz + 0.2, Vector3(0.6, 0, 0.8), 0.32, 0.16, red)
 	Props.banner(b, 0.12, 1.66, 0.98, red)
-	if lvl < 2:
-		return
-	# --- a water cask on a hand cart; the richest crew has a pump with two brass barrels
-	b.at(1.5, fy, 1.38, -PI * 0.5)
-	b.box(0.46, 0.03, 0.26, 0, 0.12, 0, WM if lvl == 2 else red, MB.WOOD)
-	for sz: float in [-1.0, 1.0]:
-		b.cyl(0.115, 0.115, 0.024, 0, 0.002, sz * 0.155, WD if lvl == 2 else ROYAL.darkened(0.1), MB.WOOD, 12, Vector3(PI * 0.5, 0, 0))
-		b.cyl(0.03, 0.03, 0.034, 0, 0.1, sz * 0.158, W_IRON, MB.IRON, 7, Vector3(PI * 0.5, 0, 0))
-		_w_bar(b, Vector3(0.2, 0.14, sz * 0.09), Vector3(0.44, 0.27, sz * 0.09), 0.011, WL)
-	_w_bar(b, Vector3(0.43, 0.265, -0.11), Vector3(0.43, 0.265, 0.11), 0.011, WL)
-	if lvl == 2:
-		b.cyl(0.12, 0.12, 0.36, -0.18, 0.27, 0, Color(0.56, 0.4, 0.25), MB.WOOD, 12, Vector3(0, 0, -PI * 0.5))
-		for x: float in [-0.11, 0.11]:
-			b.torus(0.121, 0.008, x, 0.27, 0, W_IRON, MB.IRON, 12, 3, Vector3(0, 0, PI * 0.5))
-	else:
-		b.box(0.36, 0.13, 0.22, -0.02, 0.15, 0, red, MB.WOOD)
-		b.box(0.38, 0.018, 0.24, -0.02, 0.27, 0, ROYAL, MB.GOLD)
-		for x: float in [-0.1, 0.06]:
-			b.cyl(0.036, 0.036, 0.15, x, 0.28, 0, Color(0.86, 0.64, 0.26), MB.GOLD, 10)
-			b.box(0.012, 0.09, 0.012, x, 0.42, 0, W_IRON, MB.IRON)
-		_w_bar(b, Vector3(-0.27, 0.45, 0), Vector3(0.23, 0.53, 0), 0.014, WL)   # rocking beam, a handle at each end
-		for e: Vector2 in [Vector2(-0.26, 0.452), Vector2(0.22, 0.528)]:
-			_w_bar(b, Vector3(e.x, e.y, -0.1), Vector3(e.x, e.y, 0.1), 0.011, WD)
-		b.tube(PackedVector3Array([Vector3(-0.18, 0.22, 0.1), Vector3(-0.26, 0.24, 0.13), Vector3(-0.3, 0.36, 0.11), Vector3(-0.26, 0.5, 0.06)]), 0.014, Color(0.86, 0.64, 0.26), MB.GOLD, 6)
-	b.reset()
 
 ## A pail hung from p by its rope, red ones for the fire only.
 static func _bomba_pail(b: MB, p: Vector3, red: Color, full: bool) -> void:

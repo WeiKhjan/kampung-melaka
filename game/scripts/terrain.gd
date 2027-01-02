@@ -464,6 +464,7 @@ var _marks: MultiMesh                  # the tiles marked for clearing
 var _cleared := {}                     # tile index -> true while its trees are down
 var _paved := {}                       # cleared tiles with a road on them (no stumps showing)
 var _regrowing := {}                   # tile index -> Tween
+var turned := PackedInt32Array()       # tiles where trees or the room beside them have changed since the woodcutters last looked (Woods)
 var _litter: Array[MultiMeshInstance3D] = []
 var _ore_mm: MultiMesh
 var _stump_mm: MultiMesh
@@ -3764,6 +3765,7 @@ func open_land(i: int, j: int, show := true) -> bool:
 	_scale_plants(key, 0.0)
 	_opened[key] = true
 	tiles[key] = GRASS
+	turn(key)
 	if show:
 		_show_clearings()
 		_repaint([key])
@@ -3779,6 +3781,7 @@ func set_opened(list: Array) -> void:
 	_opened.clear()
 	for key: int in was:
 		tiles[key] = JUNGLE
+		turn(key)
 		if not _hidden.has(key) and not _cleared.has(key):
 			_scale_plants(key, 1.0)
 	for key: Variant in list:
@@ -4123,9 +4126,15 @@ func fell(i: int, j: int) -> bool:
 	var key := j * N + i
 	_stop_regrowth(key)
 	_cleared[key] = true
+	turn(key)
 	_scale_plants(key, 0.0)
 	_show_clearings()
 	return true
+
+## Something has changed on this tile that a woodcutter may want to know.
+func turn(key: int) -> void:
+	if turned.size() <= 64:   # (more than that, and they look at everything again)
+		turned.append(key)
 
 func regrow(i: int, j: int) -> void:
 	var key := j * N + i
@@ -4133,6 +4142,7 @@ func regrow(i: int, j: int) -> void:
 		return
 	_cleared.erase(key)
 	_paved.erase(key)
+	turn(key)
 	_show_clearings()
 	if not is_inside_tree():
 		_scale_plants(key, 1.0)
@@ -4158,6 +4168,7 @@ func _stop_regrowth(key: int) -> void:
 ## Makes exactly these tiles ([i, j] pairs) the clearings, at once.
 func set_cleared(list: Array) -> void:
 	for key: int in _cleared.keys() + _regrowing.keys():
+		turn(key)
 		_stop_regrowth(key)
 		_scale_plants(key, 1.0)
 	_cleared.clear()
@@ -4166,6 +4177,7 @@ func set_cleared(list: Array) -> void:
 		if is_tree(int(t[0]), int(t[1])):
 			var key := int(t[1]) * N + int(t[0])
 			_cleared[key] = true
+			turn(key)
 			_scale_plants(key, 0.0)
 	_show_clearings()
 

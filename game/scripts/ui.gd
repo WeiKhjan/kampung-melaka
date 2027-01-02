@@ -2485,7 +2485,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 				var per := float(def["out"][r]) * 60.0 / float(def["cycle"]) * D.level_mult(lvl)
 				out.append("%s: %s %d / %s%s" % [L.t("output"), L.t(r), int(round(per)), L.t("per_min"), ins])
 			elif def.get("fell", false):
-				out.append(L.t("s_fell", [int(round(float(def["out"][r]) * D.per_worker(id, lvl))), int(D.CHOP_RANGE)]))
+				out.append(L.t("s_fell", [int(round(float(def["out"][r]) * D.per_worker(id, lvl)))]))
 			out.append(L.t("w_slots", [n]))
 		else:
 			# what the crew makes while at work, and what of it reaches storage once the carrying is counted
@@ -2497,7 +2497,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 			if def.has("cycle"):
 				out.append(L.t("stock", [int(g.stock_of(b)), int(round(g.stock_cap(b)))]))
 			elif def.get("fell", false):
-				out.append(L.t("s_fell", [int(round(g.batch(b))), int(D.CHOP_RANGE)]))
+				out.append(L.t("s_fell", [int(round(g.batch(b)))]))
 			if b.del_avg >= 0.0 and b.workers > 0:
 				out.append(L.t("day_avg", ["%.1f" % b.del_avg]))
 	match id:
@@ -2508,7 +2508,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 				out.append(L.t("s_drop"))
 		"perigi": out.append(L.t("s_boost", [5 + 5 * lvl]))
 		"menara": out.append(L.t("s_menara", [4 + lvl, 5 + 4 * lvl]))
-		"bomba": out.append(L.t("s_bomba", [int(Hazard.reach_of(lvl))]))
+		"bomba": out.append(L.t("s_bomba", [Hazard.out_in(lvl)]))
 		"akademi": out.append(L.t("s_akademi"))
 		"rumah_pelawat": out.append(L.t("s_rumah_pelawat"))
 		"tabib": out.append(L.t("s_beds", [1 + (ModelsTown.TABIB_COTS[lvl - 1] as Array).size()]))
@@ -2570,7 +2570,7 @@ func _fallback_status(b: Game.Bld) -> Dictionary:
 				return row(first, L.t("st_no_input", [parts[0] if not parts.is_empty() else "?"]), "bad", "w_input", [", ".join(parts)])
 		match b.hint:
 			"hungry": return row("food", L.t("st_hungry"), "bad", "w_hungry")
-			"far": return row("clock", L.t("st_far"), "warn", "far")
+			"far": return row("clock", L.t("st_far"), "warn", g.far_tip(b))
 			"no_road": return row("road", L.t("st_no_road"), "", "no_road")
 		return row("ok", L.t("st_work"), "good")
 	match b.id:
@@ -2629,7 +2629,7 @@ func _fallback_rows(b: Game.Bld) -> Array:
 			out.append(row("tax", "+%.1f%s" % [g.tax_rate(), pm], "", "tip_tax"))
 			out.append(row("people", "%d/%d" % [g.pop, g.pop_cap], "bad" if g.homeless > 0 else "", "tip_pop"))
 		"perigi": out.append(row("up", "+%d%%" % (5 + 5 * lvl), "good", "tip_boost"))
-		"bomba": out.append(row("target", str(int(Hazard.reach_of(lvl))), "", "tip_bomba_range"))
+		"bomba": out.append(row("fire", L.t("about_s", [Hazard.out_in(lvl)]), "good", "tip_bomba_range"))
 		"menara":
 			out.append(row("target", str(4 + lvl), "", "tip_range"))
 			out.append(row("hit", str(5 + 4 * lvl), "", "tip_dmg"))
