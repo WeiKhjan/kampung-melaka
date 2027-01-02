@@ -4,7 +4,7 @@
 #   game/web/film/film-wide.mp4, film-tall.mp4 and .webp  all of them as one film that goes round, and its first picture, for the browser's page
 # Run it again when the kampung has changed its looks:   tools/make_loading_film.sh [folder for what is filmed]
 # It needs godot (or $GODOT), xvfb-run, ffmpeg, python3 and some 4 GB. Without a graphics card it takes an hour or two; what has
-# been filmed into the folder is not filmed again (take a scene's two files away to have it done anew). FILM_ONLY=1: films, and nothing else;
+# been filmed into the folder is not filmed again (take a scene's two files away to have it done anew). FILM_ONLY=1: only films, and puts nothing together;
 # STILLS_ONLY=1: only the photographs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
