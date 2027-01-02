@@ -2,7 +2,7 @@ class_name ReviewLumber
 extends RefCounted
 ## Review and check of which tree a Lumber Camp fells next (Woods): from the nearest to the farthest, without a limit.
 ##   --check=lumber     in a new kampung in the jungle (no --demo). --part=look|row|far|boats: only that part
-##   --lumber=<tiles>   a picture: a camp whose trees are felled for so many tiles around, and its woodcutters at the next one
+##   --part=pose        pictures, on a screen (--shot=x.png: x_place.png, x_far.png): a camp in hand, and its woodcutters at a tree 30 tiles off
 
 static var _bad := 0
 
@@ -98,6 +98,10 @@ static func look(m: Node) -> void:
 	_ok(other == 0 and same > n * 0.8, "with trees near by the first one is the one it always was (%d others)" % other)
 	_ok(card == 0, "the card tells how far that is (%d wrong)" % card)
 	_ok(ms[3] < ms[0], "a look costs less than it did")
+	var ui: UI = m.ui
+	ui.start_place("balak")
+	_ok(ui.placing.get("id", "") == "balak" and not ui.ghost.has_node("Reach") and BuildCard.reach("balak") == 0.0 and BuildCard.reach("semaian") == D.PLANT_RANGE, "a camp in hand draws no ring round itself; a nursery still has its own reach")
+	ui.cancel_place()
 
 static func _camp(m: Node, hands := 2) -> Game.Bld:
 	var g: Game = m.game
@@ -297,8 +301,51 @@ static func far(m: Node) -> void:
 	_ok(mark.x >= 0 and g.find_tree(camp) == mark and g.marks_reach() == [1, 0], "land marked %.0f tiles off is the next all the same" % Vector2(mark.x + 0.5, mark.y + 0.5).distance_to(c))
 	g.sky.speed = 1.0
 
+static func _shot(m: Node, name_: String) -> void:
+	for k in 6:
+		await RenderingServer.frame_post_draw
+	m.get_viewport().get_texture().get_image().save_png(str(m.arg("shot")).replace(".png", "_%s.png" % name_))
+
+static func pose(m: Node) -> void:
+	var g: Game = m.game
+	_calm(g)
+	g.sky.speed = 0.0
+	g.sky.t = 0.12
+	for r: String in g.res:
+		g.res[r] = 200.0
+	m.ui.start_place("balak")
+	for k in 90:
+		await Review._frame(m)
+	await _shot(m, "place")
+	m.ui.cancel_place()
+	m.ui.about.open("balak")
+	for k in 40:
+		await Review._frame(m)
+	await _shot(m, "card")
+	m.ui.close_card()
+	var camp := _camp(m)
+	_bare(g, camp, 30.0)
+	await _run(m, 300.0, func() -> bool:
+		return _crew(g, camp).any(func(u: Agents.Unit) -> bool: return u.state == "chop" and u.timer < u.span * 0.6))
+	for u: Agents.Unit in _crew(g, camp):
+		if u.state == "chop":
+			m.rig.zoom = 9.0
+			m.rig.target = Vector3(u.pos.x, 0, u.pos.y)
+			m.rig.refresh()
+			break
+	for k in 30:
+		await Review._frame(m)
+	await _shot(m, "far")
+	m.ui.open_info(camp)
+	for k in 40:
+		await Review._frame(m)
+	await _shot(m, "panel")
+
 static func check(m: Node) -> void:
 	_bad = 0
+	if m.arg("part") == "pose":
+		await pose(m)
+		return
 	var part: String = m.arg("part")
 	_calm(m.game)
 	if part in ["", "look"]:
