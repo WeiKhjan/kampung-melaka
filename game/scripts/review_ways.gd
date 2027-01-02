@@ -391,6 +391,32 @@ static func look(m: Node, list: String) -> void:
 			await _picture(m, q[0], float(q[1]) if q.size() > 1 else 0.0)
 		"feast":
 			await _feast_picture(m, q[1], float(q[2]), float(q[3]) if q.size() > 3 else 25.0)
+		"spot":   # somebody walked just there: spot:x:z:zoom
+			ReviewWet.hold(m.game, float(m.arg("t", "0.2")), 0.0, 0.0)
+			m.ui.visible = false
+			m.walk.visible = false
+			await _at(m, Vector2(float(q[1]), float(q[2])), Vector2.ZERO, false)
+			m.rig.zoom = float(q[3])
+			await _wait(m, 1.5)
+			await _shoot(m)
+		"cost":   # what keeping apart costs for one picture, at the embers with everybody there
+			_begin(m, "theemithi", 0.42)
+			ReviewClose.run(m, 40.0)
+			for e: Array in _lookers(m.game):
+				m.rig.target = Vector3(e[0].c.x, 0, e[0].c.y)
+			var ag: Agents = m.game.agents
+			m.rig.zoom = 6.0
+			ag._near_at = Vector2(m.rig.target.x, m.rig.target.z)
+			ag._near_r = 9.0
+			for turn in 3:
+				var t0 := Time.get_ticks_usec()
+				for k in 600:
+					ElbowRoom.tick(ag, 1.0 / 60.0)
+				var each := (Time.get_ticks_usec() - t0) / 600.0
+				t0 = Time.get_ticks_usec()
+				for k in 60:
+					ag.crowd.tick(1.0)
+				print("WAYS cost: heads apart %.0f us for a picture (%d people near), the scenes %.0f us a second" % [each, ElbowRoom._who.size(), (Time.get_ticks_usec() - t0) / 60.0])
 		"feasts":
 			await _feasts(m, q[1] if q.size() > 1 else "")
 

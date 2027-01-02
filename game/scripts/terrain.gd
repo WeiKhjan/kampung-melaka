@@ -1936,7 +1936,7 @@ static func _open_view(x: float, z: float) -> int:
 
 ## Small details disappear sooner than tree crowns, especially at Saver resolution.
 const UNDERGROWTH := ["tuft", "clump", "reeds", "paddy", "wild", "bush", "flower", "lotus"]
-const MOWN := ["tuft", "clump", "reeds", "wild", "bush", "flower", "fern", "pitcher", "pandan"]   # what would grow through a mat
+const MOWN := ["tuft", "clump", "reeds", "wild", "bush", "flower", "fern", "pitcher", "pandan", "rock"]   # what would come through a mat, or stand where somebody of a feast is to stand
 const BLADES := ["tuft", "clump", "wild", "reeds"]   # the Saver draws fewer dots: these have few and broad blades sooner there
 var _small_far := false
 var _broad := false
