@@ -15,8 +15,12 @@ extends RefCounted
 ## The player's kampung is never touched, and nothing here changes a phone that has not fallen.
 ## What is only there for smoothness is no rung of it: the first start of a build draws everything once that will be drawn later (Warm,
 ## the steps "warm ..."). If the program ends in the middle of that, the next start is as good as any other, without a word; it only does
-## not try again with this build (`cold`). Nor does a phone that has just fallen, or is opened gently. Whoever goes to another app
-## meanwhile ("away") has not fallen: the next start does it from the beginning.
+## not try again with this build (`cold`). Nor does a phone that has just fallen, or is opened gently.
+##
+## Not every start that did not get there fell. Whoever goes to another app at any step has not fallen (Ear), and before a fall is counted
+## Android is asked what it knows of that very run (_heard, verdict; Android 11 and later): swiped away from the list of apps, updated
+## or put away by the system for its own reasons is no fall. No card, no rung, and Warm is as it was. But a game that hangs is swiped away
+## too: the third such end in a row at the same step (HAND) counts as a fall. Where there is no answer, all is as without the question.
 ## After an update the shaders that the engine had stored ready-made are thrown away once: they are made again anyway, and
 ## stale ones are a known way for a graphics driver to fall.
 ##
@@ -37,6 +41,7 @@ const PAINT := {
 	"small things": ["fx_smoke", "fx_splash", "fx_sunbeams", "fx_wing", "fx_rain", "smoke", "pool", "contact", "blaze", "splash"],
 	"sky": ["backdrop"],
 }
+const HAND := 3        # closed by hand so many times in a row at one step: it hangs there
 const EXTRA := ["bloom", "shadows", "finish"]   # ...and those that a picture can do without
 
 static var on := OS.has_feature("mobile") or "--stumble" in OS.get_cmdline_user_args()
@@ -53,6 +58,11 @@ static var _tries := {}          # piece -> how often this build fell there
 static var _after := false       # the build before this one fell, and this one has not stood yet
 static var _kept: Array = []     # (what stands in for them, and those handed over: held, or they would be read again)
 static var _here := {}
+static var swipes := 0           # so many times in a row it was closed by hand at that step
+static var deaf := false         # Android is not asked with this build: that itself brought the game down
+static var said := ""            # what was made of the last end, for the report and the log ("": the last start was whole)
+static var phone: Object = null  # checks: stands in for Android
+static var _ear: Ear
 
 static func build() -> int:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(STAMP)) if FileAccess.file_exists(STAMP) else null
@@ -71,6 +81,9 @@ static func begin() -> void:
 		return
 	var was := _read()
 	var n := build()
+	swipes = 0
+	deaf = false
+	said = ""
 	fell = 0
 	at = ""
 	plain = {}
@@ -82,8 +95,26 @@ static func begin() -> void:
 	cold = ""
 	var last := str(was.get("at", ""))
 	var warming := last.begins_with("warm")
-	if warming or last == "away":
-		was["at"] = ""   # (not a fall of the game)
+	var heard := bool(was.get("away", false)) or last == "away"   # (the game itself noticed that the player went)
+	deaf = bool(was.get("asking", false)) or (bool(was.get("deaf", false)) and int(was.get("n", -1)) == n)
+	var end := "away" if heard else ""
+	if last != "" and last != "away" and not (warming and heard):
+		end = _asked(was, heard)
+		if end == "hand" or (end == "away" and not heard):   # (nobody knows whether it was still moving)
+			var place := "warm" if warming else last
+			var row := _dict(was, "hand")
+			swipes = int(row.get("k", 0)) + 1 if str(row.get("at", "")) == place else 1
+			was["hand"] = {"at": place, "k": swipes}
+			said += ", %d in a row" % swipes
+			if swipes >= HAND:
+				end = ""   # it hangs there
+	var innocent := end != ""
+	if innocent:
+		if warming and not heard:
+			_sweep(CACHE)   # (the program it was storing may be half a one)
+		was["at"] = ""
+	elif warming:
+		was["at"] = ""   # (not a fall of the game, but not again with this build)
 	if int(was.get("n", -1)) != n:
 		_sweep(CACHE)
 		if was.is_empty() and _old_fell():   # (a build from before this file existed: its log tells)
@@ -92,12 +123,12 @@ static func begin() -> void:
 			for id in shaders():   # it does not say where: all the known ones at once, so that this start gets through
 				if FileAccess.file_exists(KNOWN + id + ".gdshader"):
 					plain[id] = 1
-		elif str(was.get("at", "")) != "" or bool(was.get("all", false)) or not _dict(was, "plain").is_empty() or not _dict(was, "off").is_empty() or not _dict(was, "tries").is_empty():
+		elif str(was.get("at", "")) != "" or int(was.get("fell", 0)) > 0 or bool(was.get("all", false)) or not _dict(was, "plain").is_empty() or not _dict(was, "off").is_empty() or not _dict(was, "tries").is_empty():
 			_after = true   # it is told nothing about it: the update may well be what mends it
 			_hard = 1
 	else:
 		at = str(was.get("at", ""))
-		fell = int(was.get("fell", 0)) + 1 if at != "" else 0
+		fell = int(was.get("fell", 0)) + int(at != "")   # (an end that is no fall leaves the row as it is)
 		plain = _dict(was, "plain")
 		off = _dict(was, "off")
 		all = bool(was.get("all", false))
@@ -105,18 +136,25 @@ static func begin() -> void:
 		_hard = int(was.get("hard", 0))
 		_after = bool(was.get("after", false))
 		cold = str(was.get("cold", ""))
-		if warming:
+		if warming and not innocent:
 			cold = last
 			_sweep(CACHE)   # (the program it was storing may be half a one)
 		if at.begins_with("shader ") or at.begins_with("draw ") or at == "light":
 			_hard += 1
 			_down()
 	gentle = fell > 0 or _after
-	card = fell > 0
+	card = at != ""
 	if gentle and cold == "":
 		cold = "gently"
-	_here = {"n": n, "fell": fell, "at": "begin", "plain": plain, "off": off, "all": all, "hard": _hard, "tries": _tries, "after": _after, "cold": cold}
+	_here = {"n": n, "fell": fell, "at": "begin", "plain": plain, "off": off, "all": all, "hard": _hard, "tries": _tries, "after": _after, "cold": cold,
+		"pid": OS.get_process_id(), "t": int(Time.get_unix_time_from_system() * 1000.0)}   # (by these Android's word is known to be about this run)
+	if deaf:
+		_here["deaf"] = true
+	if swipes > 0 and int(was.get("n", -1)) == n and (innocent or at != ""):
+		_here["hand"] = was["hand"]   # (also past HAND: swiped away there once more, that is the next fall)
 	_write()
+	if said != "":
+		printerr("DIAG %s the last start ended at '%s': %s" % [Time.get_time_string_from_system(), last, said])
 
 ## One step down the ladder, for what was being drawn when it fell.
 static func _down() -> void:
@@ -188,9 +226,12 @@ static func _last_log() -> String:
 	return FileAccess.get_file_as_string("user://logs/" + str(names[-1])) if not names.is_empty() else ""
 
 static func _write() -> void:
+	_put(_here)
+
+static func _put(d: Dictionary) -> void:
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify(_here))
+		f.store_string(JSON.stringify(d))
 		f.close()
 
 ## This comes now.
@@ -207,6 +248,31 @@ static func whole() -> void:
 		_here["fell"] = 0
 		_here["hard"] = 0
 		_here["after"] = false
+		_here.erase("hand")
+		_here.erase("away")
+		_write()
+
+## Hears at every step of the start when the player goes to another app, and when they are back. (It stays: another kampung is such a start too.)
+static func listen(root: Node) -> void:
+	if on and not is_instance_valid(_ear):
+		_ear = Ear.new()
+		root.add_child.call_deferred(_ear)
+
+## While a part of the scripts is read on the main thread nothing can be heard; the engine hands it on with the next picture. Who is gone for
+## good by then is known to Android alone (verdict).
+class Ear extends Node:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+			Stumble.away(true)
+		elif what == NOTIFICATION_APPLICATION_RESUMED:
+			Stumble.away(false)
+
+static func away(gone: bool) -> void:
+	if on and str(_here.get("at", "")) != "" and bool(_here.get("away", false)) != gone:
+		if gone:
+			_here["away"] = true
+		else:
+			_here.erase("away")
 		_write()
 
 ## Tests: --fall=<step> really brings the program down there (never in what is published).
@@ -292,18 +358,103 @@ static func _sweep_driver() -> void:
 			if "shaders_cache" in f:
 				DirAccess.remove_absolute(dir + "/" + f)
 
+# ---------- how the last one ended ----------
+
+const AWAY := 300   # ActivityManager.RunningAppProcessInfo: from here on (a mere service, asleep, kept in store) nothing of the app is on the screen
+
+## What ended a run, by Android's ApplicationExitInfo: "hand" the player closed it, "system" Android did, for reasons of its own, "away" it was ended
+## from outside while the player was elsewhere; "": a fall. `gone`: the game itself had noticed that the player went.
+static func verdict(reason: int, status: int, importance: int, gone: bool) -> String:
+	match reason:
+		10:                             # user requested: swiped away, or stopped in the phone's settings
+			return "hand"
+		8, 11, 12, 13, 14, 15, 16:      # a permission changed, the phone's user changed, something it hung on died, other, frozen, the package changed, updated
+			return "system"
+		4, 5, 6, 7:                     # crash, native crash, does not answer, would not start
+			return ""
+		3, 9:                           # too little memory, too much of something: a fall of the game if it was in front (gently needs less), and not if it lay in store
+			return "away" if gone or importance >= AWAY else ""
+		2:                              # a signal. 9 is the one that comes from outside: phones that do not tell of too little memory, and the engine when it is swiped away and its picture does not end in 1.5 s
+			return "away" if status == 9 and (gone or importance >= AWAY) else ""
+	return "away" if gone else ""       # unknown, ended by itself: only what was noticed counts
+
+## Asks Android about the run that `was` is from, and gives the verdict. That it asks is written down first: should that bring the game down, it is
+## not done again with this build, and the end before it counts as it would without an answer.
+static func _asked(was: Dictionary, gone: bool) -> String:
+	var silent := "away" if gone else ""
+	if gone:
+		said = "the player was elsewhere"
+	if deaf or str(was["at"]) == "report":   # (the report asks Android too)
+		said = "Android is not asked%s" % (", " + said if gone else "")
+		return silent
+	var runtime := _runtime()
+	if runtime == null:
+		return silent
+	var pid := int(was.get("pid", 0))
+	var since := int(was.get("t", FileAccess.get_modified_time(FILE) * 1000))   # (a build before this one wrote neither: the last one to end after the file was written is that run)
+	var asking := was.duplicate()
+	asking["asking"] = true
+	_put(asking)
+	fall("ask")
+	var e := _end_of(runtime, pid, since)
+	if e.has("why"):
+		said = "Android does not say (%s)%s" % [e["why"], ", " + said if gone else ""]
+		return silent
+	var v := verdict(e["reason"], e["status"], e["importance"], gone)
+	said = "Android: reason %d, status %d, importance %d%s: %s" % [e["reason"], e["status"], e["importance"], ", " + said if gone else "",
+		{"hand": "closed by hand", "system": "ended by the system", "away": "ended while the player was elsewhere", "": "a fall"}[v]]
+	return v
+
+static func _runtime() -> Object:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--phone=") and OS.has_feature("editor") and phone == null:   # checks: an Android that says this (tools/phone.gd)
+			phone = load(ProjectSettings.globalize_path("res://").path_join("../tools/phone.gd")).say(a.substr(8))
+	if phone != null:
+		return phone
+	return Engine.get_singleton("AndroidRuntime") if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime") else null
+
+## What Android has noted of the run with this number that ended after `since` (msec); {"why": ...} when there is no such note.
+static func _end_of(runtime: Object, pid: int, since: int) -> Dictionary:
+	var why: Array[String] = []
+	var list := _exits(runtime, pid, 1, why)
+	if not why.is_empty():
+		return {"why": why[0]}
+	if list.is_empty():
+		return {"why": "no note of that run"}
+	var d := {}
+	for k: String in ["getPid", "getTimestamp", "getReason", "getStatus", "getImportance"]:
+		var got: Variant = _java(list[0], k, [], why)
+		if not got is int:
+			return {"why": why[0] if not why.is_empty() else "%s gave no number" % k}
+		d[k.trim_prefix("get").to_lower()] = got
+	if (pid > 0 and d["pid"] != pid) or d["timestamp"] < since:
+		return {"why": "its note is about another run"}
+	return d
+
+## Android's notes about the last ends of this app, the newest first (Android 11 and later); `pid` 0: of any run.
+static func _exits(runtime: Object, pid: int, most: int, why: Array[String]) -> Array:
+	var activity: Variant = _java(runtime, "getActivity", [], why)
+	var manager: Variant = _java(activity, "getSystemService", ["activity"], why)
+	var app: Variant = _java(activity, "getPackageName", [], why)
+	var list: Variant = _java(manager, "getHistoricalProcessExitReasons", [app, pid, most], why)
+	var ends: Variant = _java(list, "toArray", [], why)
+	return ends if ends is Array else []
+
 # ---------- what to send ----------
 
 ## Everything that may say why, as text. `ask`: ask Android as well (not when that itself was the last thing done).
 static func report(ask := true) -> String:
 	var l := PackedStringArray()
-	l.append("Kampung Malaysia %s (%d, %s) · fell %d · at: %s" % [ProjectSettings.get_setting("application/config/version"), build(), kind(), fell, at])
+	l.append("Kampung Malaysia %s (%d, %s) · fell %d · at: %s%s" % [ProjectSettings.get_setting("application/config/version"), build(), kind(), fell, at,
+		" · closed by hand %d times" % swipes if swipes > 0 else ""])
 	l.append("%s %s · %s · %s" % [OS.get_name(), OS.get_version(), OS.get_model_name(), OS.get_processor_name()])
 	l.append("%s · %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
-	l.append(memory())
+	l.append(memory(ask))
 	l.append("this start: %s%s" % [ladder(), " · nothing drawn beforehand: " + cold if cold != "" else ""])
+	if said != "":
+		l.append("that start: " + said)
 	if ask and OS.get_name() == "Android":
-		l.append_array(_ends(Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null))
+		l.append_array(_ends(_runtime()))
 		l.append_array(_logcat())
 	l.append_array(_log())
 	return "\n".join(l)
@@ -312,10 +463,33 @@ static func report(ask := true) -> String:
 static func kind() -> String:
 	return "store" if OS.has_feature("store") else ("apk" if OS.get_name() == "Android" else "download")
 
-static func memory() -> String:
+## On Android the engine knows nothing of it: the system's own table is read there.
+static func memory(ask := true) -> String:
 	var m := OS.get_memory_info()
+	if int(m.get("physical", -1)) <= 0:
+		m = meminfo(_table(ask))
 	var mb := func(k: String) -> String: return "%d MB" % (int(m.get(k, 0)) >> 20) if int(m.get(k, -1)) > 0 else "?"
 	return "memory: %s, free %s, to be had %s" % [mb.call("physical"), mb.call("free"), mb.call("available")]
+
+static func _table(ask: bool) -> String:
+	var f := FileAccess.open("/proc/meminfo", FileAccess.READ)
+	if f != null:
+		var text := ""
+		while not f.eof_reached() and text.length() < 4000:   # (its length is said to be 0: line by line)
+			text += f.get_line() + "\n"
+		return text
+	var got: Array = []
+	if ask and OS.get_name() == "Android":   # (the engine opens no file there outside of the app's own folders)
+		OS.execute("/system/bin/cat", ["/proc/meminfo"], got, true)
+	return str(got[0]) if not got.is_empty() else ""
+
+static func meminfo(text: String) -> Dictionary:
+	var out := {}
+	for line in text.split("\n"):
+		var k: String = {"MemTotal": "physical", "MemFree": "free", "MemAvailable": "available"}.get(line.get_slice(":", 0).strip_edges(), "")
+		if k != "":
+			out[k] = int(line.get_slice(":", 1).strip_edges().get_slice(" ", 0)) * 1024   # (in kB)
+	return out
 
 ## Why Android says the last runs ended (Android 11 and later). In a published build a call to Java that goes wrong says nothing and
 ## gives null, so every step is looked at, and what stood in the way is said in one line.
@@ -324,25 +498,21 @@ static func memory() -> String:
 static func _ends(runtime: Object) -> PackedStringArray:
 	var why: Array[String] = []
 	var out := PackedStringArray()
-	var activity: Variant = _java(runtime, "getActivity", [], why)
-	var manager: Variant = _java(activity, "getSystemService", ["activity"], why)
-	var app: Variant = _java(activity, "getPackageName", [], why)
-	var list: Variant = _java(manager, "getHistoricalProcessExitReasons", [app, 0, 3], why)
-	var ends: Variant = _java(list, "toArray", [], why)
-	if ends is Array:
-		if ends.is_empty():
-			why.append("its list is empty")
-		for k in mini(ends.size(), 3):
-			var e: Variant = ends[k]
-			var no: Array[String] = []
-			out.append("end %d: reason %s, status %s, memory %s kB, %s" % [k, _java(e, "getReason", [], why), _java(e, "getStatus", [], no), _java(e, "getPss", [], no), _java(e, "getDescription", [], no)])
-			if k == 0:
-				var tomb: Variant = _java(e, "getTraceInputStream", [], no)   # (Android 12 and later: the whole note about the crash)
-				var raw: Variant = _java(tomb, "readAllBytes", [], no) if tomb != null else null
-				if raw is PackedByteArray:
-					out.append_array(tomb_lines(raw))
-				else:
-					out.append("(no note about the crash: %s)" % ("; ".join(PackedStringArray(no)) if not no.is_empty() else "Android has none"))
+	var ends := _exits(runtime, 0, 3, why)
+	if ends.is_empty() and why.is_empty():
+		why.append("its list is empty")
+	for k in mini(ends.size(), 3):
+		var e: Variant = ends[k]
+		var no: Array[String] = []
+		out.append("end %d: reason %s, status %s, memory %s kB, %s, importance %s" % [k, _java(e, "getReason", [], why), _java(e, "getStatus", [], no), _java(e, "getPss", [], no),
+			_java(e, "getDescription", [], no), _java(e, "getImportance", [], no)])
+		if k == 0:
+			var tomb: Variant = _java(e, "getTraceInputStream", [], no)   # (Android 12 and later: the whole note about the crash)
+			var raw: Variant = _java(tomb, "readAllBytes", [], no) if tomb != null else null
+			if raw is PackedByteArray:
+				out.append_array(tomb_lines(raw))
+			else:
+				out.append("(no note about the crash: %s)" % ("; ".join(PackedStringArray(no)) if not no.is_empty() else "Android has none"))
 	if not why.is_empty():
 		out.append("Android does not say how it ended: %s" % why[0])
 	return out
@@ -389,15 +559,26 @@ static func tomb_lines(raw: PackedByteArray) -> PackedStringArray:
 static func _logcat() -> PackedStringArray:
 	var got: Array = []
 	var code := OS.execute("/system/bin/logcat", ["-d", "-b", "crash", "-t", "150", "-v", "brief"], got, true)
-	var text := str(got[0]) if not got.is_empty() else ""
+	var text := log_text(str(got[0]) if not got.is_empty() else "")
 	var out := crash_lines(text)
 	if not out.is_empty():
 		return out
-	out.append("Android's log has no crash: exit %d, %d letters%s" % [code, text.length(), ": " + text.strip_edges().get_slice("\n", 0).left(120) if text.strip_edges() != "" else ""])
+	out.append("Android's log has no crash: exit %d, %d letters%s" % [code, text.length(), ": " + text.get_slice("\n", 0).left(120) if text != "" else ""])
 	got.clear()
 	OS.execute("/system/bin/logcat", ["-d", "-t", "1500", "-v", "brief"], got, true)
 	out.append_array(driver_lines(str(got[0]) if not got.is_empty() else ""))
 	return out
+
+## The log without what stands between its parts ("--------- beginning of main"), and without the phone maker's own marks there, which say nothing
+## to us ("--------- beginning of (HKS)3DEE72B4...", "(HKE)..."). That a part about a crash begins is kept.
+static func log_text(text: String) -> String:
+	var out := PackedStringArray()
+	for line in text.split("\n", false):
+		var s := line.strip_edges()
+		if s != "" and s != "--------- beginning of crash" and (s.begins_with("---------") or s.begins_with("(HK")):
+			continue
+		out.append(line)
+	return "\n".join(out).strip_edges()
 
 ## Of all the lines, those of the graphics driver and of what ends a program.
 static func driver_lines(text: String) -> PackedStringArray:

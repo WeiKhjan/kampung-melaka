@@ -48,7 +48,8 @@ func _all_in_parts() -> void:
 				if not line.strip_edges().begins_with("#"):
 					for hit in names.search_all(line):
 						asked[hit.get_string(1)] = f
-	for id: String in Later.PARTS:
+	for id: String in Later.BEFORE + Later.PARTS:
+		_check(Later.DONE.has(id), "%s: how far the reading is then is known" % id)
 		Later.of(id)
 	load("res://main.tscn")
 	var out: Array = asked.keys().filter(func(id: String) -> bool: return not ResourceLoader.has_cached("res://scripts/%s.gd" % id))
@@ -125,34 +126,16 @@ func _ladder() -> void:
 	Stumble.all = false
 	DirAccess.remove_absolute(Stumble.FILE)
 
-## Android, played: what it says about the last end, and why nothing comes when nothing comes.
-class End extends RefCounted:
-	func getReason() -> int: return 5
-	func getStatus() -> int: return 11
-	func getPss() -> int: return 812000
-	func getDescription() -> Variant: return "crash"
-	func getTraceInputStream() -> Variant: return self
-	func readAllBytes() -> PackedByteArray: return "libGLESv2_adreno.so".to_ascii_buffer() + PackedByteArray([0])
-
-class Ends extends RefCounted:
-	var all: Array = []
-	func toArray() -> Array: return all
-
-class Phone extends RefCounted:
-	var ends := Ends.new()
-	var lacks := ""
-	func has_java_method(what: String) -> bool: return what != lacks
-	func getActivity() -> Variant: return self
-	func getPackageName() -> String: return "my.kampung.malaysia"
-	func getSystemService(_what: String) -> Variant: return self
-	func getHistoricalProcessExitReasons(_app: String, _pid: int, _most: int) -> Variant: return ends
+## Android, played (tools/phone.gd): what it says about the last end, and why nothing comes when nothing comes.
+static func _phone(words := "none") -> Object:
+	return load(ProjectSettings.globalize_path("res://").path_join("../tools/phone.gd")).say(words)
 
 func _android() -> void:
-	var p := Phone.new()
-	p.ends.all = [End.new()]
+	var p := _phone()
+	p.add(5, 11).what = "crash"
 	var l := Stumble._ends(p)
 	_check(l.size() == 2 and l[0].begins_with("end 0: reason 5, status 11, memory 812000 kB, crash") and l[1] == "libGLESv2_adreno.so", "what Android says: %s" % l)
-	p.ends.all = []
+	p.all = []
 	l = Stumble._ends(p)
 	_check(l.size() == 1 and "its list is empty" in l[0], "or why not: %s" % l)
 	p.lacks = "getHistoricalProcessExitReasons"
@@ -160,8 +143,192 @@ func _android() -> void:
 	_check(l.size() == 1 and "there is no getHistoricalProcessExitReasons" in l[0], "or why not: %s" % l)
 	l = Stumble._ends(null)
 	_check(l.size() == 1 and "nothing to ask for getActivity" in l[0], "or why not: %s" % l)
+	# none of what is asked for has the name of one of the engine's own: in a published build that one would be called (_ends)
+	var names := RegEx.create_from_string("_java\\([\\w\\[\\]]+, \"(\\w+)\"|\"(get[A-Z]\\w+)\"")
+	var asked := {}
+	for hit in names.search_all(FileAccess.get_file_as_string("res://scripts/stumble.gd")):
+		asked[hit.get_string(1) + hit.get_string(2)] = true
+	_check(asked.size() >= 12 and asked.has("getTimestamp") and asked.keys().all(func(k: String) -> bool: return not ClassDB.class_has_method("RefCounted", k)), "Java is asked by names that only Java has: %s" % [asked.keys()])
+	# the whole of what it noted, and no more than three
+	for k in 4:
+		p.lacks = ""
+		p.add(10, 0, 400)
+	l = Stumble._ends(p)
+	_check(l.size() == 4 and l[0] == "end 0: reason 10, status 0, memory 812000 kB, [REMOVE TASK] remove task, importance 400" and l[3].begins_with("end 2: "), "swiped away: %s" % l)
+	# memory, as the phone's own table has it; here it is a Linux machine's
+	var m := Stumble.meminfo("MemTotal:       11740000 kB\nMemFree:          512000 kB\nMemAvailable:    4096000 kB\nBuffers: 5 kB\n")
+	_check(m == {"physical": 11740000 * 1024, "free": 512000 * 1024, "available": 4096000 * 1024} and Stumble.meminfo("").is_empty(), "the table of the memory is read: %s" % m)
+	var here := Stumble.meminfo(Stumble._table(true))
+	_check(OS.get_name() != "Linux" or int(here.get("physical", 0)) >> 20 == int(OS.get_memory_info()["physical"]) >> 20, "and the real one of this machine says what the engine says: %s" % here)
+	# the marks that a phone puts between the parts of its log
+	var marks := "--------- beginning of (HKS)3DEE72B4D7B3793C1C94FC0AE1859D88\n--------- beginning of main\n"
+	_check(Stumble.log_text(marks) == "" and Stumble.crash_lines(Stumble.log_text(marks + "--------- beginning of crash\nF/libc    ( 1): Fatal signal 6\n")).size() == 2, "the phone's own marks in the log are left out, and a crash behind them is not")
 	l = Stumble.driver_lines("E/Adreno-GSL( 123): <gsl_memory_alloc_pure:2297>: GSL MEM ERROR\nI/Adreno  ( 1): hello\nW/Other( 2): nothing\nF/libc    ( 1): Fatal signal 6\n")
 	_check(l.size() == 2 and "GSL MEM ERROR" in l[0], "what the graphics driver said: %s" % l)
+
+## A start that did not get to its end, and what Android knows of it: no fall is counted for what was none.
+func _swiped() -> void:
+	Stumble.on = true
+	var n := Stumble.build()
+	var ended := func(at: String, more := {}) -> void:   # a run of this build that wrote down `at` and was over a moment later
+		var d := {"n": n, "fell": 0, "at": at, "plain": {}, "off": {}, "pid": 4242, "t": int(Time.get_unix_time_from_system() * 1000.0)}
+		d.merge(more, true)
+		_put(Stumble.FILE, JSON.stringify(d))
+	var clean := func() -> bool: return not Stumble.gentle and not Stumble.card and Stumble.fell == 0 and Stumble.at == "" and Stumble.ladder() == "" and Stumble.cold == ""
+	var fallen := func() -> bool: return Stumble.gentle and Stumble.card and Stumble.fell == 1 and Stumble.cold != ""
+	# reason, status -> is it a fall? in front / lying in store / in front, and the game had noticed that the player went
+	var table := {[0, 0]: [1, 1, 0], [1, 0]: [1, 1, 0], [2, 6]: [1, 1, 1], [2, 9]: [1, 0, 0], [3, 0]: [1, 0, 0], [4, 0]: [1, 1, 1], [5, 11]: [1, 1, 1], [6, 0]: [1, 1, 1], [7, 0]: [1, 1, 1],
+		[8, 0]: [0, 0, 0], [9, 0]: [1, 0, 0], [10, 0]: [0, 0, 0], [11, 0]: [0, 0, 0], [12, 0]: [0, 0, 0], [13, 0]: [0, 0, 0], [14, 0]: [0, 0, 0], [15, 0]: [0, 0, 0], [16, 0]: [0, 0, 0],
+		[17, 0]: [1, 1, 0]}
+	for k: Array in table:
+		for how in 3:
+			for at: String in ["read", "draw trees"]:
+				ended.call(at, {"away": true} if how == 2 else {})
+				Stumble.phone = _phone("%d,%d,%d" % [k[0], k[1], 400 if how == 1 else 100])
+				Stumble.begin()
+				var fall: bool = table[k][how] == 1
+				_check((fallen if fall else clean).call() and (at == "read" or (Stumble._tries.is_empty() != fall)), "reason %d, status %d, %s, at '%s': %s (%s)" % [k[0], k[1], ["in front", "in store", "the player gone"][how], at, "a fall" if fall else "none", Stumble.said])
+	# no answer, or not about that run: as it always was
+	var as_ever := func(what: String) -> void:
+		Stumble.begin()
+		_check(fallen.call() and Stumble.at == "read", "%s: as without asking (%s)" % [what, Stumble.said])
+	ended.call("read")
+	Stumble.phone = null
+	as_ever.call("a phone with nothing to ask")
+	ended.call("read")
+	Stumble.phone = _phone()
+	as_ever.call("no note")
+	for what: String in ["getActivity", "getSystemService", "getHistoricalProcessExitReasons"]:
+		ended.call("read")
+		Stumble.phone = _phone("10,0,400")
+		Stumble.phone.lacks = what
+		as_ever.call("an Android that does not know %s" % what)
+	for what: String in ["getReason", "getTimestamp", "getImportance", "getPid"]:
+		ended.call("read")
+		Stumble.phone = _phone("10,0,400")
+		Stumble.phone.all[0].lacks = what
+		as_ever.call("a note without %s" % what)
+	ended.call("read")
+	Stumble.phone = _phone()
+	Stumble.phone.add(10, 0, 400, -1, -60000)
+	as_ever.call("a note from a minute before that run began")
+	ended.call("read")
+	Stumble.phone = _phone()
+	Stumble.phone.add(10, 0, 400, 77)
+	as_ever.call("a note about another run")
+	ended.call("read")
+	Stumble.phone = _phone("5,11,100")
+	Stumble.phone.add(10, 0, 400, 77)
+	as_ever.call("a crash, and a later one of another number that was swiped away")
+	# what the game noticed by itself counts without any answer
+	ended.call("read", {"away": true})
+	Stumble.phone = null
+	Stumble.begin()
+	_check(clean.call(), "gone to another app, on a phone that does not answer: no fall")
+	# a good start asks nothing
+	ended.call("")
+	Stumble.phone = _phone("10,0,400")
+	Stumble.begin()
+	_check(clean.call() and Stumble.phone.asked == 0 and Stumble.said == "", "after a whole start nothing is asked")
+	# a game that hangs: swiped away at the same step again and again
+	ended.call("read")
+	for k in 5:
+		if k > 0:
+			Stumble.step("read")
+		Stumble.phone = _phone("10,0,400")
+		Stumble.begin()
+		_check((clean.call() if k < 2 else Stumble.gentle and Stumble.card and Stumble.fell == k - 1 and Stumble.at == "read") and ("closed by hand %d times" % (k + 1)) in Stumble.report(), "swiped away %d times while reading: %s" % [k + 1, "a fall" if k > 1 else "none"])
+	_check(not Stumble.all and Stumble.off.is_empty() and Stumble.plain.is_empty(), "...and no more than gently for that")
+	for k in 3:   # (also when the game noticed that the player went: the picture may have been black)
+		ended.call("land", {"away": true, "hand": {"at": "land", "k": k}})
+		Stumble.phone = _phone("10,0,400")
+		Stumble.begin()
+		_check((fallen if k == 2 else clean).call(), "gone to the list of apps and swiped away there, %d times at 'land': %s" % [k + 1, "a fall" if k == 2 else "none"])
+	ended.call("draw trees")
+	var steps := 1
+	while not Stumble.plain.has("crown") and steps < 9:
+		Stumble.phone = _phone("10,0,400")
+		Stumble.begin()
+		Stumble.step("draw trees")
+		steps += 1
+	_check(steps == 5, "one that hangs over the trees has the known shaders at start %d" % steps)
+	# ...but not at different ones, nor with a good start between
+	ended.call("read")
+	for at: String in ["land", "village", "read", "land", "village"]:
+		Stumble.phone = _phone("10,0,400")
+		Stumble.begin()
+		_check(clean.call() and Stumble.swipes == 1, "swiped away here and there, then at '%s'" % at)
+		Stumble.step(at)
+	for k in 3:
+		Stumble.phone = _phone("10,0,400")
+		Stumble.begin()
+		Stumble.whole()
+		Stumble.step("read")
+	Stumble.phone = _phone("10,0,400")
+	Stumble.begin()
+	_check(clean.call() and Stumble.swipes == 1, "swiped away now and then, with good starts between")
+	# an end that is none, in a row of falls: it stays gentle, without the card
+	ended.call("village", {"fell": 2, "cold": "gently"})
+	Stumble.phone = _phone("10,0,400")
+	Stumble.begin()
+	_check(Stumble.gentle and not Stumble.card and Stumble.fell == 2, "fallen twice, then swiped away: still gently, and nothing is said again")
+	# in the one long first start (Warm)
+	for k in 3:
+		ended.call("warm water", {"hand": {"at": "warm", "k": k}})
+		Stumble.phone = _phone("10,0,400")
+		Stumble.begin()
+		_check(not Stumble.gentle and not Stumble.card and (Stumble.cold == "") == (k < 2), "swiped away %d times while it is drawn beforehand: %s" % [k + 1, "not again" if Stumble.cold != "" else "it is done from the beginning"])
+	for e: Array in [["5,11,100", false], ["3,0,100", false], ["3,0,400", true], ["16,0,100", true]]:
+		ended.call("warm water")
+		Stumble.phone = _phone(e[0])
+		Stumble.begin()
+		_check(not Stumble.gentle and not Stumble.card and (Stumble.cold == "") == e[1], "ended there with %s: %s" % [e[0], "from the beginning" if e[1] else "not again with this build"])
+	ended.call("warm water", {"away": true, "hand": {"at": "warm", "k": 2}})
+	Stumble.phone = _phone("10,0,400")
+	Stumble.begin()
+	_check(clean.call() and Stumble.phone.asked == 0, "the player went to another app there and closed it: from the beginning, as ever")
+	# an update in between. A build before this one wrote no number and no time: the file tells when it was last written
+	for e: Array in [[{"n": -5, "at": "read", "fell": 0}, 0, false], [{"n": -5, "at": "read", "fell": 0}, -60000, true], [{"n": -5, "at": "read", "fell": 1}, 0, true]]:
+		_put(Stumble.FILE, JSON.stringify(e[0]))
+		Stumble.phone = _phone()
+		Stumble.phone.add(10, 0, 400, 77, e[1])
+		Stumble.begin()
+		_check(not Stumble.card and Stumble.gentle == e[2] and (Stumble.cold == "") != e[2], "an update after %s, swiped away %s: %s" % [e[0], "then" if e[1] == 0 else "long before", "gently" if e[2] else "a start like any other"])
+	# who hears it: at every step, until the kampung stands
+	Stumble.phone = null
+	_put(Stumble.FILE, JSON.stringify({"n": n, "at": "", "fell": 0}))
+	Stumble.begin()
+	Stumble.listen(root)
+	await process_frame
+	for at: String in ["read", "village", "draw trees"]:
+		Stumble.step(at)
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		_check(Stumble._read().get("away") == true and Stumble._read()["at"] == at, "gone to another app at '%s': written down" % at)
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		_check(not Stumble._read().has("away"), "...and back")
+	Stumble.whole()
+	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	_check(not Stumble._read().has("away") and Stumble._read()["at"] == "", "once the kampung stands it is of no account")
+	# asking brings the game itself down: not asked again, and it opens. (That it is swiped away while it reads: _warming)
+	_put(Stumble.FILE, JSON.stringify({"n": n, "at": "", "fell": 0}))
+	_start(["--fall=read"])
+	_start(["--phone=10,0,400", "--fall=ask"])
+	_check(Stumble._read().get("asking") == true and Stumble._read().get("at") == "read", "brought down while asking: %s" % Stumble._read())
+	var r := _start(["--phone=10,0,400", "--fall=ask"])
+	_check("start whole" in r[1] and "gently" in r[1] and "Android is not asked" in r[1] and Stumble._read().get("deaf") == true, "the next start does not ask, and opens: %s" % Stumble._read())
+	Stumble.begin()
+	Stumble.step("read")
+	Stumble.phone = _phone("10,0,400")
+	Stumble.begin()
+	_check(fallen.call() and Stumble.phone.asked == 0 and Stumble._read().get("deaf") == true, "nor do later ones of this build")
+	_check(_saver(), "(a fall turns Saver on)")
+	DirAccess.remove_absolute(Stumble.FILE)
+	DirAccess.remove_absolute("user://settings.json")
+
+## Has the game that was started turned Saver on?
+func _saver() -> bool:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json")) if FileAccess.file_exists("user://settings.json") else null
+	return d is Dictionary and bool((d as Dictionary).get("low", false))
 
 ## Everything is drawn once in the first start of a build (scripts/warm.gd, --warm: without a screen as well), and never by a phone that
 ## has fallen. Falling there is no fall of the game.
@@ -192,6 +359,7 @@ func _warming() -> void:
 	Stumble.begin()
 	_check(Stumble.cold != "" and Stumble.gentle, "...but not if the build before it fell")
 	Stumble.cold = ""
+	Stumble.phone = null
 	# the game itself. (Without that file the log of this test would be taken for that of an older build that fell)
 	var well := JSON.stringify({"n": Stumble.build(), "at": "", "fell": 0})
 	_put(Stumble.FILE, well)
@@ -215,6 +383,15 @@ func _warming() -> void:
 	_check("warm " in str(Stumble._read().get("at")) and "water" in str(Stumble._read().get("at")), "brought down: %s" % Stumble._read())
 	r = _start(["--warm"])
 	_check("start whole" in r[1] and not said in r[1] and not "gently" in r[1] and (Stumble._read()["plain"] as Dictionary).is_empty() and (Stumble._read()["off"] as Dictionary).is_empty() and int(Stumble._read().get("fell", 9)) == 0, "the start after it: none of that, and otherwise as ever: %s" % Stumble._read())
+	# swiped away while the scripts were read, as Android says: it has all its first start still to come
+	_put(Stumble.FILE, well)
+	DirAccess.remove_absolute(Warm.NOTE)
+	_start(["--warm", "--fall=read"])
+	_check(Stumble._read().get("at") == "read" and int(Stumble._read().get("pid", 0)) > 0, "brought down while it read: %s" % Stumble._read())
+	r = _start(["--warm", "--phone=10,0,400"])
+	_check("start whole" in r[1] and said in r[1] and not "gently" in r[1] and Warm._note_of()["done"] == ["full"], "swiped away, says Android: the next start draws everything beforehand")
+	_check("closed by hand, 1 in a row" in r[1] and Stumble._read().get("cold") == "" and int(Stumble._read().get("fell", 9)) == 0 and not Stumble._read().has("hand") and not _saver(), "...and is a start like any other: %s" % Stumble._read())
+	DirAccess.remove_absolute(Warm.NOTE)
 	# gone to another app in the middle of it, and closed there
 	_put(Stumble.FILE, well)
 	_start(["--warm", "--fall=warm_water"])
@@ -237,6 +414,7 @@ func _go() -> void:
 	_warming()
 	_ladder()
 	_android()
+	await _swiped()
 	# the words of a crash as Android writes them
 	var log_ := "--------- beginning of crash\nF/libc    ( 1234): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x10 in tid 77 (GLThread 60)\nF/DEBUG   ( 99): backtrace:\nF/DEBUG   ( 99):       #00 pc 000000000 /vendor/lib64/egl/libGLESv2_adreno.so (abc+12)\nI/other   ( 1): nothing to see\n"
 	var got := Stumble.crash_lines(log_)
@@ -263,6 +441,12 @@ func _go() -> void:
 	_check(not "prepared " in r[1] and not FileAccess.file_exists(Warm.NOTE), "without a screen nothing is drawn beforehand")
 	_check(not "in the middle of the game" in r[1], "nothing is left to be read once the kampung is there")
 	_all_in_parts()
+	# on a phone the picture stands still while a part is read: none of them is most of it (before there were more of them for a phone: 72 %)
+	var took := RegEx.create_from_string("right here in (\\d+) ms \\(([^)]*)\\)").search(r[1])
+	var longest := 0
+	for part in (took.get_string(2).split(", ") if took != null else PackedStringArray()):
+		longest = maxi(longest, int(part.get_slice(" ", part.get_slice_count(" ") - 1)))
+	_check(longest > 0 and longest * 2 < int(took.get_string(1)), "the longest part is less than half of the reading: %d ms of %s" % [longest, took.get_string() if took != null else "?"])
 	var found := RegEx.create_from_string("(\\d+) MB at the most").search(r[1])
 	var mb := int(found.get_string(1)) if found != null else 0
 	_check(mb > 100 and mb <= READ_MOST, "reading them takes %d MB, no more than the %d a phone has room for" % [mb, READ_MOST])
