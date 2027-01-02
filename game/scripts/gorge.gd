@@ -131,13 +131,14 @@ static func between(a: Vector2, b: Vector2) -> bool:
 
 const RING := 4   # so many tiles round a place that is shut one looks for ground beside it
 
-## The open tiles round a place that is itself shut, the nearest first.
+## The open tiles round a place that is itself shut, the nearest first; none from which the place lies across a gorge, for
+## from there one would go the last few steps through the air.
 static func _round(grid: AStarGrid2D, at: Vector2i, to: Vector2i) -> Array:
 	var out: Array = []
 	for j in range(-RING, RING + 1):
 		for i in range(-RING, RING + 1):
 			var q := at + Vector2i(i, j)
-			if grid.is_in_boundsv(q) and not grid.is_point_solid(q):
+			if grid.is_in_boundsv(q) and not grid.is_point_solid(q) and not _gap(Vector2(q) + Vector2(0.5, 0.5), Vector2(at) + Vector2(0.5, 0.5)):
 				out.append([i * i + j * j, (q - to).length_squared(), q])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and (a[1] < b[1] or (a[1] == b[1] and a[2] < b[2]))))
 	return out
@@ -186,34 +187,44 @@ static func over_land(t: Terrain, a: Vector2i, b: Vector2i) -> PackedVector2Arra
 static func air(p: Vector2) -> bool:
 	return drop(p.x, p.y) > 0.3 and deck_at(p.x, p.y, 0.1) == null
 
+## Would one tread on air somewhere on the straight line between two points? (The rim itself is ground to stand on.)
+static func _gap(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / 0.25)
+	for k in range(1, n):
+		if air(a.lerp(b, float(k) / n)):
+			return true
+	return false
+
 ## Whoever is about to walk on over the edge (their way was laid from another place than where they stand: a guest sent
 ## home by a festival, a hunter called off the hunt, a deer that was scared) goes round by the bridges instead.
 ## Agents.step asks for it before every step.
 static func keep(g, u) -> void:
-	var to: Vector2 = u.path[u.pi]
-	var d = to - u.pos
-	if deck_at(u.pos.x, u.pos.y, 0.1) != null or not (air(u.pos + d.limit_length(1.0)) or air(u.pos + d.limit_length(0.5))):
-		return
-	if air(to):   # (nobody has any business there)
-		u.pi += 1
-		return
-	if d.length() <= 1.6:
-		return
-	var on_ := PackedVector2Array()
-	var by = u.pos
-	for q in way(g.terrain, g.grid, g.agents._tile(u.pos), g.agents._tile(to)):
-		if air(q):
+	while u.pi < u.path.size():
+		var to: Vector2 = u.path[u.pi]
+		var d = to - u.pos
+		if deck_at(u.pos.x, u.pos.y, 0.1) != null or not (air(u.pos + d.limit_length(1.0)) or air(u.pos + d.limit_length(0.5))):
+			return
+		if air(to):   # (nobody has any business there)
+			u.pi += 1
+			continue   # (and the next place on their way: is that one to be had from here?)
+		if d.length() <= 1.6:
+			return
+		var on_ := PackedVector2Array()
+		var by = u.pos
+		for q in way(g.terrain, g.grid, g.agents._tile(u.pos), g.agents._tile(to)):
+			if air(q):
+				continue
+			for k in range(1, ceili(by.distance_to(q) / 1.5)):   # (in short steps, so that it is not asked for over and over)
+				on_.append(by.move_toward(q, 1.5 * k))
+			on_.append(q)
+			by = q
+		if on_.is_empty():
+			u.pi += 1
 			continue
-		for k in range(1, ceili(by.distance_to(q) / 1.5)):   # (in short steps, so that it is not asked for over and over)
-			on_.append(by.move_toward(q, 1.5 * k))
-		on_.append(q)
-		by = q
-	if on_.is_empty():
-		u.pi += 1
+		on_.append_array(u.path.slice(u.pi))
+		u.path = on_
+		u.pi = 0
 		return
-	on_.append_array(u.path.slice(u.pi))
-	u.path = on_
-	u.pi = 0
 
 static var _land: AStarGrid2D = null
 static var _land_of := 0

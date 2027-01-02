@@ -2637,8 +2637,6 @@ static func check_fight(m: Node) -> void:
 	a.beasts.append(deer)
 	hunter.pos = at + Vector2(1.6, 0.4)
 	hunter.path = PackedVector2Array()
-	var shots0 := a.shots.size()
-	var thrown0: int = s["thrown"]
 	Fight.begin(a, hunter, deer, 12.0, 1.5, "throw")
 	var t_shot := -1.0
 	var t_hit := -1.0
@@ -2648,7 +2646,7 @@ static func check_fight(m: Node) -> void:
 	while w < 3.0:
 		w += await _frame(m)
 		a._animate(hunter, 0.0)   # (he is not at his lodge: nobody else looks after him here)
-		if t_shot < 0.0 and (a.shots.size() > shots0 or s["thrown"] > thrown0):
+		if t_shot < 0.0 and a.shots.any(func(x: Dictionary) -> bool: return x["by"] == hunter):   # (his own spear: others hunt in the same moment)
 			t_shot = w
 		if t_hit < 0.0 and deer.hp < 30.0:
 			t_hit = w
@@ -2676,6 +2674,9 @@ static func check_fight(m: Node) -> void:
 	var near_ := 9.0
 	var side := 9.0
 	var thrust := 9.0       # how near a point comes to its hide as the blow lands
+	var came := {}          # since when each of them has been at it
+	var looks := 0          # so often two were looked at who both have had time to find their places
+	var bay := 0.0          # seconds for which somebody has been at it (it may walk through half the town first, with all of them behind it)
 	if tiger != null:   # held at bay, so that there is something to look at
 		var men_ := a._defenders().slice(0, 4)
 		tiger.hp = 900.0
@@ -2686,10 +2687,11 @@ static func check_fight(m: Node) -> void:
 			men_[k].pos = men_[0].pos + Vector2(0.0, 0.05 * k)   # all from one side: they have to spread out
 	w = 0.0
 	while w < 120.0 and not a.foes.is_empty():
-		w += await _frame(m)
+		var dt: float = await _frame(m)
+		w += dt
 		if tiger != null and is_instance_valid(tiger.node) and not tiger.dead:
 			leap = maxf(leap, tiger.hop)
-			if w > 14.0:
+			if bay > 14.0:
 				tiger.hp = minf(tiger.hp, 40.0)
 			var at_it: Array = []
 			for u: Agents.Unit in a.guards + a.heroes:
@@ -2699,12 +2701,16 @@ static func check_fight(m: Node) -> void:
 					if u.swing > float(Fight.CONTACT[u.swing_kind]) - 0.05 and u.swing <= float(Fight.CONTACT[u.swing_kind]):
 						thrust = minf(thrust, absf(d.length() - Fight.bulk(tiger, d) - Fight.blade(u)))
 					for o: Agents.Unit in at_it:
-						if w > 4.0:
+						if w - float(came[o]) > 4.0 and w - float(came.get(u, w)) > 4.0:   # (as they come up they may be one behind the other, and some come late)
+							looks += 1
 							side = minf(side, Vector2(o.node.position.x - u.node.position.x, o.node.position.z - u.node.position.z).length())
+					if not came.has(u):
+						came[u] = w
 					at_it.append(u)
 			by = maxi(by, at_it.size())
-	print("FIGHT tiger: up to %d at it at once, none nearer to its hide than %.2f (want 0 or more), side by side %.2f or more, a thrust ended %.2f from the hide" % [by, near_, side, thrust])
-	if by < 2 or near_ < -0.01 or side < 0.2 or thrust > 0.15:
+			bay += dt if not at_it.is_empty() else 0.0
+	print("FIGHT tiger: up to %d at it at once, none nearer to its hide than %.2f (want 0 or more), side by side %.2f or more (%d looks), a thrust ended %.2f from the hide" % [by, near_, side, looks, thrust])
+	if by < 2 or near_ < -0.01 or side < 0.2 or looks < 300 or thrust > 0.15:
 		bad += 1
 	print("FIGHT tiger: gone after %.0f s, sprang %.2f high, its blows %d of them heavy %d; on its side %s" % [w, leap, s["landed"] - landed0, s["heavy"] - heavy0, "yes" if tiger != null and tiger.dead else "no (it got away)"])
 	if tiger == null or not a.foes.is_empty():

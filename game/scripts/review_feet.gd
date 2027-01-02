@@ -125,10 +125,23 @@ class Slide:
 	func most() -> float:
 		return each.max() if not each.is_empty() else 0.0
 
+## The walk, measured. A child who has come to a stop may begin to hop on the spot, as children do now and then (AnimsWait), and
+## is in the air because it wants to be (_hops looks at that): then it walks the same way again a little later, until it has
+## stopped and stood on its two feet.
 static func measure(m: Node, kind: String, at: Vector2, say := "") -> Slide:
-	var u := _one(m, kind, at)
-	if u == null:
-		return null
+	for k in 8:
+		var u := _one(m, kind, at)
+		if u == null:
+			return null
+		var s := _walk(m, u, kind, at, say)
+		var hops := (u.node.get_meta(&"rig") as Anim.Rig).w_on == AnimsWait.HOP
+		u.director = null
+		m.game.agents._held(u)
+		if not hops:
+			return s
+	return null
+
+static func _walk(m: Node, u: Agents.Unit, kind: String, at: Vector2, say: String) -> Slide:
 	for k in 40:
 		_go(m, u, kind, STEP)
 	u.path = _way(at)
@@ -147,9 +160,39 @@ static func measure(m: Node, kind: String, at: Vector2, say := "") -> Slide:
 				s.look(sole(u.node, 0), sole(u.node, 1))
 			break
 	s.end()
+	return s
+
+## A child left to stand until it hops: how high its feet go, and how often in that time it came down on the ground.
+static func _hops(m: Node, at: Vector2) -> Vector2:
+	var u := _one(m, "child", at)
+	if u == null:
+		return Vector2.ZERO
+	var r: Anim.Rig = u.node.get_meta(&"rig")
+	var high := 0.0
+	var downs := 0
+	var up := false
+	var best := Vector2.ZERO
+	for k in 18000:   # (five minutes: it stands in another way every quarter of a minute at the latest, and hops in one of five)
+		_go(m, u, "child", STEP)
+		if r.w_on != AnimsWait.HOP or r.anim != "idle":
+			if downs > 2:
+				break
+			high = 0.0
+			downs = 0
+			up = false
+			continue
+		var y := minf(sole(u.node, 0)[2], sole(u.node, 1)[2])
+		high = maxf(high, y)
+		if downs >= best.y:
+			best = Vector2(high, downs)
+		if y >= LOW:
+			up = true
+		elif up:
+			up = false
+			downs += 1
 	u.director = null
 	m.game.agents._held(u)
-	return s
+	return best
 
 static func still(m: Node) -> void:
 	m.game.set_process(false)
@@ -310,6 +353,9 @@ static func check(m: Node) -> void:
 		print("FEET %s: %d steps, a planted foot slides %.3f on the mean, %.3f at most; no foot down in %d of %d looks" % [kind, s.each.size(), s.mean(), s.most(), s.air, s.looks])
 		_say(s.each.size() >= 8 and s.mean() <= MEAN and s.most() <= MOST, "%s: feet slide" % kind)
 		_say(s.air * 10 < s.looks or kind == "run", "%s: floats over the ground" % kind)
+	var hop := _hops(m, at)
+	print("FEET child: hops %.3f high where it stands, and came down %d times" % [hop.x, hop.y])
+	_say(hop.x > LOW * 2.0 and hop.x < 0.04 and hop.y > 2.0, "child: a hop does not come down again")
 	_shades(m)
 	_same(m, at)
 	_things(m)

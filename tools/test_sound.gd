@@ -395,6 +395,8 @@ func _mixer(tell: bool) -> Array:
 	sfx.start()
 	sfx.tracing = true
 	await process_frame          # (both times through begin at the same point of a picture)
+	while Engine.get_process_frames() % 384 != 0:   # and of the clock: it counts whole milliseconds, three pictures are fifty, so a sound can end a picture sooner or later; and the surf swells anew every 6.4 seconds
+		await process_frame
 	var from := Luck.ms()
 	var from_frame := Engine.get_process_frames()
 	var was := failures

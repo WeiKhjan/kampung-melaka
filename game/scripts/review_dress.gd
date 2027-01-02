@@ -659,7 +659,9 @@ static func _ship(m: Node, b: Game.Bld) -> void:
 	var went = g.agents.folk.any(func(u: Agents.Unit) -> bool: return u.work == b and u.state.begins_with("thread_"))
 	_ok(not went, "with one bolt of dyed cloth nobody sets out")
 	fill(b, [0, 4, 0])
-	for u in g.agents.folk:   # (nothing to buy with: the customers wait for another part)
+	g.selling.off = true   # (the customers wait for another part: whoever has a plain set would have a better one now that dyed cloth lies there)
+	g.selling.clear()
+	for u in g.agents.folk:
 		if u.garb == "":
 			g.agents.give_garb(u, Outfits.id(u.comm, u.fem, 0), true)
 	for u in g.agents.kin:
@@ -689,6 +691,7 @@ static func _ship(m: Node, b: Game.Bld) -> void:
 		trips[0] += int(k.state == "thread_go" and was[0] == "")
 		was[0] = k.state if k.state.begins_with("thread_") else "")
 	_ok(trips[0] == 1, "once for a ship (%d)" % trips[0])
+	g.selling.off = false
 	_ok(not g.res.has("kain_halus"), "none of it is in the stores")
 	g.ship = {}
 	g.ship_cd = 1.0e6

@@ -1068,13 +1068,11 @@ func cast(who: String, comms: Array, near: Vector2, fem := -1) -> Part:
 			if d < bd:
 				bd = d
 				best = u
-	if best == null:
-		best = keeper
 	if best != null:
 		return _claim(best)
-	if (who == "own" or who == "kin") and (_count("kin") < kin_max() or _pooled("kin")):
+	if (who == "own" or who == "kin") and (_count("kin") < kin_max() or _pooled("kin")):   # (a relative who has come for the feast, before the market is left alone)
 		return _extra("", "kin", comms, near, fem)
-	return null
+	return _claim(keeper) if keeper != null else null
 
 ## A villager by name, for a part that is theirs alone, whatever they were about (the evening is theirs): null only
 ## while they are ill or in another scene.
