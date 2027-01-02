@@ -504,7 +504,7 @@ class Scenes extends Control:
 	## The next one, from its file (some 30 msec). The one for a wide screen also serves an upright one, cut to it, and the other way
 	## round: when the phone is turned meanwhile.
 	func _read() -> Texture2D:
-		var vs := DisplayServer.window_get_size()
+		var vs := ((Engine.get_main_loop() as SceneTree).root as Window).size
 		var img := Image.new()
 		for shape: String in (["tall", "wide"] if vs.y > vs.x else ["wide", "tall"]):
 			if img.load_webp_from_buffer(FileAccess.get_file_as_bytes(Loading.SCENE % [Loading.SCENES[_k], shape])) == OK:
@@ -513,7 +513,7 @@ class Scenes extends Control:
 
 	func _mark(how: String) -> void:
 		Loading.shown.append("%s@%d:%s" % [Loading.SCENES[_k], Engine.get_process_frames(), how])
-		if Loading.shown.size() > 60:
+		if Loading.shown.size() > 200:
 			Loading.shown.remove_at(0)
 		_k = (_k + 1) % Loading.SCENES.size()
 		Loading._turn = _k

@@ -8,14 +8,15 @@ extends RefCounted
 ##   --dx, --dz, --zoom, --t, --wait: another place, width, hour, or so much longer before it begins (for finding a good one)
 
 ## wait: seconds that go by before it begins; t: the hour (DaySky.t); zoom: wide, upright; push: how far the camera comes in over
-## the scene; drift: how far it slides to the right meanwhile (tiles)
+## the scene; drift: how far it slides to the right meanwhile (tiles); up: how far above the middle of the picture the scene is (in
+## heights of it; the words stand in the lower third): wide, upright
 const SCENES := {
-	"fields": {"wait": 14.0, "t": 0.1, "zoom": [9.0, 7.0], "push": 0.05, "drift": 0.3},
-	"feast": {"wait": 50.0, "t": 0.3, "zoom": [7.0, 6.0], "push": 0.04, "drift": 0.0},
-	"kite": {"wait": 8.0, "t": 0.38, "zoom": [6.5, 5.6], "push": 0.03, "drift": 0.0},
-	"sampan": {"wait": 4.0, "t": 0.34, "zoom": [6.4, 5.6], "push": 0.03, "drift": 0.0},
-	"jetty": {"wait": 6.0, "t": 0.66, "zoom": [5.6, 5.0], "push": 0.04, "drift": 0.0},
-	"pair": {"wait": 3.0, "t": 0.49, "zoom": [5.0, 4.4], "push": 0.05, "drift": 0.0},
+	"fields": {"wait": 14.0, "t": 0.1, "zoom": [8.6, 5.8], "up": [0.1, 0.15], "push": 0.05, "drift": 0.3},
+	"feast": {"wait": 3.0, "t": 0.3, "zoom": [5.8, 5.2], "up": [0.1, 0.14], "push": 0.04, "drift": 0.0},
+	"kite": {"wait": 8.0, "t": 0.4, "zoom": [5.6, 4.8], "up": [0.06, 0.1], "push": 0.03, "drift": 0.0},
+	"sampan": {"wait": 4.0, "t": 0.34, "zoom": [6.4, 5.6], "up": [0.1, 0.12], "push": 0.03, "drift": 0.0},
+	"jetty": {"wait": 6.0, "t": 0.66, "zoom": [5.6, 5.0], "up": [0.08, 0.12], "push": 0.04, "drift": 0.0},
+	"pair": {"wait": 3.0, "t": 0.49, "zoom": [5.0, 4.4], "up": [0.1, 0.12], "push": 0.05, "drift": 0.0},
 }
 
 var m: Node
@@ -23,6 +24,7 @@ var g: Game
 var rig: CamRig
 var at := Vector3.ZERO
 var hold := Callable()     # called before every picture
+var filming := false       # from here on the view keeps its place
 
 static func pose(main: Node, id: String) -> void:
 	var r := ReviewBackdrop.new()
@@ -59,6 +61,8 @@ func _film(id: String) -> void:
 	m.walk.visible = false
 	var tall := rig.vp_size().y > rig.vp_size().x
 	var zoom := float(m.arg("zoom")) if m.arg("zoom") != "" else float((s["zoom"] as Array)[1 if tall else 0])
+	var up := float(m.arg("up")) if m.arg("up") != "" else float((s["up"] as Array)[1 if tall else 0])
+	filming = true
 	at += Vector3(float(m.arg("dx", "0")), 0, float(m.arg("dz", "0")))
 	var right := CamRig.out(Vector3(1, 0, -1).normalized())
 	var secs := float(m.arg("secs", "0"))
@@ -66,8 +70,10 @@ func _film(id: String) -> void:
 	var look := func(f: float) -> void:
 		rig.enabled = false
 		rig._has_goal = false
-		rig.target = at + right * float(s["drift"]) * (f - 0.5)
 		rig.zoom = zoom * (1.0 + float(s["push"]) * (0.5 - f))
+		rig.refresh()
+		var flat := Vector3(CamRig.toward().x, 0, CamRig.toward().y)
+		rig.target = at + right * float(s["drift"]) * (f - 0.5) + flat * up * rig.cam.size / rig.dir().y
 		rig.refresh()
 	look.call(0.5)
 	await _go(0.5)   # (the crowd comes out at the edges of the new view before it is seen)
@@ -104,13 +110,19 @@ func _feast() -> void:
 	m.ui.fui.open("feast")
 	await _go(1.0)
 	m.ui.close_sheet()
-	hold = func() -> void:
-		var p: Vector3 = g.fest.scene_at()
-		if p != Vector3.INF:
-			at = Vector3(p.x, 0, p.z)
 	await _go(20.0)
-	hold.call()
-	hold = Callable()
+	for k in 200:              # until the row of gongs sounds: that is where one looks
+		var n := 0
+		var sum := Vector2.ZERO
+		for u: Agents.Unit in g.agents.folk:
+			if u.node.visible and u.anim.contains("gong"):
+				n += 1
+				sum += u.pos
+		if n >= 3:
+			at = Vector3(sum.x / n + 0.8, 0, sum.y / n + 0.8)   # (and the dancers before it)
+			print("BACKDROP %d at the gongs, %.1f,%.1f" % [n, at.x, at.z])
+			return
+		await _go(1.0)
 
 ## The kite over an open green, away from roofs and trees; without the flowers one glides through in the game.
 func _kite() -> void:
@@ -124,8 +136,8 @@ func _kite() -> void:
 			var free := 5.0
 			for b in g.blds:
 				free = minf(free, Vector2(b.center().x - i, b.center().z - j).length() - 1.0)
-			for dj in range(-3, 4):   # (no water, rock or wood close by)
-				for di in range(-3, 4):
+			for dj in range(-3, 7):   # (no water, rock or wood close by)
+				for di in range(-3, 7):
 					if g.terrain.tile(i + di, j + dj) != Terrain.GRASS:
 						free = minf(free, Vector2(di, dj).length())
 			var v := free - 0.06 * Vector2(heart.x - i, heart.z - j).length()
@@ -134,26 +146,40 @@ func _kite() -> void:
 				on = Vector2i(i, j)
 	g.place("wau", on.x, on.y, true)
 	by("demo").open(m, "flying")
-	at = Vector3(rig.target.x, 0, rig.target.z)
-	var t := [0.0]
+	g.find("wau").node.visible = false       # (the stand it hangs on otherwise)
+	var who: Agents.Unit = m.walk.who
+	var near: Array = g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u != who and u.node.visible)
+	near.sort_custom(func(x: Agents.Unit, y: Agents.Unit) -> bool: return x.age * 99.0 + x.pos.distance_to(who.pos) < y.age * 99.0 + y.pos.distance_to(who.pos))
 	hold = func() -> void:
-		var wau = m.walk.play
-		if wau == null:
-			return
-		for e: Array in wau._blooms:
-			(e[0] as Node3D).visible = false
-		t[0] += 1.0 / 24.0
-		m.walk.auto = Vector2(sin(t[0] * 0.55) * 0.5, sin(t[0] * 0.8 + 1.0) * 0.25)
-		m.walk._joy_v = m.walk.auto
+		at = who.node.position + Vector3(-0.6, 0, -0.6)   # (the sky over them belongs to it)
+		if m.walk.play != null:
+			m.walk.play.glow.visible = false
+			for e: Array in m.walk.play._blooms:
+				(e[0] as Node3D).visible = false
+		m.walk._joy_v = Vector2.ZERO       # (nobody leads it: it floats)
+		for k in mini(near.size(), 3):     # two or three look on
+			var u: Agents.Unit = near[k]
+			u.state = "gaze"
+			u.timer = 99.0
+			u.path = PackedVector2Array()
+			u.pos = who.pos + [Vector2(-1.3, 0.7), Vector2(-1.0, 1.15), Vector2(1.25, -0.9)][k]
+			u.node.rotation.y = [1.9, 2.3, -0.6][k]
+			u.anim = "look_up"
 
 func _sampan() -> void:
 	by("demo").open(m, "sailing")
-	at = rig.target
+	var bt: Boating = m.walk.boat
+	var out := bt._fit(bt.pos + Vector2(-0.6, 2.4), 0.4)   # (clear of the sand)
+	if out != Vector2.INF:
+		bt.pos = out
+	m.walk._joy_v = Vector2(0.42, 0.17)   # along the shore, and no faster than one looks
+	hold = func() -> void:
+		if not filming:
+			at = Vector3(m.walk.boat.pos.x, 0, m.walk.boat.pos.y)
 
 func _jetty() -> void:
 	by("demo").open(m, "gaze")
-	at = Vector3(rig.target.x, 0, rig.target.z)
-	at = Vector3(g.glim.best().x + 1.2, 0, g.glim.best().y + 1.2)
+	at = Vector3(g.glim.best().x - 0.4, 0, g.glim.best().y - 0.4)
 
 ## Two people sit on the sand and look at the sea; the view comes from behind them.
 func _pair() -> void:

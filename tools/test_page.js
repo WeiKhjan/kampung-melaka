@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The browser game's own page, in a real browser (Chromium): what it says can be done about the home screen, the browser's
-// question after a tap, the manifest, and whether what was put on the home screen starts without the internet and takes up
-// a new version. The engine is a small stand-in, so nothing has to be exported.
+// question after a tap, the manifest, whether what was put on the home screen starts without the internet and takes up
+// a new version, and the film behind the loading words: that it goes on while the page's own thread is held up, and when it is
+// left out. The engine is a small stand-in, so nothing has to be exported.
 //   node tools/test_page.js          (wants Playwright with its Chromium; the build does not play it)
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto');
 const { execFileSync } = require('child_process');
@@ -20,7 +21,8 @@ class Engine {
 		const pack = await this.preloadFile('index.pck');
 		const wasm = await fetch('index.wasm').then((r) => r.text());
 		await Godot({});
-		o.onProgress(1, 1);
+		if (!window.drip) o.onProgress(1, 1);
+		if (window.hold) await window.hold(o);
 		window.game = [document.querySelector('meta[name=v]').content, VERSION_OF_ENGINE, pack, wasm].join(' ');
 		navigator.serviceWorker.register(this.c.serviceWorker);
 	}
@@ -31,6 +33,7 @@ window.Godot = async () => ({ initFS: async () => undefined });`;
 function site(v) {
 	const dir = path.join(work, v);
 	fs.cpSync(path.join(root, 'cloud', 'public'), dir, { recursive: true, filter: (f) => !f.includes('pics') });
+	fs.cpSync(path.join(root, 'game', 'web', 'film'), dir, { recursive: true });
 	const put = (f, t) => fs.writeFileSync(path.join(dir, f), t);
 	const config = { executable: 'index', serviceWorker: 'index.service.worker.js', fileSizes: {} };
 	const page = fs.readFileSync(path.join(root, 'game', 'web', 'shell.html'), 'utf8')
@@ -57,7 +60,7 @@ const CACHEABLE_FILES = ["index.wasm","index.pck"];
 // Cloudflare's way with files: "/index.html" is redirected to "/", and a file that has not changed is not sent again.
 function serve() {
 	const s = { dir: '', down: false, asked: [] };
-	const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png' };
+	const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4' };
 	const server = http.createServer((q, a) => {
 		const at = q.url.split('?')[0];
 		if (s.down) return q.socket.destroy();
@@ -240,6 +243,87 @@ const touch = () => Object.defineProperty(navigator, 'maxTouchPoints', { get: ()
 		const text = await p.evaluate(() => document.body.innerText).catch(() => '');
 		ok(text.includes('check your connection'), 'the page says so itself: ' + text.trim().split('\n')[0]);
 		s.down = false;
+		await c.close();
+	}
+	console.log('the film behind the loading words');
+	{
+		// what the page shows of it; and how many pictures the browser has put on the screen
+		const look = () => {
+			const v = document.getElementById('status-film'), i = document.getElementById('status-still');
+			if (!v) return { gone: true };
+			const q = v.getVideoPlaybackQuality();
+			return { film: v.classList.contains('there') && !v.paused, still: i.classList.contains('there') && i.naturalWidth > 0, wide: (v.videoWidth || i.naturalWidth) > (v.videoHeight || i.naturalHeight),
+				n: q.totalVideoFrames - q.droppedVideoFrames, lost: q.droppedVideoFrames, secs: v.duration, covers: v.getBoundingClientRect().width === innerWidth && v.getBoundingClientRect().height === innerHeight };
+		};
+		const film = '/film-wide.mp4';
+		const start = async (options, init, arg) => {
+			const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', ...options });
+			await c.addInitScript(() => { window.hold = () => new Promise((go) => { window.go = go; }); });   // (the engine has started only when the check says so)
+			if (init) await c.addInitScript(init, arg);
+			s.asked = [];
+			const p = await c.newPage();
+			await p.goto(s.url);
+			await p.waitForTimeout(2500);
+			return [c, p];
+		};
+		let [c, p] = await start({});
+		let r = await p.evaluate(look);
+		ok(r.film && r.still && r.wide && r.covers, `it plays, all over the page: ${JSON.stringify(r)}`);
+		// the engine at work: the page's thread held up for 4 s, six times over, which is longer than one round of the film
+		r = await p.evaluate((look) => new Promise((done) => {
+			const q = eval('(' + look + ')');
+			const out = [];
+			const once = () => {
+				const a = q(), t = performance.now();
+				while (performance.now() - t < 4000);
+				const b = q();
+				out.push(Math.round((b.n - a.n) / 4));
+				if (out.length < 6) setTimeout(once, 30); else done({ out, lost: b.lost });
+			};
+			once();
+		}), look.toString());
+		ok(Math.min(...r.out) >= 20, `and goes on while the page is held up, pictures a second in six stops of 4 s: ${r.out.join(', ')} (${r.lost} left out)`);
+		await p.evaluate(() => { window.film = document.getElementById('status-film'); window.go(); });
+		await p.waitForFunction(() => window.kmReady);
+		await p.evaluate(() => kmReady());
+		await p.waitForTimeout(700);
+		r = await p.evaluate(() => ({ cover: !!document.getElementById('status'), film: document.querySelectorAll('video').length, src: film.currentSrc && film.hasAttribute('src'), at: film.readyState, note: localStorage.getItem('km-film') }));
+		ok(!r.cover && r.film === 0 && !r.src && r.at === 0 && !r.note, `when the kampung stands nothing of it is left: ${JSON.stringify(r)}`);
+		await p.reload();   // (here before: asked for at once; "save data" and the rest come first all the same)
+		await p.waitForTimeout(1500);
+		ok((await p.evaluate(look)).film, 'and at the next start it is there at once');
+		await c.close();
+		[c, p] = await start({ viewport: { width: 390, height: 844 } });
+		r = await p.evaluate(look);
+		ok(r.film && !r.wide && r.covers && s.asked.includes('/film-tall.mp4') && !s.asked.includes(film), `a phone held upright gets the upright one, and only that: ${JSON.stringify(r)}`);
+		await c.close();
+		for (const [why, options, init, arg] of [
+			['"save data"', {}, () => Object.defineProperty(navigator, 'connection', { get: () => ({ saveData: true, effectiveType: '4g' }) })],
+			['less movement is asked for', { reducedMotion: 'reduce' }],
+			['the game is on its Saver', {}, () => localStorage.setItem('km-saver', '1')],
+			['the page fell over while it played', {}, () => localStorage.setItem('km-film', 'playing')],
+			['a slow line: 300 KB a second', {}, () => {
+				window.drip = true;
+				let n = 0;
+				window.hold = (o) => new Promise(() => setInterval(() => o.onProgress(Math.min(n += 30000, 9e6), 9e6), 100));
+			}],
+		]) {
+			[c, p] = await start(options, init, arg);
+			r = await p.evaluate(look);
+			ok(!r.film && r.still && !s.asked.includes(film), `${why}: the still, and the film is not even asked for`);
+			await c.close();
+		}
+		[c, p] = await start({}, () => { HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
+		r = await p.evaluate(look);
+		ok(!r.film && r.still, 'a browser that will not play it: the still');
+		await c.close();
+		// a silent game: the cover goes by itself, but not while the game gives signs of life
+		[c, p] = await start({}, () => { const every = window.setInterval; window.setInterval = (f, ms) => every(f, ms === 1000 ? 20 : ms); });   // (seconds of 20 ms)
+		await p.evaluate(() => window.go());
+		await p.waitForFunction(() => window.kmStep);
+		const alive = await p.evaluate(() => new Promise((done) => { let k = 0; const t = setInterval(() => { kmStep(); if ((k += 1) > 40) { clearInterval(t); done(!document.getElementById('status').classList.contains('gone')); } }, 100); }));
+		await p.waitForTimeout(2200);
+		ok(alive && !(await p.evaluate(() => document.getElementById('status'))), 'the cover stays while the game gives signs of life, and goes when none come');
 		await c.close();
 	}
 	await browser.close();
