@@ -26,6 +26,9 @@ var _tall := PackedFloat32Array()   # ...and how high they are (Skyline)
 var _jobs: Array[Callable] = []
 var _mat: ShaderMaterial
 var _sea: Array = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array(), PackedInt32Array()]   # the water out there, until it has joined the map's (Terrain._water_laid)
+var _sides: Array[MultiMeshInstance3D] = []   # its trees, each kind by the sides they stand on: what is not in the picture is not drawn...
+var _wide: Array[MultiMeshInstance3D] = []    # ...and each kind in one piece, for the view from far off, which has all of them in it
+var _seen_wide := false
 var _far := {}               # mesh -> its copy that thins out with the distance
 
 func _init(land: Terrain) -> void:
@@ -292,11 +295,28 @@ func _trees() -> void:
 	for e: Array in todo:
 		_jobs.push_front(some.bind(e))
 	_jobs.insert(todo.size(), func() -> void:
+		var whole := {}   # mesh -> [transforms, tints]
 		for key: Array in lists:
 			var mi := t._multi(_thin(key[0]), lists[key][0], false, lists[key][1], self)
 			mi.name = "Trees"
+			_sides.append(mi)
+			if not whole.has(key[0]):
+				whole[key[0]] = [[], []]
+			whole[key[0]][0].append_array(lists[key][0])
+			whole[key[0]][1].append_array(lists[key][1])
 			stand.append([_thin(key[0]), lists[key][0]])
-			made += (lists[key][0] as Array).size())
+			made += (lists[key][0] as Array).size()
+		for mesh: ArrayMesh in whole:
+			_wide.append(t._multi(_thin(mesh), whole[mesh][0], false, whole[mesh][1], self))
+		seen_wide(_seen_wide))
+
+## From far off (Terrain.FAR) the trees of all sides are in the picture: each kind in one draw, where it was one for every side.
+func seen_wide(on: bool) -> void:
+	_seen_wide = on
+	for mi in _sides:
+		mi.visible = not on
+	for mi in _wide:
+		mi.visible = on
 
 func _thin(m: ArrayMesh) -> ArrayMesh:
 	if not _far.has(m):

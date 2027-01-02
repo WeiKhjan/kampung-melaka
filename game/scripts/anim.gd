@@ -404,6 +404,7 @@ class Rig extends RefCounted:
 		else:
 			if mi == null:
 				mi = MeshInstance3D.new()
+				mi.layers = Terrain.SMALL
 				nodes[k] = mi
 				root.add_child(mi)
 			mi.mesh = Anim.item(id)
