@@ -5278,7 +5278,7 @@ func _fill_looks() -> void:
 		place_opts.remove_child(c)
 		c.queue_free()
 	var id: String = placing["id"]
-	var n := int(ModelsDecor.CATALOGUE[id]["variants"]) if D.is_decor(id) else 1
+	var n := int(DecorList.CATALOGUE[id]["variants"]) if D.is_decor(id) else 1
 	if Piala.is_trophy(id):
 		n = mini(n, Piala.looks(id))   # the looks its medal has opened
 	place_opts.visible = n > 1 and placing["move"] == null
@@ -5327,7 +5327,7 @@ func _update_ghost() -> void:
 		return
 	var why := g.can_place(id, i, j, placing["move"], placing["turn"])
 	if D.joins(id):   # the piece already takes the shape it will have there
-		ghost_mesh.mesh = Models.mesh(id, 1, ModelsDecor.pack(placing["look"], g.join_mask(id, i, j)))
+		ghost_mesh.mesh = Models.mesh(id, 1, DecorList.pack(placing["look"], g.join_mask(id, i, j)))
 	var sm: StandardMaterial3D = ghost_tile.material_override
 	sm.albedo_color = Color(0.3, 0.95, 0.42, 0.55) if why == "" else Color(1.0, 0.25, 0.2, 0.55)
 	var em: StandardMaterial3D = ghost_edge.material_override

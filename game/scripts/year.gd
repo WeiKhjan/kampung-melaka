@@ -236,7 +236,7 @@ func plant() -> void:
 				var z := b.j + 0.5 + q.y * 0.64 + absf(float(q.x)) * along
 				found.append([r * 2.0 + 0.3, x, z, 0 if _h(ti, tj, 13) < 0.6 else 1, lerpf(0.78, 0.98, _h(ti, tj, 14))])
 			continue
-		if b.id in PLAIN or ModelsDecor.CATALOGUE.has(b.id) or D.B[b.id].get("water", false):
+		if b.id in PLAIN or DecorList.CATALOGUE.has(b.id) or D.B[b.id].get("water", false):
 			continue
 		# by the houses: at the corners, where nobody walks
 		var w := b.w()

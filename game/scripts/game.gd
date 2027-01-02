@@ -34,7 +34,7 @@ class Bld:
 	var off := false          # stand: the player sent the last worker away: nobody goes there on their own
 	var cut := Rect2()        # stand: the ground whose plants are gone (a pier's runs out over the water)
 	var laid := 1             # the day its roof was laid: built, raised a level or mended (Look: how old its leaf and wood look)
-	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (ModelsDecor.pack)
+	var variant := 0          # the look; for pieces that join up, their neighbours are packed above it (DecorList.pack)
 	var prog := 0.0
 	var better := false       # the batch under way was begun the better way (Ways)
 	var workers := 0          # villagers the player has put to work here
@@ -468,7 +468,7 @@ const GLOW := {"istana": 3.4, "rumah": 2.0, "kedai": 2.6, "pelita": 1.7, "gelang
 	"tabib": 1.7, "hospital": 2.4, "sekolah": 1.8, "rumah_panjang": 2.6}
 
 static func glow_of(id: String) -> float:
-	return GLOW.get(id, ModelsDecor.CATALOGUE.get(id, {}).get("glow", 0.0))
+	return GLOW.get(id, DecorList.CATALOGUE.get(id, {}).get("glow", 0.0))
 
 func door(b: Bld) -> Vector2:
 	var w := b.w()
@@ -738,7 +738,7 @@ func _make_node(b: Bld) -> void:
 	b.node.position = b.center() - b.node.basis * Vector3(plan.x * 0.5, 0, plan.y * 0.5)
 	b.mesh = MeshInstance3D.new()
 	if D.joins(b.id):
-		b.variant = ModelsDecor.pack(b.variant, join_mask(b.id, b.i, b.j))
+		b.variant = DecorList.pack(b.variant, join_mask(b.id, b.i, b.j))
 	Models.yard_jar = b.id != "rumah" or not homewater.on()   # (a house's water jar is HomeWater's: it shows what is in it. Not on a short run, which plays out to the last step as it always did)
 	if D.GRAVES.has(b.id):   # a burial ground is drawn for the way it is turned: nothing tall before its graves (Pusara)
 		b.variant = Pusara.variant(b.id, b.turn)
@@ -992,7 +992,7 @@ func _rejoin(b: Bld) -> void:
 func _refit(o: Bld) -> void:
 	if o == null or not D.joins(o.id) or o.mesh == null:
 		return
-	var v := ModelsDecor.pack(o.variant, join_mask(o.id, o.i, o.j))
+	var v := DecorList.pack(o.variant, join_mask(o.id, o.i, o.j))
 	if v != o.variant:
 		o.variant = v
 		o.mesh.mesh = Models.mesh(o.id, o.lvl, v)

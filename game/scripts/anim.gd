@@ -142,25 +142,25 @@ const MOODS := {
 
 ## Files that add animations. ADD YOURS HERE, one line each (wrapped in a lambda so that load order does not matter).
 static var INSTALLERS: Array[Callable] = [
-	func() -> void: AnimsCore.install(),
-	func() -> void: AnimsHurt.install(),
+	func() -> void: Later.of("anims_core").install(),
+	func() -> void: Later.of("anims_hurt").install(),
 	func() -> void: Later.of("anims_work").install(),
 	func() -> void: Later.of("anims_pen").install(),
-	func() -> void: AnimsRescue.install(),
-	func() -> void: AnimsHome.install(),
-	func() -> void: AnimsFest.install(),
-	func() -> void: AnimsPentas.install(),
-	func() -> void: AnimsLife.install(),
-	func() -> void: AnimsSport.install(),
-	func() -> void: AnimsTour.install(),
+	func() -> void: Later.of("anims_rescue").install(),
+	func() -> void: Later.of("anims_home").install(),
+	func() -> void: Later.of("anims_fest").install(),
+	func() -> void: Later.of("anims_pentas").install(),
+	func() -> void: Later.of("anims_life").install(),
+	func() -> void: Later.of("anims_sport").install(),
+	func() -> void: Later.of("anims_tour").install(),
 	func() -> void: Later.of("anims_sights").install(),
-	func() -> void: AnimsWater.install(),
-	func() -> void: AnimsTavern.install(),   # tavern
-	func() -> void: AnimsFight.install(),
+	func() -> void: Later.of("anims_water").install(),
+	func() -> void: Later.of("anims_tavern").install(),   # tavern
+	func() -> void: Later.of("anims_fight").install(),
 	func() -> void: Later.of("anims_variety").install(),
-	func() -> void: AnimsCustoms.install(),
+	func() -> void: Later.of("anims_customs").install(),
 	func() -> void: Later.of("anims_mat").install(),   # the night of the long mat, and a thing that goes along a row (PassRow)
-	func() -> void: AnimsMoving.install(),   # the sling, the sledge, the raft
+	func() -> void: Later.of("anims_moving").install(),   # the sling, the sledge, the raft
 	func() -> void: Later.of("anims_court").install(),
 	func() -> void: Later.of("anims_wood").install(),   # the wood chain
 	func() -> void: Later.of("anims_cloth").install(),  # the cloth chain
@@ -169,12 +169,12 @@ static var INSTALLERS: Array[Callable] = [
 	func() -> void: Later.of("anims_homewater").install(),
 	func() -> void: Later.of("anims_market").install(),   # at the counter
 	func() -> void: Later.of("anims_armour").install(),   # the Armourer's Shed, and how a shield is borne
-	func() -> void: AnimsDay.install(),   # the hours of the day
+	func() -> void: Later.of("anims_day").install(),   # the hours of the day
 	func() -> void: Later.of("anims_stall").install(),   # at the cloth stall
-	func() -> void: AnimsBoats.install(),   # the longboat, the lighters
+	func() -> void: Later.of("anims_boats").install(),   # the longboat, the lighters
 	func() -> void: Later.of("anims_outing").install(),   # the litter and the royal elephant
-	func() -> void: AnimsGhost.install(),   # the glove puppets and the joss paper of the Hungry Ghost nights
-	func() -> void: AnimsTamil.install(),   # the Tamil mornings: the pot, the kolam, oil and lamps
+	func() -> void: Later.of("anims_ghost").install(),   # the glove puppets and the joss paper of the Hungry Ghost nights
+	func() -> void: Later.of("anims_tamil").install(),   # the Tamil mornings: the pot, the kolam, oil and lamps
 	func() -> void: Later.of("anims_hands").install(),   # weddings, a child's first days
 	func() -> void: Later.of("anims_rice").install(),   # the rice comes home; and a file of people who hold on to one another (ActMarch)
 	func() -> void: Later.of("anims_raya").install(),   # the last nights of Ramadan, Hari Raya and Haji: the great pan, ketupat, lamps, the drum

@@ -11,5 +11,6 @@ static func all() -> Array:
 		AnimsHomeWater, ModelsMat, AnimsMat, AnimsRice, ModelsRice, RoyalThings, Elephant, PotehiDolls, LionDance, ModelsRaya, AnimsRaya, ModelsShrine, Taboh,
 		ModelsTaboh, AnimsTaboh, Sfx, ModelsRite, SmallArt, ModelsTemple, AnimsTemple, Fireworks, Cards, ModelsHands, AnimsHands, AnimsRite, ModelsSite, Negeri,
 		SaveFile, Cloud, SiteMap, Tours, Piala, AnimsArmour, ModelsMoving, Glyphs, FindArt, TavernSign, Thumbs, ModelsBoats, SaysWork, SaysFest, SaysWhy, SoftLabel,
-		ModelsMetal, AnimsMetal, Shelf, SeeParts, AnimsVariety, AnimsWood,
+		ModelsMetal, AnimsMetal, Shelf, SeeParts, AnimsVariety, AnimsWood, ModelsKampung, AnimsCore, AnimsHurt, AnimsRescue, AnimsHome, AnimsFest, AnimsPentas,
+		AnimsLife, AnimsSport, AnimsTour, AnimsWater, AnimsTavern, AnimsFight, AnimsCustoms, AnimsMoving, AnimsDay, AnimsBoats, AnimsGhost, AnimsTamil,
 	]
