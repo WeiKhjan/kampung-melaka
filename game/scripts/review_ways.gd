@@ -334,28 +334,15 @@ static func _places(m: Node) -> void:
 	_begin(m, "theemithi", 0.42)
 	var g: Game = m.game
 	ReviewClose.run(m, 60.0)
-	var crowd: Crowd = g.agents.crowd
-	crowd._t = 0.0
-	crowd.tick(0.1)
 	var said := PackedStringArray()
 	var all := 0
 	var close := 0
 	var bad := 0
-	for s: Crowd.Show in crowd.shows:
-		if s.moving:
-			continue
-		s.seats.clear()
-		var who: Array = g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u.director == null and u.ill <= 0.0)
-		var got := PackedVector2Array()
-		for k in mini(Crowd.ROOM + Crowd.KIDS, who.size()):
-			var p := crowd.place(s, who[k])
-			if p == Vector2.INF:
-				continue
-			s.seats.append(p)
-			got.append(p)
+	for e: Array in _lookers(g):
+		var got: PackedVector2Array = e[1]
 		for p in got:
 			var next := 9.0
-			for q in got + s.marks:
+			for q in got + e[0].marks:
 				if q != p:
 					next = minf(next, q.distance_to(p))
 			all += 1
@@ -369,6 +356,28 @@ static func _places(m: Node) -> void:
 	g.fest.stop_all(true)
 	g.fest.forced = ""
 	_ok("who looks on at a feast has room and stands in no shrub", all >= 8 and close == 0 and bad == 0, "%d places, %d of them too near to somebody; %s" % [all, close, ", ".join(said.slice(0, 6))])
+
+## As many looking on at every scene as ever come: [[the scene, their places, who], ...]
+static func _lookers(g: Game) -> Array:
+	var crowd: Crowd = g.agents.crowd
+	crowd._t = 0.0
+	crowd.tick(0.1)
+	var out: Array = []
+	var free: Array = g.agents.folk.filter(func(u: Agents.Unit) -> bool: return u.director == null and u.ill <= 0.0)
+	for s: Crowd.Show in crowd.shows:
+		if s.moving:
+			continue
+		s.seats.clear()
+		var who: Array = []
+		var got := PackedVector2Array()
+		for k in mini(Crowd.ROOM + Crowd.KIDS, free.size()):
+			var p := crowd.place(s, free[k])
+			if p != Vector2.INF:
+				s.seats.append(p)
+				got.append(p)
+				who.append(free[k])
+		out.append([s, got, who])
+	return out
 
 static func look(m: Node, list: String) -> void:
 	var q := list.split(":")
@@ -495,6 +504,23 @@ static func _feast_picture(m: Node, id: String, hour: float, secs: float) -> voi
 	for b: Festival.Act in g.fest.acts:
 		if a == null or b.parts.size() > a.parts.size():
 			a = b
+	var full := 0
+	for e: Array in _lookers(g):   # (as many as ever come, so that it is the same picture every time)
+		if e[1].size() > full:
+			full = e[1].size()
+			for k in e[1].size():
+				var u: Agents.Unit = e[2][k]
+				u.director = m
+				g.agents._held(u)
+				u.node.visible = true
+				u.path = PackedVector2Array()
+				u.seat = ""
+				u.lift = 0.0
+				u.sl = 0.0
+				u.anim = "watch"
+				u.pos = e[1][k]
+				u.node.rotation.y = g.agents.yaw((e[0].c - u.pos).normalized())
+				g.agents._place(u)
 	m.rig.target = Vector3(a.mid.x, 0, a.mid.z)
 	m.rig.zoom = 5.0
 	m.rig._has_goal = false
@@ -609,6 +635,21 @@ static func _picture(m: Node, what: String, near: float) -> void:
 				await _wait(m, 2.0)
 				m.walk._joy_v = Vector2.ZERO
 				print("WAYS wall: %.3f from the middle of the gatepost" % (ReviewEyes._one(m) as Agents.Unit).pos.distance_to(at))
+		"pole":   # somebody with a hat walked past a pole of Raya
+			_begin(m, "raya", 0.3)
+			ReviewClose.run(m, 3.0)
+			for k in 400:
+				Posts.of_feast(g.fest, Vector2(Terrain.N, Terrain.N) * 0.5, 99.0)
+				Posts.read()
+			var n := 0
+			for e: Array in Posts.of_feast(g.fest, Vector2(Terrain.N, Terrain.N) * 0.5, 99.0):
+				if m.walk.stand(e[0] + Vector2(0.1, 0.1), 0.0) >= -0.5 and not Vector2i((e[0] as Vector2).floor()) in g.occ:
+					n += 1
+					if n == maxi(1, int(near)):
+						await _at(m, e[0] + Vector2(0.06, 0.05), Vector2.ZERO, false)
+						m.rig.zoom = 2.6
+						break
+			await _wait(m, 1.0)
 		"rain":
 			var u := await _at(m, Vector2(ist.i + 2.0, ist.j + 5.5), Vector2.ZERO, false)
 			m.rig.zoom = 5.0
