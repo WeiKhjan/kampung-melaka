@@ -178,6 +178,7 @@ func _look_at(u: Agents.Unit) -> void:
 
 func _fits(at: Vector2, s: Vector2) -> bool:
 	return at.x >= 40.0 and at.x <= s.x - 40.0 and at.y >= w.ui._top_bottom + 40.0 and at.y <= s.y - 120.0 \
+			and not w.ui.under_chips(Rect2(clampf(at.x - WIDE * 0.5, 4.0, s.x - WIDE - 4.0), at.y - 30.0, WIDE, 30.0)) \
 			and _aside(Rect2(clampf(at.x - WIDE * 0.5, 4.0, s.x - WIDE - 4.0), at.y - 54.0, WIDE, 54.0), s) != Vector2.INF   # (nor under a chip)
 
 const ASIDE := 76.0          # so far from over the head the words may stand and still be theirs

@@ -36,6 +36,9 @@ static func _slot_name(what: String) -> String:
 ## a moment), what makes its button]. The first is the one a key does.
 func offer(l: Array) -> void:
 	var now := Luck.ms()
+	for k: String in _by.keys():
+		if not is_instance_valid(_by[k]) or _by[k].get_parent() != self:
+			_drop(k)
 	var here := {}
 	for e: Array in l:
 		here[_slot_name(e[0])] = e
@@ -80,11 +83,13 @@ func seat(corner: Vector2) -> void:
 	_lay()
 
 func _drop(k: String) -> void:
-	var b: Button = _by[k]
+	var b: Variant = _by[k]
 	_by.erase(k)
 	_keys.erase(k)
-	remove_child(b)
-	b.queue_free()
+	if is_instance_valid(b):   # (somebody else may have cleared the row)
+		if b.get_parent() == self:
+			remove_child(b)
+		b.queue_free()
 
 ## All of them gone, and where they were forgotten: another walk begins.
 func clear() -> void:
@@ -137,7 +142,9 @@ func _fit(b: Button) -> void:
 	b.clip_text = true
 
 func _process(_dt: float) -> void:
-	for b: Button in _by.values():   # a new one comes up softly while it does not take a press yet
+	for b: Variant in _by.values():   # a new one comes up softly while it does not take a press yet
+		if not is_instance_valid(b):   # (somebody else has cleared the row)
+			continue
 		var k := clampf((Luck.ms() - int(b.get_meta("born"))) / (DEAF * 1000.0), 0.0, 1.0)
 		b.modulate.a = 0.35 + 0.65 * k
 

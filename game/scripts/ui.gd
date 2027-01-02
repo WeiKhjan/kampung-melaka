@@ -1083,12 +1083,12 @@ func _mouse_things(th: Theme) -> void:
 	th.set_color("font_shadow_color", "TooltipLabel", Color(0, 0, 0, 0))
 	th.set_constant("outline_size", "TooltipLabel", 0)
 	th.set_font_size("font_size", "TooltipLabel", 18)
-	for kind: String in ["VScrollBar", "HScrollBar"]:
-		th.set_stylebox("scroll", kind, sbox(Color(TEAK, BAR_TRACK), 3, Color(0, 0, 0, 0), 0, 3))
-		th.set_stylebox("scroll_focus", kind, sbox(Color(TEAK, BAR_TRACK), 3, Color(0, 0, 0, 0), 0, 3))
-		th.set_stylebox("grabber", kind, sbox(Color(TEAK, BAR_HANDLE), 3, Color(0, 0, 0, 0), 0, 3))
-		th.set_stylebox("grabber_highlight", kind, sbox(TEAK, 3, Color(0, 0, 0, 0), 0, 3))
-		th.set_stylebox("grabber_pressed", kind, sbox(TEAK, 3, Color(0, 0, 0, 0), 0, 3))
+	for kind: String in ["VScrollBar", "HScrollBar"]:   # (8 wide, as it always was: the lists are measured for that)
+		th.set_stylebox("scroll", kind, sbox(Color(TEAK, BAR_TRACK), 3, Color(0, 0, 0, 0), 0, 0))
+		th.set_stylebox("scroll_focus", kind, sbox(Color(TEAK, BAR_TRACK), 3, Color(0, 0, 0, 0), 0, 0))
+		th.set_stylebox("grabber", kind, sbox(Color(TEAK, BAR_HANDLE), 3, Color(0, 0, 0, 0), 0, 4))
+		th.set_stylebox("grabber_highlight", kind, sbox(TEAK, 3, Color(0, 0, 0, 0), 0, 4))
+		th.set_stylebox("grabber_pressed", kind, sbox(TEAK, 3, Color(0, 0, 0, 0), 0, 4))
 
 const BAR_TRACK := 0.16
 const BAR_HANDLE := 0.85
@@ -3186,6 +3186,7 @@ func _order_chip() -> void:
 
 ## Who asks, for what (have / wanted), and what they pay.
 func open_orders() -> void:
+	var again := sheet.visible and sheet_kind == "orders"
 	_open("orders", L.t("orders"), "order")
 	var shown = g.orders.open.duplicate()   # one has run out, or another has come, while this is read: made again
 	updaters.append(func() -> void:
@@ -3201,7 +3202,7 @@ func open_orders() -> void:
 		sheet_body.add_child(p)
 		var h := hbox(GAP)
 		p.add_child(h)
-		h.add_child(pic(str(o["who"]), 58, true))
+		h.add_child(pic("perahu~0" if o["by"] == "ship" and L.inland() else str(o["who"]), 58, true))
 		var v := vbox(2)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3230,6 +3231,9 @@ func open_orders() -> void:
 					open_orders()
 			else:
 				toast(L.t("not_enough"), 1), 2, "", 26)
+		b.tooltip_text = L.t("tip_give")
+		if again:   # one is gone and the next has come under the finger: it was not meant
+			ActRow.guard(b, Luck.ms())
 		b.custom_minimum_size = Vector2(56, TOUCH + 4.0)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)
@@ -3919,10 +3923,10 @@ func _tile(glyph: String, word: String, state: String, kind: int, cb: Callable) 
 		b.add_theme_font_size_override("font_size", clampi(int(17.0 * word_room(b) / maxf(need, 1.0)), 13, 17)))
 	return b
 
-## How much room there is for the words of a button, beside its picture.
+## How much room there is for the words of a button, beside its picture (or under it, where the whole width is theirs).
 static func word_room(b: Button) -> float:
 	var room := b.size.x - b.get_theme_stylebox("normal").get_minimum_size().x
-	if b.icon != null:
+	if b.icon != null and b.vertical_icon_alignment != VERTICAL_ALIGNMENT_TOP:
 		room -= minf(b.icon.get_width(), b.get_theme_constant("icon_max_width")) + b.get_theme_constant("h_separation")
 	return room
 

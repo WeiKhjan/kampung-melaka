@@ -37,7 +37,7 @@ static func check(m: Node) -> void:
 	Prefs.tutor_me = -1
 	var keep := [L.lang, m.get_window().size]
 	var only: String = m.arg("part")
-	for e: Array in [["row", _row], ["tabs", _tabs], ["talk", _talk], ["look", _look], ["raid", _raid], ["bubbles", _bubbles], ["aims", _aims], ["inland", _inland], ["names", _names], ["mouse", _mouse], ["pics", _pics]]:
+	for e: Array in [["row", _row], ["tabs", _tabs], ["orders", _orders], ["talk", _talk], ["look", _look], ["raid", _raid], ["bubbles", _bubbles], ["aims", _aims], ["inland", _inland], ["names", _names], ["mouse", _mouse], ["pics", _pics]]:
 		if only == "" and e[0] != "pics" or e[0] in only.split(","):
 			await (e[1] as Callable).call(m)
 			if m.walk.mode != "":
@@ -225,7 +225,7 @@ static func _tabs(m: Node) -> void:
 					var row: Array = (ui.sheet_body.get_child(0) as Control).get_children() if what == "book" else ui.sheet.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.has_meta("cat"))
 					for k in row.size():
 						now["tab %d" % k] = (row[k] as Control).get_global_rect()
-						if what == "book" and ui.text_w((row[k] as Button).text, (row[k] as Button).get_theme_font_size("font_size")) > (row[k] as Button).size.x - 10.0:
+						if what == "book" and ui.text_w((row[k] as Button).text, (row[k] as Button).get_theme_font_size("font_size")) > UI.word_room(row[k]) + 0.6:
 							small.append("%s %s" % [size, (row[k] as Button).text])
 					for k: String in now:
 						n += 1
@@ -238,6 +238,35 @@ static func _tabs(m: Node) -> void:
 			ui.close_sheet()
 	_ok("the tabs and the cross stay where they are on every page", moved.is_empty() and n > 300, "%d looked at; %s" % [n, str(moved)])
 	_ok("the names on the book's tabs can be read whole", small.is_empty(), "; ".join(small))
+
+# ---------- the basket: one order is given, and the next comes under the finger ----------
+
+static func _orders(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	await _screen(m, Vector2i(390, 844), 1)
+	var was := [g.orders.open.duplicate(), g.res.duplicate()]
+	var u := _walker(m)
+	g.orders.open.clear()
+	for r: String in ["kayu", "padi", "ikan"]:
+		g.res[r] = 500.0
+		g.orders.open.append({"by": "folk", "r": r, "n": 10, "gold": 12, "day": g.day, "c": u.comm, "name": g.agents.name_of(u), "who": Walk.face_key(u)})
+	ui.open_orders()
+	await _frames(m, 10)
+	var give := func() -> Array:
+		return ui.sheet_body.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "" and b.is_visible_in_tree())
+	var at := ((give.call() as Array)[1] as Button).get_global_rect().get_center()
+	await _tap(m, at)
+	await _tap(m, at)   # (the finger trembled)
+	await _wait(m, 1.0)
+	var left: int = g.orders.open.size()
+	_ok("two taps on one order give that order, not the next as well", left == 2, "%d of 3 left" % left)
+	await _tap(m, ((give.call() as Array)[0] as Button).get_global_rect().get_center())
+	await _wait(m, 0.3)
+	_ok("...and the next when it is meant", g.orders.open.size() == left - 1)
+	g.orders.open = was[0]
+	g.res = was[1]
+	ui.close_sheet()
 
 # ---------- a talk ----------
 

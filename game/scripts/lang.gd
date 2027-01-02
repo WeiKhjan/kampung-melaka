@@ -1865,6 +1865,7 @@ const T := {
 	"tip_fewer": ["少一个人", "One worker fewer", "Kurang seorang pekerja"],
 	"tip_more": ["多一个人", "One worker more", "Tambah seorang pekerja"],
 	"tip_free": ["空着的位置", "A free place", "Tempat kosong"],
+	"tip_give": ["交货", "Hand it over", "Serahkan"],
 	"tip_about": ["介绍", "About it", "Tentangnya"],
 	"tip_north": ["转回原来的方向", "Turn the view back", "Pusing semula pandangan"],
 	"res_keys": ["按 W A S D 走路", "Walk with W A S D", "Berjalan dengan W A S D"],

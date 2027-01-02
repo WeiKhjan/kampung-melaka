@@ -69,7 +69,7 @@ func open(which := "") -> void:
 		b.custom_minimum_size = Vector2(each, 62.0)
 		b.clip_text = true
 		var px := 16
-		while px > 11 and ui.text_w(word, px) > each - 14.0:
+		while px > 11 and ui.text_w(word, px) > each - 16.0:
 			px -= 1
 		b.add_theme_font_size_override("font_size", px)
 		if id == "finds":
