@@ -89,7 +89,7 @@ func _big_window() -> void:
 		_check(changes <= 5 and late < 1200, "...and then it stays: %d changes, the last at picture %d" % [changes, late])
 		main.free()
 
-## A screen that shows sixty, a graphics chip that takes 22 to 30 thousandths of a second for a picture, and one picture waiting to be shown,
+## A screen that shows sixty, a graphics chip that takes 25 to 32 thousandths of a second for a picture, and one picture waiting to be shown,
 ## as the drivers have it: how often a picture stays longer or shorter than the one before, as they come and when they are held to a beat.
 func _beat() -> void:
 	var dice := RandomNumberGenerator.new()
@@ -103,7 +103,7 @@ func _beat() -> void:
 	var seen: Array[float] = [0.0, 0.0]
 	var from := -1
 	for i in 2400:
-		chip = maxf(at + 0.004, chip) + dice.randf_range(0.022, 0.030)
+		chip = maxf(at + 0.004, chip) + dice.randf_range(0.025, 0.032)
 		seen.append(maxf(ceilf(chip * 60.0 - 0.0001) / 60.0, seen[-1] + 1.0 / 60.0))
 		var next := maxf(at + 0.004, seen[-2])
 		if Engine.max_fps > 0:
@@ -119,17 +119,17 @@ func _beat() -> void:
 	_check(is_equal_approx(PaintPace.at, 30.0) and is_equal_approx(Anim.wanted_fps(), 30.0), "...of 30, and the others want no more: %.1f" % PaintPace.at)
 	var before := _limps(seen, 2, from)
 	var after := _limps(seen, from + 10, 2300)
-	_check(before > 0.6 and after < 0.35, "Of a hundred pictures %.0f limped, with the beat %.0f" % [before * 100.0, after * 100.0])
+	_check(before > 0.45 and after < 0.3, "Of a hundred pictures %.0f limped, with the beat %.0f" % [before * 100.0, after * 100.0])
 	for i in 200:
 		PaintPace.judge(0.05, 60.0, true)
 	_check(PaintPace.at == 0.0 and Engine.max_fps == int(ProjectSettings.get_setting("application/run/max_fps", 0)), "A beat that cannot be held is given up, and the limit with it")
-	for rate: float in [24.0, 50.0, 60.0]:   # too slow for one, or quick enough without
+	for rate: float in [24.0, 38.0, 50.0, 60.0]:   # too slow for one, or quick enough without
 		PaintPace.let_go()
 		for i in int(rate) * 20:
 			PaintPace.judge(1.0 / rate, 60.0, true)
 		_check(PaintPace.at == 0.0, "No beat at %.0f pictures a second" % rate)
 	for i in 800:
-		PaintPace.judge(1.0 / 36.0, 60.0, false)
+		PaintPace.judge(1.0 / 34.0, 60.0, false)
 	_check(PaintPace.at == 0.0, "No beat while the picture can still be made lighter")
 	PaintPace.let_go()
 	Engine.max_fps = limit
