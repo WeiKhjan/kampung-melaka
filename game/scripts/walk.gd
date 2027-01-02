@@ -660,7 +660,8 @@ static func face_key(u: Agents.Unit) -> String:
 
 ## Whatever stands between the camera and the one we are with goes for as long as it does (Sight, SeeThrough).
 func _duck(dt: float) -> void:
-	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0 and not Eyes.on
+	# (whoever is walked at every distance one can walk at, WalkCam.FAR and all: from there a crown covers the whole of them)
+	var on := (mode == "walk" or (mode == "follow" and rig.zoom < 9.0)) and who != null and who.node.visible and not Eyes.on
 	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8) * lerpf(1.0, rig.tight * 0.85, rig.walk)   # (walking, the picture is nearer: less will do)
 	_see_r = lerpf(_see_r, reach if on else 0.0, 1.0 - exp(-dt * 8.0))
 	if not on and _see_r < 0.03:

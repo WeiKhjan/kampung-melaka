@@ -11,6 +11,10 @@ extends Node
 ## times moved aside by some pixels wherever the shape is not. So the line moves, hides, swings and dies with the thing
 ## itself, and is as wide at every distance. When nothing is chosen no node wears it and nothing is drawn.
 ##
+## Whoever the player walks as is the player just then and needs no pointing out. But what stands before them has a line on it where
+## they are: a crown that has not stepped aside yet, the people of a feast, a banner, a stall. Only where they are covered is
+## anything of it seen (the depth test the other way round), and it is worn only while something may be in the way (barred).
+##
 ## The frame on the ground belongs to placing and moving alone (UI's ghost), and there nothing is chosen.
 
 const FIRST := 8             # render priority of the shape; the lines follow. (Terrain's picked trees: 4 to 7)
@@ -19,6 +23,9 @@ const GLOW := 0.7            # seconds of glow when something is chosen
 const LOOK := 0.25           # seconds between two looks at what belongs to it (a yard piece, a new door)
 const GOLD := Color(1.0, 0.84, 0.36)   # the interface's gold, lighter: the picture's own grading takes it down to that again
 const RIM := Color(0.2, 0.1, 0.03, 0.72)
+const WALKED := 0.85        # ...and of the one who is walked
+const WAY := 14.0            # tiles toward the eye in which something may stand before whoever is walked
+const BAR := 0.9             # seconds the line is kept after the last of it
 const VEILED := 0.32         # how much of the line shows through what stands before it
 
 var ui: UI
@@ -33,6 +40,8 @@ var _look_t := 0.0
 var _age := 0.0
 var _style := ""
 var _cut := Vector2i.ZERO
+var _bar_t := 0.0            # the line for whoever is walked is worn so long yet...
+var _bar_look := 0.0         # ...and it is looked again in so long
 
 static var _chains := {}     # style -> [the chain for all that is modelled, the same for the cloth of a flag]
 
@@ -52,10 +61,46 @@ func chosen() -> Object:
 	# whoever is walked is the player just then, and needs no pointing out
 	if (walk.mode == "card" or walk.mode == "follow") and walk.who != null and not walk.who.gone:
 		return walk.who
+	if walk.mode == "walk" and not Eyes.on and _bar_t > 0.0 and walk.who != null and not walk.who.gone:
+		return walk.who
 	return null
+
+## May something stand before whoever is walked just now? Asked of the boxes of all that is drawn; the graphics chip then knows exactly.
+func barred() -> bool:
+	var u := walk.who
+	if u == null or u.gone or not is_instance_valid(u.node) or not u.node.visible:
+		return false
+	var t := g.terrain
+	for mm: MultiMesh in t._woods:   # a kind of plant of which one stands there (SeeThrough)
+		if t._woods[mm][2]:
+			return true
+	var d := ui.rig.dir()
+	var side := Vector3(-d.z, 0, d.x).normalized() * 0.16
+	var at := u.node.global_position
+	var space := ui.rig.get_world_3d().scenario
+	for q: Vector3 in [Vector3(0, 0.45, 0) + side, Vector3(0, 0.45, 0) - side, Vector3(0, 0.15, 0)]:
+		for id: int in RenderingServer.instances_cull_ray(at + q + d * 0.25, at + q + d * WAY, space):
+			var n := instance_from_id(id) as GeometryInstance3D
+			if n == null or n is MultiMeshInstance3D or n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or u.node.is_ancestor_of(n):
+				continue
+			var size := n.get_aabb().size
+			if size.y > 0.12 and maxf(size.x, size.z) < 12.0:   # (not the land, nor a shadow on it)
+				return true
+	return false
 
 func _process(dt: float) -> void:
 	g.terrain.show_pegs(ui.title == null and not ui.hidden and not walk.shy and not walk.mode in ["walk", "follow"] and not is_instance_valid(ui.rig.front_row))
+	if walk.mode == "walk" and not Eyes.on:
+		var dt_ := minf(dt / Engine.time_scale, 0.1) if Engine.time_scale > 0.0 else 0.016
+		_bar_t -= dt_
+		_bar_look -= dt_
+		if _bar_look <= 0.0:
+			_bar_look = LOOK
+			if barred():
+				_bar_t = BAR
+	else:
+		_bar_t = 0.0
+		_bar_look = 0.0
 	var c := chosen()
 	if c == null:
 		if _for != null:
@@ -65,7 +110,7 @@ func _process(dt: float) -> void:
 	if c != _for:
 		clear()
 		_for = c
-		_age = 0.0
+		_age = 0.0 if walk.mode != "walk" or not c is Agents.Unit else GLOW + 1.0   # (no glow for whoever is walked)
 	var root := _node_of(c)
 	var wear: SeeThrough.Wear = walk.through.worn.get(c) if c is Game.Bld and walk.through != null else null
 	var cut := wear.cut if wear != null else Vector2i.ZERO
@@ -105,7 +150,9 @@ func _node_of(c: Object) -> Node3D:
 
 ## How much is drawn for the line: Saver, a building on a phone (the app or its browser), all else. A villager is small
 ## and soon behind something, so theirs is drawn in full there too.
-static func look(c: Object) -> String:
+static func look(c: Object, walked := false) -> String:
+	if c is Agents.Unit and walked:
+		return "walked" if not Prefs.low else "walked_plain"
 	if Prefs.low:
 		return "plain"
 	var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
@@ -123,7 +170,7 @@ func _wear(wear: SeeThrough.Wear = null) -> void:
 			var part: int = wear.kids[n][0]
 			if part > 0 and wear.gone[part] > 0.5 and is_instance_valid(n):
 				on.erase(n)
-	var style := look(_for)
+	var style := look(_for, walk.mode == "walk")
 	if style != _style:
 		_trim(Vector2i.ZERO)
 		_style = style
@@ -202,22 +249,28 @@ func _gather(n: Node, cloth: Array[GeometryInstance3D]) -> void:
 
 # ---------- the line itself ----------
 
-## The passes of a style: [seen through everything?, how far aside, how many sides, what colour].
+enum { BEFORE, THROUGH, BEHIND }   # hidden by what stands nearer; seen through everything; seen only where something stands nearer
+
+## The passes of a style: [which of the three, how far aside, how many sides, what colour].
 static func _passes(style: String) -> Array:
 	var gold := untone(GOLD)
 	var rim := untone(RIM)
 	if style == "plain":   # Saver: the gold alone, over everything
-		return [[true, 1.0, 4, gold]]
+		return [[THROUGH, 1.0, 4, gold]]
+	if style == "walked_plain":
+		return [[BEHIND, 1.1, 4, Color(gold, WALKED)]]
+	if style == "walked":
+		return [[BEHIND, 1.0, 4, Color(gold, WALKED)], [BEHIND, WIDE, 4, rim]]
 	if style == "light":   # a phone: gold and rim, a third fewer drawings, and nothing through what stands before it
-		return [[false, 1.0, 4, gold], [false, WIDE, 4, rim]]
-	return [[false, 1.0, 6, gold], [false, WIDE, 4, rim], [true, 0.9, 4, Color(gold, VEILED)]]
+		return [[BEFORE, 1.0, 4, gold], [BEFORE, WIDE, 4, rim]]
+	return [[BEFORE, 1.0, 6, gold], [BEFORE, WIDE, 4, rim], [THROUGH, 0.9, 4, Color(gold, VEILED)]]
 
 static func _chain(style: String) -> Array:
 	if _chains.has(style):
 		return _chains[style]
 	var out: Array = []
 	for cloth in 2:
-		var first := _material(true, cloth == 1, FIRST, Color(untone(GOLD), 0.0), Vector2.ZERO)
+		var first := _material(THROUGH, cloth == 1, FIRST, Color(untone(GOLD), 0.0), Vector2.ZERO)
 		var last := first
 		var order := FIRST
 		for p: Array in _passes(style):
@@ -230,9 +283,9 @@ static func _chain(style: String) -> Array:
 	_chains[style] = out
 	return out
 
-static func _material(through: bool, cloth: bool, order: int, tint: Color, aside: Vector2) -> ShaderMaterial:
+static func _material(how: int, cloth: bool, order: int, tint: Color, aside: Vector2) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = _shader(through, cloth)
+	m.shader = _shader(how, cloth)
 	m.render_priority = order
 	m.set_shader_parameter("tint", Vector4(tint.r, tint.g, tint.b, tint.a))
 	m.set_shader_parameter("aside", aside)
@@ -240,12 +293,12 @@ static func _material(through: bool, cloth: bool, order: int, tint: Color, aside
 	return m
 
 static var _shaders := {}
-static func _shader(through: bool, cloth: bool) -> Shader:
-	var key := int(through) + 2 * int(cloth)
+static func _shader(how: int, cloth: bool) -> Shader:
+	var key := how + 3 * int(cloth)
 	if not _shaders.has(key):
 		var sh := Shader.new()
 		sh.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled%s;\n%s%s#include \"res://shaders/chosen_line.gdshaderinc\"\n" % [
-			", depth_test_disabled" if through else "", "" if through else "#define NEAR\n", "#define CLOTH\n" if cloth else ""]
+			["", ", depth_test_disabled", ", depth_test_inverted"][how], "" if how == THROUGH else "#define NEAR\n", "#define CLOTH\n" if cloth else ""]
 		_shaders[key] = sh
 	return _shaders[key]
 

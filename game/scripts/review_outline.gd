@@ -198,6 +198,20 @@ static func _on(m: Node, root: Node3D, what: String) -> bool:
 static func _tap(m: Node, at: Vector3) -> void:
 	m._on_tap(m.rig.screen_of(at))
 
+## Nothing built within three tiles.
+static func _bare(m: Node, p: Vector2) -> bool:
+	for j in range(-3, 4):
+		for i in range(-3, 4):
+			if m.game.occ.has(Vector2i(p.floor()) + Vector2i(i, j)):
+				return false
+	return true
+
+static func _put(m: Node, u: Agents.Unit, p: Vector2) -> void:
+	u.pos = p
+	u.node.position = Vector3(p.x, 0, p.y)
+	m.rig.target = Vector3(p.x, 0, p.y)
+	await _frames(m, 2)
+
 static func check(m: Node) -> void:
 	var g: Game = m.game
 	var ui: UI = m.ui
@@ -337,7 +351,35 @@ static func check(m: Node) -> void:
 	u.node.visible = true
 	if walk.can_walk(u):
 		walk.walk()
-		await _on(m, null, "a villager walked by the player")
+		var was_at := u.pos
+		var open := Vector2.INF
+		var wood_at := Vector2.INF
+		for p: Vector2 in ReviewWays.places(m):   # in the open there is none...
+			var near := ReviewWays._before(m, p)
+			if open == Vector2.INF and near.is_empty() and _bare(m, p):
+				await _put(m, u, p)
+				await _wait(m, Outline.BAR + Outline.LOOK * 2.0)
+				if m.outline._bar_t <= 0.0:
+					open = p
+			elif wood_at == Vector2.INF and near.any(func(e: Array) -> bool: return e[1] < 1.2 and e[2] < 0.3 and e[4] < 1.2):
+				wood_at = p
+			if open != Vector2.INF and wood_at != Vector2.INF:
+				break
+		await _put(m, u, open)
+		await _wait(m, Outline.BAR + Outline.LOOK * 2.0)
+		await _on(m, null, "a villager walked by the player in the open")
+		await _put(m, u, wood_at)   # ...and with something before them it is there, but to be seen only where they are covered
+		await _wait(m, Outline.LOOK * 2.0)
+		await _on(m, u.node, "a villager walked by the player behind something")
+		var pass_: ShaderMaterial = (Outline._chain("walked_plain" if Prefs.low else "walked")[0] as ShaderMaterial).next_pass
+		if not m.outline.on.is_empty() and m.outline.worn(m.outline.on[0]).next_pass != pass_:
+			_fail("whoever is walked wears the line of somebody chosen")
+		while pass_ != null:
+			if not pass_.shader.code.contains("depth_test_inverted"):
+				_fail("the line of whoever is walked is seen where nothing covers them")
+			pass_ = pass_.next_pass
+		print("OUTLINE walked: none at %s, behind something at %s" % [open, wood_at])
+		await _put(m, u, was_at)
 		walk.leave()
 		await _on(m, u.node, "let go of, and followed again")
 	ui.set_hidden(true)

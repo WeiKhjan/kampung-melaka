@@ -1959,7 +1959,7 @@ func _dress(mm: MultiMesh) -> void:
 	var simple: bool = _far or (_small_far and _names[mm] in UNDERGROWTH) or (_broad and _names[mm] in BLADES)
 	var m: ArrayMesh = e[1] if simple and e[1] != null else (e[3] if _near and e[3] != null and _plants.is_seen(mm) else e[0])
 	if e[2]:
-		m = see_mesh(m)
+		m = see_mesh(m, foot_of(e[0]))
 	if mm.mesh != m:
 		mm.mesh = m
 
@@ -2003,13 +2003,18 @@ static func crown_of(m: ArrayMesh) -> Vector4:
 			low = maxf(low, (RenderingServer.mesh_get_surface(m.get_rid(), k).get("aabb", AABB()) as AABB).position.y)
 	return Vector4(maxf(box.size.x, box.size.z) * 0.42, low, box.end.y, 1.0)
 
-func see_mesh(m: ArrayMesh) -> ArrayMesh:
+## ...and how thick its foot is (see_trunk), in whichever of its forms.
+func foot_of(full: Mesh) -> float:
+	return float(_girth[full][2]) if _girth.has(full) else 0.0
+
+func see_mesh(m: ArrayMesh, foot := 0.0) -> ArrayMesh:
 	if not _see.has(m):
 		var c: ArrayMesh = m.duplicate()
 		var crown := crown_of(m)
 		for k in c.get_surface_count():
 			var mat := MB.see_of(c.surface_get_material(k))
 			mat.set_shader_parameter("see_crown", crown)
+			mat.set_shader_parameter("see_trunk", foot)
 			look.bind(mat)
 			c.surface_set_material(k, mat)
 		_see[m] = c
