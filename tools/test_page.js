@@ -18,10 +18,11 @@ class Engine {
 	static getMissingFeatures() { return []; }
 	preloadFile(f) { return fetch(f).then((r) => r.text()); }
 	async startGame(o) {
+		if (window.drip) await window.drip(o);
 		const pack = await this.preloadFile('index.pck');
 		const wasm = await fetch('index.wasm').then((r) => r.text());
 		await Godot({});
-		if (!window.drip) o.onProgress(1, 1);
+		o.onProgress(1, 1);
 		if (window.hold) await window.hold(o);
 		window.game = [document.querySelector('meta[name=v]').content, VERSION_OF_ENGINE, pack, wasm].join(' ');
 		navigator.serviceWorker.register(this.c.serviceWorker);
@@ -303,9 +304,8 @@ const touch = () => Object.defineProperty(navigator, 'maxTouchPoints', { get: ()
 			['the game is on its Saver', {}, () => localStorage.setItem('km-saver', '1')],
 			['the page fell over while it played', {}, () => localStorage.setItem('km-film', 'playing')],
 			['a slow line: 300 KB a second', {}, () => {
-				window.drip = true;
 				let n = 0;
-				window.hold = (o) => new Promise(() => setInterval(() => o.onProgress(Math.min(n += 30000, 9e6), 9e6), 100));
+				window.drip = (o) => new Promise(() => setInterval(() => o.onProgress(Math.min(n += 30000, 9e6), 9e6), 100));
 			}],
 		]) {
 			[c, p] = await start(options, init, arg);

@@ -21,6 +21,7 @@ function built(page, worker = GODOT) {
     for (const f of ["icon-192.png", "icon-maskable-512.png"]) cpSync(join(cloud, "public", f), join(dir, f));
     writeFileSync(join(dir, "index.html"), page);
     writeFileSync(join(dir, "index.service.worker.js"), worker);
+    for (const f of ["film-wide.mp4", "film-wide.webp"]) writeFileSync(join(dir, f), "");
     writeFileSync(join(dir, "index.manifest.json"), JSON.stringify({ display: "standalone", name: "Kampung Malaysia", start_url: "./index.html", icons: [{ src: "index.512x512.png", sizes: "512x512", type: "image/png" }] }));
     execFileSync("python3", [join(cloud, "webapp.py"), dir], { stdio: "pipe" });
     return { worker: readFileSync(join(dir, "index.service.worker.js"), "utf8"), manifest: JSON.parse(readFileSync(join(dir, "index.manifest.json"), "utf8")) };
@@ -114,6 +115,20 @@ test("a new version has a store of its own; the old one goes", async () => {
   assert.equal(two.stores.size, 2);
   assert.ok(two.stores.has("somebody else's"));
   assert.equal(await two.get("/index.pck"), "two /index.pck");
+});
+
+test("the film behind the loading words is kept once the page has asked for it, and the game does not wait for it", async () => {
+  const w = run(built("page").worker);
+  w.net = server("one");
+  await w.start();
+  for (const f of ["/index.js", "/index.wasm", "/index.pck"]) await w.get(f);
+  assert.ok(!w.asked.some((f) => f.startsWith("/film-")));
+  w.net = () => null;
+  assert.equal(await w.get("/", "navigate"), "one /");
+  w.net = server("one");
+  await w.get("/film-wide.mp4");
+  w.net = () => null;
+  assert.equal(await w.get("/film-wide.mp4"), "one /film-wide.mp4");
 });
 
 test("everything else goes its own way: saves, other pages, other addresses", async () => {

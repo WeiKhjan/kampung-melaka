@@ -327,6 +327,7 @@ jobs:
           unzip -l build/android/KampungMalaysia.apk | grep -q "baked/thumbs.json"   # the pictures are really in the app
           unzip -l build/android/KampungMalaysia.apk | grep -q "baked/thumbs_1.res"
           unzip -l build/android/KampungMalaysia.apk | grep -q "baked/cards/roti_canai.pic"
+          unzip -l build/android/KampungMalaysia.apk | grep -q "assets/loading/fields_tall.webp"   # the scenes of the loading screen
           unzip -p build/android/KampungMalaysia.apk assets/baked/build.json | grep -q "\"n\": $GITHUB_RUN_NUMBER,"   # and it knows its number
           # what the updater counts on: the number Android goes by, the right to open the Install screen, and the key
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

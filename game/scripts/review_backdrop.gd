@@ -3,7 +3,7 @@ extends RefCounted
 ## The scenes behind the loading screen (tools/make_loading_film.sh): the kampung as it is, without interface, words over heads
 ## or marks, and the camera hardly moving. By hand:
 ##   --backdrop=NAME --demo=... [--fest=...] [--site=N]: one of SCENES, set up as it stands there
-##   --secs=S     with --write-movie: so many seconds of it are filmed, and that is all
+##   --secs=S     so many seconds of it, every picture as a file 0000.png, 0001.png ... in the folder --shot (with --fixed-fps=24)
 ##   --shot=FILE  without --secs: one picture of it, the camera at the middle of its way
 ##   --dx, --dz, --zoom, --t, --wait: another place, width, hour, or so much longer before it begins (for finding a good one)
 
@@ -18,6 +18,8 @@ const SCENES := {
 	"jetty": {"wait": 6.0, "t": 0.66, "zoom": [5.6, 5.0], "up": [0.08, 0.12], "push": 0.04, "drift": 0.0},
 	"pair": {"wait": 3.0, "t": 0.49, "zoom": [5.0, 4.4], "up": [0.1, 0.12], "push": 0.05, "drift": 0.0},
 }
+
+const SETTLE := 3          # the first pictures are not kept: shadows and lights still find their places
 
 var m: Node
 var g: Game
@@ -66,7 +68,7 @@ func _film(id: String) -> void:
 	at += Vector3(float(m.arg("dx", "0")), 0, float(m.arg("dz", "0")))
 	var right := CamRig.out(Vector3(1, 0, -1).normalized())
 	var secs := float(m.arg("secs", "0"))
-	var n := maxi(int(round(secs / maxf(m.get_process_delta_time(), 0.001))), 0)
+	var n := int(round(secs / maxf(m.get_process_delta_time(), 0.001))) + SETTLE
 	var look := func(f: float) -> void:
 		rig.enabled = false
 		rig._has_goal = false
@@ -93,6 +95,9 @@ func _film(id: String) -> void:
 		look.call(float(k) / maxf(n - 1, 1.0))
 		if hold.is_valid():
 			hold.call()
+		await RenderingServer.frame_post_draw
+		if k >= SETTLE:
+			m.get_viewport().get_texture().get_image().save_png("%s/%04d.png" % [m.arg("shot"), k - SETTLE])
 		await m.get_tree().process_frame
 
 ## A grown-up who may be led by the hand.
@@ -172,10 +177,10 @@ func _sampan() -> void:
 	var out := bt._fit(bt.pos + Vector2(-0.6, 2.4), 0.4)   # (clear of the sand)
 	if out != Vector2.INF:
 		bt.pos = out
-	m.walk._joy_v = Vector2(0.42, 0.17)   # along the shore, and no faster than one looks
+	m.walk._joy_v = Vector2(0.16, 0.065)   # along the shore, and no faster than one looks: it crosses the middle on its way
 	hold = func() -> void:
 		if not filming:
-			at = Vector3(m.walk.boat.pos.x, 0, m.walk.boat.pos.y)
+			at = Vector3(m.walk.boat.pos.x + 0.5, 0, m.walk.boat.pos.y - 0.5)
 
 func _jetty() -> void:
 	by("demo").open(m, "gaze")
