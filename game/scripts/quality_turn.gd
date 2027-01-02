@@ -4,7 +4,7 @@ extends RefCounted
 ## driver. They were all made in the one picture that came after the click: it stood still for five to ten seconds without a word, the system
 ## took the window for dead, and a second click, kept until the end, turned the setting back again.
 ##
-## So now the loading screen with the kite comes up at once, the programs are made behind it a few at a time (Warm.once), and it swallows
+## So now the loading screen comes up at once, the programs are made behind it a few at a time (Warm.once), and it swallows
 ## what is clicked meanwhile. That is once for each quality while the game is open: going back is at once.
 ## It is the same when the game itself goes over to Saver (Main._speed_check).
 

@@ -277,6 +277,9 @@ func _ready() -> void:
 		by("review_armour").pose(self, arg("armour"))
 	if arg("album") != "" and arg("check") == "":   # review: --album=try|...: pictures for the album, taken and put into --out (ReviewAlbum)
 		by("review_album").pose(self, arg("album"))
+	if arg("backdrop") != "":   # the scenes behind the loading screen, filmed: tools/make_loading_film.sh (ReviewBackdrop)
+		by("review_backdrop").pose(self, arg("backdrop"))
+		return
 	if arg("moving") != "" and arg("moving") != "0":   # review: --moving=<scene>: a sledge, a raft, two with a pole ... set going, for a picture (ReviewMoving)
 		by("review_moving").pose(self, arg("moving"))
 	if arg("grill") != "":   # review: --grill=<level>[,<side of the water>[,<beat>[,<share>]]]: the Seaside Grill at work, for a picture

@@ -9052,6 +9052,81 @@ static func _ld_how_long() -> void:
 			if end > 12.0 and told.all(func(e: Array) -> bool: return e[1] <= 0):
 				_ld_fail("how long: it never said anything in a wait of %.0f s" % end)
 
+## The scenes behind the loading words: all there, for a wide screen and an upright one, light enough; one after the other by the
+## clock, melting while pictures come quickly and a plain change when they do not; the words on their dark ground, inside the
+## screen; and nothing of it on the Saver or after a start that fell over: there the emblem stands with its kite, as before.
+static func _ld_scenes(tree: SceneTree) -> void:
+	var bytes := 0
+	for id: String in Loading.SCENES:
+		for shape: String in ["wide", "tall"]:
+			var raw := FileAccess.get_file_as_bytes(Loading.SCENE % [id, shape])
+			var img := Image.new()
+			bytes += raw.size()
+			if raw.is_empty() or img.load_webp_from_buffer(raw) != OK or img.get_size() != (Vector2i(1600, 900) if shape == "wide" else Vector2i(900, 1600)):
+				_ld_fail("the scene %s for a %s screen is missing or of another size" % [id, shape])
+	print("  the scenes: %d files, %d KB" % [Loading.SCENES.size() * 2, bytes >> 10])
+	if bytes > 2000000:
+		_ld_fail("the scenes weigh %d KB" % (bytes >> 10))
+	var was := tree.root.size
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(720, 1560), Vector2i(720, 720), Vector2i(1560, 720)]:
+		tree.root.size = size
+		Loading.force = 1
+		var wide := size.x >= size.y
+		for plain: bool in [false, true]:
+			Loading.gentle = plain
+			Loading.cover(tree, "enter", "Gunung Kinabalu")
+			for k in 3:
+				await tree.process_frame
+			var me := Loading.it
+			if (me._scenes == null) != plain or me._kite.visible != plain:
+				_ld_fail("after a start that fell over: %s, the scenes %s, the kite %s" % [plain, me._scenes, me._kite.visible])
+			if not plain:
+				if (me._scenes._now.get_width() > me._scenes._now.get_height()) != wide:
+					_ld_fail("on a screen of %s the picture is %s" % [size, me._scenes._now.get_size()])
+				me._face.set_anchors_preset(Control.PRESET_TOP_LEFT)
+				me._face.size = Vector2(size) * 720.0 / mini(size.x, size.y)   # (as the window's stretching has it)
+				me._place()
+				me._tip.text = Loading.ONCE[1] + "\n" + Loading.LEFT[1] % 25
+				var y := me._scenes.ground - 1.0
+				for c: Control in [me._name, me._line, me._dots, me._tip]:
+					if c.position.y < y or c.position.x < 0.0 or c.position.x + c.size.x > me._face.size.x or c.position.y + maxf(c.size.y, c.get_combined_minimum_size().y) > me._face.size.y:
+						_ld_fail("on a screen of %s the words lie over one another or beside it: %s" % [size, c.get_rect()])
+					y = c.position.y + c.size.y
+				# the clock: pictures that come quickly, and pictures that do not
+				var sc := me._scenes
+				for quick: bool in [true, false]:
+					var n0 := Loading.shown.size()
+					var t := sc._last
+					var gap := 16 if quick else 400
+					var most := 0
+					var end := t + 4 * Loading.SHOW
+					while t < end:
+						t += gap
+						sc.tend(t, true)
+						most = maxi(most, t - sc._since)
+					var got := Loading.shown.slice(n0)
+					if got.is_empty() or not Array(got).all(func(e: String) -> bool: return e.ends_with(":melt" if quick else ":cut")) or most > Loading.SHOW + Loading.BLEND + 2 * gap:
+						_ld_fail("pictures every %d msec: %s, the longest stood %d msec" % [gap, ",".join(got), most])
+				# while a phone reads the scripts there is only ever one of them, whatever the pace
+				var at := sc._last
+				var n1 := Loading.shown.size()
+				for k in 300:
+					at += 16 if k % 50 < 40 else 2500
+					sc.tend(at, true, true)
+					if sc._melt < 0 and sc._next != null or sc._now == null:
+						_ld_fail("a second scene is held while the scripts are read")
+						break
+					if k == 0:
+						n1 = Loading.shown.size()   # (what had begun to melt is through)
+				if Loading.shown.size() - n1 < 5 or not Array(Loading.shown.slice(n1)).all(func(e: String) -> bool: return e.ends_with(":cut")):
+					_ld_fail("while the scripts are read: %s" % [Loading.shown.slice(n1)])
+			me.queue_free()
+			Loading.it = null
+			Loading.busy = false
+			await tree.process_frame
+	Loading.gentle = false
+	tree.root.size = was
+
 static func _ld_fail(what: String) -> void:
 	print("bad: ", what)
 	_ld_bad += 1
@@ -9084,16 +9159,25 @@ static func _ld_through(tree: SceneTree, what: String, screen: bool, from := 0, 
 	var got0 := probe.got
 	var eaten0 := Loading.eaten
 	var sent0 := _ld_sent
+	var shown0 := maxi(Loading.shown.size() - 1, 0)   # (the first scene came with the cover, before this was called)
 	var saved := FileAccess.get_file_as_string(SaveFile.at(SaveFile.PATH))
 	var t0 := Time.get_ticks_msec()
 	if screen and not (Loading.up() and Loading.busy):
 		_ld_fail("%s: the work was begun without the loading screen" % what)
 	var n := 0
 	var half := 0
+	var empty := 0
+	var held: Array[WeakRef] = []   # the scenes' pictures: none of them is to be left when the screen has gone
 	_ld_text = ""
 	while n < 20000:
 		await tree.process_frame
 		n += 1
+		if Loading.up() and Loading.it._scenes != null:
+			var two: Array = [Loading.it._scenes._now, Loading.it._scenes._next]
+			empty += int(two[0] == null or (two[0] as Texture2D).get_width() < 900)
+			for t: Texture2D in two:
+				if t != null and (held.is_empty() or not held.any(func(w: WeakRef) -> bool: return w.get_ref() == t)):
+					held.append(weakref(t))
 		var m := tree.current_scene
 		if _ld_text == "" and not Loading.busy and m != null and m.get("feel") != null and m.get("ui") != null and (m.ui as UI).root != null and (old == null or not is_instance_valid(old) or m != old):
 			_ld_text = (m.game as Game).save_text()
@@ -9143,6 +9227,18 @@ static func _ld_through(tree: SceneTree, what: String, screen: bool, from := 0, 
 		_ld_fail("%s: it did not advance: %s" % [what, ",".join(marks)])
 	if Loading.up() or tree.root.find_children("*", "Loading", false, false).size() > 0:
 		_ld_fail("%s: the loading screen is still there" % what)
+	# the scenes: there from the first frame, each the next one in its turn, never an empty screen, and given back
+	var seen := Loading.shown.slice(shown0)
+	if held.is_empty() or seen.is_empty() or not seen[0].ends_with(":first") or seen[0].get_slice("@", 1).get_slice(":", 0) != marks[0].get_slice("@", 1):
+		_ld_fail("%s: no scene in the first frame: %s, covered at %s" % [what, ",".join(seen), marks[0]])
+	for k in range(1, seen.size()):
+		if (Loading.SCENES.find(seen[k].get_slice("@", 0)) - Loading.SCENES.find(seen[k - 1].get_slice("@", 0)) + Loading.SCENES.size()) % Loading.SCENES.size() != 1:
+			_ld_fail("%s: the scenes do not take turns: %s" % [what, ",".join(seen)])
+	if empty > 0:
+		_ld_fail("%s: %d frames without a picture" % [what, empty])
+	if held.any(func(w: WeakRef) -> bool: return w.get_ref() != null):
+		_ld_fail("%s: the scenes' pictures are still held" % what)
+	print("LOADING %s, the scenes: %s" % [what, " ".join(seen)])
 	if Time.get_ticks_msec() - t0 < Loading.STAY:
 		_ld_fail("%s: it flashed: gone after %d ms" % [what, Time.get_ticks_msec() - t0])
 	# no tap got through, and nothing was written while the kampung was half there
@@ -9280,6 +9376,7 @@ static func check_loading(m: Node) -> void:
 			elif (load(Loading.FONT) as Font).get_string_size(line[l], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > 670.0:   # (two of them stand one under the other, and there is no room for a third line)
 				_ld_fail("a line of the first start is broken in two on a phone held upright: %s" % line[l])
 	_ld_how_long()
+	await _ld_scenes(tree)
 	# the picture the engine shows first is there, and its edge is the colour of everything that follows
 	var pic := Image.load_from_file(ProjectSettings.globalize_path("res://splash.png")) if FileAccess.file_exists("res://splash.png") else null
 	var splash := str(ProjectSettings.get_setting("application/boot_splash/image", ""))

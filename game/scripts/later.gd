@@ -17,12 +17,13 @@ class_name Later
 
 ## What boot.gd reads before main.tscn, in this order. More and smaller parts would need a little less room but much more time: the
 ## engine reads what two parts share once for each (70 parts: 411 MB and 27 s, these: 460 MB and 14 s, all in one: 751 MB and 10 s).
-const PARTS: Array[String] = ["agents", "ui", "the_rest"]
+## "beginnings" by itself takes the top off what the rest needs at the most: 7 MB less for half a second (a scene of the loading screen takes 4).
+const PARTS: Array[String] = ["agents", "ui", "beginnings", "the_rest"]
 ## ...and before those on a phone, which reads on the thread that draws: the longest time that the picture stands still is half as long for
 ## it, and all of it takes a seventh longer (12.2 s of work here, 14.1 with these). Elsewhere the picture moves meanwhile, and it would only cost.
 const BEFORE: Array[String] = ["chars", "the_first"]
 ## How much of the reading is done after each, in hundredths, for the words on the screen.
-const DONE := {"chars": 24, "the_first": 50, "agents": 79, "ui": 79, "the_rest": 95}
+const DONE := {"chars": 24, "the_first": 50, "agents": 79, "ui": 79, "beginnings": 82, "the_rest": 95}
 
 static var _got := {}
 static var whole := false          # all of PARTS has been read (boot.gd)

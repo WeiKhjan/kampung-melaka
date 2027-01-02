@@ -2,7 +2,7 @@ class_name Loading
 extends CanvasLayer
 ## The screen that says "it is running" while a kampung is being opened: at the start of the game and every time the
 ## land is built again (another kampung, a new place, a short run, back home). It lies over everything, swallows
-## every tap and key, and is drawn between the pieces of the work, so that its kite keeps flying.
+## every tap and key, and is drawn between the pieces of the work.
 ##
 ##   if Loading.cover(get_tree(), "enter", name):     the screen is put up (false: a check, or a device so fast
 ##       await get_tree().process_frame               that it would only flash); one frame, and it is on the glass
@@ -15,9 +15,16 @@ extends CanvasLayer
 ## This file must stay on its own feet: no other class of the game is named in it. The first scene (boot.gd) shows
 ## it while the game's scripts are still being read, and naming one of them here would pull them all in first.
 ##
-## The picture in the middle is splash.png, the same one the engine shows before any script runs (project.godot,
-## boot_splash) and the browser page shows while it downloads (web/shell.html), in the same place and on the same
-## colour: the three follow each other without a flash. tools/make_splash.gd draws it, with Emblem below.
+## What it shows are scenes of the kampung (SCENES, Scenes): photographs that fill the screen, another one every few seconds. They
+## are pictures that stand still, and not a film, on purpose: the engine lays out the land on the thread it draws with, and whatever
+## moved would stop with it for a quarter of a second up to several seconds. A picture that stands still cannot stop. For the same
+## reason nothing else moves over them: no kite, and the lozenges do not breathe. (In a browser the page's own cover lies over all
+## this at the start, and that one plays the same scenes as a real film: web/shell.html. tools/make_loading_film.sh makes both.)
+##
+## Without the scenes (`plain`: the Saver, a start after one that fell over, or where the files are missing) it is the emblem with
+## the kite, as it was before: splash.png, the same one the engine shows before any script runs (project.godot, boot_splash) and the
+## browser page begins with, in the same place and on the same colour. tools/make_splash.gd draws it, with Emblem below. At the start
+## the first scene comes up out of it softly.
 
 const BG := Color(0.07, 0.1, 0.11)      # = boot_splash/bg_color, the clear colour and the browser page
 const CREAM := Color("f0e6d0")          # the words of the browser page...
@@ -37,6 +44,10 @@ const SPLASH := "res://splash.png"
 const GRACE := 300      # a build shorter than this (msec) is not worth a screen: it would only flash
 const STAY := 600       # once shown, it stays at least this long (msec)
 const FADE := 0.35      # and goes softly (s)
+const SHOW := 4200      # a scene stays so long (msec), and then until the work lets the next picture through
+const BLEND := 700      # one melts into the other in this time (msec), if pictures come quickly enough...
+const QUICK := 100      # ...that is no further apart than this; otherwise one simply follows the other
+const COME := 350       # the first one comes up out of the emblem at the start of the game (msec)
 const PACE := 110       # between two pictures drawn in the middle of the work (msec): about nine a second
 
 ## What is being done, in order. "read" (the game's scripts) is only there at the very start.
@@ -61,6 +72,9 @@ const SOON := ["马上就好。", "Almost ready.", "Hampir siap."]
 const OTHER := ["正在换成新的画质，请稍等。", "Changing the picture quality. One moment.", "Kualiti gambar sedang ditukar. Sebentar."]
 ## In the place of the tip while a phone reads the scripts, which it does on the thread that draws.
 const STILL := ["画面会停几秒，游戏仍在打开。", "The picture may stand still for a few seconds. It is still opening.", "Gambar mungkin terhenti beberapa saat. Permainan masih dibuka."]
+## The scenes, in their order; each of them once for a wide screen and once for an upright one (webp, 1600 x 900 and 900 x 1600).
+const SCENES := ["fields", "kite", "sampan", "feast", "pair", "jetty"]
+const SCENE := "res://assets/loading/%s_%s.webp"
 const NAME := ["甘榜马来西亚", "Kampung Malaysia", "Kampung Malaysia"]
 ## Small true things about the game, one after the other.
 const TIPS := [
@@ -81,6 +95,9 @@ static var last_ms := -1          # how long the last build took on this device
 static var trail: PackedStringArray = []   # checks: what happened, in order, as "what@frame"
 static var eaten := 0             # checks: taps and keys swallowed
 static var uses := 0              # how often it has been up (the tips take turns)
+static var gentle := false        # this start follows one that fell over (Boot, from Stumble): nothing but the emblem
+static var shown: PackedStringArray = []   # checks: the scenes, as "what@frame", "-" for the emblem; how they came: "cut" or "melt"
+static var _turn := 0             # the scene that is next: another kampung opened begins where the last one ended
 
 var kind := "enter"       # "boot": from the engine's own splash, so there at once and whole
 var _keys: Array = []     # the steps of this run
@@ -99,6 +116,7 @@ var _was := ""            # the step before the present one...
 var _turned := false      # ...left since the last picture
 var _face: Control
 var _kite: Control
+var _scenes: Scenes       # the photographs, or null: the emblem and its kite
 var _name: Label
 var _line: Label
 var _tip: Label
@@ -162,6 +180,7 @@ static func step(key: String) -> void:
 	if it._hidden:   # (the browser's own cover is over all this, and moves by itself: no picture is needed)
 		if next:
 			_note("step:" + key)
+			JavaScriptBridge.eval("window.kmStep && window.kmStep()", true)   # (a sign of life: the cover stays)
 		return
 	await Engine.get_main_loop().process_frame
 	if next:
@@ -175,9 +194,10 @@ static func reading(done: int) -> void:
 	it._tip.text = STILL[tongue()]
 	it._line.text = WORDS["read"][tongue()] + ("  %d%%" % done if done > 0 else "")
 
-## At the start: the words are still coming in.
+## At the start: the words are still coming in, and the first scene out of the emblem (Boot draws as often as it can until then).
 static func coming() -> bool:
-	return it != null and is_instance_valid(it) and it.is_inside_tree() and it._name.modulate.a < 1.0
+	return it != null and is_instance_valid(it) and it.is_inside_tree() and not it._leaving \
+		and (it._name.modulate.a < 1.0 or (it._scenes != null and Time.get_ticks_msec() - it._t0 < COME))
 
 ## The one long step that an app takes in its first start (Warm): one more lozenge, a line below them that fills, and the words that
 ## say that it is only this once. `left`: so many seconds more, 0: almost ready, -1: that cannot be told yet.
@@ -218,8 +238,10 @@ static func done() -> void:
 		if not is_instance_valid(me):
 			return
 	me._leaving = true
-	if OS.has_feature("web"):   # the page's own cover has hidden all this until now (shell.html)
-		JavaScriptBridge.eval("window.kmReady ? window.kmReady() : (window.kmWhole = true)", true)
+	if OS.has_feature("web"):   # the page's own cover has hidden all this until now (shell.html), and fades over the kampung itself
+		JavaScriptBridge.eval("window.kmWhole = true; window.kmFilm && window.kmFilm.saver(%s); window.kmReady && window.kmReady()" % ("true" if _saver() else "false"), true)
+		if me._hidden:
+			me._face.visible = false
 	var from := Time.get_ticks_msec()   # (by the clock on the wall: a paused game must not keep the screen up)
 	while is_instance_valid(me) and Time.get_ticks_msec() - from < FADE * 1000.0:
 		me._face.modulate.a = 1.0 - smoothstep(0.0, 1.0, (Time.get_ticks_msec() - from) / (FADE * 1000.0))
@@ -264,6 +286,13 @@ static func tongue() -> int:
 			l = clampi(int((d as Dictionary).get("lang", l)), 0, 2)
 	return l
 
+## The Saver is on: as the settings file says (Prefs is not to be named here).
+static func _saver() -> bool:
+	if FileAccess.file_exists("user://settings.json"):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
+		return d is Dictionary and bool((d as Dictionary).get("low", false))
+	return false
+
 # ---------- the screen itself ----------
 
 func _init() -> void:
@@ -288,7 +317,18 @@ func _build() -> void:
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.add_child(back)
+	if not _hidden and not gentle and not _saver() and FileAccess.file_exists(SCENE % [SCENES[0], "wide"]):
+		_scenes = Scenes.new()
+		_scenes.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_scenes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if kind == "boot":
+			_turn = 0   # (always with the same one: it is the first of the film in the browser too)
+		_scenes.begin(_turn)
+		_face.add_child(_scenes)
+	else:
+		shown.append("-@%d" % Engine.get_process_frames())
 	_kite = Kite.new()
+	_kite.visible = _scenes == null
 	_kite.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_kite.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.add_child(_kite)
@@ -303,8 +343,9 @@ func _build() -> void:
 	_face.add_child(_dots)
 	(_dots as Dots).of = self
 	if kind == "boot":   # it follows the engine's own picture without a seam: what is new comes in softly (_process)
-		for c: Control in [_kite, _name, _line, _tip, _dots]:
-			c.modulate.a = 0.0
+		for c: Control in [_scenes, _kite, _name, _line, _tip, _dots]:
+			if c != null:
+				c.modulate.a = 0.0
 	_face.resized.connect(_place)
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--loadfilm="):
@@ -332,6 +373,9 @@ func _label(f: Font, px: int, col: Color) -> Label:
 ## does); the words stand in its lower part.
 func _place() -> void:
 	var vs := _face.size
+	if _scenes != null:
+		_place_low(vs)
+		return
 	var s := minf(vs.x, vs.y)
 	var top := (vs.y - s) * 0.5
 	var u := s / 1024.0
@@ -345,6 +389,28 @@ func _place() -> void:
 	_dots.size = Vector2(w, 22)
 	_tip.position = Vector2(x, top + 934.0 * u)
 	_tip.size = Vector2(w, 60)
+
+## Over the scenes the words stand at the lower edge, on the dark ground there, clear of what the phone keeps for itself.
+func _place_low(vs: Vector2) -> void:
+	var w := minf(vs.x - 40.0, 900.0)
+	var x := (vs.x - w) * 0.5
+	var y := vs.y - maxf(vs.y * 0.035, 20.0) - _edge(vs.y) - 212.0
+	_name.position = Vector2(x, y)
+	_name.size = Vector2(w, 62)
+	_line.position = Vector2(x, y + 66.0)
+	_line.size = Vector2(w, 34)
+	_dots.position = Vector2(x, y + 106.0)
+	_dots.size = Vector2(w, 22)
+	_tip.position = Vector2(x, y + 146.0)
+	_tip.size = Vector2(w, 60)
+	_scenes.ground = y
+
+## How much of the lower edge the phone keeps for itself (the line at the bottom), in this screen's units.
+func _edge(high: float) -> float:
+	if not OS.has_feature("mobile"):
+		return 0.0
+	var px := float(DisplayServer.window_get_size().y)
+	return clampf(px - DisplayServer.get_display_safe_area().end.y, 0.0, px * 0.1) / maxf(px, 1.0) * high
 
 ## False when `key` is the piece being done already (one piece, cut in two for a picture in between).
 func _advance(key: String) -> bool:
@@ -378,11 +444,15 @@ func _process(_dt: float) -> void:
 	_turned = false
 	_last_frame = now
 	if kind == "boot" and _kite.modulate.a < 1.0:
-		for c: Control in [_kite, _name, _line, _tip, _dots]:
-			c.modulate.a = clampf((now - _t0) / 400.0, 0.0, 1.0)
+		for c: Control in [_scenes, _kite, _name, _line, _tip, _dots]:
+			if c != null:
+				c.modulate.a = clampf((now - _t0) / float(COME), 0.0, 1.0)
+	if _scenes != null and not _leaving:
+		_scenes.tend(now, kind != "boot" or now - _t0 > COME, _reads)
 	if get_index() != get_parent().get_child_count() - 1:
 		get_parent().move_child(self, -1)   # last in the tree: first to be asked about every tap and key
-	_kite.queue_redraw()
+	if _scenes == null:
+		_kite.queue_redraw()
 	_dots.queue_redraw()
 	if _film != "" and now - _film_t >= _film_every:
 		_film_t = now
@@ -423,6 +493,98 @@ class Backdrop extends Control:
 			draw_texture_rect(tex, Rect2(o, Vector2(s, s)), false)
 		else:
 			Loading.Emblem.paint(self, o, s / 1024.0)
+
+## The scenes of the kampung, filling the screen whatever its shape. One is on the glass, and one more is got ready in good time
+## before its turn: there are never more than two, and both go with the screen.
+class Scenes extends Control:
+	var ground := 0.0         # from here down the words stand
+	var _now: Texture2D
+	var _next: Texture2D
+	var _k := 0               # which one is next
+	var _since := 0           # msec: the present one is there alone
+	var _melt := -1           # msec: the next one began to come (-1: it does not yet)
+	var _last := 0            # msec: the picture before this one
+	var _slow := 9            # so many pictures ago they came too slowly for one scene to melt into another
+
+	func _init() -> void:
+		resized.connect(queue_redraw)
+
+	func begin(k: int) -> void:
+		_k = k
+		_now = _read()
+		_mark("first")
+		_since = Time.get_ticks_msec()
+		_last = _since
+
+	## The next one, from its file (some 30 msec). The one for a wide screen also serves an upright one, cut to it, and the other way
+	## round: when the phone is turned meanwhile.
+	func _read() -> Texture2D:
+		var vs := ((Engine.get_main_loop() as SceneTree).root as Window).size
+		var img := Image.new()
+		for shape: String in (["tall", "wide"] if vs.y > vs.x else ["wide", "tall"]):
+			if img.load_webp_from_buffer(FileAccess.get_file_as_bytes(Loading.SCENE % [Loading.SCENES[_k], shape])) == OK:
+				return ImageTexture.create_from_image(img)
+		return null
+
+	func _mark(how: String) -> void:
+		Loading.shown.append("%s@%d:%s" % [Loading.SCENES[_k], Engine.get_process_frames(), how])
+		if Loading.shown.size() > 200:
+			Loading.shown.remove_at(0)
+		_k = (_k + 1) % Loading.SCENES.size()
+		Loading._turn = _k
+
+	## Before every picture. `may`: another one may come. `one`: a phone reads the scripts, which needs more memory than anything after
+	## it, and stands still meanwhile; so the next one is only read when its turn has come, and there are never two of them for long.
+	func tend(now: int, may: bool, one := false) -> void:
+		_slow = 0 if now - _last > Loading.QUICK else _slow + 1
+		_last = now
+		if _melt >= 0:
+			if _slow == 0 or now - _melt >= Loading.BLEND:   # (held up in the middle of it: then it is over)
+				_take(now)
+			queue_redraw()
+		elif not may:
+			return
+		if _melt < 0 and _next == null:
+			if now - _since > (Loading.SHOW if one else Loading.SHOW / 2):
+				_next = _read()
+				if _next == null:
+					_since = now   # (not to be read: the present one stays)
+		if _melt < 0 and _next != null and now - _since > Loading.SHOW:
+			if _slow >= 3 and not one:
+				_mark("melt")
+				_melt = now
+			else:
+				_mark("cut")
+				_take(now)
+			queue_redraw()
+
+	func _take(now: int) -> void:
+		_now = _next
+		_next = null
+		_melt = -1
+		_since = now
+
+	func _draw() -> void:
+		_fill(_now, 1.0)
+		if _melt >= 0 and _next != null:
+			_fill(_next, smoothstep(0.0, 1.0, (_last - _melt) / float(Loading.BLEND)))
+		# a soft dark ground under the words
+		var top := ground - 100.0
+		var mid := ground + 30.0
+		_shade(top, mid, 0.0, 0.62)
+		_shade(mid, size.y, 0.62, 0.86)
+
+	func _shade(y0: float, y1: float, a0: float, a1: float) -> void:
+		var c0 := Color(Loading.BG, a0)
+		var c1 := Color(Loading.BG, a1)
+		draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(size.x, y0), Vector2(size.x, y1), Vector2(0, y1)]), PackedColorArray([c0, c0, c1, c1]))
+
+	func _fill(t: Texture2D, a: float) -> void:
+		if t == null:
+			return
+		var ts := t.get_size()
+		var part := size / maxf(size.x / ts.x, size.y / ts.y)   # so much of it is seen
+		draw_texture_rect_region(t, Rect2(Vector2.ZERO, size), Rect2((ts - part) * 0.5, part), Color(1, 1, 1, a))
 
 ## The picture of the game: a round paper window with a teak rim, a house on stilts and a palm in it, and a ring of
 ## batik lozenges around. Drawn on a field of 1024 x 1024 with `u` screen units to one of its own; `o` is its corner.
@@ -581,15 +743,16 @@ class Dots extends Control:
 		var gap := 30.0
 		var x0 := size.x * 0.5 - gap * (n - 1) * 0.5
 		var t := Time.get_ticks_msec() * 0.001
+		var still := of._scenes != null   # (over a photograph nothing breathes: it would be seen to stop)
 		for k in n:
 			var p := Vector2(x0 + k * gap, size.y * 0.5)
 			var r := 7.0
-			var col := Loading.TRACK
+			var col := Color(Loading.CREAM, 0.3) if still else Loading.TRACK
 			if k < of._at:
 				col = Loading.GOLD
 			elif k == of._at:
-				r = 8.0 + sin(t * 5.0) * 2.0
-				col = Loading.GOLD.lerp(Loading.CREAM, 0.5 + 0.5 * sin(t * 5.0))
+				r = 9.0 if still else 8.0 + sin(t * 5.0) * 2.0
+				col = Loading.CREAM if still else Loading.GOLD.lerp(Loading.CREAM, 0.5 + 0.5 * sin(t * 5.0))
 			var pts := PackedVector2Array([p + Vector2(r * 1.25, 0), p + Vector2(0, r), p - Vector2(r * 1.25, 0), p - Vector2(0, r)])
 			draw_colored_polygon(pts, col)
 			pts.append(pts[0])
@@ -597,5 +760,5 @@ class Dots extends Control:
 		if of._share >= 0.0:
 			var w := gap * (n - 1)
 			var y := size.y * 0.5 + 15.0
-			draw_line(Vector2(x0, y), Vector2(x0 + w, y), Loading.TRACK, 3.0)
+			draw_line(Vector2(x0, y), Vector2(x0 + w, y), Color(Loading.CREAM, 0.3) if still else Loading.TRACK, 3.0)
 			draw_line(Vector2(x0, y), Vector2(x0 + w * of._share, y), Loading.GOLD, 3.0)

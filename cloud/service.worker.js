@@ -13,6 +13,7 @@ const PREFIX = 'Kampung Malaysia-sw-cache-';   // (as Godot's: so the stores it 
 const STORE = PREFIX + VERSION;
 const AT_ONCE = @AT_ONCE@;   // small: fetched when this version is first seen
 const LATER = @LATER@;   // large: kept when the game itself asks for them
+const EXTRA = @EXTRA@;   // the film behind the loading words: kept when the page asks for it, and the game opens as well without it
 const PAGE = './';
 const HOME = new URL('./', self.location.href);
 
@@ -71,7 +72,7 @@ self.addEventListener('fetch', (event) => {
 		if (name === '' || name === 'index.html') {
 			event.respondWith(page(event));
 		}
-	} else if (url.search === '' && (AT_ONCE.includes(name) || LATER.includes(name))) {
+	} else if (url.search === '' && (AT_ONCE.includes(name) || LATER.includes(name) || EXTRA.includes(name))) {
 		event.respondWith(file(event, name));
 	}
 });
