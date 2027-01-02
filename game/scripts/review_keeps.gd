@@ -37,7 +37,7 @@ static func check(m: Node) -> void:
 	Prefs.tutor_me = -1
 	var keep := [L.lang, m.get_window().size]
 	var only: String = m.arg("part")
-	for e: Array in [["row", _row], ["tabs", _tabs], ["talk", _talk], ["look", _look], ["raid", _raid], ["pics", _pics]]:
+	for e: Array in [["row", _row], ["tabs", _tabs], ["talk", _talk], ["look", _look], ["raid", _raid], ["bubbles", _bubbles], ["aims", _aims], ["pics", _pics]]:
 		if only == "" and e[0] != "pics" or e[0] in only.split(","):
 			await (e[1] as Callable).call(m)
 			if m.walk.mode != "":
@@ -398,6 +398,121 @@ static func _raid(m: Node) -> void:
 			_ok("%s: another place, and back %s" % [what, "as soon as one steers" if steer else "after a while"], there and flat.call(m.rig.target).distance_to(u.pos) < 1.5 and w.mode == "walk" and Eyes.on == eyes)
 		w.close()
 
+# ---------- words that can be read ----------
+
+## What lies over the words people say: everything of the interface that stands there.
+static func _lying(m: Node) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var w: Walk = m.walk
+	var l: Array = [m.ui.compass, w.card, w.err_box, w.meet.box]
+	l.append_array(w.acts.get_children() if w.acts.visible else [])
+	for c: Node in m.ui.hud.get_children():
+		l.append_array([c] if c is PanelContainer or c == m.ui.btn_box else c.get_children())
+	for c: Variant in l:
+		if c is Control and (c is PanelContainer or c is BoxContainer or c is Button) and c.is_visible_in_tree():
+			out.append((c as Control).get_global_rect())
+	return out
+
+static func _bubbles(m: Node) -> void:
+	var w: Walk = m.walk
+	var g: Game = m.game
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(390, 844)]:
+		await _screen(m, size, 2)
+		var u := _walker(m)
+		var open := ReviewTurnview._open_ground(g, 4)
+		w.open(u)
+		w.walk()
+		w._cross = false
+		await _stay(m, [[u, open]], 150)
+		var s := w.root.get_viewport_rect().size
+		var under := 0
+		var seen := 0
+		var all := 0
+		var first := ""
+		for k in 24:
+			var o := _other(m, [u])
+			w.bubbles.clear()
+			# heads all over the picture, and most of them where something of the interface is
+			var at := Vector2(s.x * (0.1 + 0.16 * (k % 6)), s.y * [0.1, 0.16, 0.3, 0.9][k / 6])
+			var p: Vector3 = m.rig._at_height(at, 0.8)
+			w.bubbles.say(o, "Hujan lebat semalam, atap rumah kami bocor lagi; esok saya ganti daunnya." if k % 2 == 0 else "Apa khabar?", 4.0)
+			for q in 60:
+				await _stay(m, [[u, open], [o, Vector2(p.x, p.z)]], 1)
+				for e: Array in w.bubbles.says:
+					var c: Control = e[1]
+					if q < 30 or e[0] != o:
+						continue
+					all += 1
+					if c.modulate.a < 0.5:
+						continue
+					seen += 1
+					for r in _lying(m):
+						var i := r.intersection(c.get_global_rect().grow(-3.0))
+						if i.has_area() or c.position.y < m.ui._top_bottom - 4.0:
+							under += 1
+							if first == "":
+								first = "%s under %s" % [c.get_global_rect(), r]
+							break
+		_ok("%dx%d: no words of anybody lie under the interface" % [size.x, size.y], under == 0 and seen > all * 0.3 and all > 300, "%d of %d pictures of words under it (%d of %d seen); %s" % [under, seen, seen, all, first])
+		w.close()
+
+## Is the text of this label there as a whole?
+static func _whole(ui: UI, l: Label, rows := 2) -> bool:
+	var px := l.get_theme_font_size("font_size")
+	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		return not l.clip_text and l.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING or ui.text_w(l.text, px) <= l.size.x + 0.6
+	return l.get_line_count() <= rows and l.get_visible_line_count() == l.get_line_count()
+
+static func _aims(m: Node) -> void:
+	var g: Game = m.game
+	var ui: UI = m.ui
+	var was := [g.quest, g.quest_ok, g.peace]
+	var n := 0
+	var cut: Array = []
+	var px := 99
+	for size: Vector2i in [Vector2i(390, 844), Vector2i(1280, 720)]:
+		for lang in 3:
+			await _screen(m, size, lang)
+			ui.quest_open = false
+			g.process_mode = Node.PROCESS_MODE_DISABLED   # (or a task that is fulfilled is ticked off meanwhile)
+			for which: String in [""] + Cabaran.ALL.keys():
+				g.run = Cabaran.make(which) if which != "" else null
+				for peace: bool in [false, true] if which == "" else [false]:
+					g.peace = peace
+					for k in g.tasks().size():
+						for ok: bool in [false, true]:
+							g.quest = k
+							g.quest_ok = ok
+							ui._quest_key = ""
+							if which != "":
+								ui.rui._key = ""
+							ui._quest_draw()
+							await _frames(m, 1)
+							var want: String = L.t(g.quest_id()) if which == "" else Cabaran.task_text(g.run.tasks[k])
+							var hit := false
+							for l: Label in ui.quest_box.find_children("*", "Label", true, false):
+								if l.text == want or which != "" and l.text == want.get_slice(" (", 0).get_slice("（", 0):
+									hit = true
+									n += 1
+									if l.get_theme_font_size("font_size") < 13:
+										cut.append("small %s %s %d" % [which, want, l.get_theme_font_size("font_size")])
+									px = mini(px, l.get_theme_font_size("font_size"))
+									if not _whole(ui, l) or not Rect2(Vector2.ZERO, ui._vp).encloses(ui.quest_box.get_global_rect()) or ui.quest_box.size.x > 418.0:
+										cut.append("%dx%d %s (%s, %d px, chip %d)" % [size.x, size.y, want, l.size, l.get_theme_font_size("font_size"), ui.quest_box.size.x])
+							if not hit:
+								cut.append("not there: " + want)
+	g.process_mode = Node.PROCESS_MODE_INHERIT
+	g.run = null
+	g.quest = was[0]
+	g.quest_ok = was[1]
+	g.peace = was[2]
+	ui._quest_key = ""
+	ui._quest_draw()
+	var some := {}
+	for t: String in cut:
+		some[t] = true
+	_ok("every aim can be read whole, in three languages", cut.is_empty() and n > 400 and px >= 13, "%d looked at, smallest letters %d, %d cut: %s" % [n, px, cut.size(), "; ".join(some.keys().slice(0, 12))])
+
 # ---------- pictures ----------
 
 static func _pic(m: Node, name: String) -> void:
@@ -410,7 +525,7 @@ static func _pic(m: Node, name: String) -> void:
 	RenderingServer.render_loop_enabled = false
 
 static func _pics(m: Node) -> void:
-	var which: PackedStringArray = (m.arg("which") if m.arg("which") != "" else "walk,book,build,talk").split(",")
+	var which: PackedStringArray = (m.arg("which") if m.arg("which") != "" else "walk,book,build,talk,aims,bubbles").split(",")
 	var w: Walk = m.walk
 	var ui: UI = m.ui
 	for e: Array in [[Vector2i(1280, 720), 1], [Vector2i(844, 390), 2], [Vector2i(390, 844), 0]]:
@@ -434,6 +549,32 @@ static func _pics(m: Node) -> void:
 				await _stay(m, l, 20)
 				await _pic(m, "talk-2")
 			w.meet.shut()
+			w.close()
+			await _frames(m, 30)
+		if "aims" in which:
+			for id: String in ["q_hero", "q_trade", "q_harmony5"]:
+				for k in D.QUESTS.size():
+					if D.QUESTS[k][0] == id:
+						m.game.quest = k
+				m.game.quest_ok = false
+				await _frames(m, 20)
+				await _pic(m, "aim-" + id)
+			m.game.quest = 0
+		if "bubbles" in which:
+			w.open(u)
+			w.walk()
+			w._cross = false
+			await _stay(m, [[u, open]], 90)
+			var s := w.root.get_viewport_rect().size
+			w.bubbles.clear()
+			var heads: Array = [[u, open]]
+			for at: Vector2 in [Vector2(0.3, 0.13), Vector2(0.62, 0.2), Vector2(0.55, 0.88)]:
+				var o := _other(m, heads.map(func(e: Array) -> Agents.Unit: return e[0]))
+				var p: Vector3 = m.rig._at_height(at * s, 0.8)
+				heads.append([o, Vector2(p.x, p.z)])
+				w.bubbles.say(o, ["昨晚下大雨，我家屋顶又漏水了，明天得换棕叶。", "It rained hard last night and the roof leaks again; tomorrow I change the thatch.", "Hujan lebat semalam, atap rumah kami bocor lagi; esok saya ganti daunnya."][L.lang], 4.0)
+			await _stay(m, heads, 60)
+			await _pic(m, "bubbles")
 			w.close()
 			await _frames(m, 30)
 		if "book" in which:

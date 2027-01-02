@@ -622,7 +622,7 @@ func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
 		var r := ui.hbox(6)
 		col.add_child(r)
 		r.add_child(ui.icon("check" if int(e[1]) >= int(e[2]) else "clock", 18))
-		r.add_child(ui.lbl_clip("%s  %d/%d" % [e[0], e[1], e[2]], 15, UI.INK, wide - 26.0))
+		r.add_child(ui.lbl_two("%s  %d/%d" % [e[0], e[1], e[2]], 15, UI.INK, wide - 26.0))
 	var whom := _where(hy.other(u))
 	if whom != "":   # where to find the one it is about
 		var r := ui.hbox(6)

@@ -400,7 +400,9 @@ func quest_draw() -> void:
 	h.add_child(_clock)
 	var done := g.quest >= r.tasks.size()
 	if not ui.quest_open:
-		h.add_child(ui.lbl_clip(L.t("cab_done") if done else Cabaran.task_text(r.tasks[g.quest]), 17, UI.CREAM, maxw - 190.0))
+		var what := L.t("cab_done") if done else Cabaran.task_text(r.tasks[g.quest])
+		what = what.get_slice(" (", 0).get_slice("（", 0)   # (what is added in brackets stands in the list: a tap opens it)
+		h.add_child(ui.lbl_two(what, 17, UI.CREAM, maxw - 148.0 - ui.text_w("%d/%d" % [prog[0], prog[1]], 16)))
 	else:
 		h.add_child(ui.lbl(Cabaran.title(r.id), 17, UI.CREAM))
 		h.add_child(ui.spacer())

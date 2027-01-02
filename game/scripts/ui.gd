@@ -181,6 +181,39 @@ func lbl_clip(text: String, size: int, col: Color, maxw: float) -> Label:
 	l.custom_minimum_size = Vector2(minf(text_w(text, size) + 2.0, maxw), 0)
 	return l
 
+## A text that is to be read whole in this width: in one line, or in two of smaller letters (as large as they can be), and no wider than it has to be.
+func lbl_two(text: String, size: int, col: Color, maxw: float) -> Label:
+	var w := ceilf(text_w(text, size)) + 2.0
+	if w <= maxw:
+		return lbl(text, size, col)
+	var px := mini(size, 16)
+	while px > 11 and _rows(text, px, maxw) > 2:
+		px -= 1
+	var n := _rows(text, px, maxw)
+	var a := maxw * 0.4
+	w = maxw
+	for k in 7:   # (so narrow that the two lines come out alike)
+		var mid := (a + w) * 0.5
+		if _rows(text, px, mid) <= n:
+			w = mid
+		else:
+			a = mid
+	var l := lbl(text, px, col, true)
+	l.add_theme_constant_override("line_spacing", -3)
+	l.custom_minimum_size = Vector2(ceilf(w), 0)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
+
+func _rows(text: String, px: int, w: float) -> int:
+	for word in text.split(" ", false):   # (a word is never cut in two)
+		if word.unicode_at(0) < 0x2e80 and text_w(word, px) > w:
+			return 99
+	var tp := TextParagraph.new()
+	tp.width = w
+	tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	tp.add_string(text, font if font != null else ThemeDB.fallback_font, px)
+	return tp.get_line_count()
+
 func text_w(text: String, size: int) -> float:
 	var f: Font = font if font != null else ThemeDB.fallback_font
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -1234,14 +1267,23 @@ func _clear_edge() -> void:
 ## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
 ## heads keeps out from under them.)
 func under_chips(r: Rect2) -> bool:
-	if compass != null and compass.visible and compass.get_global_rect().intersects(r):
-		return true
+	return standing().any(func(c: Rect2) -> bool: return c.intersects(r))
+
+## All that stands on the screen and would hide what people say: the chips, bars and notes, and those of whoever is walked.
+func standing() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if compass != null and compass.visible:
+		out.append(compass.get_global_rect())
+	var w: Walk = main.walk
+	for c: Control in [w.card, w.err_box, w.find_box, w.meet.box] + (w.acts.get_children() if w.acts.visible else []):
+		if c != null and c.is_visible_in_tree():
+			out.append(c.get_global_rect())
 	for c: Node in hud.get_children():
 		var over: Array = [c] if c is PanelContainer or c == bar or c == btn_box else c.get_children()   # (the notes, the day's scores)
 		for p: Node in over:
-			if (p is PanelContainer or p is HBoxContainer) and (p as Control).is_visible_in_tree() and (p as Control).get_global_rect().intersects(r):
-				return true
-	return false
+			if (p is PanelContainer or p is HBoxContainer) and (p as Control).is_visible_in_tree():
+				out.append((p as Control).get_global_rect())
+	return out
 
 ## A building's panel, the village and the menus sit at the side in landscape and at the bottom in portrait;
 ## the build menu is a strip along the bottom.
@@ -1649,7 +1691,7 @@ func _quest_draw() -> void:
 		c.queue_free()
 	var ok := g.quest_ok and not done
 	quest_box.add_theme_stylebox_override("panel", sbox(Color(JADE.darkened(0.25), 0.92) if ok else Color(INK, 0.84), R_BTN, GOLD, 2, 7))
-	var maxw := minf(360.0, _vp.x - 16.0)
+	var maxw := minf(400.0 if ok and not quest_open else 360.0, _vp.x - 16.0)
 	var v := vbox(4)
 	quest_box.add_child(v)
 	var h := hbox(GAP)
@@ -1662,7 +1704,8 @@ func _quest_draw() -> void:
 		h.add_child(tl)
 	else:
 		quest_box.custom_minimum_size = Vector2(0, TOUCH)
-		h.add_child(lbl_clip(text, 18, CREAM, maxw - (190.0 if ok else 110.0)))
+		var rest := 64.0 + (0.0 if done else text_w("%d/%d" % [prog[0], prog[1]], 17)) + (text_w(L.t("claim"), 22) + 62.0 if ok else 0.0)   # (the picture, the count, the button)
+		h.add_child(lbl_two(text, 18, CREAM, maxw - rest))
 	if not done:
 		h.add_child(lbl("%d/%d" % [prog[0], prog[1]], 17, GOLD))
 	if ok:
