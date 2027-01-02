@@ -861,6 +861,10 @@ func _ready() -> void:
 			await by("review_view").check(self)
 			get_tree().quit()
 			return
+		if arg("check") == "keeps":   # what one reaches for stays where it is, what one is told can be read (ReviewKeeps)
+			await by("review_keeps").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "around":   # the view is turned round, and back (ReviewTurnview)
 			await by("review_turnview").check(self)
 			get_tree().quit()

@@ -22,7 +22,7 @@ const CARDS := {
 	},
 	"rumah": {
 		"group": "building",
-		"title": ["高脚屋", "The Kampung House", "Rumah Kampung"],
+		"title": ["高脚屋", "The Stilt House", "Rumah Kampung"],
 		"body": [
 			"甘榜的屋子架在木桩上，既防水患，也防蛇虫和潮气；凉风从地板下和雕花气窗穿过，屋里自然凉快。梁柱靠榫卯和木楔接合，不用铁钉，整间屋子可以拆开、搬走、再搭起来。随郑和来到满剌加的马欢，也记下了这种高脚屋。",
 			"A kampung house stands on stilts to keep out floods, snakes and the damp, while the breeze passes under the floor and through carved vents. Its timbers are slotted and wedged together rather than nailed, so a house can be taken apart, moved and raised again. Ma Huan, visiting Melaka with Zheng He, described just such raised houses.",
@@ -90,7 +90,7 @@ const CARDS := {
 	},
 	"gudang": {
 		"group": "building",
-		"title": ["谷仓", "The Storehouse", "Gudang"],
+		"title": ["谷仓", "The Granary", "Gudang"],
 		"body": [
 			"英语里的「godown」（货仓）一词，至今仍在亚洲各地通用，它正是来自马来语的 gudang。在一座木板和亚答叶盖成的港城里，人们最怕的就是火灾。马欢记载，大明船队到了满剌加，会用栅栏围起一座小城，把仓库和钱粮都安顿在里面。",
 			"The English word 'godown', still used for a warehouse across Asia, comes from the Malay gudang. Fire was the great fear in a port built of timber and thatch. Ma Huan records that when the Ming fleet called at Melaka it raised a stockade like a small walled town and kept its granaries and stores inside.",
@@ -131,7 +131,7 @@ const CARDS := {
 	},
 	"gelanggang": {
 		"group": "building",
-		"title": ["武术场", "The Silat Ground", "Gelanggang Silat"],
+		"title": ["武术场", "The Silat Arena", "Gelanggang Silat"],
 		"body": [
 			"「格朗刚」（gelanggang）就是传授马来武术的场地，传统上是师父屋旁一片扫得干干净净的空地。练武多在凉快的傍晚，点着油灯进行；新徒弟要先行拜师礼，得到师父收纳，才学第一步。每一堂课都以行礼开始，也以行礼结束。",
 			"A gelanggang is the ring where silat is taught, traditionally a swept yard beside the teacher's house. Training began in the cool of the evening and went on by lamplight, and a new student was formally accepted by the guru before learning a single step. Every lesson opens and closes with a salute of respect.",
@@ -181,7 +181,7 @@ const CARDS := {
 	},
 	"jalan": {
 		"group": "building",
-		"title": ["石板路", "The Path", "Jalan"],
+		"title": ["石板路", "The Stone Path", "Jalan Batu"],
 		"body": [
 			"在古时的满剌加，真正的大路是水路。屋子面向河流，货物靠小船运送，一座木桥把王宫所在的一岸和商人聚居的一岸连在一起。陆地上只有挨家挨户的小径，雨季泥泞的地方就垫上木板或夯实的泥土。",
 			"In old Melaka the real highways were water. Houses faced the river, goods moved by boat, and a wooden bridge joined the ruler's side of town to the merchants' side. On land, footpaths wound from house to house, raised on planks or packed earth where the ground turned to mud in the rains.",
@@ -324,7 +324,7 @@ const CARDS := {
 	},
 	"tukang": {
 		"group": "building",
-		"title": ["铸剑铺", "The Keris Forge", "Bengkel Pandai Besi"],
+		"title": ["克里斯剑铺", "The Keris Smithy", "Bengkel Keris"],
 		"body": [
 			"打造一把马来短剑，要把不同的铁料反复折叠、锻接在一起，剑身成形后再经过浸洗，层层铁纹就显现成银亮的花纹，叫作「帕莫」（pamor）。铁匠（pandai besi）备受敬重，一把上好的短剑往往要花上几个月才打得成。",
 			"A keris blade is made by folding and forge-welding different irons together many times, then washing the finished blade so that the layers show as a silvery pattern called pamor. The smith, the pandai besi, was a respected figure, and a fine keris could take months to complete.",
@@ -333,7 +333,7 @@ const CARDS := {
 	},
 	"sinseh": {
 		"group": "building",
-		"title": ["中药铺", "The Herbal Medicine Hall", "Kedai Sinseh"],
+		"title": ["中药铺", "The Sinseh Hall", "Kedai Sinseh"],
 		"body": [
 			"中医师（本地人称「先生」sinseh）先把两手的脉，再看舌头，然后从一整面墙的小抽屉里抓出晒干的根、皮和种子，用小秤一一称好。药材的买卖是双向的：中国帆船回航时，也载走南洋的樟脑、沉香和燕窝，这些都是中药里的珍品。",
 			"A sinseh reads the pulse at both wrists, looks at the tongue, and then weighs out dried roots, barks and seeds from a wall of small drawers. The trade in medicines ran both ways: Chinese junks carried home camphor, gaharu wood and edible birds' nests from Southeast Asia, all prized in Chinese medicine.",
@@ -342,7 +342,7 @@ const CARDS := {
 	},
 	"chetti": {
 		"group": "building",
-		"title": ["仄迪商人之家", "The Chitty Merchant's House", "Rumah Saudagar Chetti"],
+		"title": ["仄迪商行", "The Chitty House", "Rumah Chetti"],
 		"body": [
 			"仄迪人（Chitty，又称马六甲仄迪）是王朝时代来到马六甲的淡米尔商人与本地女子通婚的后代。他们保留兴都教信仰，母语却是马来话，穿纱笼和可峇雅，厨房里满是参峇和椰浆的香味。他们聚居的仄迪村，至今仍在马六甲。",
 			"The Chitty, or Chetti Melaka, descend from Tamil traders who came to Melaka in the sultanate's time and married local women. They kept their Hindu faith but took up Malay as their mother tongue, along with the sarong, the kebaya and a kitchen full of sambal and coconut milk. Their village, Kampung Chitty, is still in Melaka.",
@@ -365,7 +365,7 @@ const CARDS := {
 	},
 	"kaamatan": {
 		"group": "building",
-		"title": ["丰收堂", "The Harvest Hall", "Balai Kaamatan"],
+		"title": ["丰收节祭场", "The Kaamatan Ground", "Tapak Kaamatan"],
 		"body": [
 			"对沙巴的卡达山杜顺族来说，稻米有稻神「班巴阿让」（Bambaazon），收割之后要感谢它、把它迎回家。仪式由女祭司「波波希赞」（bobohizan）主持，她们凭记忆吟诵很长的祷词。最后一束稻子收进来，铜锣敲响，全村人就聚到同一个屋檐下。",
 			"For the Kadazan-Dusun of Sabah, rice has a spirit, Bambaazon, that must be thanked and called home after harvest. The rites are led by the bobohizan, priestesses who chant long sacred verses from memory. When the last sheaf is in, the gongs are struck and the whole village gathers under one roof.",
@@ -402,7 +402,7 @@ const CARDS := {
 	},
 	"gawai": {
 		"group": "building",
-		"title": ["达雅节庆场", "The Gawai Ground", "Laman Gawai"],
+		"title": ["达雅节祭场", "The Gawai Ground", "Tapak Gawai"],
 		"body": [
 			"伊班族收完稻子，就在这里跳舞、招待客人。场上的小树「兰雅伊」（ranyai）挂着食物和饮料，跳舞的人绕着它走，取下一样，再把位子让给下一个。高处的木雕犀鸟（kenyalang）是伊班人十分看重的鸟；为它而办的「犀鸟节」是另一种更隆重的庆典，不属于收成。",
 			"When the rice is in, the Iban dance here and welcome their guests. Food and drink hang on the ranyai, a little tree; a dancer goes round it, takes something down and hands the turn to the next. The carved bird above is the kenyalang, the rhinoceros hornbill, which the Iban hold in high honour. The great festival named after it, Gawai Kenyalang, is a different one and not a harvest feast.",
@@ -430,7 +430,7 @@ const CARDS := {
 	},
 	"tabib": {
 		"group": "building",
-		"title": ["医师之家", "The Healer's House", "Rumah Tabib"],
+		"title": ["草药师小屋", "The Healer's Hut", "Pondok Tabib"],
 		"body": [
 			"甘榜的医师把森林当成药柜。东革阿里的根、栳叶、黄姜、生姜和南姜，或舂碎、或煎煮、或调油涂抹；接生婆（bidan）在产妇生产后要照料足足四十四天。这些药方后来被抄录成册，称为《医书》（Kitab Tib）。",
 			"The village healer knew the forest as a medicine chest. Roots of tongkat ali, leaves of sirih, turmeric, ginger and galangal were pounded, boiled or rubbed on with oil, and the midwife, the bidan, looked after a mother for forty-four days after a birth. Remedies were later written down in manuscripts called Kitab Tib.",
@@ -439,7 +439,7 @@ const CARDS := {
 	},
 	"hospital": {
 		"group": "building",
-		"title": ["养病所", "The Infirmary", "Rumah Sakit"],
+		"title": ["医馆", "The Infirmary", "Rumah Sakit"],
 		"body": [
 			"在甘榜，病人都留在家里照顾：屋里安静的一角、一张席子、草药浴、一碗稀粥，还有轮流来帮忙的邻居。马来、华人和印度的医师各有各的学问，在繁忙的港口里，他们也乐于互相借鉴。",
 			"In the kampung the sick were nursed at home: a quiet corner, a mat, herbal baths, rice porridge and neighbours taking turns to help. Malay, Chinese and Indian healers each brought their own learning, and a busy port let them borrow freely from one another.",
@@ -453,7 +453,7 @@ const CARDS := {
 	},
 	"sekolah": {
 		"group": "building",
-		"title": ["学堂", "The Hall of Learning", "Balai Ilmu"],
+		"title": ["学堂", "The School", "Sekolah"],
 		"body": [
 			"从前马来文用爪夷文（Jawi）书写，也就是在阿拉伯字母之外，再添上几个字母来拼写 ng、ny、p、g、c 这些音。马来西亚发现的最古老爪夷文，是刻于1303年的登嘉楼碑铭。孩子们在祈祷所跟着老师朗读认字；学生搭小屋寄宿的「茅舍学堂」（pondok）则是后来才兴起的。",
 			"Malay was written in Jawi, the Arabic alphabet with a few extra letters added for sounds such as ng, ny, p, g and c. The oldest Jawi text found in Malaysia is the Terengganu Inscription Stone, dated 1303. Children learned their letters by reciting aloud to a teacher at the surau; boarding 'pondok' schools grew up later.",
@@ -462,7 +462,7 @@ const CARDS := {
 	},
 	"warung": {
 		"group": "building",
-		"title": ["嘛嘛档", "The Mamak Warung", "Warung Mamak"],
+		"title": ["小食摊", "The Warung", "Warung"],
 		"body": [
 			"「嘛嘛」（mamak）是大家对马来西亚印度裔穆斯林的亲切称呼，他们当中不少人的祖先是从科罗曼德海岸渡海而来的淡米尔商人。在王朝时代，他们是满剌加最富有的商人之一，有的还在朝中身居要职。今天这个词指的是露天小食档——不分族群，人人都坐在一起，聊到深夜。",
 			"Mamak is the affectionate name for Malaysia's Indian Muslims, many descended from Tamil traders who sailed from the Coromandel coast. In the sultanate's day they were among Melaka's wealthiest merchants, and some held high office at court. Today the word means the open-air stall where everyone, of every background, sits down together late into the night.",
@@ -485,7 +485,7 @@ const CARDS := {
 	},
 	"kubur": {
 		"group": "building",
-		"title": ["墓园", "The Burial Ground", "Tanah Perkuburan"],
+		"title": ["穆斯林墓园", "The Muslim Burial Ground", "Tanah Perkuburan"],
 		"body": [
 			"马六甲的三宝山据说是中国以外最古老、最大的华人义山之一，山上有些坟墓可追溯到明朝。每年清明，一家大小上山扫墓。马来家庭同样会去打扫亲人的坟墓、在墓前祈祷，尤其是在开斋节的时候。",
 			"Bukit Cina in Melaka is said to be one of the oldest and largest Chinese burial grounds outside China, with graves going back to the Ming dynasty. Each spring, at Qingming, families climb the hill to sweep the tombs. Malay families likewise visit and clean their family graves and pray there, most of all at Hari Raya.",
@@ -494,7 +494,7 @@ const CARDS := {
 	},
 	"balai": {
 		"group": "building",
-		"title": ["大会堂与广场", "The Great Hall and Square", "Balai Besar dan Dataran"],
+		"title": ["大会堂", "The Great Hall", "Balai Raya"],
 		"body": [
 			"「峇莱」（balai）就是厅堂的意思，每个马来聚落都有一座：四面敞开、立着柱子，人们在这里调解纠纷、宣布消息、摆设宴席。在宫廷里，象征君王威仪的御乐「诺巴」（nobat）也有专属的一座峇莱，鼓笛声一响，就表示君王驾临。在这个甘榜，每一场庆典都从这里开始。",
 			"Balai simply means a hall, and every Malay settlement had one: an open, pillared building where disputes were heard, news was announced and feasts were laid out. At court, the royal drums and pipes of the nobat were played from a balai of their own to mark the ruler's presence. In this kampung it is where every festival begins.",

@@ -3459,7 +3459,7 @@ func spawn_raid(n: int, who := "") -> void:
 	var land := Vector2(x, Terrain.SEA_Z - 0.7)
 	raid = {"n": n, "killed": 0, "stolen": 0, "gone": 0, "t": 0.0, "land": land, "spawned": false, "who": who, "fired": false}
 	raid_boat = MeshInstance3D.new()
-	(raid_boat as MeshInstance3D).mesh = Models.mesh("lanun" if who == "lanun" else "kapal_" + who)
+	(raid_boat as MeshInstance3D).mesh = Models.mesh("lanun" if who == "lanun" else "kapal_" + who) if not L.inland() else ModelsBoats.lighter(0)   # (no sea: no ship of war either)
 	raid_boat.position = Vector3(x + 5.0, -0.1, Terrain.SEA_Z + 3.5)
 	raid_boat.rotation.y = -PI * 0.5 - 0.5
 	add_child(raid_boat)
@@ -3510,7 +3510,7 @@ func _foes(dt: float) -> void:
 			# a ship of the line announces itself: one gun over the kampung's heads, and the ball throws up the sand
 			raid["fired"] = true
 			var from := raid_boat.position + Vector3(0, 0.55, -0.5)
-			Fx.gunsmoke(self, from, Vector3(-0.2, 0.25, -1.0), 4.0)
+			Fx.gunsmoke(self, from, Vector3(-0.2, 0.25, -1.0), 4.0 if not L.inland() else 1.2)   # (out of a boat: a musket)
 			g.sound.emit("bamboo_cannon", from)
 			var hit := land + Vector2(randf_range(-2.5, 2.5), randf_range(-2.6, -1.2))
 			Fx.dust(self, Vector3(hit.x, ground_y(hit) + 0.05, hit.y), 14)
@@ -3940,7 +3940,7 @@ func ship_arrive(kind: String, pel: Game.Bld) -> void:
 	if ship_node:
 		ship_node.queue_free()
 	ship_node = MeshInstance3D.new()
-	(ship_node as MeshInstance3D).mesh = Models.mesh(kind)
+	(ship_node as MeshInstance3D).mesh = Models.mesh(kind) if not L.inland() else ModelsBoats.lighter(1)   # (a broad river boat: no junk sails up into the hills)
 	var corner := _world(pel, 0, 0)
 	_pier = Transform3D(Basis(Vector3.UP, pel.rot), Vector3(corner.x, 0, corner.y))
 	ship_to = Vector3(pel.i + 1.5, -0.12, pel.j + 5.6)

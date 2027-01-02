@@ -273,7 +273,7 @@ const LINES := {
 	"carry_cili": [["辣椒，别碰眼睛。", "Chillies. Keep them from your eyes.", "Cili. Jangan kena mata."]],
 	"carry_makanan": [["热饭来了，让让！", "Hot food coming through!", "Makanan panas, beri laluan!"]],
 	"carry_tuak": [["酒缸要轻放。", "Gently with the wine jar.", "Tempayan tuak, letak perlahan."]],
-	"carry_ubat": [["这包药，送医馆去。", "Medicine for the healer's.", "Ubat untuk rumah tabib."]],
+	"carry_ubat": [["这包药，送草药师那儿去。", "Medicine for the healer's.", "Ubat untuk rumah tabib."]],
 	"carry_keris": [["新打的剑，小心端着。", "A new keris. I carry it with care.", "Keris baru. Bawa elok-elok."]],
 	"carry_tarah": [["梁木长，转弯要慢。", "A long beam. Slow at the corners.", "Alang panjang. Perlahan di selekoh."]],
 	"carry_bijih": [["两筐矿砂，送去炼锡坊。", "Two baskets of ore for the Smelting House.", "Dua bakul bijih untuk Rumah Relau."]],

@@ -635,6 +635,7 @@ func corner(id: String) -> Control:
 			c.accept_event())
 	ui.tappable(c, func() -> void: open(id), true)
 	c.set_meta("about", id)
+	c.tooltip_text = L.t("tip_about")
 	return c
 
 ## The whole card, over whatever is open.

@@ -6,7 +6,8 @@ extends RefCounted
 ## never say the same thing at once. Walk owns the layer the bubbles are drawn on and calls frame() every frame.
 ##
 ## Whoever stands behind a house or a tree has no words over the roof: a bubble waits until they can be seen, and one that is
-## up fades while its speaker goes behind something (SeeThrough.covered).
+## up fades while its speaker goes behind something (SeeThrough.covered). The same under the chips and cards of the game: the words
+## step aside for them, and where there is no room near the head they are not said, or fade.
 ##
 ## Nothing here draws a random number or touches the simulation: who speaks is decided from the clock and from
 ## people's own numbers, so a short run plays out the same with or without the bubbles.
@@ -19,7 +20,8 @@ const ANSWER := 1.9          # seconds after a greeting that the other answers i
 
 var w: Walk
 var g: Game
-var says: Array = []         # [unit, panel, seconds left, seconds in all, the words]
+var says: Array = []         # [unit, panel, seconds left, seconds in all, the words, how far aside they stand]
+var _over: Array[Rect2] = []  # what stands on the screen (as of the last look)
 var quiet := {}              # serial -> the clock time until which they have nothing more to say
 var last := {}               # serial -> what they said last
 var due: Array = []          # answers still to come: [who answers, whom, at what clock time]
@@ -67,14 +69,23 @@ func frame(dt: float) -> void:
 			continue
 		var at := w.rig.screen_of(u.node.position + Vector3(0, 0.8, 0))
 		p.reset_size()
-		p.position = Vector2(clampf(at.x - p.size.x * 0.5, 4.0, s.x - p.size.x - 4.0), at.y - p.size.y)
+		var want := Vector2(clampf(at.x - p.size.x * 0.5, 4.0, s.x - p.size.x - 4.0), at.y - p.size.y)
+		var aside := _aside(Rect2(want, p.size), s)
+		var covered := aside == Vector2.INF
+		if covered:
+			aside = e[5] if e[5] != Vector2.INF else Vector2.ZERO
+		e[5] = aside if e[5] == Vector2.INF else (e[5] as Vector2).lerp(aside, 1.0 - exp(-dt * 14.0))
+		p.position = want + e[5]
 		var hid: Array = behind.get(u.serial, [false, 0.0])   # [behind something, how far the words have faded for it]
-		hid[1] = move_toward(float(hid[1]), 1.0 if hid[0] else 0.0, dt / 0.3)
+		hid[1] = move_toward(float(hid[1]), 1.0 if hid[0] or covered else 0.0, dt / 0.3)
 		p.modulate.a = clampf(minf(float(e[2]) / 0.35, (float(e[3]) - float(e[2])) / 0.2), 0.0, 1.0) * (1.0 - float(hid[1]))
 	_t -= dt
 	if _t > 0.0:
 		return
 	_t = LOOK
+	_over.clear()
+	if w.rig.zoom <= ZOOM + 1.0:
+		_over = w.ui.standing()
 	for id: int in behind.keys():
 		if not says.any(func(e: Array) -> bool: return (e[0] as Agents.Unit).serial == id):
 			behind.erase(id)
@@ -167,7 +178,32 @@ func _look_at(u: Agents.Unit) -> void:
 
 func _fits(at: Vector2, s: Vector2) -> bool:
 	return at.x >= 40.0 and at.x <= s.x - 40.0 and at.y >= w.ui._top_bottom + 40.0 and at.y <= s.y - 120.0 \
-			and not w.ui.under_chips(Rect2(clampf(at.x - WIDE * 0.5, 4.0, s.x - WIDE - 4.0), at.y - 30.0, WIDE, 30.0))   # (nor under a chip)
+			and not w.ui.under_chips(Rect2(clampf(at.x - WIDE * 0.5, 4.0, s.x - WIDE - 4.0), at.y - 30.0, WIDE, 30.0)) \
+			and _aside(Rect2(clampf(at.x - WIDE * 0.5, 4.0, s.x - WIDE - 4.0), at.y - 54.0, WIDE, 54.0), s) != Vector2.INF   # (nor under a chip)
+
+const ASIDE := 76.0          # so far from over the head the words may stand and still be theirs
+
+## How far words that would stand here have to move so that nothing lies over them. Vector2.INF: there is no room so near.
+func _aside(r: Rect2, s: Vector2) -> Vector2:
+	var to := r
+	to.position.y = maxf(to.position.y, w.ui._top_bottom + 4.0)
+	for turn in 4:
+		var hit := Rect2()
+		for o in _over:
+			if o.intersects(to):
+				hit = o.grow(4.0)
+				break
+		if not hit.has_area():
+			return to.position - r.position if to.position.distance_to(r.position) <= ASIDE else Vector2.INF
+		var best := Vector2.INF   # the shortest way out from under it
+		for d: Vector2 in [Vector2(hit.position.x - to.end.x, 0), Vector2(hit.end.x - to.position.x, 0), Vector2(0, hit.position.y - to.end.y), Vector2(0, hit.end.y - to.position.y)]:
+			var q := Rect2(to.position + d, to.size)
+			if d.length() < best.length() and q.position.x >= 3.0 and q.end.x <= s.x - 3.0 and q.position.y >= w.ui._top_bottom + 3.0:
+				best = d
+		if best == Vector2.INF:
+			return Vector2.INF
+		to.position += best
+	return Vector2.INF
 
 ## While something is being explained only one more may speak, and not beside it.
 func _full() -> bool:
@@ -198,7 +234,7 @@ func say(u: Agents.Unit, text: String, secs: float, wide := WIDE) -> void:
 	p.add_child(lb)
 	p.modulate.a = 0.0
 	w.talk_layer.add_child(p)
-	says.append([u, p, secs, secs, text])
+	says.append([u, p, secs, secs, text, Vector2.INF])
 	_look_at(u)
 	g.agents.heed.word(u, secs)
 	last[u.serial] = text

@@ -282,6 +282,7 @@ static func use_site(n: int) -> void:
 	_inland.fill(0)
 	site_id = clampi(n, 0, SITES.size() - 1)
 	_s = _scaled(SITES[site_id])
+	L.settle(_s["id"])
 	_riv = _s.get("river", [])
 	_pools = _s["pools"]
 	_brook = _s.get("brook", [])
