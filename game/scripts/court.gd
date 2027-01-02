@@ -1069,7 +1069,7 @@ func buttons(w: Walk) -> void:
 	if w.eyes.offered():
 		l.append("eyes_out" if Eyes.on else "eyes")
 	var key := "court" + str(l) + str(L.lang)
-	w.acts.visible = not w.ui.hidden
+	w.acts.visible = not w.ui.hidden and not w.out()
 	if key == w._acts_key:
 		return
 	w._acts_key = key

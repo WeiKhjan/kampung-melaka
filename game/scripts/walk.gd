@@ -135,7 +135,10 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	root.add_child(find_box)
 	rig.dragged.connect(func() -> void:
 		_held = 3.5
-		_tour_progress = 0.0)
+		_tour_progress = 0.0
+		come_back(true))
+	rig.touched.connect(come_back)
+	rig.tapped.connect(func(_at: Vector2) -> void: come_back())
 	a.lead = _drive
 	g.court.walk = self
 	a.seen = func(u: Agents.Unit, d: Vector2) -> Vector2: return Front.face(self, u, d)
@@ -227,6 +230,7 @@ func as_me() -> void:
 ## The villager goes back to what they were about, from where they stand.
 func leave() -> void:
 	var u := who
+	_out = -1.0
 	meet.shut()
 	if mode == "walk" and g.court.is_sultan(u):
 		g.court.let_go()   # (he walks back to the Palace with his people)
@@ -306,6 +310,66 @@ func back() -> bool:
 		close()
 	return true
 
+# ---------- a look at something else ----------
+
+const VISIT := 12.0          # seconds the view stays with what the player asked to see; with a raid, until that is over
+const AFTER := 3.5           # ...and so long after it is over
+var _out := -1.0             # for how long the view has been away from whoever is walked (-1: it is with them)
+var _out_where := Callable()
+var _out_zoom := 6.5
+var _out_end := 0.0          # since when it has been over
+var _out_spin := 0.0         # how the view was turned before
+
+## Is the view at something the player has asked to see, while the one walked stands and waits?
+func out() -> bool:
+	return _out >= 0.0
+
+## Off to see something (UI.go_see) in the middle of a walk, as at any event (EventCam), and then back again: when it is over, after a
+## while, or as soon as the player steers, drags or taps. False: not now, there is a game in hand.
+func look_out(where: Callable, zoom: float) -> bool:
+	if mode != "walk" or who == null or play != null:
+		return false
+	meet.shut()
+	if not out():
+		_out_spin = Eyes.was if Eyes.on else rig.heading()
+	_out = 0.0
+	_out_end = 0.0
+	_out_where = where
+	_out_zoom = zoom
+	rig.with_one = false
+	if not Eyes.on:   # (else when they are shut: the usual view goes)
+		ui.main.moments.eye.go(where, zoom)
+	return true
+
+## The view is with the one walked again. `held`: the player is dragging it, and it waits as ever for them to have done.
+func come_back(held := false) -> void:
+	if not out():
+		return
+	_out = -1.0
+	ui.main.moments.eye.let_go()
+	_glide = true
+	if not held:
+		_held = 0.0
+		if absf(angle_difference(rig.heading(), _out_spin)) > 0.01 and not Eyes.on:
+			rig.round_to(_out_spin)
+
+func _visit(dt: float) -> void:
+	if not out() or Eyes.on:
+		return
+	_out += dt
+	var eye: EventCam = ui.main.moments.eye
+	var p: Vector3 = _out_where.call() if _out_where.is_valid() else Vector3.INF
+	if stick_moved() or play != null or meet.on():
+		come_back()
+	elif p == Vector3.INF:   # over: what is left of it
+		_out_end += dt
+		if _out_end > AFTER:
+			come_back()
+	elif _out > VISIT and not a.has_foe():
+		come_back()
+	elif not eye.on:   # (the next of the raiders: the one it was with has fallen)
+		eye.go(_out_where, _out_zoom)
+
 # ---------- every frame ----------
 
 func _process(dt_: float) -> void:
@@ -321,7 +385,8 @@ func _process(dt_: float) -> void:
 			close()
 	if mode == "walk" and who.director != null:   # a festival has asked for them
 		leave()
-	rig.with_one = mode == "walk" or (mode == "follow" and _held <= 0.0)
+	_visit(dt)
+	rig.with_one = mode == "walk" and not out() or (mode == "follow" and _held <= 0.0)
 	if _glide:
 		rig._wheel = -1.0
 	_duck(dt)
@@ -342,7 +407,7 @@ func _process(dt_: float) -> void:
 		return
 	Solid.work()
 	_held = maxf(0.0, _held - dt)
-	if mode != "card" and _held <= 0.0:
+	if mode != "card" and _held <= 0.0 and not out():
 		var at := who.node.position
 		rig._has_goal = false
 		var goal := Vector3(at.x, 0, at.z)
@@ -661,7 +726,7 @@ static func face_key(u: Agents.Unit) -> String:
 
 ## Whatever stands between the camera and the one we are with goes for as long as it does (Sight, SeeThrough).
 func _duck(dt: float) -> void:
-	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0 and not Eyes.on
+	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0 and not Eyes.on and not out()
 	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8) * lerpf(1.0, rig.tight * 0.85, rig.walk)   # (walking, the picture is nearer: less will do)
 	_see_r = lerpf(_see_r, reach if on else 0.0, 1.0 - exp(-dt * 8.0))
 	if not on and _see_r < 0.03:
@@ -669,7 +734,7 @@ func _duck(dt: float) -> void:
 	if on:
 		_see_p = who.node.global_position + Vector3(0, 0.3, 0)
 	sight.frame(dt, rig, on, _see_p, [[who.pos, who.node.global_position.y]] if on else [], _see_r,
-		not Eyes.on and mode == "" and ui.title == null and ui.placing.is_empty() and not shy)   # (from here on it may be an event's: EventCam)
+		not Eyes.on and (mode == "" or out()) and ui.title == null and ui.placing.is_empty() and not shy)   # (from here on it may be an event's: EventCam)
 	if through == null:
 		through = SeeThrough.new(g, rig, sight)
 	through.frame(dt, ui.sel)
@@ -1606,7 +1671,7 @@ func _actions() -> void:
 	if eyes.offered():
 		l.append(["eyes_out" if Eyes.on else "eyes", "view"])
 	var key := str(l) + str(L.lang) + ("%d %d" % [here.get_instance_id(), here.lvl] if here != null else "") + (str(whom.serial) if whom != null else "") + (str(g.finds.spots[fd]["id"]) if fd >= 0 else "") + ("!" if bite else "")
-	acts.visible = not ui.hidden
+	acts.visible = not ui.hidden and not out()
 	if key == _acts_key:
 		return
 	_acts_key = key

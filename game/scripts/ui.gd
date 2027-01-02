@@ -632,7 +632,11 @@ func set_pace(p: float) -> void:
 ## The camera goes to a place the player has asked to see (a note that was tapped). `where` says where that is from now on,
 ## for a scene or somebody the view should stay with (EventCam).
 func go_see(p: Vector3, z := 6.5, where := Callable()) -> void:
-	if p == Vector3.INF or main.walk.mode == "walk":
+	if p == Vector3.INF:
+		return
+	if main.walk.mode == "walk":   # (and back again to whoever is walked)
+		if main.walk.look_out(where if where.is_valid() else func() -> Vector3: return p, z) and sheet.visible:
+			close_sheet()
 		return
 	if main.walk.mode != "":
 		main.walk.close()

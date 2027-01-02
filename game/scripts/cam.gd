@@ -446,6 +446,13 @@ func home(now := false) -> void:
 		_back_to = 0.0
 		_back_t = 0.0
 
+## Back to an angle it had before, by the shorter way.
+func round_to(a: float) -> void:
+	_key_v = 0.0
+	_back_from = spin
+	_back_to = spin + angle_difference(spin, a)
+	_back_t = 0.0
+
 ## A calm quarter of the way round, with the clock.
 func quarter() -> void:
 	if Eyes.on:

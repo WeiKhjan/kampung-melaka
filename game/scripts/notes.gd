@@ -26,6 +26,7 @@ class Note:
 	var where := Callable()
 	var live := false        # `where` may be asked whether the thing is still there
 	var big := false         # never dropped
+	var stays := false      # stands there for as long as the trouble it tells of lasts, and can be pressed again
 	var asked := false       # the answer to a press
 	var born := 0.0
 	var heard := false       # its sound has been played
@@ -33,6 +34,8 @@ class Note:
 	var to := 0               # ...and ends here
 	func rank() -> int:      # the higher goes first; among equals the older
 		return 3 if asked else 2 if big else 1 if where.is_valid() else 0
+	func over() -> bool:
+		return stays and where.call() == Vector3.INF
 	func more() -> bool:
 		return to < text.length()
 
@@ -105,6 +108,7 @@ func _note(text: String, kind: int, where: Callable) -> Note:
 	n.big = n.star or kind >= OWN or kind == 1
 	n.kind = clampi(kind % OWN, 0, 2)
 	n.where = where
+	n.stays = where.is_valid() and where == Callable(ui.g.agents, "foe_at")
 	n.born = _now
 	return n
 
@@ -119,7 +123,7 @@ func tick() -> void:
 	for k in range(waiting.size() - 1, -1, -1):
 		var n := waiting[k]
 		var age := _now - n.born
-		if not n.big and (age > STALE or (n.live and age > 1.0 and n.where.call() == Vector3.INF)):
+		if n.over() or not n.big and (age > STALE or (n.live and age > 1.0 and n.where.call() == Vector3.INF)):
 			waiting.remove_at(k)
 	if not ui.hud.is_visible_in_tree():   # nobody can read: it waits, but no long line of it
 		var left := AWAY
@@ -150,7 +154,13 @@ func tick() -> void:
 			return
 	elif cur.asked or not _behind():
 		_t += dt
-		if _t > IN + _time():
+		if cur.stays:   # a raid, a tiger: until it is over, but for other news that will not wait
+			if cur.over():
+				_going = 0.0
+			elif _t > IN + _time() and waiting.any(func(n: Note) -> bool: return n.rank() >= cur.rank()):
+				waiting.append(cur)
+				_going = 0.0
+		elif _t > IN + _time():
 			_going = 0.0
 	_place()
 
@@ -392,7 +402,8 @@ func _touched(ev: InputEvent) -> void:
 			return
 		_down = Vector2.INF
 		ui.main.sfx.play("tap")
-		_going = 0.0
+		if not cur.stays:
+			_going = 0.0
 		if cur.where.is_valid():
 			cur.to = cur.text.length()
 			ui.go_see(cur.where.call(), 6.5, cur.where)
