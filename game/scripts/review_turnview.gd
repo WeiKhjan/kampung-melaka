@@ -304,7 +304,7 @@ static func _one_thing(m: Node) -> void:
 		var far := 6.0 if walking else 12.0
 		# pinches: a thumb that stays, a finger that goes off askew; or both askew, as round a corner
 		for e: Array in [[60.0, 150.0, "apart"], [150.0, 60.0, "together"], [45.0, 110.0, "apart, from close by"]]:
-			for deg: float in [0.0, 18.0, -18.0, 35.0, -35.0]:
+			for deg: float in [0.0, 18.0, -18.0, 35.0, -35.0, 54.0, -54.0]:
 				far = 12.0 if not walking else 3.3 if e[1] < e[0] else 7.0   # (so that there is room for all of it)
 				await _at(m, 24, 24, far)
 				await _face(m, 0.0)
@@ -422,7 +422,9 @@ static func _compass(m: Node) -> void:
 				elif how == "walk":
 					m.walk.open(_someone(g))
 					m.walk.walk()
-				for deg: float in [0.0, 100.0]:
+				for e: Array in [[0.0, true], [100.0, true], [100.0, false]]:   # (the last: for a mouse)
+					var deg: float = e[0]
+					Compass.touch = e[1]
 					await _face(m, deg)
 					await _wait(m, 0.6)
 					var c: Compass = ui.compass
@@ -443,7 +445,8 @@ static func _compass(m: Node) -> void:
 					else:
 						good = fits and c.modulate.a > 0.95
 					if not good or lang == 0:
-						_ok("the compass on %d x %d, %s, %s, %s" % [size.x, size.y, ["zh", "en", "ms"][lang], how, "turned" if deg != 0.0 else "at the usual angle"], good, "%s at %s, %.0f points, %.2f of it, over %s" % ["there" if c.visible else "not there", here, here.size.x * css, c.modulate.a, on])
+						_ok("the compass on %d x %d, %s, %s, %s" % [size.x, size.y, ["zh", "en", "ms"][lang], how, "at the usual angle" if deg == 0.0 else "turned" if e[1] else "turned, for a mouse"], good, "%s at %s, %.0f points, %.2f of it, over %s" % ["there" if c.visible else "not there", here, here.size.x * css, c.modulate.a, on])
+				Compass.touch = true
 				if how == "walk" and lang == 0 and ui.compass.visible:
 					await _tap(m, ui.compass.get_global_rect().get_center())
 					await _wait(m, 1.3)
