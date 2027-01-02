@@ -28,6 +28,7 @@ static var told_code := false   # the player has been asked whether the kampung 
 static var told_trees := false  # the sliding hand has been shown for the Clear Land tool (Laying)
 static var told_lay := false    # ...and for roads and fences
 static var told_turn := false   # the line that the view can be turned has been shown, or it has been turned (Compass)
+static var told_thumb := false  # ...that one thumb on the compass does it, or one has (the same)
 
 static var told_side := 0       # so often the card that suggests turning an upright phone has come (TurnNote)
 static var told_home := 0       # so often the card about the phone's home screen has come (HomeNote); 3: done with
@@ -79,6 +80,7 @@ static func load_all() -> void:
 	told_trees = bool(d.get("ts", false))
 	told_lay = bool(d.get("tl", false))
 	told_turn = bool(d.get("tv", false))
+	told_thumb = bool(d.get("tt", false))
 	told_side = int(d.get("tw", 0))
 	told_home = int(d.get("hm", 0))
 	home_next = int(d.get("hn", 0))
@@ -93,5 +95,5 @@ static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor, "tutor_me": tutor_me,
-			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "tw": told_side, "hm": told_home, "hn": home_next, "sw": sideways, "ts": told_trees, "tl": told_lay, "tv": told_turn, "wz": walk_zoom, "ey": eyes, "te": told_eyes, "full": full, "sb": sit_back, "tsb": told_sit, "al": album, "sf": soft, "bk": book_page}))
+			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "tw": told_side, "hm": told_home, "hn": home_next, "sw": sideways, "ts": told_trees, "tl": told_lay, "tv": told_turn, "tt": told_thumb, "wz": walk_zoom, "ey": eyes, "te": told_eyes, "full": full, "sb": sit_back, "tsb": told_sit, "al": album, "sf": soft, "bk": book_page}))
 		f.close()

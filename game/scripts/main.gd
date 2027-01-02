@@ -956,6 +956,10 @@ func _ready() -> void:
 			await by("review_sight").pictures(self, arg("sight"))
 			get_tree().quit()
 			return
+		if arg("thumb") != "":   # review: the compass on a phone, at rest, held and let go (ReviewTurnview)
+			await by("review_turnview").thumb(self, arg("thumb"))
+			get_tree().quit()
+			return
 		if arg("around") != "":   # review: places from all sides, the view turned round (ReviewTurnview)
 			await by("review_turnview").pictures(self, arg("around"))
 			get_tree().quit()

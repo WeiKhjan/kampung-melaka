@@ -107,7 +107,7 @@ var home_note                 # a phone's browser: the game can go on the home s
 var order_box: PanelContainer          # the orders chip, at the right under the buttons
 var _order_key := ""
 var me_box: PanelContainer             # the player's own villager, below it
-var compass                            # (no kind: Later, rule 2) while the view is turned: one tap turns it back
+var compass                            # (no kind: Later, rule 2) a thumb slid on it turns the view, one tap turns it back
 var kui                       # the kampung's story: its chip below those, and its pages
 var _me_key := ""
 var build_grp := "border"
@@ -1230,6 +1230,8 @@ func _clear_edge() -> void:
 ## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
 ## heads keeps out from under them.)
 func under_chips(r: Rect2) -> bool:
+	if compass != null and compass.visible and compass.get_global_rect().intersects(r):
+		return true
 	for c: Node in hud.get_children():
 		var over: Array = [c] if c is PanelContainer or c == bar or c == btn_box else c.get_children()   # (the notes, the day's scores)
 		for p: Node in over:
