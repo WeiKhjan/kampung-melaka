@@ -457,6 +457,8 @@ static func _compass(m: Node) -> void:
 	win.size = was[0]
 	L.lang = was[1]
 	ui.rebuild()
+	while m.walk.view._t > 0.0:   # (the view has gone up again from the last of them who was walked)
+		await _frames(m, 1)
 	await _wait(m, 0.5)
 	for from: float in [170.0, -100.0]:
 		await _at(m, 24, 24, 12.0)

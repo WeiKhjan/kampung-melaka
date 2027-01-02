@@ -469,7 +469,7 @@ game/
     see_through.gd  see_parts.gd                what stands before the people one watches goes as a whole: which parts of which buildings, and how a building is taken apart for it
     outland.gd                                  the land beyond the edge of the land, on into the haze, and the sea there, one piece with that of the map
     review_view.gd  review_sight.gd             the check that nothing stands in the way of the view (--check=sight), and its pictures (--sight=<scenes>)
-    compass.gd  review_turnview.gd              the view turned right round (CamRig.spin) and the compass that turns it back; its check (--check=around), and one place from eight sides (--around=<building id>|x|z|all:<zoom>)
+    compass.gd  review_turnview.gd              the view turned right round (CamRig.spin): the compass a thumb slides on, and that turns it back; its check (--check=around), and one place from eight sides (--around=<building id>|x|z|all:<zoom>)
     skyline.gd                                  how high the land rises before a place: how steeply the turned view looks down to see it over the hills, and where the picture has to begin
     tread.gd                                    feet that stay where they were put, the first and last steps, the lean into a turn (after the animation, before the legs are solved)
     soles.gd  (MB.stands, Game._contact_mesh)   the soft shade under people and animals; under posts, pots, baskets, walls and stones

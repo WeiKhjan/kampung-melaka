@@ -90,10 +90,10 @@ func _process(dt_: float) -> void:
 		queue_redraw()
 
 ## At the usual angle it is there for fingers, in the ordinary view. Not where nothing but the land is to be seen, beside a sheet or a
-## talk, in a game with a picture of its own, or while a finger marks trees and draws paths.
+## talk, while something is played with one's own hands, or while a finger marks trees and draws paths.
 func _at_rest() -> bool:
 	var w = ui.main.walk
-	return touch and not ui.hidden and not ui.sitting_down() and not ui.covered() and not ui.lay.on and not w.meet.on() and (w.play == null or not w.play.own_view)
+	return touch and not ui.hidden and not ui.sitting_down() and not ui.covered() and not ui.lay.on and not w.meet.on() and w.play == null
 
 ## So large that a thumb finds it on any screen: some 46 points, whatever the interface is scaled by.
 func side() -> float:
@@ -114,10 +114,7 @@ func place() -> void:
 		y = clampf(ui._vp.y - minf(ui._vp.y * UP, UP_MOST * p) - s * 0.5, top, maxf(top, low))
 	if sheet.has_area() and ui._wide and sheet.position.x > ui._vp.x * 0.4:
 		x = minf(x, sheet.position.x - 8.0 - s)
-	var over: Array[Rect2] = []
-	for c: Control in [ui.top, ui.pill2, ui.btn_box, ui.watch_box, ui.quest_box, ui.order_box, ui.me_box, ui.kui.chip, ui.fui.box, w.card, w.err_box, w.find_box, ui.bar, ui.place_bar, w.acts, w.meet.box, ui.notes.pill]:
-		if c != null and is_instance_valid(c) and c.is_visible_in_tree():
-			over.append(c.get_global_rect())
+	var over := _others()
 	if sheet.has_area():
 		over.append(sheet)
 	# up from there to the first place that is free, or else down
@@ -126,6 +123,20 @@ func place() -> void:
 		to = _free_from(Vector2(x, y), s, over, 1.0, top, low)
 	position = Vector2(x, maxf(to, top))
 	visible = to >= 0.0
+
+## Whatever else stands on the screen: the chips, bars and cards of the game, and those of whoever is walked.
+func _others() -> Array[Rect2]:
+	var w = ui.main.walk
+	var all: Array = [ui.watch_box, ui.danger.btn if ui.danger != null else null, w.card, w.err_box, w.find_box, w.acts, w.meet.box, w.play.get("box") if w.play != null else null, ui.notes.pill]
+	for c in ui.hud.get_children():
+		all.append(c)
+		if c == ui.toasts:
+			all.append_array(c.get_children())
+	var out: Array[Rect2] = []
+	for c: Variant in all:
+		if is_instance_valid(c) and (c is PanelContainer or c is BoxContainer or c is GridContainer or c is Button) and c != ui.toasts and c.is_visible_in_tree() and c.modulate.a > 0.05:
+			out.append(c.get_global_rect())
+	return out
 
 ## How high it can stand there, going up (-1) or down (1) past whatever is in the way; -1: nowhere.
 func _free_from(at: Vector2, s: float, over: Array[Rect2], way: float, top: float, low: float) -> float:
