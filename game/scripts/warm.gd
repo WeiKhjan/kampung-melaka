@@ -19,7 +19,7 @@ extends RefCounted
 
 const SHADERS := {   # what is not on the land when the game begins, and whether it is drawn many at once
 	"blaze": false, "splash": true, "fx_smoke": false, "diorama_see": false, "diorama_leaf_see": false, "crown_see": false, "lens_far": false, "outland": false,
-	"prints": true, "eaves": true, "diorama_both": false}
+	"prints": true, "eaves": true}
 # (Not fireworks, the shadow play, burnt paper and an open grave: each comes once in a season and is five programs, a tenth of a second
 # at the most when it comes. Here all of them would make every start longer.)
 
@@ -37,6 +37,7 @@ static func up(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var t0 := Time.get_ticks_msec()
 	var kinds := {}          # kind -> [material, many at once?, does it cast a shadow?]
 	_walk(main, kinds)
+	_eyes(kinds)
 	_later(kinds, terrain)
 	made = kinds.size()
 	var hold := Node3D.new()
@@ -124,6 +125,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	tree.root.add_child(ear)
 	var kinds := {}
 	_walk(main, kinds)
+	_eyes(kinds)
 	_soon(kinds)
 	_later(kinds, terrain)
 	_all(kinds)
@@ -303,6 +305,14 @@ static func _kind(m: Material) -> String:
 	return "%d %d %d %d %d %d %d %d %d %d %d %d" % [b.transparency, b.blend_mode, b.cull_mode, b.depth_draw_mode, b.shading_mode, b.billboard_mode,
 		int(b.billboard_keep_scale), int(b.no_depth_test), int(b.vertex_color_use_as_albedo), int(b.disable_fog), int(b.disable_receive_shadows), int(b.albedo_texture != null)]
 
+## What the world is drawn with out of somebody's own eyes, and in no other view (EyeWalk): houses and people one by one, goods and trees
+## many at once. (Its sky hangs on the camera from the beginning: _walk.)
+static func _eyes(kinds: Dictionary) -> void:
+	for many: bool in [false, true]:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/diorama_both.gdshader")
+		_note(m, many, true, kinds)
+
 ## For an app, whose time for this is limited: what takes longest of all and is wanted in the first minute comes first.
 static func _soon(kinds: Dictionary) -> void:
 	for id: String in ["diorama_see", "diorama_leaf_see", "crown_see"]:   # many at once, with their shadows
@@ -318,7 +328,7 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	for id: String in SHADERS:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % id)
-		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see", "diorama_both"], kinds)
+		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see"], kinds)
 	for through: bool in [true, false]:   # whatever is chosen has a line round it, a person and a wood alike
 		var m := ShaderMaterial.new()
 		m.shader = Outline._shader(through, false)

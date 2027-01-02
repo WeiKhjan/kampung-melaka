@@ -136,6 +136,7 @@ func setup(camera: Camera3D) -> void:
 	# air: haze that thickens away from the viewer, and a low layer that hugs the ground and hides the foot of the slab
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_sun_scatter = EyeSky.LEAST
 	env.fog_depth_begin = 88.0       # the point the camera looks at is 90 away
 	env.fog_depth_end = 112.0
 	env.fog_depth_curve = HAZE_CURVE
