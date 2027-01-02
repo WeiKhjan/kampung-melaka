@@ -44,8 +44,10 @@ func _ready() -> void:
 			await get_tree().process_frame
 	var drawn := Time.get_ticks_msec()
 	var took := PackedStringArray()   # how long each part was: on a phone the picture stands still for that long
-	var parts := (Later.BEFORE if here else []) + Later.PARTS
-	for id: String in parts + [""]:
+	var parts: Array[String] = Later.PARTS.duplicate()
+	if here:
+		parts = Later.BEFORE + Later.PARTS
+	for id: String in parts + ([""] as Array[String]):
 		var from := Time.get_ticks_msec()
 		var path := MAIN if id == "" else "res://scripts/%s.gd" % id
 		if not here and ResourceLoader.load_threaded_request(path) == OK:

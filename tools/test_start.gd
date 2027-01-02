@@ -143,6 +143,12 @@ func _android() -> void:
 	_check(l.size() == 1 and "there is no getHistoricalProcessExitReasons" in l[0], "or why not: %s" % l)
 	l = Stumble._ends(null)
 	_check(l.size() == 1 and "nothing to ask for getActivity" in l[0], "or why not: %s" % l)
+	# none of what is asked for has the name of one of the engine's own: in a published build that one would be called (_ends)
+	var names := RegEx.create_from_string("_java\\([\\w\\[\\]]+, \"(\\w+)\"|\"(get[A-Z]\\w+)\"")
+	var asked := {}
+	for hit in names.search_all(FileAccess.get_file_as_string("res://scripts/stumble.gd")):
+		asked[hit.get_string(1) + hit.get_string(2)] = true
+	_check(asked.size() >= 12 and asked.has("getTimestamp") and asked.keys().all(func(k: String) -> bool: return not ClassDB.class_has_method("RefCounted", k)), "Java is asked by names that only Java has: %s" % [asked.keys()])
 	# the whole of what it noted, and no more than three
 	for k in 4:
 		p.lacks = ""
