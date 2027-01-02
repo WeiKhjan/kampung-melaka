@@ -333,20 +333,24 @@ static func _grave(m: Node) -> void:
 	_say(us.size() >= 4 and quiet == us.size() and lively == 0 and most < 0.12, "not still at a grave")
 	g.fest.stop_all(true)
 
+static func _empty(u: Agents.Unit) -> bool:
+	var r := _rig(u)
+	return r.stick == "" and r.own == "" and r.ids[0] == "" and r.ids[1] == "" and r.ids[2] == ""
+
 static func _hand(m: Node, at: Vector2) -> void:
 	var ag: Agents = m.game.agents
 	var us := _gather(m, at, 21)
+	for u: Agents.Unit in us:
+		u.anim = "idle"
+	_go(m, us, 0.2)
+	# a child, and a grown-up of its people whose hands are empty (with a basket or a stick in it there is no hand to take); a
+	# man if there is one, since a woman may take out her fan at any moment, and lets go for it
 	var pair: Array = []
-	for u: Agents.Unit in us:
-		if pair.is_empty() and u.age == 0:
-			pair = [u]
-	for u: Agents.Unit in us:
-		if pair.size() == 1 and u.age > 0 and u.comm == pair[0].comm and _rig(u).stick == "" and _rig(u).own == "":
-			pair.append(u)
-	if pair.size() < 2:   # (whoever it is)
+	for any: bool in [false, true]:
 		for u: Agents.Unit in us:
-			if pair.size() == 1 and u.age > 0 and u.comm == pair[0].comm:
-				pair.append(u)
+			for v: Agents.Unit in us:
+				if pair.is_empty() and u.age == 0 and v.age > 0 and v.comm == u.comm and _empty(u) and _empty(v) and (any or (v.age == 1 and not v.fem)):
+					pair = [u, v]
 	_free(m, us.filter(func(u: Agents.Unit) -> bool: return not pair.has(u)))
 	for k in pair.size():
 		pair[k].pos = at + Vector2(0.3 * k, 0)
