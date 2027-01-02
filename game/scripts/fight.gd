@@ -194,10 +194,10 @@ static func berths(a: Agents, dt: float) -> void:
 
 ## And after all are drawn: whatever the blows did to them, nobody is seen inside the beast.
 static func clear(a: Agents) -> void:
-	for t: Agents.Unit in a.foes if not _ring.is_empty() else []:
+	for t: Agents.Unit in a.foes:
 		if t.dead or not BULK.has(t.kind):
 			continue
-		for u: Agents.Unit in _ring:
+		for u: Agents.Unit in _ring + (a.heroes + a.guards).filter(func(x: Agents.Unit) -> bool: return x.foe == t and x.state == "fight" and not _ring.has(x)):   # (who has only just begun has no place in the ring yet)
 			var d := Vector2(u.node.position.x - t.node.position.x, u.node.position.z - t.node.position.z)
 			if u.foe != t or d.length_squared() > 2.0:
 				continue
