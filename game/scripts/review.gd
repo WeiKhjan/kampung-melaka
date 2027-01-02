@@ -8979,6 +8979,58 @@ static var _ld_bad := 0
 static var _ld_sent := 0
 static var _ld_text := ""   # the kampung as it would be saved, the moment it stood whole
 
+## 10. how long the first start still takes (HowLong): what it says while a fast computer, a phone and a slow one do the work, each in its
+## own time. Never more than before, in steps of five or ten, never before there is something to go by, nothing far from the truth.
+static func _ld_how_long() -> void:
+	var ids: Array = ["fall", "ground", "water", "diorama", "diorama", "crown", "diorama_leaf", "blaze", "patch", "backdrop", "sky_dome", "soles", "flag_cloth",
+		"plain", "plain", "diorama_both", "diorama_both", "diorama_see", "diorama_leaf_see", "crown_see"]
+	for k in 46:
+		ids.append("plain")
+	ids.append_array(["diorama_bloom", "diorama_hang", "diorama_grave"])
+	var all := 0.0
+	var land := 0.0   # what the first half of them come to: that is drawn in any case, in seven pieces, when the time was up before
+	for k in ids.size():
+		all += HowLong.weight(ids[k])
+		if k < 35:
+			land = all
+	for unit: float in [0.01, 0.05, 0.15, 0.4, 0.9]:   # seconds for the least piece of work
+		for other in 3:   # as thought; the large ones half as dear as thought; twice as dear
+			var luck := RandomNumberGenerator.new()
+			luck.seed = 7 + other
+			var w := HowLong.new(all, 45.0, land)
+			var now := 0.3
+			var told: Array = []
+			for id: String in ids:
+				if now > 45.0:
+					break
+				var dear: float = [1.0, 0.5, 2.0][other] if HowLong.weight(id) > 5.0 else 1.0
+				now += 0.03 + unit * HowLong.weight(id) * dear * luck.randf_range(0.8, 1.25)
+				w.did(HowLong.weight(id), now)
+				told.append([now, w.said(), w.share()])
+			if w.done < land:
+				var piece := (land - w.done) / 7.0
+				for k in 7:
+					now += unit * piece * 0.5
+					w.did(piece, now)
+					told.append([now, w.said(), w.share()])
+			var end := now + unit * all * 0.035
+			var off := 0.0
+			for k in told.size():
+				var s: int = told[k][1]
+				if s > 0 and (s % 5 != 0 or s > 60 and s % 10 != 0):
+					_ld_fail("how long: it says %d seconds" % s)
+				if s >= 0 and (told[k][0] < HowLong.SOONEST or k == 0):
+					_ld_fail("how long: a number after %.1f s, with nothing to go by" % told[k][0])
+				if k > 0 and (told[k - 1][1] >= 0 and (s > told[k - 1][1] or s < 0) or told[k][2] < told[k - 1][2]):
+					_ld_fail("how long: %s and then %s" % [told[k - 1], told[k]])
+				if s >= 0:
+					off = maxf(off, absf(s - (end - told[k][0])))
+			print("  how long: %.2f s a piece, %s: %.0f s in all, it was %.0f s off at the most" % [unit, ["as thought", "the large ones cheap", "the large ones dear"][other], end, off])
+			if off > 5.0 + 0.35 * end:
+				_ld_fail("how long: %.0f s off in a wait of %.0f" % [off, end])
+			if end > 12.0 and told.all(func(e: Array) -> bool: return e[1] <= 0):
+				_ld_fail("how long: it never said anything in a wait of %.0f s" % end)
+
 static func _ld_fail(what: String) -> void:
 	print("bad: ", what)
 	_ld_bad += 1
@@ -9200,6 +9252,13 @@ static func check_loading(m: Node) -> void:
 	for tip: Array in Loading.TIPS:
 		if tip.size() != 3 or (tip[1] as String).length() > 70 or (tip[2] as String).length() > 76 or (tip[0] as String).length() > 30:
 			_ld_fail("a tip is long or not in three languages: " + str(tip))
+	for line: Array in [Loading.ONCE, Loading.LEFT, Loading.SOON]:
+		for l in 3:
+			if line.size() != 3 or line[l] == "" or (line[l] as String).length() > 48:
+				_ld_fail("a line of the first start is missing or long: %s" % [line])
+			elif (load(Loading.FONT) as Font).get_string_size(line[l], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > 670.0:   # (two of them stand one under the other, and there is no room for a third line)
+				_ld_fail("a line of the first start is broken in two on a phone held upright: %s" % line[l])
+	_ld_how_long()
 	# the picture the engine shows first is there, and its edge is the colour of everything that follows
 	var pic := Image.load_from_file(ProjectSettings.globalize_path("res://splash.png")) if FileAccess.file_exists("res://splash.png") else null
 	var splash := str(ProjectSettings.get_setting("application/boot_splash/image", ""))
