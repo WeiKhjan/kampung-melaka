@@ -240,7 +240,44 @@ static func _shut(m: Node) -> void:
 					p = q
 				stops = maxf(stops, -Gorge.dist(p.x, p.y))
 				fell += int(t.tile(floori(p.x), floori(p.y)) == Terrain.GORGE)
+	_detours(t)
 	_ok(rims > 100 and fell == 0, "walking as a villager one stops at the rim, at every one of %d places (at most %.2f of a tile over its edge)" % [rims, stops])
+
+## Two who live close to one another with a gorge between them, and where the one wants to go everything about it is built up:
+## the way there leads over the bridges, never straight across from the nearest spot that can be reached.
+static func _detours(t: Terrain) -> void:
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(0, 0, Terrain.N, Terrain.N)
+	grid.offset = Vector2(0.5, 0.5)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	grid.fill_solid_region(grid.region)
+	var ways := 0
+	var none := 0
+	var across: Array = []
+	for j in Terrain.N:
+		for i in Terrain.N:
+			var a := Vector2i(i, j)
+			if not t.walkable(i, j) or t.bridge.has(a):
+				continue
+			for d: Vector2i in [Vector2i(3, 0), Vector2i(3, 1), Vector2i(1, 3), Vector2i(0, 3), Vector2i(-2, 3), Vector2i(4, 0), Vector2i(0, 4)]:
+				for turn in 2:
+					var from := a if turn == 0 else a + d
+					var to := a + d if turn == 0 else a
+					if not t.walkable(a.x + d.x, a.y + d.y) or t.bridge.has(a + d) or not Gorge.between(Vector2(from) + Vector2(0.5, 0.5), Vector2(to) + Vector2(0.5, 0.5)):
+						continue
+					ways += 1
+					for shut: Vector2i in [to, from]:   # (the goal is built up; or they stand in the middle of it themselves)
+						var open_ := from if shut == to else to
+						grid.set_point_solid(open_, false)
+						var pts := Gorge.way(t, grid, from, to)
+						grid.set_point_solid(open_, true)
+						none += int(pts.is_empty())
+						for k in range(1, pts.size()):
+							for q in 9:
+								if Gorge.air(pts[k - 1].lerp(pts[k], q / 8.0)) and not across.has([from, to]):
+									across.append([from, to])
+	_ok(ways > 30 and none == 0 and across.is_empty(), "%d times somebody over there wants to come here, and all about is built up: round by the bridges each time (%d find no way, %d go straight through the air%s)" % [ways, none, across.size(), "" if across.is_empty() else ", the first from %s to %s" % across[0]])
 
 static func _plots(g: Game) -> void:
 	print("MOUNTAINS 3. a plot for everything")
