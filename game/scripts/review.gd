@@ -3983,6 +3983,26 @@ static func check_life(m: Node) -> void:
 		await _frame(m)
 		w._choose("court")
 		var need := int(hy.tasks(x)[0][2])
+		# two nights go by with them in the player's hand, standing still: nothing of it is done by itself; then one on their own
+		var day0 := g.day
+		var nw: Dictionary = hy.now(x)
+		var nw_was := nw.duplicate(true)
+		nw["fate"] = true
+		for k in 2:
+			g.day += 1
+			hy._advance(x, hy.life(x))
+		var stood := int(hy.tasks(x)[0][1]) if not hy.tasks(x).is_empty() else -1
+		nw["held"] = 0
+		x.led = false
+		hy._advance(x, hy.life(x))
+		var alone := int(hy.tasks(x)[0][1]) if not hy.tasks(x).is_empty() else -1
+		print("LIFE %s stood still in the player's hand for two nights: %d of %d greetings; left alone as long: %d, and the card says so: %s" % [a.name_of(x), stood, need, alone, hy.by_self(x)])
+		if stood != 0 or alone < 1 or not hy.by_self(x):
+			print("bad: a promise goes on by itself while the player has them by the hand, or nobody is told that it did")
+			bad += 1
+		x.led = true
+		g.day = day0
+		hy.life(x)["now"] = nw_was
 		hy.did(x, "greet", to)
 		hy.did(x, "greet", to)   # (said twice in one breath, it counts once)
 		var once := int(hy.tasks(x)[0][1])

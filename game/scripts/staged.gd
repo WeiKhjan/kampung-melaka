@@ -570,6 +570,8 @@ class Tale extends FestActs.Scene:
 		return out
 	func go(p: Festival.Part, x: float, z: float) -> void:
 		p.goal = v.at(x, z)
+		if p.lift < 0.05 and v.b == null:
+			clear(p.goal)
 		if p.u.pos.distance_to(p.goal) < 0.02:
 			return
 		if p.u.pos.distance_to(p.goal) > 2.6:   # not in the same yard: along the paths

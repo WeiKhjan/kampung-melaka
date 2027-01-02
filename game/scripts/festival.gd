@@ -72,6 +72,8 @@ class Part extends RefCounted:
 	var walled := false        # their mark is in the walls of some building, and was from the start
 
 ## Something going on: a scene, a procession. Subclasses are in fest_acts.gd.
+const BODY := Vector2(0.1, 0.1)   # so much ground somebody takes who stands
+
 class Act extends RefCounted:
 	var f: Festival
 	var t := 0.0
@@ -84,6 +86,21 @@ class Act extends RefCounted:
 	var tick_cb := Callable()  # called every step with (act, dt)
 	var mid := Vector3.ZERO
 	var until := 9.0           # hour at which it ends by itself (scenes started by other scenes)
+	var bare: Array = []       # where its people stand: no shrub there meanwhile (clear)
+	## Nobody stands in a shrub: what grows just there is gone for as long as the scene lasts. (In a Cabaran it is as it was.)
+	func clear(at: Vector2, half := BODY, rot := 0.0) -> void:
+		if f.g.run != null:
+			return
+		for e: Array in bare:
+			if (e[0] as Vector2).distance_squared_to(at) < 0.0025 and e[1] == half:
+				return
+		bare.append([at, half, rot])
+		_grow(bare[-1], true)
+	func _grow(e: Array, down: bool) -> void:
+		if e[1] == BODY:
+			f.g.terrain.mown(e[0], e[1], e[2], down)
+		else:
+			Turf._bare(f.g.terrain, e, down)
 	func start(_snap: bool) -> void: pass
 	func tick(_dt: float) -> void: pass
 	func where() -> Vector3: return mid
@@ -632,6 +649,9 @@ func _close(a: Act) -> void:
 		a.call("closing")
 	if a is FestActs.Many:
 		a.stop_kids()
+	for e: Array in a.bare:
+		a._grow(e, false)
+	a.bare.clear()
 	for p in a.parts:
 		let_go(p)
 	a.parts.clear()
@@ -1339,6 +1359,7 @@ func prop(a: Act, mesh: Mesh, at: Vector2, ry := 0.0, lift := 0.0, shadow := tru
 	add_child(m)
 	if a != null:
 		a.props.append(m)
+		Turf.spread(g.terrain, m, lift)
 	return m
 
 func _decorate(id: String) -> void:

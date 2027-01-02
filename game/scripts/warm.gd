@@ -401,9 +401,9 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/%s.gdshader" % id)
 		_note(m, SHADERS[id], id in ["diorama_see", "diorama_leaf_see", "crown_see"], kinds)
-	for through: bool in [true, false]:   # whatever is chosen has a line round it, a person and a wood alike
+	for how: int in [Outline.THROUGH, Outline.BEFORE, Outline.BEHIND]:   # whatever is chosen has a line round it, a person and a wood alike
 		var m := ShaderMaterial.new()
-		m.shader = Outline._shader(through, false)
+		m.shader = Outline._shader(how, false)
 		_note(m, false, false, kinds)
 	for m: Material in terrain._pick_materials("mark", 1, 4) + terrain._pick_materials("hover", 2, 6):
 		_note(m, true, false, kinds)
@@ -424,11 +424,12 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	var mark := _plain(A, NO, false, false, false)                             # where a building would stand (UI)
 	mark.no_depth_test = true
 	_note(mark, false, false, kinds)
+	_note(_plain(A, NO, false, false, false), false, false, kinds)
 
 ## For an app, which does it only once: every shader there is, whatever the season, the ones that are written in scripts, and the plain
 ## ones of this and that. A new shader is taken up by itself.
 static func _all(kinds: Dictionary) -> void:
-	for code: Shader in [Outline._shader(true, true), Outline._shader(false, true), Hazard._shader(Hazard.SHEET)]:
+	for code: Shader in [Outline._shader(Outline.THROUGH, true), Outline._shader(Outline.BEFORE, true), Hazard._shader(Hazard.SHEET)]:
 		var m := ShaderMaterial.new()
 		m.shader = code
 		_note(m, false, false, kinds)

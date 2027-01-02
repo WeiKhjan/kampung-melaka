@@ -117,6 +117,7 @@ var ghost: Node3D
 var ghost_pivot: Node3D
 var ghost_mesh: MeshInstance3D
 var ghost_tile: MeshInstance3D
+var ghost_edge: MeshInstance3D
 var sight_ring: MeshInstance3D     # where a Visitors' Lodge may stand, shown while one is being placed
 var pop_layer: Control
 var pop_panel: PanelContainer
@@ -1669,6 +1670,8 @@ func _process(dt: float) -> void:
 	danger.tick(minf(dt / maxf(Engine.time_scale, 0.01), 0.1))
 	if not placing.is_empty() and ghost:
 		ghost.position.y = 0.06 + 0.04 * sin(Luck.ms() * 0.005)
+		ghost_tile.position.y = 0.045 - ghost.position.y   # (the building hovers, the plot stays on the ground)
+		ghost_edge.position.y = ghost_tile.position.y + 0.006
 		about.tick()
 
 ## The happiness row, when the game has one: the town row whose picture is a face.
@@ -5136,15 +5139,42 @@ func _make_ghost(id: String, lvl: int, variant: int, turn := 0) -> void:
 	pm.size = Vector2(sz.x, sz.y)
 	ghost_tile.mesh = pm
 	ghost_tile.position = Vector3(sz.x * 0.5, 0.0, sz.y * 0.5)
+	# It lies on the ground: people, plants and the building itself stand before it. So that it is found at once all the same, it has an
+	# edge, and that is seen through what stands there as well while it may not be built (_update_ghost).
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.no_depth_test = true
 	ghost_tile.material_override = sm
 	ghost_tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.add_child(ghost_tile)
+	ghost_edge = MeshInstance3D.new()
+	ghost_edge.mesh = _frame(Vector2(sz))
+	ghost_edge.position = ghost_tile.position + Vector3(0, 0.006, 0)
+	ghost_edge.material_override = sm.duplicate()
+	ghost_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.add_child(ghost_edge)
 	BuildCard.ring(ghost, id, lvl, ghost_pivot.position)
 	g.add_child(ghost)
+
+## The edge of a plot, flat on the ground, its middle at the origin.
+static func _frame(sz: Vector2, wide := 0.07) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var ix := PackedInt32Array()
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var p := c * sz * 0.5
+		v.append(Vector3(p.x, 0, p.y))
+		v.append(Vector3(p.x - c.x * wide, 0, p.y - c.y * wide))
+	for k in 4:
+		var a := k * 2
+		var b := (a + 2) % 8
+		ix.append_array([a, b, a + 1, b, b + 1, a + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 func _free_ghost() -> void:
 	g.terrain.show_hover(Vector2i(-1, -1))
@@ -5299,7 +5329,10 @@ func _update_ghost() -> void:
 	if D.joins(id):   # the piece already takes the shape it will have there
 		ghost_mesh.mesh = Models.mesh(id, 1, ModelsDecor.pack(placing["look"], g.join_mask(id, i, j)))
 	var sm: StandardMaterial3D = ghost_tile.material_override
-	sm.albedo_color = Color(0.35, 0.95, 0.45, 0.45) if why == "" else Color(1.0, 0.25, 0.2, 0.5)
+	sm.albedo_color = Color(0.3, 0.95, 0.42, 0.55) if why == "" else Color(1.0, 0.25, 0.2, 0.55)
+	var em: StandardMaterial3D = ghost_edge.material_override
+	em.albedo_color = Color(0.72, 1.0, 0.68, 0.95) if why == "" else Color(1.0, 0.42, 0.34, 0.95)
+	em.no_depth_test = why != ""
 	if D.B[id].get("water", false):
 		var sz := D.size(id)
 		var dir := g.terrain.near_water(i, j, sz.x, sz.y)

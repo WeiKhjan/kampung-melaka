@@ -5,9 +5,11 @@ extends RefCounted
 ## spots, customs, the walk through a crowd) and stays as it is: this only shifts, in the picture, those who are near the camera
 ## and whose heads would meet, each by half of what is wanting (Agents.Unit.sep, a hand or two at the most). Hands find one
 ## another all the same, since what they reach for is worked out from where the two are seen to stand (Customs.set_cues, Staged).
+## The same goes for a head and a pole, a banner, a lamp on its staff (Posts): they do not give way, so the whole of it is theirs.
 ## Nothing here throws dice, and nothing asks for `sep` but the drawing.
 
 const MOST := 0.24          # as far as anybody is ever shifted, tiles
+const PUSHED := 0.34        # ...and for whoever the player walks, who comes right through them
 const SPARE := 0.012        # air left between two heads
 const REACH := 0.85         # nobody farther apart than this has heads that could meet
 const TALL := 0.15          # half the height of a head
@@ -20,6 +22,7 @@ const AGAIN := 0.12         # seconds until it is looked up anew who stands near
 static var _pairs: Array = []        # [Unit, Unit]
 static var _who: Array = []
 static var _moving: Array = []       # those of them who are to be shifted, or are on their way back
+static var _posts: Array = []        # [Unit, where a post stands, how thick it is]
 static var _till := 0.0
 static var _since := 0.0             # since it was last worked out
 
@@ -149,6 +152,7 @@ static func tick(ag: Agents, dt: float) -> void:
 		_till = AGAIN
 		_who_is_near(ag)
 		_look()
+		_look_posts(ag)
 		new = _who.any(func(u: Agents.Unit) -> bool: return not u.sep_on)
 	if _who.is_empty():
 		return
@@ -159,7 +163,7 @@ static func tick(ag: Agents, dt: float) -> void:
 			u.sep_vel = u.sep_vel.lerp(v, minf(1.0, _since * 12.0)) if u.sep_on and v.length_squared() < 16.0 else Vector2.ZERO
 			u.sep_from = u.pos
 		_since = 0.0
-		var want := solve(_pairs)
+		var want := solve(_pairs, _posts)
 		_moving = []
 		for u: Agents.Unit in _who:
 			if want.has(u):
@@ -235,9 +239,44 @@ static func _look() -> void:
 			cells[c] = []
 		cells[c].append(u)
 
+## The posts near each of them: of the house they stand in or beside, and what a feast has put up. Not for those at work, at their seat
+## or in a story told step by step: these stand where they have to, and may have a hand on that very pole.
+static func _look_posts(ag: Agents) -> void:
+	_posts = []
+	var busy := {}
+	var feast: Array = []
+	Posts.read()
+	if ag.g.fest != null and not _who.is_empty():
+		feast = Posts.of_feast(ag.g.fest, ag._near_at, minf(9.0, ag.rig.zoom * 1.2 + 1.0) if ag.rig != null else 9.0)
+		for a: Festival.Act in ag.g.fest.acts:
+			if a is Staged.Tale:
+				for p: Festival.Part in a.parts:
+					busy[p.u] = true
+	for u: Agents.Unit in _who:
+		if busy.has(u) or (_gives(u) < 1.0 and not u.led) or u.seat != "":
+			continue
+		var tiles := {}
+		for d: Vector2 in [Vector2(0.3, 0.3), Vector2(0.3, -0.3), Vector2(-0.3, 0.3), Vector2(-0.3, -0.3)]:
+			var b: Game.Bld = ag.g.occ.get(Vector2i((u.pos + d).floor()))
+			if b != null and not tiles.has(b):
+				tiles[b] = true
+				_near_posts(u, Posts.of_building(b, u.sl))
+		if u.sl < 0.1:
+			_near_posts(u, feast)
+
+static func _near_posts(u: Agents.Unit, l: Array) -> void:
+	for e: Array in l:
+		if u.pos.distance_squared_to(e[0]) < 0.36:
+			_posts.append([u, e[0], e[1]])
+
+## How far the middle of this head must be from that of a post.
+static func clear(u: Agents.Unit, thick: float) -> float:
+	var r: Anim.Rig = u.node.get_meta(&"rig")
+	return minf(r.head_w * u.node.scale.y, 0.24) + thick + SPARE
+
 ## The shift each of them wants, {unit: Vector2}: worked out from where they stand, not from the last shift, so that it is
 ## the same whenever the same people stand the same way.
-static func solve(pairs: Array) -> Dictionary:
+static func solve(pairs: Array, posts: Array = []) -> Dictionary:
 	var at := {}      # unit: [head over the ground, its height, how much they give way, the shift so far]
 	var meet: Array = []
 	for e: Array in pairs:
@@ -261,7 +300,23 @@ static func solve(pairs: Array) -> Dictionary:
 				var over := side.dot(hs[0][0] - hs[1][0])
 				if (over if absf(over) > 0.02 else float((e[0].serial + e[1].serial) % 2) - 0.5) < 0.0:
 					side = -side
-			meet.append([hs[0], hs[1], far, e, side])
+			meet.append([hs[0], hs[1], far, e, side, PUSHED if (e[0].led and e[0].vel > 0.1) or (e[1].led and e[1].vel > 0.1) else MOST])
+	for e: Array in posts:
+		var u: Agents.Unit = e[0]
+		if not at.has(u):
+			var p := head(u.node, u.node.get_meta(&"rig"))
+			at[u] = [Vector2(p.x, p.z) - u.sep, p.y, _gives(u), Vector2.ZERO]
+		var far := clear(u, e[2])
+		var d: Vector2 = at[u][0] - e[1]
+		if float(at[u][2]) <= 0.0 or d.length_squared() > far * far * 4.0:
+			continue
+		var side := Vector2.ZERO
+		if u.sep_vel.length_squared() > 0.03:
+			side = u.sep_vel.normalized().orthogonal()
+			var over := side.dot(d)
+			if (over if absf(over) > 0.02 else float(u.serial % 2) - 0.5) < 0.0:
+				side = -side
+		meet.append([at[u], [e[1], 0.0, 0.0, Vector2.ZERO], far, [u, u], side, MOST])
 	for turn in 5:
 		var still := true
 		for m: Array in meet:
@@ -279,14 +334,14 @@ static func solve(pairs: Array) -> Dictionary:
 					continue
 				still = false
 				var share := wide / (float(a[2]) + float(b[2]))
-				a[3] = (a[3] + side * share * float(a[2])).limit_length(MOST)
-				b[3] = (b[3] - side * share * float(b[2])).limit_length(MOST)
+				a[3] = (a[3] + side * share * float(a[2])).limit_length(m[5])
+				b[3] = (b[3] - side * share * float(b[2])).limit_length(m[5])
 				continue
 			still = false
 			var way := d / gap if gap > 0.03 else Vector2.from_angle(float(m[3][0].serial * 7 + m[3][1].serial) * 2.4)
 			var k := (float(m[2]) - gap) / (float(a[2]) + float(b[2]))
-			a[3] = (a[3] + way * k * float(a[2])).limit_length(MOST)
-			b[3] = (b[3] - way * k * float(b[2])).limit_length(MOST)
+			a[3] = (a[3] + way * k * float(a[2])).limit_length(m[5])
+			b[3] = (b[3] - way * k * float(b[2])).limit_length(m[5])
 		if still:
 			break
 	var out := {}

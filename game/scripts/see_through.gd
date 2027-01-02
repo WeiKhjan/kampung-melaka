@@ -460,7 +460,7 @@ func _in_leaves(q: Vector2, y: float, d: Vector3) -> String:
 				var at := y + s * d.y
 				if s > 0.2 and absf(v.dot(side)) < r and at < top - 0.05 and at > xf.origin.y + (top - xf.origin.y) * 0.45:
 					var told: Variant = _told(e[0]) if sight.on else null
-					if told is Vector4 and (at < xf.origin.y + (told as Vector4).y * xf.basis.y.length() or _aside(told, xf)):
+					if told is Vector4 and (at < xf.origin.y + (told as Vector4).y * xf.basis.y.length() or _aside(told, xf, _foot(e[0]))):
 						continue   # (under its crown, or it has stepped aside)
 					return "a tree at %.1f,%.1f" % [xf.origin.x, xf.origin.z]
 	return ""
@@ -470,8 +470,12 @@ static func _told(mm: MultiMesh) -> Variant:
 	var mat := mm.mesh.surface_get_material(0) as ShaderMaterial
 	return mat.get_shader_parameter("see_crown") if mat != null else null
 
+static func _foot(mm: MultiMesh) -> float:
+	var v: Variant = (mm.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("see_trunk")
+	return v if v is float else 0.0
+
 ## Has this tree stepped aside? Reckoned as the graphics chip does it (see_way.gdshaderinc, crown_gone): the two must agree.
-func _aside(crown: Vector4, xf: Transform3D) -> bool:
+func _aside(crown: Vector4, xf: Transform3D, foot := 0.0) -> bool:
 	if not sight.on or sight.wood_r <= 0.02:
 		return false
 	var size := xf.basis.y.length()
@@ -488,5 +492,5 @@ func _aside(crown: Vector4, xf: Transform3D) -> bool:
 	var clear := sight.wood_r * lerpf(0.25, 0.8, smoothstep(0.5, 1.2, top))
 	var high := 0.35 + 0.35 * clear
 	var in_way := minf(minf(clear + wide - side, s + wide - 0.25), minf(to.y + top + high - maxf(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low))
-	var trunk := minf(minf(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise)
+	var trunk := minf(minf(maxf(0.62, 0.56 + foot * size) - side, s - 0.15 + maxf(0.0, foot * size - 0.2)), to.y + low + 0.5 - s * rise)
 	return smoothstep(0.0, 0.3, maxf(in_way, trunk)) * smoothstep(0.02, 0.5, sight.wood_r) > 0.5

@@ -2003,6 +2003,7 @@ static func _open_view(x: float, z: float) -> int:
 
 ## Small details disappear sooner than tree crowns, especially at Saver resolution.
 const UNDERGROWTH := ["tuft", "clump", "reeds", "paddy", "wild", "bush", "flower", "lotus"]
+const MOWN := ["tuft", "clump", "reeds", "wild", "bush", "flower", "fern", "pitcher", "pandan", "rock"]   # what would come through a mat, or stand where somebody of a feast is to stand
 const BLADES := ["tuft", "clump", "wild", "reeds"]   # the Saver draws fewer dots: these have few and broad blades sooner there
 var _small_far := false
 var _broad := false
@@ -2025,7 +2026,7 @@ func _dress(mm: MultiMesh) -> void:
 	var simple: bool = _far or (_small_far and _names[mm] in UNDERGROWTH) or (_broad and _names[mm] in BLADES)
 	var m: ArrayMesh = e[1] if simple and e[1] != null else (e[3] if _near and e[3] != null and _plants.is_seen(mm) else e[0])
 	if e[2]:
-		m = see_mesh(m)
+		m = see_mesh(m, foot_of(e[0]))
 	if mm.mesh != m:
 		mm.mesh = m
 
@@ -2069,13 +2070,18 @@ static func crown_of(m: ArrayMesh) -> Vector4:
 			low = maxf(low, (RenderingServer.mesh_get_surface(m.get_rid(), k).get("aabb", AABB()) as AABB).position.y)
 	return Vector4(maxf(box.size.x, box.size.z) * 0.42, low, box.end.y, 1.0)
 
-func see_mesh(m: ArrayMesh) -> ArrayMesh:
+## ...and how thick its foot is (see_trunk), in whichever of its forms.
+func foot_of(full: Mesh) -> float:
+	return float(_girth[full][2]) if _girth.has(full) else 0.0
+
+func see_mesh(m: ArrayMesh, foot := 0.0) -> ArrayMesh:
 	if not _see.has(m):
 		var c: ArrayMesh = m.duplicate()
 		var crown := crown_of(m)
 		for k in c.get_surface_count():
 			var mat := MB.see_of(c.surface_get_material(k))
 			mat.set_shader_parameter("see_crown", crown)
+			mat.set_shader_parameter("see_trunk", foot)
 			look.bind(mat)
 			c.surface_set_material(k, mat)
 		_see[m] = c
@@ -3686,15 +3692,40 @@ func clear_round(r: Rect2, on: bool) -> void:
 				var at: Vector2 = e[0]
 				if at.distance_to(at.clamp(r.position, r.end)) > float(e[1]) * 0.6:
 					continue
-				var had := int(_aside.get(e[2], 0))
-				var now := had + (-1 if on else 1)
-				if now <= 0:
-					_aside.erase(e[2])
-				else:
-					_aside[e[2]] = now
+				_put_aside(e[2], -1 if on else 1)
 				var key := j * N + i
 				if not _hidden.has(key) and not _cleared.has(key) and not _opened.has(key):
 					_scale_plants(key, 1.0)
+
+## Something is spread on the ground here (Turf.spread: its middle, half its size, how it is turned): the low plants that would come
+## through it go, and come back when it is taken away.
+func mown(at: Vector2, half: Vector2, rot: float, down: bool) -> void:
+	var r := half.length() + 0.45
+	for j in range(maxi(0, floori(at.y - r)), mini(N - 1, floori(at.y + r)) + 1):
+		for i in range(maxi(0, floori(at.x - r)), mini(N - 1, floori(at.x + r)) + 1):
+			var key := j * N + i
+			var any := false
+			for e: Array in tufts.get(key, []):
+				var xf: Transform3D = e[2]
+				var o := (Vector2(xf.origin.x, xf.origin.z) - at).rotated(rot)
+				if not str(_names.get(e[0], "")) in MOWN:
+					continue
+				var wide := 0.12   # how far its leaves reach
+				if _woods.has(e[0]) and _girth.has(_woods[e[0]][0]):
+					wide = maxf(wide, float(_girth[_woods[e[0]][0]][1]) * xf.basis.x.length() * 0.8)
+				if absf(o.x) > half.x + wide or absf(o.y) > half.y + wide:
+					continue
+				_put_aside(e, 1 if down else -1)
+				any = true
+			if any and not _hidden.has(key) and not _cleared.has(key) and not _opened.has(key):
+				_scale_plants(key, 1.0)
+
+func _put_aside(e: Array, by: int) -> void:
+	var now := int(_aside.get(e, 0)) + by
+	if now <= 0:
+		_aside.erase(e)
+	else:
+		_aside[e] = now
 
 # ---------- felling, regrowth and ore ----------
 

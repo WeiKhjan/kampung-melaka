@@ -419,6 +419,10 @@ func _ready() -> void:
 			await by("review").check_spirit(self)
 			get_tree().quit()
 			return
+		if arg("check") == "ways":   # whoever is walked is always seen, and nothing stands in anybody (ReviewWays)
+			await by("review_ways").check(self)
+			get_tree().quit()
+			return
 		if arg("check") == "guns":
 			await by("review").check_guns(self)
 			get_tree().quit()
@@ -962,6 +966,10 @@ func _ready() -> void:
 			return
 		if arg("outline") != "":
 			await by("review_outline").pictures(self, arg("outline"))
+			get_tree().quit()
+			return
+		if arg("ways") != "":   # review: the same, on the screen (ReviewWays)
+			await by("review_ways").look(self, arg("ways"))
 			get_tree().quit()
 			return
 		if arg("sight") != "":   # review: what stands in the way of the view (ReviewSight)

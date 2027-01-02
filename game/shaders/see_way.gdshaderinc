@@ -3,6 +3,7 @@
 global uniform vec4 see_at;    // xyz: the chest of whoever is watched, w: how wide it is kept clear about them in tiles (0 = not at all)
 global uniform vec3 see_dir;   // from them towards the camera
 uniform vec4 see_crown = vec4(0.0);   // a wild plant: how wide its crown is, how high it begins, how high it ends; w: 1
+uniform float see_trunk = 0.0;         // ...and how thick it is at the height of a person: a buttressed foot hides the whole of them
 uniform vec2 see_haze = vec2(0.0);     // a tree beyond the edge of the land (Outland): from how far out to how far it is lost in the haze
 
 // How far a tree beyond the edge of the land is lost in the haze.
@@ -21,6 +22,6 @@ float crown_gone(vec3 at, float size) {
 	float clear = see_at.w * mix(0.25, 0.8, smoothstep(0.5, 1.2, top));   // (a bush only right before them)
 	float high = 0.35 + 0.35 * clear;
 	float in_way = min(min(clear + wide - side, s + wide - 0.25), min(to.y + top + high - max(0.0, s - wide) * rise, high + (s + wide) * rise - to.y - low));
-	float trunk = min(min(0.62 - side, s - 0.15), to.y + low + 0.5 - s * rise);   // its trunk right before them
+	float trunk = min(min(max(0.62, 0.56 + see_trunk * size) - side, s - 0.15 + max(0.0, see_trunk * size - 0.2)), to.y + low + 0.5 - s * rise);   // its trunk right before them
 	return smoothstep(0.0, 0.3, max(in_way, trunk)) * smoothstep(0.02, 0.5, see_at.w);
 }
