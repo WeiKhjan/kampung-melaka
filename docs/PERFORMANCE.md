@@ -73,7 +73,7 @@ Played by a script: title, a building placed, a person tapped and followed, the 
 
 Spread over the play: figures are made in six pieces, one to a picture, visitors and the guests of tomorrow's feast ahead of time. Looking for a place on the land takes a third to a sixth of the time with the same answers (paths 290 to 45 ms, yards 250 to 55).
 
-**Still there:** the search for a place when an evening begins (beds 10 ms each, several in one picture), people who change into festival dress together, music unpacked when first heard. When the speed check changes to Saver, every program is another one: they are made in play, and the next start prepares once more.
+**Still there:** the search for a place when an evening begins (beds 10 ms each, several in one picture), people who change into festival dress together, music unpacked when first heard. When the picture quality is changed, by hand or by the speed check, every program is another one: see "Another picture quality in the middle of the game".
 
 The check `first` plays all this and counts programs made in play; it lets the preparing run without the limit.
 
@@ -301,6 +301,56 @@ Median time in milliseconds for an update, over 32 calls per case in a 64 × 64 
 | Road upgrade | 28.1 | 12.5 |
 | Canopy | 32.5 | 8.8 |
 | Unchanged land | 28.6 | 2.0 |
+
+## A big window on a small graphics chip
+
+A tester's laptop (Intel graphics, 60 Hz, window 2880 × 1704, Cameron Highlands, 80 people) showed 18 pictures a second of the whole village, 19 to 24 of its centre, 28 to 30 of the whole village in a window of 1280 × 720. **Nothing here was measured on a graphics chip**: below are draw calls and triangles, which are exact, and processor times of the released engine with a driver that draws nothing (a shared server of 2.1 GHz, two runs each, other programs beside it: differences under 2 ms mean nothing).
+
+What a picture is made of, Cameron Highlands, 95 people, 1920 × 1136, before:
+
+| What | Whole village | Middle (zoom 30) | Centre (zoom 16) |
+|---|---:|---:|---:|
+| Draw calls, and how many of them are the sun's shadows | 1,214 (344) | 1,306 (413) | 1,054 (352) |
+| Triangles, and how many of them for the shadows | 3.05 M (1.20 M) | 2.89 M (1.18 M) | 2.51 M (0.96 M) |
+| ... houses (calls with shadows; triangles with shadows) | 452; 1.12 M | 445; 1.10 M | 317; 0.83 M |
+| ... people and what they carry | 259; 0.11 M | 267; 0.16 M | 374; 0.53 M |
+| ... the ground | 141; 0.18 M | 115; 0.16 M | 65; 0.10 M |
+| ... plants on it | 101; 1.17 M | 112; 1.00 M | 90; 0.69 M |
+| ... trees beyond the land | 114; 0.31 M | 72; 0.26 M | 54; 0.23 M |
+| ... the interface | 77 | 69 | 80 |
+| Scripts, ms | 9.3, 10.1 | 10.7, 9.8 | 13.8, 12.9 |
+| ... of these the people | 5.7, 6.3 | 6.9, 6.5 | 8.5, 8.3 |
+| The engine's own work and the driver's front, ms | about 4 | about 8 | about 4 |
+
+(The rows of the houses, people and so on were counted one kind at a time in another run, with people in other places, and leave out a few small things: they do not add up exactly. Lamps cost nothing by day: there is no light but the sun.)
+
+So on the processor two thirds are scripts, most of them people, and a third is drawing. At 2880 × 1704 the 4.9 million points weigh most: drawn by a software renderer, the whole village took 5.1 to 6.2 s in full and 2.3 s painted at 0.62. Without the finish, the shadows or the interface it took no less than that measure can tell.
+
+| After | Whole village | Middle | Centre |
+|---|---:|---:|---:|
+| Draw calls | 849 | 1,014 | 990 |
+| Triangles | 2.59 M | 2.54 M | 2.41 M |
+| A whole picture on the processor, ms (before: 13.2, 13.8 / 19.1, 17.9 / 17.4, 16.5) | 12.3, 11.6 | 16.6, 17.4 | 15.1, 16.7 |
+
+- **Drawn together from far off** (zoom 27 and more; small parts of houses from 40): the ground in 4 pieces for 64, and its shadow always in 4; the trees beyond the land one draw a kind; door leaves, the shade under houses and their lamps' glow one a material (`far_town.gd`). The same picture to within 2 of 256 steps, the lamps' glow at dusk to within 19.
+- **Tea** has a plainer form from far off, as the trees have: 0.45 M triangles of 3.05 M. 0.4 % of the points differ by more than a tenth.
+- **What is carried** throws no shadow from far off (0.06 % of the points), and kinds of animals that are not about take no draw.
+- **Painted coarser** (`paint_pace.gd`): up to 2.6 million points as before, 1.0 to 0.84. Above that down to about 1.9 million painted (0.62 at 2880 × 1704); signs and letters stay at the screen's own size. A chip that names itself as a small one (Intel but not Arc, Radeon Graphics and Vega) begins there. Where it brings nothing it goes back to full size and stays for four minutes. Also when Fine was chosen by hand: then never Saver, but coarser.
+- **A beat** on computers: when the rate stays between 30 and 42 with nothing left to take away, pictures are held to 30 (an engine limit of 31). Worked out for a screen of 60, a chip that takes 22 to 30 ms and one or two pictures waiting: 81 of 100 pictures stayed longer or shorter than the one before, with the limit 26. Exactly 30 can be better or much worse (0 to 73), and 34 leaves 49. A driver that keeps no picture waiting gives an even 30 by itself.
+
+Left as they are: simpler forms of the houses (8 to 30 ms to make each, and useful only from far off); fewer poses for people a few points tall.
+
+### Another picture quality in the middle of the game
+
+Fine and Saver are drawn by other programs of the driver. They were all made in the one picture after the click. Real clicks, 960 × 600, software renderer, nothing kept from earlier:
+
+| | Before | After |
+|---|---:|---:|
+| The longest stop at the click, seconds | 11.2 | 2.7 |
+| From the click to playing on, seconds | 11.2 | 27 (the kite flies, and it says how long) |
+| A second click 1.5 s later | waits, and turns it back | goes nowhere |
+
+Longer in all, because what the next dusk needs in Saver is made too; that used to stop the picture then. A software renderer also needs 0.4 s for each picture of the kite, a graphics chip does not. Going back to a quality already seen in this game needs no screen. The flowers of a feast, which Saver used to take away, stand there too: 3 draw calls and 20,000 triangles at 92 plants.
 
 ## Download and picker
 
