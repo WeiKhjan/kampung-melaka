@@ -383,6 +383,7 @@ static func _later(kinds: Dictionary, terrain: Terrain) -> void:
 	var mark := _plain(A, NO, false, false, false)                             # where a building would stand (UI)
 	mark.no_depth_test = true
 	_note(mark, false, false, kinds)
+	_note(_plain(A, NO, false, false, false), false, false, kinds)
 
 ## For an app, which does it only once: every shader there is, whatever the season, the ones that are written in scripts, and the plain
 ## ones of this and that. A new shader is taken up by itself.
