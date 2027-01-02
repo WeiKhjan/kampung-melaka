@@ -1651,6 +1651,7 @@ const T := {
 	"hy_today": ["今天之内", "By tonight", "Sebelum malam ini"],
 	"hy_within": ["%d 天之内", "within %d days", "dalam %d hari"],
 	"hy_secs": ["%d 秒", "for %d s", "selama %d s"],
+	"hy_self": ["你不在时，他们自己也做了些", "Some of it they did while you were away", "Sebahagiannya dibuat semasa anda tiada"],
 	"hy_drop": ["放下不管", "Let it go", "Batalkan"],
 	"hy_road": ["人生路", "The road so far", "Jalan hidup"],
 	"hy_day": ["第 %d 天", "Day %d", "Hari %d"],

@@ -9,6 +9,7 @@ const CLOSE := 3.6           # how close the view goes
 const REACH := 1.15          # how near somebody must be to be greeted
 const ZONE := 0.55           # the part of the screen (from the left) in which a thumb steers
 const R := 58.0              # radius of the stick
+const BRUSH := 0.42               # nearer than this somebody is in the way
 const TOP := 1.2             # walking speed with the stick right out
 
 ## More places to sit than the evening's visitors use: [building, x, z, height, facing (degrees), seat].
@@ -627,6 +628,8 @@ func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
 		col.add_child(r)
 		r.add_child(ui.icon("check" if int(e[1]) >= int(e[2]) else "clock", 18))
 		r.add_child(ui.lbl_two("%s  %d/%d" % [e[0], e[1], e[2]], 15, UI.INK, wide - 26.0))
+	if hy.by_self(u):
+		col.add_child(ui.lbl_clip(L.t("hy_self"), 13, UI.TEAK, wide))
 	var whom := _where(hy.other(u))
 	if whom != "":   # where to find the one it is about
 		var r := ui.hbox(6)
@@ -730,7 +733,8 @@ static func face_key(u: Agents.Unit) -> String:
 
 ## Whatever stands between the camera and the one we are with goes for as long as it does (Sight, SeeThrough).
 func _duck(dt: float) -> void:
-	var on := (mode == "follow" or mode == "walk") and who != null and who.node.visible and rig.zoom < 9.0 and not Eyes.on and not out()
+	# (whoever is walked at every distance one can walk at, WalkCam.FAR and all: from there a crown covers the whole of them)
+	var on := (mode == "walk" or (mode == "follow" and rig.zoom < 9.0)) and who != null and who.node.visible and not Eyes.on and not out()
 	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8) * lerpf(1.0, rig.tight * 0.85, rig.walk)   # (walking, the picture is nearer: less will do)
 	_see_r = lerpf(_see_r, reach if on else 0.0, 1.0 - exp(-dt * 8.0))
 	if not on and _see_r < 0.03:
@@ -830,6 +834,8 @@ func _tote(u: Agents.Unit) -> void:
 var _slid := 1.0                 # which side they last went round something by
 var _push_t := 0.0               # seconds they have hardly got on
 var _held_way := Vector2.ZERO    # the way that is shut
+var _poles: Array = []           # what the feasts have set up near them (Posts)...
+var _poles_t := 0.0              # ...looked up again in so long
 
 func _drive(u: Agents.Unit, dt: float) -> void:
 	u.state = "led"
@@ -881,39 +887,85 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	var y := u.lift
 	var done := false
 	var here := stand(u.pos, y) >= -0.5
-	for turn: float in ([0.0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45] if _slid >= 0.0 else [0.0, -0.5, 0.5, -1.0, 1.0, -1.45, 1.45]):   # (on along the side they slide already, not to and fro)
-		var d := _way.rotated(turn)
-		var q := u.pos + d * mv * cos(turn * 0.8)
-		var f := _room(q, d, y)
-		if f > -0.5 or (not here and _tile_ok(q)):
-			u.pos = q
-			if f > -0.5:
-				u.lift = f
-			done = true
-			if turn != 0.0:
-				_slid = turn
+	_poles_t -= dt
+	if _poles_t <= 0.0:
+		_poles_t = 0.25
+		_poles = Posts.of_feast(g.fest, u.pos, 1.2) if g.fest != null else []
+	var among := _among(u)
+	mv *= among.z
+	var on := (_way + Vector2(among.x, among.y)).normalized()
+	# First with some room to spare: round the poles of a feast, and through somebody's own eyes an arm's length from a wall, along it. Only
+	# where there is no such way, a narrow one: no gate and no lane is ever shut by that.
+	for spare: bool in [true, false]:
+		if not spare and Eyes.on and here and stand(u.pos + _way * 0.45, y) < -0.5:
+			break   # (right before a wall: it need not fill the picture)
+		for turn: float in ([0.0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45] if _slid >= 0.0 else [0.0, -0.5, 0.5, -1.0, 1.0, -1.45, 1.45]):   # (on along the side they slide already, not to and fro)
+			var d := on.rotated(turn)
+			var q := u.pos + d * mv * (maxf(0.6, cos(turn * 0.8)) if Eyes.on else cos(turn * 0.8))
+			if spare and not _clear_of_poles(u.pos, q):
+				continue
+			var f := _room(q, d, y, 0.2 if spare and Eyes.on else 0.09)
+			if f > -0.5 or (not here and _tile_ok(q)):
+				u.pos = q
+				if f > -0.5:
+					u.lift = f
+				done = true
+				if turn != 0.0:
+					_slid = turn
+				break
+		if done:
 			break
 	if not done:
 		u.vel = 0.0
 	# do they get anywhere? (a slow leaning along a wall counts for a while, so that one comes round a crate)
-	_push_t = maxf(0.0, _push_t - dt * 2.0) if (u.pos - was).dot(_way) > mv * 0.3 else _push_t + dt * (1.0 if done else 4.0)
+	_push_t = maxf(0.0, _push_t - dt * 2.0) if (u.pos - was).dot(_way) > mv * 0.3 else _push_t + dt * ((0.35 if Eyes.on else 1.0) if done else 4.0)
 	if _push_t > 1.1:
 		_held_way = _way
 	if u.tipsy > 0 and done:   # tavern: the ground sways a little
 		_way = _way.rotated(sin(a.clock * 2.3) * dt * 0.9)
 	u.anim = "walk" if u.vel > 0.55 and done else ("stroll" if done else "idle")
 
+## People in the way: one goes slower among them and a little to the side, where there is more room, and they make way as far as
+## they can (ElbowRoom). Nobody ever stands so that there is no way past them. (x, y: to which side; z: how fast.)
+func _among(u: Agents.Unit) -> Vector3:
+	var out := Vector2.ZERO
+	var slow := 1.0
+	var side := _way.orthogonal()
+	for o: Agents.Unit in ElbowRoom._who:
+		if o == u or o.gone or not is_instance_valid(o.node) or not o.node.visible or absf(o.sl - u.lift) > 0.2:
+			continue
+		var d := o.pos + o.sep - u.pos
+		var l := d.length()
+		var by := o.pos.distance_to(u.pos)   # (also of those who have stepped aside already: a crowd is felt)
+		if minf(l, by) > BRUSH or l < 0.01:
+			continue
+		if by > 0.01:
+			slow = minf(slow, lerpf(1.0, lerpf(0.4, 1.0, clampf((by - 0.14) / (BRUSH - 0.14), 0.0, 1.0)), clampf((o.pos - u.pos).dot(_way) / by + 0.5, 0.0, 1.0)))
+		var ahead := d.dot(_way) / l
+		if l > BRUSH or ahead < 0.1:
+			continue
+		out -= side * signf(d.dot(side) if absf(d.dot(side)) > 0.01 else 0.5) * (BRUSH - l) * 2.2 * ahead
+	out = out.limit_length(0.8)
+	return Vector3(out.x, out.y, slow)
+
+func _clear_of_poles(from: Vector2, to: Vector2) -> bool:
+	for e: Array in _poles:
+		var l := to.distance_to(e[0])
+		if l < float(e[1]) + 0.13 and l < from.distance_to(e[0]):
+			return false
+	return true
+
 func _tile_ok(q: Vector2) -> bool:
 	var t := a._tile(q)
 	return q.x > 0.4 and q.y > 0.4 and q.x < Terrain.N - 0.4 and q.y < Terrain.N - 0.4 and (g.terrain.walkable(t.x, t.y) or g.occ.has(t))
 
 ## The floor one step on, if the whole body fits there.
-func _room(q: Vector2, d: Vector2, y: float) -> float:
+func _room(q: Vector2, d: Vector2, y: float, before := 0.09) -> float:
 	var f := stand(q, y)
 	if f < -0.5:
 		return f
 	var s := Vector2(-d.y, d.x) * 0.075
-	for e: Vector2 in [d * 0.09, s, -s]:
+	for e: Vector2 in [d * before, s, -s]:
 		if stand(q + e, maxf(y, f)) < -0.5:
 			return -1.0
 	return f

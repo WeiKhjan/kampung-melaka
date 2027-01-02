@@ -306,6 +306,10 @@ func load_from(d: Dictionary) -> void:
 			if not c.is_empty() and (str(n.get("opt", "")) == "" or not o.is_empty()):
 				var nw := {"id": str(n["id"]), "opt": str(n.get("opt", "")), "day": int(n.get("day", 0)), "to": int(n.get("to", 0)), "tok": str(n.get("tok", "")),
 					"from": int(n.get("from", 0)), "till": int(n.get("till", 0)), "fate": bool(n.get("fate", false)), "n": [], "need": []}
+				if int(n.get("held", 0)) > 0:
+					nw["held"] = int(n["held"])
+				if bool(n.get("self", false)):
+					nw["self"] = true
 				var have: Array = n.get("n", []) if typeof(n.get("n")) == TYPE_ARRAY else []
 				var need: Array = n.get("need", []) if typeof(n.get("need")) == TYPE_ARRAY else []
 				var tasks: Array = o.get("do", [])
@@ -896,10 +900,15 @@ func _advance(u: Agents.Unit, l: Dictionary) -> void:
 			return
 		choose(u, str((os[(u.pid * 31 + g.day * 7) % os.size()] as Dictionary)["id"]), false)
 		return
+	if u.led:   # (in the player's hand as the day turns: what is done is the player's to do, and nothing counts by itself)
+		nw["held"] = int(nw.get("held", 0)) + 1
 	var span := maxi(1, int(nw["till"]) - int(nw["from"]))
-	var share := clampf(float(g.day - int(nw["from"])) / span, 0.0, 1.0) * (1.0 if bool(nw["fate"]) else 0.5)
+	var share := clampf(float(g.day - int(nw["from"]) - int(nw.get("held", 0))) / span, 0.0, 1.0) * (1.0 if bool(nw["fate"]) else 0.5)
 	for k in (nw["need"] as Array).size():
-		nw["n"][k] = maxf(float(nw["n"][k]), floorf(float(nw["need"][k]) * share + 0.001))
+		var by_now := floorf(float(nw["need"][k]) * share + 0.001)
+		if not u.led and by_now > float(nw["n"][k]):
+			nw["n"][k] = by_now
+			nw["self"] = true   # (and the card says so: Walk._life_rows)
 	if _done(nw):
 		_settle(u, true)
 	elif g.day >= int(nw["till"]):
@@ -987,6 +996,10 @@ func tasks(u: Agents.Unit) -> Array:
 	for k in l.size():
 		out.append([_task(u, l[k]), int(float(nw["n"][k])), int(nw["need"][k])])
 	return out
+
+## Has some of it been done while the player was not with them?
+func by_self(u: Agents.Unit) -> bool:
+	return bool(now(u).get("self", false))
 
 func left(u: Agents.Unit) -> String:
 	var d := int(now(u).get("till", 0)) - g.day

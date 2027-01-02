@@ -1031,7 +1031,7 @@ void fragment() {
 		float line = step(0.93, bv);
 		gold = mix(gold, max(shoots * 0.9, line), inband);
 		gold = mix(0.28, gold, cs);
-		float thr = hash21(floor(uv * vec2(70.0, 90.0)));
+		float thr = mix(hash21(floor(uv * vec2(70.0, 90.0))), hash21(floor(uv * vec2(420.0, 540.0))), seen(300.0, px));   // (close by: threads, not tiles)
 		float glint = step(0.93, thr) * (0.5 + 0.5 * sin(TIME * 2.5 + thr * 900.0)) * seen(45.0, px);
 		d = 0.94 + 0.12 * thr * seen(45.0, px);
 		c = mix(c, vec3(1.0, 0.76, 0.3), gold * 0.88);

@@ -2998,8 +2998,25 @@ static func _h_wall(b: MB, x0: float, z0: float, x1: float, z1: float, lvl: int)
 static func _h_umbul(b: MB, x: float, z: float, h: float, col: Color) -> void:
 	b.tube(PackedVector3Array([Vector3(x, 0, z), Vector3(x, h * 0.72, z), Vector3(x + 0.03, h * 0.93, z), Vector3(x + 0.14, h, z)]), 0.013, WL, MB.WOOD, 4, 0.007)
 	b.box(0.09, 0.05, 0.09, x, 0, z, STONEC, MB.STONE)
+	# One long cloth with two sides, sewn to the pole along one edge: it falls in folds, runs to a point, and the free edge has a hem.
 	b.sway = 0.5
-	b.box(0.13, h * 0.62, 0.012, x + 0.075, h * 0.28, z, col, MB.SONGKET, Vector3.ZERO, 0.1)
+	var fabric := b.solid
+	for side: float in [1.0, -1.0]:
+		for row in 8:
+			var v := row / 7.0
+			for j in 4:
+				var u := [0.0, 0.5, 0.86, 1.0][j] as float
+				var phase := v * TAU * 1.6 + u * 1.9
+				var p := Vector3(x + 0.01 + 0.13 * u, h * (0.9 - 0.62 * v) - (0.0 if row < 7 else 0.07 * (1.0 - absf(u * 2.0 - 1.0))), z + 0.011 * sin(phase) * u)
+				var i := fabric.v.size()
+				fabric.v.append(b.base * p)
+				fabric.n.append((b.base.basis * (Vector3(-0.17 * sin(phase + 1.2) * u, 0, 1).normalized() * side)).normalized())
+				fabric.c.append(Color(col.lightened(0.28) if j > 1 else col, 1.0 - b.sway * u))
+				fabric.uv.append(Vector2(u * 0.13, v * h * 0.62) * 1.6)
+				fabric.uv2.append(Vector2(MB.SONGKET, 0))
+				if j > 0 and row > 0:
+					b._face(fabric, i - 5, i - 1, i)
+					b._face(fabric, i - 5, i, i - 4)
 	b.sway = 0.0
 
 ## Pavilion sheltering the royal drums.

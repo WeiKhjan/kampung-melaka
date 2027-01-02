@@ -580,6 +580,7 @@ static func _small(m: Node) -> void:
 	g.sky.t = 0.9
 	await until(m, 0.93)
 	var keep := g.pop
+	var fell := _accidents(g)
 	for k: String in g.day_life.tally:
 		g.day_life.tally[k] = 0
 	await until(m, 0.24)
@@ -593,8 +594,12 @@ static func _small(m: Node) -> void:
 	_ok("somebody rests at noon", int(s.most.get("noon", 0)) + int(g.day_life.tally["rest"]) >= 1)
 	_ok("somebody lights a lamp", int(g.day_life.tally["lamp"]) + int(g.day_life.tally["path_lamp"]) >= 1)
 	_ok("a small fire, %d round it" % int(s.most.get("fire", 0)), int(s.most.get("fire", 0)) >= 2 and int(s.most.get("fire", 0)) <= 5)
-	_ok("nobody has gone away (%d, %d)" % [keep, g.pop], g.pop >= keep)
+	fell = _accidents(g) - fell   # (a tree, the sea and the mine now and then take somebody, whatever the days are like: Hayat.RISK. Hunger, no bed and a fever may not)
+	_ok("nobody has gone away (%d, %d; by an accident at work %d)" % [keep, g.pop, fell], g.pop + fell >= keep)
 	_common(g, s)
+
+static func _accidents(g: Game) -> int:
+	return g.hayat.gone.filter(func(r: Dictionary) -> bool: return r["cause"] in Hayat.RISK.values()).size()
 
 static func _homes_of(g: Game) -> int:
 	return g.day_life._homes().size()

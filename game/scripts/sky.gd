@@ -420,7 +420,7 @@ func apply(dt: float) -> void:
 	var swap := smoothstep(0.0, 0.03, minf(absf(t - 0.6), minf(t, 1.0 - t)))
 	sun.light_energy = lerpf(a[2], b[2], f) * dim * lerpf(0.12, 1.0, swap) + _flash * 0.7
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], f)
-	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * (1.0 + 0.46 * gloom - 0.38 * squall) + 0.55 * _flash
+	env.ambient_light_energy = lerpf(a[4], b[4], f) * lerpf(1.18, 1.0, swap) * (1.0 + 0.46 * gloom - 0.38 * squall + 0.42 * gloom * night) + 0.55 * _flash   # (rain at night has no moon: the clouds give a little back)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.65, 0.73, 0.81), gloom * 0.72 * (1.0 - night))
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.76, 0.85, 1.0), _flash * 0.55)
 	# the hour's air: one colour shared by the haze, the backdrop and the mist

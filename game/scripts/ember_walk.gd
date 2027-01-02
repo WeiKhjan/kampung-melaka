@@ -97,7 +97,7 @@ class Embers extends Staged.Tale:
 		keep = [[PIT + Vector2(1.0, 0.6), 0.6], [MILK + Vector2(0.3, 0.8), 0.6], [PIT + Vector2(-1.1, 0.0), 0.7]]
 		tufts = []
 		for x: float in [0.8, 1.6, 2.4, 3.2]:
-			for z: float in [0.7, 1.5, 2.3, 3.1, 3.9]:
+			for z: float in [0.7, 1.5, 2.3, 3.1, 3.9, 4.4]:
 				tufts.append(Vector2(x, z))
 		for x: float in [1.95, 2.2, 2.45]:
 			tufts.append(Vector2(x, MILK.y))
@@ -121,9 +121,10 @@ class Embers extends Staged.Tale:
 		r1.append_array([[RAKE - 5.0, "road_rake", {"to": by1, "a": 0.0}], [FLAT, "road_hush", {"to": side1, "a": EmberWalk.toward(side1, PIT)}]])
 		r2.append_array([[RAKE - 7.0, "road_rake", {"to": by2, "a": EmberWalk.toward(by2, PIT + Vector2(0, 0.35))}], [FLAT, "road_hush", {"to": side2, "a": EmberWalk.toward(side2, PIT)}]])
 		for k in range(1, crew.size() - 1):
-			var at := Vector2(0.5, 1.5) if k == 1 else Vector2(0.92, 1.64)
-			score[crew[k]].append([BURNS + 4.0, "talk", {"to": at, "a": right}])
-			score[crew[k]].append([CALL + 8.0, "road_hush", {"a": right}])
+			var at := Vector2(0.28, 1.56) if k == 1 else Vector2(3.76, 3.26)   # (one on either side: nobody stands on another's heels)
+			var to := right if k == 1 else EmberWalk.toward(at, PIT)
+			score[crew[k]].append([BURNS + 4.0, "talk", {"to": at, "a": to}])
+			score[crew[k]].append([CALL + 8.0, "road_hush", {"a": to}])
 		# the priest
 		var torch := Vector2(1.6, PIT.y + 0.02)
 		var wait := Vector2(1.55, 0.86)
@@ -135,13 +136,13 @@ class Embers extends Staged.Tale:
 		# those who promised it
 		for k in men:
 			var r := "F%d" % (k + 1)
-			var q := func(n: int) -> Vector2: return Vector2(1.5 - 0.4 * n, 0.72 + 0.1 * (n % 2))
+			var q := func(n: int) -> Vector2: return Vector2(1.5 - 0.46 * n, 0.66 + 0.1 * (n % 2))
 			late.append(TamilMornings.who(r, q.call(k + 1), PIT, "doa", {"fem": 0}))
 			score[r] = [[0.0, "doa", {"to": q.call(k + 1), "a": EmberWalk.toward(q.call(k + 1), PIT)}]]
 			for n in k + 1:   # one place forward each time
 				score[r].append([w0(n) + ON - 2.4 + 0.4 * (k - n), "doa", {"to": q.call(k - n), "a": EmberWalk.toward(q.call(k - n), PIT), "speed": 0.6}])
 			score[r].append([w0(k + 1) - 3.2, "doa", {"to": START, "a": 0.0, "speed": 0.6}])
-			_cross(r, k + 1, [Vector2(1.5, 4.32), Vector2(1.08, 4.2), Vector2(0.66, 4.3)][k], {})
+			_cross(r, k + 1, [Vector2(1.62, 4.46), Vector2(1.06, 4.34), Vector2(0.5, 4.46)][k], {})
 		# she pours the milk, and takes each of them by the arm
 		var by := MILK + Vector2(-0.41, 0.03)
 		late.push_front(TamilMornings.who("A1", by, MILK, "listen", {"fem": 1}))   # (first of all: where few are free, rather one walker less than nobody at the milk)
@@ -157,7 +158,7 @@ class Embers extends Staged.Tale:
 			var r := "D%d" % (k + 1)
 			late.append(TamilMornings.who(r, drums[k], PIT, "drum_stand", {"fem": 0, "off": 0.3 * k}))
 			score[r] = [[0.0, "drum_stand", {"to": drums[k], "a": EmberWalk.toward(drums[k], PIT)}], [HUSH, "road_hush", {}], [last + 2.0, "drum_stand", {}]]
-		var seats: Array[Vector2] = [Vector2(0.92, 2.02), Vector2(0.9, 2.84), Vector2(0.95, 2.42), Vector2(0.5, 2.2), Vector2(0.88, 3.26), Vector2(0.5, 2.64)]
+		var seats: Array[Vector2] = [Vector2(0.9, 1.9), Vector2(0.9, 3.1), Vector2(0.97, 2.5), Vector2(0.3, 2.2), Vector2(0.88, 3.7), Vector2(0.28, 2.82)]
 		var kinds := [{"who": "guest"}, {}, {"who": "kid"}, {"who": "guest"}, {"old": true}, {"who": "any"}]
 		for k in 3 if Prefs.low else 6:
 			var r := "V%d" % (k + 1)

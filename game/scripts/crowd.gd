@@ -10,7 +10,8 @@ const PASS := 3.4          # and at which a passing procession makes them stop
 const ROOM := 7            # villagers round one scene
 const KIDS := 4            # and children and old people
 const STAY := [16.0, 30.0]
-const GAP := 0.36          # between two onlookers
+const GAP := 0.36          # between two onlookers in a Cabaran, where everything stays as it was
+const FREE := 0.5          # ...and otherwise: a head and a hat are wide, and somebody may want to come through
 const SOLEMN := ["mourn", "mourn_w", "grave_pray", "bier_lead", "bier_carry_l", "bier_carry_r", "grave_tend"]
 
 class Show:
@@ -117,8 +118,11 @@ func place(s: Show, u: Agents.Unit) -> Vector2:
 	var f: Festival = a.g.fest
 	var best := Vector2.INF
 	var bs := 1e9
-	for ring in 2:
-		var rr := s.r + 0.62 + ring * 0.42
+	var old := a.g.run != null
+	var gap := GAP if old else FREE
+	var poles: Array = [] if old else Posts.of_feast(f, s.c, s.r + 2.4)
+	for ring in 2 if old else 4:
+		var rr := s.r + 0.62 + ring * (0.42 if old else 0.52)
 		var steps := int(clampf(TAU * rr / 0.3, 12.0, 48.0))
 		for k in steps:
 			var ang := TAU * k / steps + ring * 0.11
@@ -131,9 +135,19 @@ func place(s: Show, u: Agents.Unit) -> Vector2:
 				continue
 			var ok := true
 			for q in s.marks:
-				ok = ok and q.distance_to(p) > 0.45
+				ok = ok and q.distance_to(p) > (0.45 if old else FREE)
 			for q in s.seats:
-				ok = ok and q.distance_to(p) > GAP
+				ok = ok and q.distance_to(p) > gap
+			if not old and ok:   # nor among those of the next scene, nor in a shrub or a pole
+				for o in shows:
+					if o != s and o.c.distance_to(p) < o.r + 3.0:
+						for q in o.marks:
+							ok = ok and q.distance_to(p) > FREE
+						for q in o.seats:
+							ok = ok and q.distance_to(p) > FREE
+				for e: Array in poles:
+					ok = ok and p.distance_to(e[0]) > float(e[1]) + 0.2
+				ok = ok and a.g.terrain.clear_at(p, 0.14)
 			if not ok or a.g.terrain.by_laid(p, 0.05):
 				continue
 			var score := u.pos.distance_to(p) * 0.25 + ring * 0.5 + maxf(0.0, front + 0.2) * 1.2 + f.hidden(floori(p.x), floori(p.y)) * 2.0 + (2.5 if a.g.terrain.over_laid(u.pos, p) else 0.0)
