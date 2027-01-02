@@ -5,13 +5,78 @@ extends RefCounted
 static var lang := 0   # 0 zh, 1 en, 2 ms
 const NAMES := ["中文", "English", "Bahasa Melayu"]
 
+static var _here := {}   # what is called otherwise in the place one has settled in (INLAND)
+
 static func t(key: String, args: Array = []) -> String:
 	if not T.has(key):
 		return key
-	var s: String = (T[key] as Array)[lang]
+	var s: String = (_here.get(key, T[key]) as Array)[lang]
 	if args.is_empty():
 		return s
 	return s % args
+
+## Where one has settled (Terrain.use_site): a place without a sea has words of its own for its rank, for raids and for whoever
+## comes by boat.
+static func settle(id: String) -> void:
+	_here = {}
+	for which: String in INLAND_OF.get(id, []):
+		_here.merge(INLAND[which])
+
+static func inland() -> bool:
+	return not _here.is_empty()
+
+const INLAND_OF := {"negara": ["all", "river"], "chini": ["all", "river", "lake"], "cameron": ["all", "hills"], "bengoh": ["all", "hills"]}   # Terrain.SITES
+const INLAND := {
+	"all": {
+		"need_sea": ["要建在南边的水岸上", "Must stand on the shore in the south", "Mesti di tebing air di selatan"],
+		"q_pel": ["在南边的水岸建造港口", "Build the Harbour on the south shore", "Bina Pelabuhan di tebing selatan"],
+		"raid_warn": ["强盗来袭！", "Robbers are raiding!", "Penyamun menyerang!"],
+		"foe_lanun": ["强盗", "The robbers", "Penyamun"],
+		"q_raid": ["击退一次强盗来袭", "Repel a robber raid", "Tewaskan serangan penyamun"],
+		"log_raid": ["第一次打退了强盗。", "Robbers were beaten back for the first time.", "Penyamun dipatahkan buat kali pertama."],
+		"d_gelanggang": ["训练马来武术武士（Pendekar），抵御老虎和强盗。", "Trains silat warriors (pendekar) to fight off tigers and robbers.", "Melatih pendekar silat untuk menentang harimau dan penyamun."],
+		"d_pelabuhan": ["各国商人乘船来到这里。把货物卖给大明和古吉拉特的商人。", "Merchants from many lands come here by boat. Sell goods to Ming and Gujarati merchants.", "Pedagang dari pelbagai negeri datang ke sini dengan perahu."],
+		"ship_in": ["%s到了", "%s have arrived", "%s telah tiba"],
+		"ship_gone": ["商人们上路回去了", "The merchants have gone on their way", "Para pedagang telah berangkat pulang"],
+		"no_ship": ["港里没有商人", "No merchants are in port", "Tiada pedagang di pelabuhan"],
+		"cant_ship": ["港口现在没有商人。", "There are no merchants in port just now.", "Tiada pedagang di pelabuhan sekarang."],
+		"tip_deals": ["商人每次带来的买卖笔数", "Deals the merchants bring each time", "Urus niaga setiap kali pedagang datang"],
+		"ship_junk": ["大明商人", "Ming merchants", "Pedagang Ming"],
+		"ship_dhow": ["古吉拉特商人", "Gujarati merchants", "Pedagang Gujarat"],
+		"ship_ming": ["大明商人", "Ming merchants", "Pedagang Ming"],
+		"ship_ryukyu": ["琉球商人", "Ryukyu merchants", "Pedagang Ryukyu"],
+		"ship_gujarat": ["古吉拉特商人", "Gujarati merchants", "Pedagang Gujerat"],
+		"ship_keling": ["科罗曼德商人", "Coromandel merchants", "Pedagang Koromandel"],
+		"ship_arab": ["阿拉伯商人", "Arab merchants", "Pedagang Arab"],
+		"log_ship": ["第一批商人到了，是从%s来的。", "The first merchants came, from %s.", "Pedagang pertama tiba, dari %s."],
+		"al_ship": ["从%s来的商人", "Merchants from %s", "Pedagang dari %s"],
+		"news_gift": ["商人来过，留下一件礼物：%s", "Merchants called, and left a gift: %s", "Pedagang singgah dan meninggalkan hadiah: %s"],
+		"log_th_nakhoda": ["从%s来的商人正在港里，领头的上岸给新人贺喜，还带来一箱礼物。", "Merchants from %s were in port: their headman came to the wedding with a chest of gifts.", "Pedagang dari %s berada di pelabuhan: ketuanya datang meraikan pengantin dengan sepeti hadiah."],
+		"th_nakhoda_t": ["★ 港里的商人来贺喜", "★ The headman of the merchants in port has come to the wedding", "★ Ketua pedagang di pelabuhan datang meraikan pengantin"],
+		"log_th_teller": ["和从%s来的商人同路，来了一位说书人。", "A teller of tales came with the merchants from %s.", "Seorang penglipur lara datang bersama pedagang dari %s."],
+		"th_lipur_t": ["★ 与商人同来的说书人点起了灯", "★ The teller of tales who came with the merchants has lit his lamp", "★ Penglipur lara yang datang bersama pedagang sudah memasang pelita"],
+	},
+	"river": {
+		"era3": ["江城", "River City", "Bandar Sungai"],
+		"q_ist3": ["把王宫升到 3 级，成为江城", "Raise the Palace to level 3", "Naikkan Istana ke tahap 3"],
+		"raid_warn_portugis": ["葡萄牙人沿河而来！火枪兵登岸了", "The Portuguese have come up the river! Musketeers are landing", "Portugis mudik ke hulu! Askar bersenapang mendarat"],
+		"raid_warn_belanda": ["荷兰人沿河而来！火枪兵登岸了", "The Dutch have come up the river! Musketeers are landing", "Belanda mudik ke hulu! Askar bersenapang mendarat"],
+		"raid_warn_inggeris": ["英国人沿河而来！红衫军登岸了", "The British have come up the river! Redcoats are landing", "Inggeris mudik ke hulu! Askar baju merah mendarat"],
+		"tour_land": ["有游人沿河而来，要到处走走看看", "Visitors have come up the river to see the place", "Pelawat telah mudik ke hulu untuk melihat-lihat"],
+	},
+	"lake": {
+		"era3": ["湖城", "Lake City", "Bandar Tasik"],
+		"q_ist3": ["把王宫升到 3 级，成为湖城", "Raise the Palace to level 3", "Naikkan Istana ke tahap 3"],
+	},
+	"hills": {
+		"era3": ["山城", "Hill City", "Bandar Tanah Tinggi"],
+		"q_ist3": ["把王宫升到 3 级，成为山城", "Raise the Palace to level 3", "Naikkan Istana ke tahap 3"],
+		"raid_warn_portugis": ["葡萄牙人翻山而来！火枪兵渡湖登岸了", "The Portuguese have come over the hills! Musketeers are crossing the lake", "Portugis datang merentas bukit! Askar bersenapang menyeberangi tasik"],
+		"raid_warn_belanda": ["荷兰人翻山而来！火枪兵渡湖登岸了", "The Dutch have come over the hills! Musketeers are crossing the lake", "Belanda datang merentas bukit! Askar bersenapang menyeberangi tasik"],
+		"raid_warn_inggeris": ["英国人翻山而来！红衫军渡湖登岸了", "The British have come over the hills! Redcoats are crossing the lake", "Inggeris datang merentas bukit! Askar baju merah menyeberangi tasik"],
+		"tour_land": ["有游人翻山渡湖而来，要到处走走看看", "Visitors have come over the hills to see the place", "Pelawat telah datang merentas bukit untuk melihat-lihat"],
+	},
+}
 
 const T := {
 	"title": ["甘榜马来西亚", "Kampung Malaysia", "Kampung Malaysia"],

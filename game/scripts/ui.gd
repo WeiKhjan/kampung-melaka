@@ -3377,7 +3377,7 @@ func open_trade() -> void:
 	var kind: String = g.ship["kind"]
 	var hd := hbox(GAP)
 	sheet_body.add_child(hd)
-	hd.add_child(pic(kind + "1", 64, true))
+	hd.add_child(pic(kind + "1" if not L.inland() else "perahu~0", 64, true))
 	hd.add_child(lbl(L.t("ship_" + str(g.ship.get("from", kind))), 20, INK, true))
 	var deals: Array = g.ship["deals"]
 	for k in deals.size():
