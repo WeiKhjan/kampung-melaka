@@ -1094,7 +1094,7 @@ func _scale_step(seconds: float, target: float) -> bool:
 ## six seconds in a row run slowly on fine graphics, switch to the smooth setting. Never once the player has chosen for themselves:
 ## then the land may be painted a little coarser, and the pictures be given an even beat (PaintPace), but all that is in it stays.
 func _speed_check() -> void:
-	if not _measure_speed or Prefs.low or not playing or _bot:
+	if not _measure_speed or Prefs.low or not playing or _bot or Loading.busy:
 		_fps_from = 0
 		PaintPace.let_go()
 		return
@@ -1130,10 +1130,8 @@ func _speed_check() -> void:
 	_fps_n = 0
 	if _slow < 2:
 		return
-	Prefs.low = true
-	apply_quality()
+	await QualityTurn.to(self, true)
 	ui.notes.news(L.t("auto_low"), 0)
-	Prefs.save_all()
 
 var _turns_ok := false
 var _pic_at := 0         # the picture before this one (usec)...
@@ -1437,6 +1435,7 @@ func go_home() -> void:
 func apply_quality() -> void:
 	var low := Prefs.low
 	PaintPace.let_go()
+	QualityTurn.seen(Prefs.low)
 	_fit_scales()
 	_scale_wait = 3.0
 	_under = 0.0

@@ -67,6 +67,7 @@ static func up(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 
 const NOTE := "user://prepared.json"   # {"n": the build, "gl": the driver, "done": ["full", "saver"], "tries": begun and not ended}
 const LONGEST := 45000       # msec: what is not made by then is made in the game, as it always was (--warm, for the checks: however long it takes)
+const TURN := 6000           # msec, the same for another picture quality in the middle of the game
 const AT_ONCE := 6           # kinds handed over together, at most...
 const QUICK := 50            # ...while each such handful takes no longer than this (msec) more than a picture with nothing in it
 const MANY := ["eaves", "fx_rain", "fx_splash", "prints", "soles", "splash", "turf", "diorama_bloom", "diorama_bloom_leaf"]   # shaders of things drawn many at once
@@ -115,22 +116,30 @@ class Ear extends Node:
 
 ## The same as `up` for an app: every kind by itself, by day and by lamplight, each really through the graphics chip before the next one
 ## comes (as in FirstLight), and a picture of the loading screen in between. The land is not drawn meanwhile and the kampung stands still.
-static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
+## `turning`: in the middle of the game, because the picture quality was changed (QualityTurn). Somebody waits for that who wanted to go on
+## playing: so first what stands there, in the light there is now, however long it takes (it would stop the next picture), and of the rest, the
+## light of the lamps first, what can be done in TURN. All the others are made in the next start, as ever; nothing is noted down for that.
+static func once(main: Node, cam: Camera3D, terrain: Terrain, turning := false) -> void:
 	var t0 := Time.get_ticks_msec()
 	var tree := main.get_tree()
 	var d := _note_of()
-	d["tries"] += 1
-	_write(d)
+	if not turning:
+		d["tries"] += 1
+		_write(d)
 	Stumble.step("warm")
 	var ear := Ear.new()
 	tree.root.add_child(ear)
 	var kinds := {}
-	_eyes(kinds)   # (first of all: what stands on the land is drawn under the loading screen in any case, in its first picture, and this is not)
+	if not turning:
+		_eyes(kinds)   # (first of all: what stands on the land is drawn under the loading screen in any case, in its first picture, and this is not)
 	_walk(main, kinds)
 	var standing := kinds.size()   # so many of them are there from the first picture on
+	if turning:
+		_eyes(kinds)
 	_soon(kinds)
 	_later(kinds, terrain)
-	_all(kinds)
+	if not turning:
+		_all(kinds)
 	made = 0
 	var was: Node.ProcessMode = main.process_mode
 	main.process_mode = Node.PROCESS_MODE_DISABLED
@@ -151,7 +160,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 		var same := "%s %s" % [what, e[1]]   # (one that only casts no shadow where the other does is made already)
 		grains.append([what, _node(e, meshes), null, 0.2 if seen.has(same) and not what in ["plain", "made here"] else HowLong.weight(what)])
 		seen[same] = true
-		if not e[1] and (what in ["plain", "made here", "blaze", "contact", "flag_cloth"] or what.begins_with("diorama")):
+		if not turning and not e[1] and (what in ["plain", "made here", "blaze", "contact", "flag_cloth"] or what.begins_with("diorama")):
 			grains[-1][2] = _node(e, meshes)
 			twins.append(["", grains[-1][2], 1.0, Vector3.ZERO])
 			grains[-1][2].visible = false
@@ -161,13 +170,21 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	hold.add_child(lamp)
 	var page := _page()
 	main.add_child(page)
-	var panel: SubViewport = main.thumbs._viewport(Vector2i(8, 8), 1, twins.size(), twins)   # (there is no haze in those: other programs)
+	var panel: SubViewport = null if twins.is_empty() else main.thumbs._viewport(Vector2i(8, 8), 1, twins.size(), twins)   # (there is no haze in those: other programs)
 	var eye := FirstLight._eye(main.get_viewport())
 	var env: Environment = main.sky.env
 	var bloom := env.glow_enabled
 	var lights: Array = [[false, bloom], [true, bloom]]   # a lamp?, bloom?
 	if Prefs.low and not bloom and not Stumble.off.has("bloom"):   # (Saver blooms by night only, and with it every program is another one)
 		lights = [[false, false], [false, true], [true, true]]
+	var must := 0
+	if turning:
+		var now: Array = [main.sky.lamps, bloom]
+		var other := lights.filter(func(l: Array) -> bool: return l != now)
+		var first := grains.slice(0, standing)
+		must = first.size()
+		grains = first.map(func(g: Array) -> Array: return g.slice(0, 3) + [g[3] / (other.size() + 1.0), [now]]) \
+			+ first.map(func(g: Array) -> Array: return g.slice(0, 3) + [g[3] * other.size() / (other.size() + 1.0), other]) + grains.slice(standing)
 	await Loading.preparing(0.0)
 	await tree.process_frame   # (now everything stands where it belongs)
 	var empty := 1000000
@@ -179,25 +196,31 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var n := 1
 	var slow := 0
 	var slow_at := ""
-	var limit := 3600000 if "--warm" in OS.get_cmdline_user_args() else LONGEST
+	var limit := TURN if turning else (3600000 if "--warm" in OS.get_cmdline_user_args() else LONGEST)
 	var work := 0.0
 	var there := 0.0
 	for i in grains.size():
 		work += grains[i][3]
 		if i < standing and not Stumble.on:   # (on a phone the land has been drawn already: FirstLight)
 			there = work
-	var wait := HowLong.new(work, limit / 1000.0, there)
+	if turning:   # (what must be made is the work; the rest fits into the time or is left)
+		work = 0.0
+		for g: Array in grains.slice(0, must):
+			work += g[3]
+	var wait := HowLong.new(work, 600.0 if turning else limit / 1000.0, 0.0 if turning else there)
 	told.clear()
-	while k < grains.size() and Time.get_ticks_msec() - t0 < limit:
+	while k < grains.size() and (k < must or Time.get_ticks_msec() - t0 < limit):
 		if ear.away:
 			await tree.process_frame
 			continue
 		var some := grains.slice(k, k + n)
+		var here: Array = some[0][4] if some[0].size() > 4 else lights
+		some = some.filter(func(g: Array) -> bool: return (g[4] if g.size() > 4 else lights) == here)   # (they stand in groups)
 		Stumble.step("warm " + " ".join(PackedStringArray(some.map(func(g: Array) -> String: return g[0]))))
 		for g: Array in some:
 			Stumble.fall("warm " + g[0])   # (tests)
 		var longest := 0
-		for l: Array in lights:
+		for l: Array in here:
 			for g: Array in some:
 				g[1].visible = true
 				if g[2] != null:
@@ -223,12 +246,12 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 		for g: Array in some:
 			work += g[3]
 		wait.did(work, (Time.get_ticks_msec() - t0) / 1000.0)
-		k += n
+		k += some.size()
 		made += some.size()
 		n = mini(n + 1, AT_ONCE) if longest - empty < QUICK else maxi(1, n / 2)
 	var worked := Time.get_ticks_msec() - t0
 	env.glow_enabled = bloom
-	if k < standing and not Stumble.on and not ear.away:   # the time was up before all of it was made that is drawn next: in one picture that stands still for long
+	if k < standing and not turning and not Stumble.on and not ear.away:   # the time was up before all of it was made that is drawn next: in one picture that stands still for long
 		work = maxf(0.0, there - wait.done) / FirstLight.PIECES.size()
 		for p: String in FirstLight.PIECES:
 			FirstLight._show(land[p], true)
@@ -241,16 +264,21 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	RenderingServer.free_rid(eye[0])
 	hold.queue_free()
 	page.queue_free()
-	panel.queue_free()
+	if panel != null:
+		panel.queue_free()
 	for p: String in land:
 		FirstLight._show(land[p], true)
 	main.process_mode = was
 	await Loading.preparing(1.0, 0)
 	ear.free()
-	d["tries"] = 0
-	d["done"].append(_grade())
-	_write(d)
-	Stumble.step("light")
+	if turning:
+		Stumble.step("light")
+		Stumble.whole()
+	else:
+		d["tries"] = 0
+		d["done"].append(_grade())
+		_write(d)
+		Stumble.step("light")
 	ms = Time.get_ticks_msec() - t0
 	var first := told.filter(func(e: Array) -> bool: return e[1] > 0)
 	Diag.note("prepared %d of %d kinds (%s) in %d ms and the land in %d, the longest %d ms at %s, with nothing in it %d ms%s" % [made, kinds.size(), _grade(), worked, ms - worked, slow, slow_at, empty,

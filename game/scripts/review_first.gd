@@ -202,7 +202,61 @@ func _all() -> void:
 	drawn = Engine.get_frames_drawn() - drawn
 	_ok(drawn > 150 and drawn >= _drawn - 5, "%d pictures were really drawn" % drawn)   # (without them nothing is counted)
 	_ok(late <= LATE, "%d shaders drawn in a way that was not made ready, %d may be" % [late, LATE])
+	await _other_quality()
 	_figures()
+
+## Saver chosen in the settings, and Fine again: the programs of the other quality are made behind the loading screen, a few at a time and with a
+## picture in between, the clicks meanwhile go nowhere, and of what is seen then next to nothing is made late.
+func _other_quality() -> void:
+	RenderingServer.render_loop_enabled = true
+	m.ui.open_settings()
+	await m.get_tree().process_frame
+	_count("the settings")
+	var before := QualityTurn.turns
+	_press_quality()
+	_ok(Loading.up() and Loading.busy, "at the click the loading screen comes up")
+	var eaten := Loading.eaten
+	var longest := 0
+	var at := Time.get_ticks_msec()
+	var pictures := 0
+	while Loading.busy:
+		if pictures % 4 == 2:   # somebody clicks and clicks
+			_press_quality()
+			for down: bool in [true, false]:
+				var ev := InputEventMouseButton.new()
+				ev.button_index = MOUSE_BUTTON_LEFT
+				ev.pressed = down
+				ev.position = m.get_viewport().get_visible_rect().get_center()
+				m.get_viewport().push_input(ev)
+		await m.get_tree().process_frame
+		pictures += 1
+		longest = maxi(longest, Time.get_ticks_msec() - at)
+		at = Time.get_ticks_msec()
+	_ok(Prefs.low and Prefs.by_hand and QualityTurn.turns == before + 1, "one turn to Saver, whatever was clicked meanwhile")
+	_ok(pictures > 20 and Loading.eaten > eaten, "%d pictures of the kite meanwhile, the longest wait for one %d ms, %d clicks swallowed" % [pictures, longest, Loading.eaten - eaten])
+	_ok(Warm.ms > longest * 3, "the work is in pieces: %d ms in all" % Warm.ms)
+	_count("made ready for Saver")
+	late = 0
+	while Loading.up():
+		await m.get_tree().process_frame
+	m.ui.close_sheet()
+	for z: float in [44.0, 16.0, 7.0]:
+		m.rig.zoom = z
+		await _wait(0.7)
+	await _pass(0.42, 0.72, 2.0)
+	_count("the town in Saver")
+	_ok(late <= LATE, "%d shaders drawn in Saver in a way that was not made ready, %d may be" % [late, LATE])
+	m.ui.open_settings()
+	await m.get_tree().process_frame
+	_press_quality()
+	_ok(not Loading.up() and not Prefs.low and QualityTurn.turns == before + 1, "and back again at once: that is all there")
+	m.ui.close_sheet()
+
+func _press_quality() -> void:
+	for b: Button in m.ui.sheet_body.find_children("*", "Button", true, false):
+		if b.text.begins_with(L.t("quality") + "\n"):
+			b.pressed.emit()
+			return
 
 func _pass(from: float, to: float, secs: float) -> void:
 	m.sky.speed = 0.0

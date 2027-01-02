@@ -40,7 +40,7 @@ var wet := 0.0
 var dry := 0.0
 var bloom := 0.0
 var forced := Vector3(-1, 0, 0)   # review: --year=wet,dry,bloom holds the land there
-var flowers := 0                  # how many plants are set out (0 in the Saver setting)
+var flowers := 0                  # how many plants are set out
 var spots: Array = []             # where they stand: [Vector3 place, kind 0..2]
 var _when := -1000.0
 var _feasts: Array = []           # [day, top, lead] of the feasts around today
@@ -169,13 +169,12 @@ func refresh(now: bool) -> void:
 
 # ---------- the flowers ----------
 
-## Sets them out again when the kampung has changed. Only while a feast is near, and never in the Saver setting.
+## Sets them out again when the kampung has changed. Only while a feast is near. In the Saver setting too: what stands on the land is
+## the same there (a shrub that went away at the click showed what lay behind it, and was taken for a fault). Three draws and no shadow.
 func _tend() -> void:
 	if g == null or terrain == null:
 		return
-	if Prefs.low or bloom <= 0.001:
-		if Prefs.low and flowers > 0:
-			_clear()
+	if bloom <= 0.001:
 		return
 	var sig := g.blds.size() * 7919 + Terrain.site_id
 	for b in g.blds:
