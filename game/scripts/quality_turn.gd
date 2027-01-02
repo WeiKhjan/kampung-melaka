@@ -27,6 +27,7 @@ static func to(main: Node, low: bool) -> void:
 		for k in 3:   # (it is put into the tree, and then it is on the glass)
 			await tree.process_frame
 		main.apply_quality()
+		main.sky.apply(0.0)   # (whether lamps bloom is another program too, and the sky settles it picture by picture)
 		if OS.has_feature("web"):   # (no thread, and no reading back in between: in one piece, but with the words up)
 			await Warm.up(main, main.get_viewport().get_camera_3d(), main.terrain)
 		else:

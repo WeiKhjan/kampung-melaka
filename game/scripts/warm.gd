@@ -117,8 +117,8 @@ class Ear extends Node:
 ## The same as `up` for an app: every kind by itself, by day and by lamplight, each really through the graphics chip before the next one
 ## comes (as in FirstLight), and a picture of the loading screen in between. The land is not drawn meanwhile and the kampung stands still.
 ## `turning`: in the middle of the game, because the picture quality was changed (QualityTurn). Somebody waits for that who wanted to go on
-## playing: so first what stands there, in the light there is now, however long it takes (it would stop the next picture), and of the rest, the
-## light of the lamps first, what can be done in TURN. All the others are made in the next start, as ever; nothing is noted down for that.
+## playing: so first what stands there, by day and by night, however long it takes (it would stop the picture now or at the next dusk), and of the
+## rest, the light of near lamps first, what can be done in TURN. All the others are made in the next start, as ever; nothing is noted down for that.
 static func once(main: Node, cam: Camera3D, terrain: Terrain, turning := false) -> void:
 	var t0 := Time.get_ticks_msec()
 	var tree := main.get_tree()
@@ -143,6 +143,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain, turning := false) 
 	made = 0
 	var was: Node.ProcessMode = main.process_mode
 	main.process_mode = Node.PROCESS_MODE_DISABLED
+	var shines := turning and main.find_children("*", "OmniLight3D", true, false).any(func(l: OmniLight3D) -> bool: return l.is_visible_in_tree())   # (most lamplight is painted, and is no light to the engine)
 	var land := FirstLight._sorted(main)
 	for p: String in land:
 		FirstLight._show(land[p], false)
@@ -179,12 +180,14 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain, turning := false) 
 		lights = [[false, false], [false, true], [true, true]]
 	var must := 0
 	if turning:
-		var now: Array = [main.sky.lamps, bloom]
-		var other := lights.filter(func(l: Array) -> bool: return l != now)
+		var now := lights.filter(func(l: Array) -> bool: return not l[0])   # (in Saver twice, without bloom and with it: that comes with the next dusk, and would stop the picture then)
+		if shines:
+			now.append([true, bloom])
+		var other := lights.filter(func(l: Array) -> bool: return not l in now)
 		var first := grains.slice(0, standing)
 		must = first.size()
-		grains = first.map(func(g: Array) -> Array: return g.slice(0, 3) + [g[3] / (other.size() + 1.0), [now]]) \
-			+ first.map(func(g: Array) -> Array: return g.slice(0, 3) + [g[3] * other.size() / (other.size() + 1.0), other]) + grains.slice(standing)
+		grains = first.map(func(g: Array) -> Array: return g.slice(0, 3) + [g[3] * now.size() / (other.size() + now.size()), now]) \
+			+ first.map(func(g: Array) -> Array: return g.slice(0, 3) + [g[3] * other.size() / (other.size() + now.size()), other]) + grains.slice(standing)
 	await Loading.preparing(0.0)
 	await tree.process_frame   # (now everything stands where it belongs)
 	var empty := 1000000
