@@ -65,6 +65,9 @@ class Rig extends RefCounted:
 	const DROP := 0.122              # how far the belly comes down when it lies
 	const MUZZLE := Vector3(0, -0.05, 0.2)   # in the head's own frame
 	const BROW := Vector3(0, 0.07, 0.1)
+	var stride := STRIDE             # ...as it goes now (see trot)
+	var duty := DUTY
+	var _order := PackedFloat32Array(ORDER)
 	var root: Node3D
 	var body: Node3D
 	var legs: Array[Node3D] = []
@@ -129,13 +132,22 @@ class Rig extends RefCounted:
 			head.add_child(e)
 			ears.append(e)
 
+	## How fast it is going to go (tiles a second): from a walk into a trot its legs go by pairs across, its stride gets
+	## longer and its feet are less and less on the ground.
+	func trot(v: float) -> void:
+		var q := smoothstep(1.0, 2.0, v)
+		stride = STRIDE + 0.19 * maxf(0.0, v - 0.8)
+		duty = minf(DUTY, 0.24 / (stride * size)) if q > 0.0 else DUTY
+		for k in 4:
+			_order[k] = lerpf(ORDER[k], [0.5, 0.0, 0.0, 0.5][k] if k != 3 else 0.5, q)
+
 	## It has gone so far along the way it faces (backwards: less than nothing) and turned so much.
 	func step(ds: float, turned: float, dt: float) -> void:
 		var per := 1.0 / maxf(dt, 0.0001)
 		var k := 1.0 - exp(-dt * 8.0)
 		vel = lerpf(vel, ds * per, k)
 		spin = lerpf(spin, turned * per, k)
-		ph = fposmod(ph + maxf(absf(ds) / (STRIDE * size), absf(turned) * TURN_PH), 1.0)
+		ph = fposmod(ph + maxf(absf(ds) / (stride * size), absf(turned) * TURN_PH), 1.0)
 		mv = lerpf(mv, clampf(maxf(absf(ds) * per / 0.1, absf(turned) * per / 0.6), 0.0, 1.0), 1.0 - exp(-dt * 6.0))
 
 	## It has been set down somewhere else: its feet are under it.
@@ -188,7 +200,7 @@ class Rig extends RefCounted:
 		var breath := sin(t * (1.9 - 0.7 * sleep))
 		var pitch := atan2((df - dr) * DROP, 0.345) + 0.014 * go * sin(a * 2.0 + 1.0)
 		var bank := 0.03 * go * sin(a + 0.6) + lean + roll * down
-		var y := HIP - 0.007 * go * (1.0 - cos(a * 2.0)) - (df + dr) * 0.5 * DROP - sink * down
+		var y := HIP - 0.007 * go * (1.0 - cos(a * 2.0)) + 0.014 * smoothstep(1.2, 3.0, absf(vel)) * (1.0 + cos(a * 2.0)) - (df + dr) * 0.5 * DROP - sink * down
 		var tb := Basis.from_euler(Vector3(pitch, 0, bank))
 		var piv := Vector3(0, HIP, 0)
 		var org := Vector3(0.006 * go * sin(a), y, 0)
@@ -199,8 +211,8 @@ class Rig extends RefCounted:
 		var fc := par.rotation.y if par != null else 0.0
 		var fwd := Vector2(sin(fc), cos(fc))
 		var right := Vector2(fwd.y, -fwd.x)
-		var rate := maxf(absf(vel) / (STRIDE * size), absf(spin) * TURN_PH)   # rounds of the legs a second
-		var half := 0.5 * DUTY / rate if rate > 0.02 else 0.0          # half the time a foot will stand
+		var rate := maxf(absf(vel) / (stride * size), absf(spin) * TURN_PH)   # rounds of the legs a second
+		var half := 0.5 * duty / rate if rate > 0.02 else 0.0          # half the time a foot will stand
 		var lead := fwd * clampf(vel * half, -0.13 * size, 0.13 * size)
 		var swing := clampf(spin * half, -0.6, 0.6)
 		slid = 0.0
@@ -210,7 +222,7 @@ class Rig extends RefCounted:
 			var x := at.x * (-1.0 if k % 2 == 0 else 1.0)
 			var hip := org + tb * (Vector3(x, HIP, at.y) - piv)
 			var under := pos + (right * x + fwd * at.y) * size              # under its hip, standing square
-			var u := fposmod(ph - float(ORDER[k]), 1.0)
+			var u := fposmod(ph - _order[k], 1.0)
 			var f := df if not hind else dr
 			if _fresh or f > 0.5:
 				plant[k] = under
@@ -229,15 +241,15 @@ class Rig extends RefCounted:
 				if v >= 1.0:
 					_hop[k] = -1.0
 					plant[k] = p
-			elif u > DUTY and mv > 0.04:   # lifted, carried forward, set down
-				var v := (u - DUTY) / (1.0 - DUTY)
+			elif u > duty and mv > 0.04:   # lifted, carried forward, set down
+				var v := (u - duty) / (1.0 - duty)
 				if _air[k] == 0:
 					_air[k] = 1
 					_from[k] = plant[k]
 					_v0[k] = minf(v, 0.9)
 				var w := clampf((v - _v0[k]) / (1.0 - _v0[k]), 0.0, 1.0)
 				p = _from[k].lerp(to, smoothstep(0.0, 1.0, w))
-				lift = sin(PI * w) * (0.034 if absf(vel) > 0.03 else 0.02) * smoothstep(0.04, 0.3, mv)
+				lift = sin(PI * w) * (0.034 + 0.03 * smoothstep(1.2, 3.0, absf(vel)) if absf(vel) > 0.03 else 0.02) * smoothstep(0.04, 0.3, mv)
 				plant[k] = p
 			else:   # standing: where it was set down
 				_air[k] = 0

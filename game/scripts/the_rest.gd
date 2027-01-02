@@ -12,5 +12,5 @@ static func all() -> Array:
 		AnimsOuting, Outing, AnimsStall, Market, AnimsBegin, Beginnings, SportDay, Felling, Tutor, MarketRaft, Laying,
 		AnimsSights, Notes, PlayCongkak, ModelsRest, PlayWau, AnimsGrill, AnimsMarket, Glimmer, AnimsPen, Ways, Crowd,
 		Orders, StillWater, CrowdShade, Soles, TutorWalk, CardPics, CardView, BookCards, CardLines, Heed, Wake, Eaves, EyeSky,
-		Woods,
+		Woods, FireCart,
 	]

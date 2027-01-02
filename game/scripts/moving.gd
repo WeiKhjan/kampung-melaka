@@ -288,7 +288,7 @@ func give_room(s) -> void:
 		return
 	var hv := Sledge._vec(s.H)
 	var sv := Sledge._vec(s.SH)
-	var caps: Array = [[s.P - hv * 0.3, s.P + hv * 0.42, 0.3]]
+	var caps: Array = [[s.P - hv * 0.3, s.P + hv * s.ahead, 0.3]]
 	if s.drawn_by == 2:
 		caps.append([s.S + sv * Sledge.HALF, s.P - hv * 0.3, 0.25])
 	caps.append([s.S - sv * Sledge.HALF, s.S + sv * Sledge.HALF, 0.29])

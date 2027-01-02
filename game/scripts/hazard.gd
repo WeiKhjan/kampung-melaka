@@ -75,6 +75,8 @@ var _evac_tried := false
 var banked := {}               # workshops whose door the fire watch has banked with sacks: they work on in the water
 var bail := {}                 # workshops whose own people bail: the water leaves them a little sooner
 var fetched := 0               # people brought out by boat in this flood
+var carts := {}                # fire watch -> its cart (FireCart)
+var _cart_t := 0.0
 var _after: Array = []         # [scene, seconds left]: fires that are out, while the cheering lasts
 
 func _init(game: Game) -> void:
@@ -165,8 +167,12 @@ func tick(dt: float) -> void:
 		_after[k][1] = float(_after[k][1]) - dt
 		if float(_after[k][1]) <= 0.0:
 			if g.fest != null:
-				g.fest._close(_after[k][0])
+				_end_scene(_after[k][0])
 			_after.remove_at(k)
+	_cart_t -= dt
+	if _cart_t <= 0.0:
+		_cart_t = 0.5
+		_look_carts()
 	_mend(dt)
 
 # ---------- the water ----------
@@ -484,6 +490,32 @@ func _burn(f: Fire, dt: float) -> void:
 	if f.left <= 0.0:
 		_out(f, true)
 
+## A fire's scene is over. The men who came by cart go home by it.
+func _end_scene(act: Rescue.FireAct) -> void:
+	for c: FireCart in carts.values():
+		c.take_back(act)
+	g.fest._close(act)
+
+## Every fire watch has its cart, and no cart is without its watch. (Not in a short run.)
+func _look_carts() -> void:
+	for w: Game.Bld in carts.keys():
+		if not g.blds.has(w) or w.node == null or g.run != null:
+			_drop_cart(w)
+		else:
+			carts[w].look()
+	if g.run == null:
+		for w in g.blds:
+			if w.id == "bomba" and w.node != null and not carts.has(w) and not g.works.is_site(w):
+				var c := FireCart.new(self, w)
+				carts[w] = c
+				g.add_child(c)
+
+func _drop_cart(w: Game.Bld) -> void:
+	var c: FireCart = carts[w]
+	carts.erase(w)
+	c.park()
+	c.queue_free()
+
 ## How much the heavy rain helps at this roof on this day (its own small dice: the kampung's luck is not touched).
 func rain_on(b: Game.Bld) -> float:
 	return lerpf(RAIN[0], RAIN[1], float(posmod(hash([b.i, b.j, g.day]), 1000)) / 999.0)
@@ -497,7 +529,7 @@ func _out(f: Fire, done: bool) -> void:
 			act.relief()   # a cheer, and the household's thanks, before everybody goes back to their day
 			_after.append([act, Rescue.RELIEF])
 		else:
-			g.fest._close(act)
+			_end_scene(act)
 	if f.node != null and is_instance_valid(f.node):
 		f.node.put_out()
 		var n := f.node
@@ -680,6 +712,8 @@ func load_from(d: Variant) -> void:
 		for e: Array in _after:
 			g.fest._close(e[0])
 		g.fest._close(evac)
+	for w: Game.Bld in carts.keys():
+		_drop_cart(w)
 	fires.clear()
 	_after.clear()
 	banked.clear()

@@ -302,9 +302,11 @@ static func far(m: Node) -> void:
 	g.sky.speed = 1.0
 
 static func _shot(m: Node, name_: String) -> void:
-	for k in 6:
+	RenderingServer.render_loop_enabled = true
+	for k in 3:
 		await RenderingServer.frame_post_draw
 	m.get_viewport().get_texture().get_image().save_png(str(m.arg("shot")).replace(".png", "_%s.png" % name_))
+	RenderingServer.render_loop_enabled = false
 
 static func pose(m: Node) -> void:
 	var g: Game = m.game

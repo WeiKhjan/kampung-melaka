@@ -172,6 +172,9 @@ class FireAct extends Urgent:
 				p.speed = fast
 				parts.append(p)
 				team.append(p)
+			var cart: FireCart = hz.carts.get(fire.watch)
+			if cart != null:   # a long way: by cart, if one can get there
+				cart.set_out(fire, self)
 		var cap := Rescue.hero_unit(g)
 		if cap != null and cap.director == null:
 			var p := f._claim(cap)

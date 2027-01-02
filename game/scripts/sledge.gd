@@ -70,6 +70,7 @@ var SH := 0.0
 var vel := 0.0
 var slack := HITCH
 var lean := 1.0             # 1: stood against the fence
+var ahead := 0.42         # how far before its middle people keep clear of the buffalo (Moving.give_room)
 var drawn_by := 0           # 0 nobody, 1 the driver's rope, 2 the buffalo
 var route := PackedVector2Array()
 var ri := 0

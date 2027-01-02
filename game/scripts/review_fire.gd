@@ -2,7 +2,8 @@ class_name ReviewFire
 extends RefCounted
 ## Review and check of the fire watch (Hazard, Rescue): wherever it stands, no roof of the kampung is scorched, and its
 ## men are seen to come and to put the fire out.
-##   --check=firewatch   in a new kampung (no --demo; --site=8 and --site=2: among islands). --part=levels|far|sites: only that part. (a land in pieces comes last: it is left with its boats out)
+##   --check=firewatch   in a new kampung (no --demo; --site=8 and --site=2: among islands). --part=levels|far|cart|ways|sites: only that part. (ways: only in a
+##                       ready-made town, --demo=city; a land in pieces comes last: it is left with its boats out)
 
 static var _bad := 0
 const PLACES := [8, 2, 6]     # the lands in pieces: Redang, Langkawi, Kinabatangan
@@ -169,10 +170,283 @@ static func far(m: Node) -> void:
 		g.demolish(b)
 	g.demolish(watch)
 
+## The trees on the way to a house are down and so are those round it, as they would be in a kampung: a cart can get there.
+static func lane(g: Game, watch: Game.Bld, b: Game.Bld) -> void:
+	var a := g.door(watch)
+	var pts := g.grid.get_point_path(FireCart._tile(a), FireCart._tile(g.door(b)))
+	var n := 0
+	for p in pts:
+		for dj in range(-1, 2):
+			for di in range(-1, 2):
+				var t := FireCart._tile(p + Vector2(di, dj))
+				if g.terrain.is_tree(t.x, t.y) or g.terrain.has_trunk(t.x, t.y):
+					g.terrain.fell(t.x, t.y)
+					g.cleared[t] = 1e6
+					n += 1
+	g.recompute()
+
+## What a cart must never do, looked at in every frame: it, its buffalo and its shafts over a plot, a tree or water.
+static func _amiss(g: Game, c: FireCart) -> String:
+	var hv := FireCart._vec(c.SH)
+	var left := Vector2(hv.y, -hv.x)
+	var ov := FireCart._vec(c.H)
+	var spots: Array[Vector2] = [c.P, c.P + ov * 0.3, c.P - ov * 0.2, c.S, (c.S + c.P) * 0.5]
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-0.3, 0.0, 0.3]:
+			spots.append(c.S + left * s * 0.22 + hv * z)
+	for p in spots:
+		var t := FireCart._tile(p)
+		var o: Game.Bld = g.occ.get(t)
+		if o == c.watch or (o != null and o.id in ["jalan", "laluan"]):
+			continue
+		if o != null:
+			return "over %s at %s (%s)" % [o.id, t, c.name_of()]
+		if g.terrain.has_trunk(t.x, t.y):
+			return "through the tree at %s (%s)" % [t, c.name_of()]
+		if g.grid.is_point_solid(t) or g.terrain.ferry.get(t, 0) == 1:
+			return "on closed ground at %s (%s)" % [t, c.name_of()]
+	return ""
+
+static func _cart(g: Game, watch: Game.Bld) -> FireCart:
+	g.haz._look_carts()
+	return g.haz.carts.get(watch)
+
+static func _ready_in_yard(g: Game, c: FireCart) -> bool:
+	var ok := c != null and c.state == FireCart.YARD and c.trip == null and c.P.distance_to(c._w(FireCart.BEAST)) < 0.01 and c.driver == null
+	for p: Vector2 in [c.P + FireCart._vec(c.H) * 0.42, c.S - FireCart._vec(c.SH) * FireCart.HALF, c.S]:
+		ok = ok and g.occ.get(FireCart._tile(p)) == c.watch
+	return ok
+
+## The buffalo cart: to a fire a long way off and home again.
+static func cart(m: Node) -> void:
+	var g: Game = m.game
+	calm(g)
+	var watch := _watch(g)
+	var huts := far_huts(g, watch)
+	var b: Game.Bld = huts[0]
+	for h in huts:
+		if g.path_time(g.door(watch), g.door(h)) > g.path_time(g.door(watch), g.door(b)):
+			b = h
+	lane(g, watch, b)
+	var c := _cart(g, watch)
+	_ok(_ready_in_yard(g, c), "the cart stands ready in the yard, all of it on the plot")
+	var tiles := _mid(b).distance_to(_mid(watch))
+	var at: Array = []
+	for lvl: int in [1, 2, 3]:
+		watch.lvl = lvl
+		g._make_node(watch)
+		watch.workers = 1
+		await _rest(m, 2.0)
+		var see := {"amiss": "", "slid": 0.0, "states": {}, "ride": 0, "far": 0.0, "over": 0.0, "last": c.S, "roll": 0.0, "jump": 0.0}
+		var look := func(_act: Rescue.FireAct) -> void:
+			see["states"][c.name_of()] = int(see["states"].get(c.name_of(), 0)) + 1
+			var bad := _amiss(g, c)
+			if bad != "" and see["amiss"] == "":
+				see["amiss"] = bad
+			c.rig.pose(1.0 / 60.0)
+			see["slid"] = maxf(see["slid"], c.rig.slid)
+			var ds := c.S.distance_to(see["last"])
+			see["far"] += ds
+			see["jump"] = maxf(see["jump"], ds)
+			see["last"] = c.S
+			if c.state == FireCart.OUT:
+				see["ride"] = maxi(see["ride"], c._crew().size() + 1)
+		var wheel: float = c.moved[0] + c.moved[1]
+		var r := await burn(m, b, look)
+		at.append(r["at"])
+		_ok(see["states"].has("out") and see["ride"] == lvl + 2, "level %d: the cart goes, %d aboard or at its side" % [lvl, see["ride"]])
+		_ok(r["woe"] == "" and not r["early"] and r["team"] > lvl and r["at"] < 20.0, "level %d: %.0f tiles off, %d men at the fire after %.1f s with %.0f of %.0f still to burn, out in %.1f s, the roof '%s'" % [lvl, tiles, r["team"], r["at"], r.get("had", 0.0), Hazard.BURN, r["burnt"], r["woe"]])
+		_ok(c.state == FireCart.WAIT and c.P.distance_to(g.door(b)) < 7.0 and c.P.distance_to(g.door(b)) > 0.8, "it waits %.1f tiles from the door" % c.P.distance_to(g.door(b)))
+		var t := 0.0
+		Engine.time_scale = 4.0
+		while t < 150.0 and c.state != FireCart.YARD:
+			t += await Review._frame(m)
+			look.call(null)
+		Engine.time_scale = 1.0
+		_ok(_ready_in_yard(g, c) and not g.fest.acts.has(r["act"]), "then it is driven home (%.0f s) and stands in its yard as before: %s" % [t, see["states"].keys()])
+		_ok(see["amiss"] == "", "never over a plot, a tree or water%s" % ("" if see["amiss"] == "" else ": " + see["amiss"]))
+		_ok(see["slid"] < 0.012, "the buffalo's feet hold the ground (%.3f)" % see["slid"])
+		var rolled: float = (c.moved[0] + c.moved[1] - wheel) * 0.5
+		_ok(rolled > see["far"] * 0.93 and rolled < see["far"] * 1.25, "the wheels turn with the way: %.1f tiles of rim for %.1f tiles" % [rolled, see["far"]])
+	_ok(at[0] > at[1] + 0.3 and at[1] > at[2] + 0.3, "a higher level is there sooner: %.1f, %.1f, %.1f s" % at)
+	# what it costs: standing in its yard, and the one look over the land as it sets out
+	var t0 := Time.get_ticks_usec()
+	for k in 200:
+		c._process(1.0 / 60.0)
+	var t1 := Time.get_ticks_usec()
+	FireCart.land(g)
+	var t2 := Time.get_ticks_usec()
+	print("FIREWATCH cost: the cart in its yard %.3f ms a frame (drawn near by), the land looked over once %.1f ms" % [(t1 - t0) / 200000.0, (t2 - t1) / 1000.0])
+	# one cart to a watch, and nothing of it left behind
+	await _rest(m, 25.0)
+	_ok(g.fest.pool.is_empty() and g.fest.leaving.size() < 8 and g.fest.act("fire_cart") == null, "the crew has gone its way (%d waiting, %d leaving)" % [g.fest.pool.size(), g.fest.leaving.size()])
+	for how: String in ["a second fire", "the watch is moved", "the house is pulled down", "the watch is pulled down"]:
+		g.haz.strike(b)
+		var f: Hazard.Fire = g.haz.fires[0]
+		await _rest(m, 5.0)
+		var was := c.state
+		match how:
+			"a second fire":
+				g.haz.strike(huts[0] if huts[0] != b else huts[1])
+				var two := g.haz.fires[1].act as Rescue.FireAct
+				await _rest(m, 1.0)
+				_ok(was == FireCart.OUT and c.fire == f and two.team.filter(func(p: Festival.Part) -> bool: return p.extra != "").all(func(p: Festival.Part) -> bool: return p.mode == Festival.GO) and g.haz.carts.size() == 1, "%s while it is out: there is the one cart, and that crew runs" % how)
+			"the watch is moved":
+				var to := Vector2i(-1, -1)
+				for j in range(watch.j - 8, watch.j + 9):
+					for i in range(watch.i - 8, watch.i + 9):
+						if to.x < 0 and absi(i - watch.i) + absi(j - watch.j) > 5 and g.can_place("bomba", i, j, watch) == "":
+							to = Vector2i(i, j)
+				_ok(to.x >= 0 and g.move(watch, to.x, to.y), "the watch is moved")
+			"the house is pulled down":
+				g.demolish(b)
+			"the watch is pulled down":
+				g.demolish(watch)
+				await _rest(m, 1.0)
+				_ok(g.haz.carts.is_empty() and not is_instance_valid(c) and g.fest.act("fire_cart") == null, "%s while it is out: no cart is left" % how)
+				break
+		var t := 0.0
+		while t < 170.0 and (c.state != FireCart.YARD or not g.haz.fires.is_empty()):
+			await _rest(m, 1.0)
+			t += 1.0
+		_ok(_ready_in_yard(g, c), "%s while it is out: after %.0f s it stands in the yard" % [how, t])
+		if how == "the house is pulled down":
+			b = huts[0] if huts[0] != b else huts[1]
+			lane(g, watch, b)
+		b.woe = ""
+		await _rest(m, 12.0)
+	for h in huts:
+		if g.blds.has(h):
+			h.woe = ""
+			g.demolish(h)
+
+static func _shot(m: Node, name_: String, at: Vector2, zoom: float) -> void:
+	m.rig.zoom = zoom
+	m.rig.target = Vector3(at.x, 0, at.y)
+	m.rig.refresh()
+	await Review._frame(m)
+	RenderingServer.render_loop_enabled = true
+	for k in 3:
+		await RenderingServer.frame_post_draw
+	m.get_viewport().get_texture().get_image().save_png(str(m.arg("shot")).replace(".png", "_%s.png" % name_))
+	RenderingServer.render_loop_enabled = false   # (between two pictures nothing is drawn: a virtual screen is slow)
+
+## Pictures, on a screen, in a ready-made kampung (--demo=town --lvl=1..3, --wet=1: in the rain): the yard, off, on the way, at the fire, going home.
+static func pose(m: Node) -> void:
+	var g: Game = m.game
+	calm(g)
+	g.sky.t = 0.2
+	var heart := Vector2(g.find("istana").i, g.find("istana").j)
+	var plot := Vector2i(-1, -1)
+	var far_ := 1e9
+	for j in Terrain.N - 8:
+		for i in Terrain.N - 8:
+			if Vector2(i, j).distance_to(heart) < far_ and g.can_place("bomba", i, j) == "":
+				var clear := true   # (nothing that would hide it from the camera)
+				for q in 49:
+					var t := Vector2i(i + q % 7, j + q / 7)
+					clear = clear and not g.terrain.is_tree(t.x, t.y) and (not g.occ.has(t) or g.occ[t].id == "jalan")
+				if clear:
+					far_ = Vector2(i, j).distance_to(heart)
+					plot = Vector2i(i, j)
+	var watch := ReviewWood.built(g, "bomba", plot, maxi(1, int(m.arg("lvl"))))
+	watch.workers = 1
+	m.ui.visible = false
+	var c := _cart(g, watch)
+	var b: Game.Bld = null
+	var land := FireCart.land(g)
+	for h in g.blds:
+		if g.haz.can_burn(h) and h.id == "rumah":
+			var r := c._way_to(g.fest.of(h), land)
+			if r.size() > 6 and (b == null or r.size() > int(b.get_meta("way"))):
+				h.set_meta("way", r.size())
+				b = h
+	for k in 60:
+		await Review._frame(m)
+	await _shot(m, "yard", _mid(watch), 3.0)
+	await _shot(m, "yard2", _mid(watch), 7.0)
+	if m.arg("wet") != "":
+		g.sky.raining = true
+		g.sky.rain_left = 600.0
+	g.haz.strike(b)
+	var f: Hazard.Fire = g.haz.fires[0]
+	var act := f.act as Rescue.FireAct
+	for e: Array in [["climb", FireCart.BOARD, 0.5, 3.0], ["off", FireCart.OUT, 0.5, 3.5], ["way", FireCart.OUT, 1.7, 3.0], ["road", FireCart.OUT, 2.6, 8.0], ["down", FireCart.GET_DOWN, 0.2, 3.5], ["fire", FireCart.WAIT, 4.0, 5.0], ["wide", FireCart.WAIT, 6.0, 9.0], ["turn", FireCart.TURN, 1.2, 4.0], ["home", FireCart.BACK, 2.5, 3.5], ["back", FireCart.BACK_IN, 1.0, 3.5]]:
+		var t := 0.0
+		while t < 90.0 and not (c.state == e[1] and c.t >= e[2]) and c.state <= e[1]:
+			t += await Review._frame(m)
+		print("FIREPOSE %s: %s %.1f s, at %s, %.1f tiles a second" % [e[0], c.name_of(), c.t, c.P, c.vel])
+		await _shot(m, e[0], c.P.lerp(_mid(b), 0.45) if e[0] in ["fire", "wide", "down"] else (c.P + c.S) * 0.5, e[3])
+	print("FIREPOSE done")
+
+## Every house of a big town, from fire watches in several places: the way there, the turn, the way home and into the
+## yard, as the cart would go them. (Only the cart: nobody is called, nothing burns.)
+static func ways(m: Node) -> void:
+	var g: Game = m.game
+	var n := 0
+	var none := 0
+	var narrow := 0
+	var wrong := {}
+	var longest := 0.0
+	for spot: Vector2i in [Vector2i(20, 20), Vector2i(44, 20), Vector2i(20, 44), Vector2i(44, 44), Vector2i(32, 32)]:
+		var watch := Demo.put_near(g, "bomba", spot)
+		if watch == null:
+			continue
+		var c := _cart(g, watch)
+		var open := FireCart.land(g)
+		for b: Game.Bld in g.blds.duplicate():
+			if not g.haz.can_burn(b):
+				continue
+			var way := c._way_to(g.fest.of(b), open)
+			if way.is_empty():
+				none += 1
+				continue
+			if FireCart._length(way) < FireCart.FAR_FROM - FireCart.ROOM:
+				continue
+			n += 1
+			longest = maxf(longest, FireCart._length(way))
+			c.park()
+			way.insert(0, c.P)
+			c._set_route(way, open)
+			var bad := ""
+			var k := 0
+			c.state = FireCart.OUT
+			while k < 3000 and not c._go(1.0 / 30.0, 4.0):
+				k += 1
+				bad = _amiss(g, c) if bad == "" else bad
+			c._begin_home()
+			while c.state == FireCart.TURN and not c._turning(1.0 / 30.0):
+				c.t += 1.0 / 30.0
+				k += 1
+				bad = _amiss(g, c) if bad == "" else bad
+			if c.state == FireCart.TURN:
+				c._enter(FireCart.BACK)
+				while k < 6000 and not c._go(1.0 / 30.0, 1.5):
+					k += 1
+					bad = _amiss(g, c) if bad == "" else bad
+				var tight := c._turn_to(c._w(FireCart.GATE), c._outward()) >= 1.0
+				narrow += 1 if tight else 0
+				c._enter(FireCart.GATE_TURN)
+				while not tight and not c._turning(1.0 / 30.0):
+					c.t += 1.0 / 30.0
+					bad = _amiss(g, c) if bad == "" else bad
+			if k >= 3000:
+				bad = "it never came"
+			if bad != "":
+				wrong[bad] = int(wrong.get(bad, 0)) + 1
+			c.park()
+		g.demolish(watch)
+		g.haz._look_carts()
+	print("FIREWATCH ways: %d there and back (the longest %.0f tiles), %d houses no cart gets near, %d times no room to turn before the gate; amiss: %s" % [n, longest, none, narrow, wrong])
+	_ok(n > 40 and wrong.is_empty(), "in a big town the cart goes to every far house and home again without touching anything")
+
 static func check(m: Node) -> void:
 	_bad = 0
 	m.playing = true   # (only then does anybody take their part in a scene)
 	var part: String = m.arg("part")
+	if part == "pose":
+		await pose(m)
+		return
 	if part in ["", "levels"]:
 		await levels(m)
 		var ui: UI = m.ui
@@ -181,6 +455,11 @@ static func check(m: Node) -> void:
 		ui.cancel_place()
 	if part in ["", "far"]:
 		await far(m)
+	if part in ["", "cart"]:
+		await cart(m)
+	if part == "ways" or (part == "" and m.arg("demo") != ""):
+		calm(m.game)
+		ways(m)
 	if part in ["", "sites"]:
 		for k: int in PLACES:
 			m.game.settled = false
