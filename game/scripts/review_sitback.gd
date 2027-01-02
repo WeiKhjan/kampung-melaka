@@ -363,6 +363,20 @@ func _evening() -> void:
 	if scene == null or scene.rare != "feast":
 		bad.append("a scene of a feast is not known for one")
 	g.fest.end("sitback")
+	# ---- two of a group of four walk off: the line is about the two who stay, and there is one ----
+	var four: Array = a.folk.filter(Shots.seen).slice(0, 4)
+	var were: Array = four.map(func(u: Agents.Unit) -> Vector2: return u.pos)
+	var spots := [Vector2(40.4, 20.2), Vector2(28.5, 21.5), Vector2(41.6, 23.5), Vector2(29.5, 21.5)]
+	for k in four.size():
+		four[k].pos = spots[k]
+	var stay_on := four.duplicate()
+	Shots.part_ways(stay_on)
+	var said := show.shots._group_line(stay_on, "do_sway")
+	for k in four.size():
+		four[k].pos = were[k]
+	print("SITBACK two of four walk off: still together %d, and the line is '%s'" % [stay_on.size(), said])
+	if said == "" or stay_on.size() != 2 or (stay_on.has(four[0]) != stay_on.has(four[2])):   # (0 and 2 went one way)
+		bad.append("no words for a group of which two have walked off")
 	# ---- the kampung's dice are not touched by choosing ----
 	seed(4711)
 	var want := randi()

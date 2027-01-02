@@ -424,19 +424,34 @@ func _groups(out: Array[Shot], folk: Array, rain: bool) -> void:
 		s.words = _group_line.bind(who, doing)
 		out.append(s)
 
+## Whoever of a group has gone their own way is no longer of it, for good: the one farthest off first, one at a time. (When two walk
+## off and two stay, the middle of all is between them and nobody is near it.) The programme does so while the picture is up, and
+## the line, which has this same array, is then about those the camera shows.
+static func part_ways(who: Array) -> void:
+	while true:
+		var c := Vector2.ZERO
+		var n := 0
+		for u: Agents.Unit in who:
+			if seen(u):
+				c += u.pos
+				n += 1
+		if n < 2:
+			return
+		c /= n
+		var far: Agents.Unit = null
+		for u: Agents.Unit in who:
+			if seen(u) and (far == null or u.pos.distance_squared_to(c) > far.pos.distance_squared_to(c)):
+				far = u
+		if far.pos.distance_to(c) < EventCam.ABOUT:
+			return
+		who.erase(far)
+
 func _group_line(who: Array, was: String) -> String:
 	var does := {}
 	var first := {}
 	var n := 0
-	var c := Vector2.ZERO   # (whoever has gone their own way since is no longer of the group)
-	var here := 0
 	for u: Agents.Unit in who:
-		if seen(u):
-			c += u.pos
-			here += 1
-	c /= maxf(1.0, here)
-	for u: Agents.Unit in who:
-		if not seen(u) or (here > 2 and u.pos.distance_to(c) > SPREAD * 1.5):
+		if not seen(u):
 			continue
 		n += 1
 		var d := Life.doing(u)

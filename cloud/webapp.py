@@ -47,13 +47,14 @@ def said(name, form):
 stamp = said("CACHE_VERSION", "'[^']*'").strip("'")
 at_once = [n for n in json.loads(said("CACHED_FILES", r"\[.*\]")) if not n.endswith(".html")]   # (the page is kept under its own address)
 later = json.loads(said("CACHEABLE_FILES", r"\[.*\]"))
+extra = sorted(f.name for f in site.glob("film-*"))
 new = (here / "service.worker.js").read_text(encoding="utf-8")
 # another page or another worker is another version as well, even when the game is the same
 stamp += "|" + hashlib.sha256((new + (site / "index.html").read_text(encoding="utf-8")).encode()).hexdigest()[:12]
-for mark, text in (("@VERSION@", stamp), ("@AT_ONCE@", json.dumps(at_once)), ("@LATER@", json.dumps(later))):
+for mark, text in (("@VERSION@", stamp), ("@AT_ONCE@", json.dumps(at_once)), ("@LATER@", json.dumps(later)), ("@EXTRA@", json.dumps(extra))):
     if new.count(mark) != 1:
         sys.exit(f"webapp.py: {mark} is not in service.worker.js once")
     new = new.replace(mark, text)
 f.write_text(new, encoding="utf-8")
 (site / "index.offline.html").unlink(missing_ok=True)   # (the game's own page says it, in three languages)
-print(f"web app: {stamp}, {len(at_once)} files at once, {', '.join(later)} with the first start")
+print(f"web app: {stamp}, {len(at_once)} files at once, {', '.join(later)} with the first start, {len(extra)} of the film when asked for")
