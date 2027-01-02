@@ -54,6 +54,9 @@ const WORDS := {
 }
 ## ...and what stands below it then, in the place of the tip.
 const ONCE := ["只需这一次，以后打开就快了。", "Only this once. Next time it opens sooner.", "Sekali ini sahaja. Lain kali lebih cepat."]
+## ...and under that, as soon as it can be told, how long it still takes (HowLong).
+const LEFT := ["还要大约 %d 秒。", "About %d seconds left.", "Kira-kira %d saat lagi."]
+const SOON := ["马上就好。", "Almost ready.", "Hampir siap."]
 const NAME := ["甘榜马来西亚", "Kampung Malaysia", "Kampung Malaysia"]
 ## Small true things about the game, one after the other.
 const TIPS := [
@@ -160,14 +163,14 @@ static func step(key: String) -> void:
 		_note("step:" + key)   # (now, with that picture drawn, the piece is begun)
 
 ## The one long step that an app takes in its first start (Warm): one more lozenge, a line below them that fills, and the words that
-## say that it is only this once.
-static func preparing(share: float) -> void:
+## say that it is only this once. `left`: so many seconds more, 0: almost ready, -1: that cannot be told yet.
+static func preparing(share: float, left := -1) -> void:
 	if not busy or it == null or not is_instance_valid(it) or it._leaving:
 		return
 	if it._share < 0.0:
 		it._keys.append("warm")
-		it._tip.text = ONCE[tongue()]
 	it._share = clampf(share, 0.0, 1.0)
+	it._tip.text = ONCE[tongue()] + ("" if left < 0 else "\n" + (SOON[tongue()] if left == 0 else LEFT[tongue()] % left))
 	await step("warm")
 
 ## The kampung is whole. What is on the land is drawn once under the cover (that first picture is the slowest of

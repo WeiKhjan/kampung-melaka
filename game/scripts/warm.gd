@@ -26,6 +26,7 @@ const SHADERS := {   # what is not on the land when the game begins, and whether
 static var force := -1                   # checks: 0 never, 1 always
 static var made := 0                     # how many kinds were drawn the last time (checks)
 static var ms := 0                       # ...and how long it took
+static var told: Array = []              # what was said of the time it still takes: [msec since it began, seconds], whenever that changed
 static var _kept := {}                   # kind -> the material
 
 ## In a browser, at every start.
@@ -124,8 +125,8 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var ear := Ear.new()
 	tree.root.add_child(ear)
 	var kinds := {}
+	_eyes(kinds)   # (first of all: what stands on the land is drawn under the loading screen in any case, in its first picture, and this is not)
 	_walk(main, kinds)
-	_eyes(kinds)
 	_soon(kinds)
 	_later(kinds, terrain)
 	_all(kinds)
@@ -175,6 +176,11 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var slow := 0
 	var slow_at := ""
 	var limit := 3600000 if "--warm" in OS.get_cmdline_user_args() else LONGEST
+	var work := 0.0
+	for g: Array in grains:
+		work += HowLong.weight(g[0])
+	var wait := HowLong.new(work, limit / 1000.0)
+	told.clear()
 	while k < grains.size() and Time.get_ticks_msec() - t0 < limit:
 		if ear.away:
 			await tree.process_frame
@@ -202,7 +208,14 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 				g[1].visible = false
 				if g[2] != null:
 					g[2].visible = false
-			await Loading.preparing(float(k) / grains.size())
+			wait.look((Time.get_ticks_msec() - t0) / 1000.0)
+			if told.is_empty() or told[-1][1] != wait.said():
+				told.append([Time.get_ticks_msec() - t0, wait.said()])
+			await Loading.preparing(wait.share(), wait.said())
+		work = 0.0
+		for g: Array in some:
+			work += HowLong.weight(g[0])
+		wait.did(work, (Time.get_ticks_msec() - t0) / 1000.0)
 		k += n
 		made += some.size()
 		n = mini(n + 1, AT_ONCE) if longest - empty < QUICK else maxi(1, n / 2)
@@ -216,14 +229,16 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	for p: String in land:
 		FirstLight._show(land[p], true)
 	main.process_mode = was
-	await Loading.preparing(1.0)
+	await Loading.preparing(1.0, 0)
 	ear.free()
 	d["tries"] = 0
 	d["done"].append(_grade())
 	_write(d)
 	Stumble.step("light")
 	ms = Time.get_ticks_msec() - t0
-	Diag.note("prepared %d of %d kinds (%s) in %d ms, the longest %d ms at %s, with nothing in it %d ms" % [made, kinds.size(), _grade(), ms, slow, slow_at, empty])
+	var first := told.filter(func(e: Array) -> bool: return e[1] > 0)
+	Diag.note("prepared %d of %d kinds (%s) in %d ms, the longest %d ms at %s, with nothing in it %d ms%s" % [made, kinds.size(), _grade(), ms, slow, slow_at, empty,
+		"; after %.1f s it said %d s more" % [first[0][0] / 1000.0, first[0][1]] if not first.is_empty() else ""])
 
 static func _called(m: Material) -> String:
 	if m is ShaderMaterial:

@@ -3,7 +3,7 @@ extends RefCounted
 ## --check=first, with --loading=1 --stumble --warm and a folder of its own that is empty: the first start after an install, as on a phone.
 ## Whatever is drawn for the first time stops the picture (Warm). So it is all drawn once behind the loading screen; and then a town is
 ## played through what is new in the first minutes: a house is placed, somebody tapped on and followed, a house looked into, dusk,
-## night, rain, a storm, the eve of a festival and its day. The engine writes every program that it has made into its store at once:
+## night, rain, a storm, the world out of somebody's own eyes at all these hours, the eve of a festival and its day. The engine writes every program that it has made into its store at once:
 ## what changes there meanwhile was not made ready. Needs a screen, a virtual one will do.
 ## And the figures of those who come next, which Ahead makes in pieces, are the same as those made in one go.
 
@@ -51,7 +51,7 @@ static func _store(dir := Stumble.CACHE) -> Dictionary:
 	return out
 
 ## How many shaders were drawn in a way they had not been drawn in, since the last time it was asked.
-func _count(what: String) -> void:
+func _count(what: String) -> int:
 	var now := _store()
 	var n := 0
 	for f: String in now:
@@ -61,6 +61,34 @@ func _count(what: String) -> void:
 	_was = now
 	late += n
 	print("FIRST %s: %d not made ready" % [what, n])
+	return n
+
+## Somebody is walked with the world seen out of their own eyes, looking to all sides at each of these hours. Everything in that picture
+## lies behind a closed veil until it is drawn: of what it needs, nothing may be missing.
+func _eyes(what: String, hours: Array) -> void:
+	var who := _somebody(false)
+	_ok(who != null, "there is somebody to walk")
+	if who == null:
+		return
+	Prefs.told_eyes = true
+	ReviewEyes.begin(m, who)
+	for k in 40:
+		if not (Eyes.on and m.walk.eyes.step == ""):
+			await _wait(0.1)
+	_ok(Eyes.on, "one looks out of their eyes")
+	for h: float in hours:
+		if h >= 0.0:
+			m.sky.t = h
+		for k in 4:
+			ReviewEyes.look(m, 90.0 * k, -4.0)
+			await _wait(0.4)
+	var n := _count(what)
+	_ok(n == 0, "%s: %d not made ready, none may be" % [what, n])
+	var odd := ReviewEyes._plants_odd(m)
+	_ok(odd == "", "and every plant stands there once: %s" % odd)
+	m.walk.close()
+	Prefs.eyes = false
+	await _wait(1.0)
 
 func _all() -> void:
 	m._measure_speed = false   # (a software renderer would be taken for a slow phone, and Saver has programs of its own)
@@ -71,6 +99,12 @@ func _all() -> void:
 	m.get_viewport().positional_shadow_atlas_size = 256
 	var drawn := Engine.get_frames_drawn()
 	_ok(Warm.made >= 60, "%d kinds were drawn behind the loading screen, in %d ms" % [Warm.made, Warm.ms])
+	var up := 0
+	var numbers := 0
+	for k in Warm.told.size():
+		numbers += int(Warm.told[k][1] > 0)
+		up += int(k > 0 and Warm.told[k - 1][1] >= 0 and (Warm.told[k][1] > Warm.told[k - 1][1] or Warm.told[k][1] < 0))
+	_ok(up == 0 and (numbers > 0 or Warm.ms < 12000), "it said how long it still takes, and never more than before: %s" % [Warm.told.map(func(e: Array) -> String: return "%.0f s: %d" % [e[0] / 1000.0, e[1]])])
 	_ok(not Warm.owed(), "and the next start does not do it again")
 	_ok(Stumble.cold == "" and not Stumble.gentle and Stumble.ladder() == "", "nothing else is changed by it")
 	_was = _store()
@@ -122,6 +156,7 @@ func _all() -> void:
 		await _wait(2.5)
 		m.walk.close()
 	_count("a house looked into")
+	await _eyes("the world out of one's own eyes", [0.2])
 	var home: Game.Bld = g.find("istana")
 	m.rig.target = Vector3(home.i + 2.0, 0.0, home.j + 2.0)   # (the middle of the town, where the lamps are)
 	m.rig.zoom = 24.0
@@ -137,10 +172,15 @@ func _all() -> void:
 	await _wait(3.0)
 	m.sky.heavy = true
 	await _wait(3.0)
+	_count("rain and a storm")
+	await _eyes("one's own eyes in the rain", [-1.0])
 	m.sky.heavy = false
 	m.sky.rain_left = 0.0
 	await _wait(3.0)
-	_count("rain and a storm")
+	_count("after the rain")
+	m.sky.speed = 0.0
+	await _eyes("one's own eyes in the evening and at night", [0.5, 0.56, 0.62, 0.8])
+	m.sky.speed = 1.0
 	g.fest.forced = "raya:eve"
 	g.fest._day = -1
 	await _pass(0.45, 0.6, 4.0)
