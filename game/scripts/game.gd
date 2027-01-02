@@ -72,6 +72,7 @@ class Bld:
 	var woe_t := 0.0          # seconds of mending left
 	var silt := 0.0           # days for which a field the flood covered bears more
 	var leaves: Array = []    # a family house: the two leaves of its door (MeshInstance3D), which swing
+	var trims: Array = []     # its small parts that are drawn by themselves: those leaves, the shade under it, the glow of its lamps (FarTown)
 	var ajar := 0.0           # how far they stand open, 0..1
 	var ajar_t := 0.0         # seconds for which somebody still holds them open
 	var unit_at := -1         # what SiteStock.unit and good gave when nothing had changed since (Game.stamp)
@@ -88,6 +89,7 @@ class Bld:
 
 var terrain: Terrain
 var sky: DaySky
+var made := 0                # buildings whose model was set up so far (FarTown)
 var agents
 var fest   # the calendar and its stage  # fest
 var sports   # the sports places and Sports Day's book
@@ -292,6 +294,7 @@ func setup(t: Terrain, s: DaySky) -> void:
 	market_raft = Later.of("market_raft").open(self)
 	tours = Tours.new(self)     # visitors and the route they walk
 	add_child(tours)
+	add_child(FarTown.new(self))
 	settled = load_game()
 	if not settled:
 		new_game()
@@ -448,6 +451,7 @@ func _hang_doors(b: Bld) -> void:
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(leaf)
 		b.leaves.append(leaf)
+		b.trims.append(leaf)
 	swing(b)
 
 ## Set the leaves to where `ajar` says: shut across the doorway, or folded back against the wall outside.
@@ -761,6 +765,8 @@ func _make_node(b: Bld) -> void:
 	b.rice = null
 	b.rice_stage = -1
 	b.leaves = []
+	b.trims = []
+	made += 1
 	if b.id == "rumah":
 		_hang_doors(b)
 	elif StoreDoor.has(b.id):
@@ -786,6 +792,7 @@ func _make_node(b: Bld) -> void:
 		cs.mesh = under
 		cs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(cs)
+		b.trims.append(cs)
 	var glow := glow_of(b.id)
 	if glow > 0.0:
 		var pool := MeshInstance3D.new()
@@ -794,6 +801,7 @@ func _make_node(b: Bld) -> void:
 		pool.visible = sky.lamps
 		pool.add_to_group("lamp_pools")
 		b.node.add_child(pool)
+		b.trims.append(pool)
 	if b.id == "kedai_tuak":   # tavern: its sign, in the language of the game
 		b.node.add_child(TavernSign.make(b.lvl, b.rot))
 	if b.id == "wayang":   # the play on its screen

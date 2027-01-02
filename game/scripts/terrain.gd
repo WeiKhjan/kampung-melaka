@@ -1305,6 +1305,7 @@ func _build_ground() -> void:
 			add_child(mi)
 			_ground[Vector2i(cx, cz)] = [mi, v, nn, cc, uv, uv2, idx]
 		await Loading.step("land")   # (a row of ground is laid: with a loading screen up, a picture is drawn; otherwise nothing waits)
+	_join_ground()
 
 ## Paints the ground afresh round these tiles (keys): their jungle is gone for good, or back.
 ## Many at once (a save being loaded) repaint their whole pieces of ground; one or two only what lies round them.
@@ -1353,6 +1354,66 @@ func _repaint(keys: Array) -> void:
 		e[4] = uv
 		e[5] = uv2
 		(e[0] as MeshInstance3D).mesh = _array_mesh(e[1], e[2], cc, uv, uv2, e[6], _ground_mat)
+		for w: Array in _wides:
+			w[2] = w[2] or c in w[1]
+
+# ---------- seen from far off ----------
+
+## The ground lies in pieces of CHUNK tiles, so that close by little of it is drawn and no piece has too many lamps on it. From far off
+## all of them are in the picture, and twice: sixty-four draws and sixty-four more for their shadows. So there are four wide pieces as
+## well, made of the very same corners: beyond FAR they stand in for the others, and they always throw the shadow for them.
+var _wides: Array = []       # [MeshInstance3D, its chunks, have they been painted afresh since?]
+var _wide_at := 0.0
+
+func _join_ground() -> void:
+	@warning_ignore("integer_division")
+	var half := ceili(N / CHUNK / 2.0) * CHUNK
+	for cz in range(0, N, half):
+		for cx in range(0, N, half):
+			var own: Array = []
+			for c: Vector2i in _ground:
+				if c.x >= cx and c.x < cx + half and c.y >= cz and c.y < cz + half:
+					own.append(c)
+					(_ground[c][0] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var mi := MeshInstance3D.new()
+			mi.mesh = _joined(own)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			add_child(mi)
+			_wides.append([mi, own, false])
+
+func _joined(own: Array) -> ArrayMesh:
+	var all := SurfaceTool.new()
+	all.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for c: Vector2i in own:
+		all.append_from((_ground[c][0] as MeshInstance3D).mesh, 0, Transform3D.IDENTITY)
+	all.set_material(_ground_mat)
+	return all.commit()
+
+## The view goes beyond FAR, or comes back.
+func _wide_view() -> void:
+	for w: Array in _wides:
+		if _far and w[2]:
+			w[0].mesh = _joined(w[1])
+			w[2] = false
+		w[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _far else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		for c: Vector2i in w[1]:
+			(_ground[c][0] as MeshInstance3D).visible = not _far
+	if outland != null:
+		outland.seen_wide(_far)
+	if sun != null:
+		sun.shadow_caster_mask = 0xFFFFFFFF & ~SMALL if _far else 0xFFFFFFFF
+
+## Some of the ground was painted afresh while it is seen from far off (trees felled, a field laid): a wide piece at a time.
+func _mend_wide(dt: float) -> void:
+	_wide_at -= dt
+	if not _far or _wide_at > 0.0:
+		return
+	for w: Array in _wides:
+		if w[2]:
+			w[0].mesh = _joined(w[1])
+			w[2] = false
+			_wide_at = 0.25
+			return
 
 func _array_mesh(v: PackedVector3Array, nn: PackedVector3Array, cc: PackedColorArray, uv: PackedVector2Array, uv2: PackedVector2Array, idx: PackedInt32Array, mat: Material) -> ArrayMesh:
 	var arr := []
@@ -1809,6 +1870,10 @@ const LITTER := ["pebbles", "frond", "clump", "wild", "shells"]   # too small to
 const FAR := 27.0          # zoom from which the woods wear their lighter meshes, grown from fewer and larger leaves
 const LITTER_FAR := 33.0   # zoom (tiles across the short side of the screen)
 
+## The render layer of what is too small for its shadow to be made out from far off: what people carry, hens, door posts. Every camera and every
+## light sees it like the others; only the sun's shadow passes over it beyond FAR (_wide_view).
+const SMALL := 1 << 14
+
 const COLD := [1, 7, 11]   # the mossy forest of the heights: Kinabalu, Cameron, Bengoh
 
 func _grow(kname: String, variant: int, b: MB, rng: RandomNumberGenerator) -> void:
@@ -1944,7 +2009,7 @@ var _broad := false
 
 ## Plants with enough leaves for the lighter mesh to matter.
 static func heavy_kind(kname: String) -> bool:
-	return KINDS[kname].size() > 2 or kname in UNDERGROWTH or kname in ["fern", "mangrove", "nipah"]
+	return KINDS[kname].size() > 2 or kname in UNDERGROWTH or kname in ["fern", "mangrove", "nipah", "tea"]
 
 ## Kinds that are drawn from more and smaller leaves when the view is close (Green.level 2).
 const SOFT := ["rain", "rain2", "tall", "canopy", "mangrove", "fern", "bush", "flower", "reeds", "wild", "tuft", "clump", "tea", "palm"]
@@ -3214,6 +3279,7 @@ func _process(dt: float) -> void:
 			_near = near
 			_far = far
 			get_viewport().mesh_lod_threshold = 3.0 if far else 1.0   # people wear their simplest meshes from here
+			_wide_view()
 			for mm: MultiMesh in _woods:
 				_dress(mm)
 			_redress_picked()
@@ -3222,6 +3288,7 @@ func _process(dt: float) -> void:
 		if litter != _litter[0].visible:
 			for mi in _litter:
 				mi.visible = litter
+	_mend_wide(dt)
 	if cam != null:
 		var size := get_viewport().get_visible_rect().size
 		still.tick(self, cam, cam.size / maxf(1.0, size.y / maxf(1.0, size.x)), dt)

@@ -404,6 +404,7 @@ class Rig extends RefCounted:
 		else:
 			if mi == null:
 				mi = MeshInstance3D.new()
+				mi.layers = Terrain.SMALL
 				nodes[k] = mi
 				root.add_child(mi)
 			mi.mesh = Anim.item(id)
@@ -684,7 +685,7 @@ static func wanted_fps() -> float:
 	if _want <= 0.0:
 		var hz := DisplayServer.screen_get_refresh_rate()
 		_want = clampf(hz if hz > 1.0 else 60.0, 30.0, 60.0)
-	return _want
+	return PaintPace.at if PaintPace.at > 0.0 else _want
 
 ## Once a picture: measures the rate and decides whether there is room for smooth poses.
 static func _steer() -> void:
@@ -703,7 +704,7 @@ static func judge(real: float) -> void:
 	if force_smooth >= 0:
 		smooth = force_smooth == 1
 		return
-	if Prefs.low:
+	if Prefs.low or PaintPace.at > 0.0:
 		smooth = false
 		_well = 0.0
 		return
