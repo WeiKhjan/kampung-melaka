@@ -124,6 +124,8 @@ class Scene extends Festival.Act:
 			var to := n.at(l.x, l.y)
 			q.position = Vector3(to.x, q.position.y - ground.walk_y(at.x, at.y) + ground.walk_y(to.x, to.y), to.y)
 			q.rotation.y += turn
+			if q.has_meta("spread"):   # (a mat goes along, and the grass stands again where it lay)
+				Turf.spread(ground, q)
 			if _walled(to):
 				q.set_meta("walled", true)
 		var c := f._local(was, Vector2(mid.x, mid.z))

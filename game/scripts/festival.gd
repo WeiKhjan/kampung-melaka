@@ -1339,6 +1339,7 @@ func prop(a: Act, mesh: Mesh, at: Vector2, ry := 0.0, lift := 0.0, shadow := tru
 	add_child(m)
 	if a != null:
 		a.props.append(m)
+		Turf.spread(g.terrain, m, lift)
 	return m
 
 func _decorate(id: String) -> void:

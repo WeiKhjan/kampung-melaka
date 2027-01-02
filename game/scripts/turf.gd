@@ -17,6 +17,7 @@ var _mat: ShaderMaterial
 var _at := {}         # tile index -> [index, ...] of its patches
 var _xf: Array = []   # as they stand when their tile is green
 var _tint: Array = []
+var _mats := {}       # index of a patch -> how many mats lie on it
 var _grown := -1.0
 
 func _init(t: Terrain) -> void:
@@ -115,7 +116,10 @@ func refresh(keys: Array) -> void:
 		for q: int in _at.get(key, []):
 			_tint[q] = _green(_xf[q])
 			batches.tint(mi.multimesh, q, _tint[q])
-			batches.move(mi.multimesh, q, _xf[q] if (_tint[q] as Color).a > 0.5 else _none(_xf[q]))
+			batches.move(mi.multimesh, q, _stands(q))
+
+func _stands(q: int) -> Transform3D:
+	return _xf[q] if (_tint[q] as Color).a > 0.5 and int(_mats.get(q, 0)) == 0 else _none(_xf[q])
 
 ## Lies flat under mats and guests on these tiles, for as long as a gathering lasts, and stands again after it.
 func lie(tiles: Array[Vector2i], flat: bool) -> void:
@@ -126,7 +130,36 @@ func lie(tiles: Array[Vector2i], flat: bool) -> void:
 			var up: Transform3D = _xf[q]
 			if flat:   # pressed low, not taken away: bare ground would show as a dark patch in the lawn
 				up.basis = up.basis.scaled(Vector3(1.0, 0.2, 1.0))
-			batches.move(mi.multimesh, q, _none(_xf[q]) if (_tint[q] as Color).a < 0.5 else up)
+			batches.move(mi.multimesh, q, _none(_xf[q]) if (_tint[q] as Color).a < 0.5 or int(_mats.get(q, 0)) > 0 else up)
+
+## Is this thing spread out on the ground (a mat, a cloth, a carpet, a picture laid on it)? Then nothing grows through it for as long
+## as it lies there, neither the lawn nor the grass and the flowers that stand on it. Whoever clears it away need not think of that.
+const FLAT := 0.34       # with what stands on it (the dishes of a feast)
+
+static func spread(t: Terrain, n: MeshInstance3D, lift := 0.0) -> void:
+	var box := n.mesh.get_aabb() if n.mesh != null else AABB()
+	if lift > 0.06 or box.position.y > 0.05 or box.size.y > FLAT or minf(box.size.x, box.size.z) < 0.3 or box.size.x * box.size.z < 0.3:
+		return
+	take_up(t, n)
+	var c := box.get_center()
+	var e := [Vector2(n.position.x, n.position.z) + Vector2(c.x, c.z).rotated(-n.rotation.y), Vector2(box.size.x, box.size.z) * 0.5, n.rotation.y]
+	n.set_meta("spread", e)
+	_bare(t, e, true)
+	var gone := take_up.bind(t, n)
+	if not n.tree_exiting.is_connected(gone):
+		n.tree_exiting.connect(gone)
+
+static func take_up(t: Terrain, n: MeshInstance3D) -> void:
+	if n.has_meta("spread"):
+		var e: Array = n.get_meta("spread")
+		n.remove_meta("spread")
+		if is_instance_valid(t) and not t.is_queued_for_deletion():
+			_bare(t, e, false)
+
+static func _bare(t: Terrain, e: Array, down: bool) -> void:
+	if t.turf != null:
+		t.turf.under(e[0], e[1], e[2], down)
+	t.mown(e[0], e[1], e[2], down)
 
 ## A mat is spread here (its middle, half its size, how it is turned): the blades lie down under it, and stand up again
 ## when it is taken away.
@@ -138,5 +171,6 @@ func under(at: Vector2, half: Vector2, rot: float, down: bool) -> void:
 		for i in range(floori(at.x - r), floori(at.x + r) + 1):
 			for q: int in _at.get(j * Terrain.N + i, []) if i >= 0 and i < Terrain.N else []:
 				var o := (Vector2((_xf[q] as Transform3D).origin.x, (_xf[q] as Transform3D).origin.z) - at).rotated(rot)
-				if (_tint[q] as Color).a > 0.5 and absf(o.x) < half.x + 0.3 and absf(o.y) < half.y + 0.3:
-					batches.move(mi.multimesh, q, _none(_xf[q]) if down else _xf[q])
+				if absf(o.x) < half.x + 0.3 and absf(o.y) < half.y + 0.3:
+					_mats[q] = maxi(0, int(_mats.get(q, 0)) + (1 if down else -1))   # (one mat may lie over another)
+					batches.move(mi.multimesh, q, _stands(q))
