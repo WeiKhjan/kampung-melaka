@@ -24,6 +24,15 @@ var _sig := ""
 var _t := 0.0
 var _speak := 0.0           # seconds for which they still move as if speaking
 var _laugh := false
+var _room := 0.0            # the height kept for what is said: what stands above and below it stays where it is
+var _rows := 0.0            # ...and for what one can say or do
+var _grid: GridContainer
+var _laid := 0
+var _cells: Array = []      # what stood in each place of that: [words, since when]
+
+const SAID_TALK := 118.0    # room for what is said, in a talk and at a building: a longer answer is set in smaller letters
+const SAID_PLACE := 50.0
+const SIZES := [[18, 16], [17, 15], [16, 15], [15, 14]]
 
 func _init(walk: Walk) -> void:
 	w = walk
@@ -79,6 +88,9 @@ func shut() -> void:
 	b = null
 	_offer = {}
 	_sig = ""
+	_room = 0.0
+	_rows = 0.0
+	_cells = []
 	box.visible = false
 
 func _hear(text: String, laugh: bool) -> void:
@@ -116,6 +128,10 @@ func tick(dt: float) -> void:
 	_lay()
 
 func _lay() -> void:
+	_laid += 1
+	if _laid > 3 and is_instance_valid(_grid):   # (by now its words have found their lines) fewer to choose from: the panel does not shrink under the finger
+		_rows = maxf(_rows, _grid.get_combined_minimum_size().y)
+		_grid.custom_minimum_size.y = _rows
 	var s := w.root.get_viewport_rect().size
 	box.visible = not ui.hidden and not w.shy
 	box.reset_size()
@@ -166,21 +182,36 @@ func _draw() -> void:
 	var x := ui.ibtn("close", shut, 1)
 	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	h.add_child(x)
-	if mine != "":
-		col.add_child(_text("%s: %s" % [g.agents.name_of(w.who), mine], 16, UI.TEAK, wd))
+	# what is said has a room of its own, as high as it will be: the cross above it and the answers below it stay where they are
+	var said_ := ui.vbox(GAP)
+	col.add_child(said_)
+	var own := "" if mine == "" else "%s: %s" % [g.agents.name_of(w.who), mine]
 	var words := said
 	if words == "" and kind == "place":
 		words = L.t("meet_place" if view != "dress" else "meet_dress")
+	if kind != "place" and words != "":
+		words = "“%s”" % words
+	var more := (GAP + 36.0 if not gains.is_empty() else 0.0) + (GAP + 48.0 if card != "" else 0.0)
+	_room = maxf(_room, SAID_PLACE if kind == "place" else SAID_TALK)
+	var px: Array = SIZES[-1]
+	for e: Array in SIZES:
+		if _high(own, e[1], wd) + (GAP if own != "" else 0) + _high(words, e[0], wd) + more <= _room:
+			px = e
+			break
+	_room = maxf(_room, ceilf(_high(own, px[1], wd) + (GAP if own != "" else 0) + _high(words, px[0], wd) + more))
+	said_.custom_minimum_size = Vector2(0, _room)
+	if own != "":
+		said_.add_child(_text(own, px[1], UI.TEAK, wd))
 	if words != "":
-		col.add_child(_text(words if kind == "place" else "“%s”" % words, 18, UI.INK, wd))
+		said_.add_child(_text(words, px[0], UI.INK, wd))
 	if not gains.is_empty():
 		var fl := ui.flow(6, 4)
-		col.add_child(fl)
+		said_.add_child(fl)
 		for r: String in gains:
 			fl.add_child(ui.chip(UI.row(r, "+%d" % int(gains[r]), "good")))
 	if card != "":
 		var id := card
-		col.add_child(_button("book", L.t("meet_page", [Cards.title(id, L.lang)]), func() -> void: show_page(id), 0, wd))
+		said_.add_child(_button("book", L.t("meet_page", [Cards.title(id, L.lang)]), func() -> void: show_page(id), 0, wd))
 	if not dress.is_empty():
 		col.add_child(_sets(dress, wd))
 	var grid := GridContainer.new()
@@ -188,12 +219,32 @@ func _draw() -> void:
 	grid.add_theme_constant_override("h_separation", GAP)
 	grid.add_theme_constant_override("v_separation", GAP)
 	col.add_child(grid)
+	var now := Luck.ms()
+	var was := _cells
+	_cells = []
 	for r: Array in rows:
 		var btn := _button(r[0], r[1], r[2], int(r[4]) if r.size() > 4 else 1, (wd - GAP) * 0.5)
 		if r[3] != "":   # not now: faded, and a tap says why
 			btn.modulate = Color(1, 1, 1, 0.5)
+		var k := _cells.size()
+		_cells.append([r[1], was[k][1] if k < was.size() and was[k][0] == r[1] else now])
+		ActRow.guard(btn, _cells[k][1])   # (other words here than a moment ago: no press yet)
 		grid.add_child(btn)
+	_grid = grid
+	_laid = 0
+	grid.custom_minimum_size.y = _rows
 	_lay()
+
+## How high some words are, set like this.
+func _high(text: String, size: int, wd: float) -> float:
+	if text == "":
+		return 0.0
+	var f: Font = ui.font if ui.font != null else ThemeDB.fallback_font
+	var tp := TextParagraph.new()
+	tp.width = wd
+	tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	tp.add_string(text, f, size)
+	return tp.get_line_count() * (f.get_height(size) + 3.0) - 3.0
 
 ## The sets of clothes on offer, side by side: how the player's villager would look in each, its cloth, and what it brings
 ## the treasury.
@@ -304,8 +355,6 @@ func _talk_rows() -> Array:
 		out.append(["check", L.t("say_yes"), _accept, "", 2])
 		out.append(["back", L.t("say_no"), _to.bind(""), ""])
 		return out
-	if mine_ and bo.ends_with(m):
-		out.append(["gift", L.t("say_done"), _finish, "", 2])
 	for t: String in Parley.TONES:
 		out.append([Parley.TONE_ICON[t], L.t("say_" + t), _tone.bind(t), ""])
 	if m.role == "villager" and m.work != null:
@@ -321,6 +370,8 @@ func _talk_rows() -> Array:
 		out.append(["hero", L.t("say_become", [g.agents.name_of(w.who)]), func() -> void:
 			w.become(w.who)
 			_draw(), ""])
+	if mine_ and bo.ends_with(m):   # (the last: the others keep their places when it has been said)
+		out.append(["gift", L.t("say_done"), _finish, "", 2])
 	return out
 
 func _to(v: String) -> void:

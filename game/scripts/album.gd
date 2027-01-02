@@ -93,7 +93,7 @@ func text(p: Array) -> String:
 	var args: Array = []
 	for k in range(1, line.size()):
 		args.append(int(line[k]) if typeof(line[k]) in [TYPE_INT, TYPE_FLOAT] else g.story.word(line[k]))
-	var s: String = (L.T[line[0]] as Array)[L.lang]
+	var s := L.t(line[0])
 	if s.count("%s") + s.count("%d") != args.size():
 		return s.replace("%s", "…").replace("%d", "…")
 	return s % args
