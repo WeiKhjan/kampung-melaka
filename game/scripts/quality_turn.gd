@@ -15,9 +15,10 @@ static var turns := 0         # so many times the screen came up for it (checks)
 static func seen(low: bool) -> void:
 	_seen[low] = true
 
-static func to(main: Node, low: bool) -> void:
-	if busy or Loading.busy or low == Prefs.low:
-		return
+## False when it cannot be just now (another loading screen has not quite gone): then nothing is changed.
+static func to(main: Node, low: bool) -> bool:
+	if busy or Loading.up() or low == Prefs.low:
+		return false
 	busy = true
 	Prefs.low = low
 	Prefs.save_all()
@@ -36,3 +37,4 @@ static func to(main: Node, low: bool) -> void:
 	else:
 		main.apply_quality()
 	busy = false
+	return true

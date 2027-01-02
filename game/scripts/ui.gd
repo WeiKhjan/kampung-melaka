@@ -3902,8 +3902,7 @@ func open_settings() -> void:
 		open_settings()))
 	grid.add_child(_tile("quality", L.t("quality"), L.t("low") if Prefs.low else L.t("high"), 1, func() -> void:
 		Prefs.by_hand = true
-		await QualityTurn.to(main, not Prefs.low)
-		if sheet_kind == "settings":   # (nothing else was opened meanwhile)
+		if await QualityTurn.to(main, not Prefs.low) and sheet_kind == "settings":   # (nothing else was opened meanwhile)
 			open_settings()))
 	var own := g.run == null   # in a short run the rules are the run's: nothing here to switch, only the way home
 	if own:

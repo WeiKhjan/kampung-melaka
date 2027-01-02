@@ -42,7 +42,7 @@ static func up(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	_later(kinds, terrain)
 	made = kinds.size()
 	var hold := Node3D.new()
-	hold.position = Vector3(0, 0, -88.0)   # (the camera stands 90 from what it looks at, and sees only what is about there)
+	hold.position = _before(cam)
 	cam.add_child(hold)
 	var meshes := _grain()
 	for k: String in kinds:
@@ -148,7 +148,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain, turning := false) 
 	for p: String in land:
 		FirstLight._show(land[p], false)
 	var hold := Node3D.new()
-	hold.position = Vector3(0, 0, -88.0)
+	hold.position = _before(cam)
 	cam.add_child(hold)
 	var grains: Array = []       # [what it is called, the grain, and another for the small pictures in the panels, or null, how much work it is]
 	var seen := {}
@@ -286,6 +286,11 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain, turning := false) 
 	var first := told.filter(func(e: Array) -> bool: return e[1] > 0)
 	Diag.note("prepared %d of %d kinds (%s) in %d ms and the land in %d, the longest %d ms at %s, with nothing in it %d ms%s" % [made, kinds.size(), _grade(), worked, ms - worked, slow, slow_at, empty,
 		"; after %.1f s it said %d s more" % [first[0][0] / 1000.0, first[0][1]] if not first.is_empty() else ""])
+
+## Where a grain is seen: the usual camera stands 90 from what it looks at, and sees only what is about there; somebody's own eyes see no
+## farther than 50 (EyeWalk).
+static func _before(cam: Camera3D) -> Vector3:
+	return Vector3(0, 0, -88.0 if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else -4.0)
 
 static func _called(m: Material) -> String:
 	if m is ShaderMaterial:

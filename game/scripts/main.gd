@@ -1130,8 +1130,8 @@ func _speed_check() -> void:
 	_fps_n = 0
 	if _slow < 2:
 		return
-	await QualityTurn.to(self, true)
-	ui.notes.news(L.t("auto_low"), 0)
+	if await QualityTurn.to(self, true):
+		ui.notes.news(L.t("auto_low"), 0)
 
 var _turns_ok := false
 var _pic_at := 0         # the picture before this one (usec)...
