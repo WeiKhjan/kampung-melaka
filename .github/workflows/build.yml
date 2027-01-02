@@ -335,6 +335,7 @@ jobs:
           grep -q "android.permission.REQUEST_INSTALL_PACKAGES" badging.txt
           "$TOOLS/apksigner" verify --print-certs build/android/KampungMalaysia.apk | tr -d ':' | tr 'A-F' 'a-f' | grep -q "$KEY_CERT"
           godot --headless --path game --export-release "Web" ../build/web/index.html 2>&1 | grep -v savepack | tail -20
+          cp game/web/film/film-* build/web/   # the film behind the loading words: the page asks for it itself (shell.html)
           test "$(stat -c %s build/web/index.wasm)" -gt 10000000
           test -s build/web/index.pck
           grep -q "status-opening" build/web/index.html   # the game's own loading page (game/web/shell.html), not Godot's

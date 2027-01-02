@@ -116,6 +116,43 @@ body {
 	max-height: 100%;
 	max-width: 100%;
 	margin: auto;
+	transition: opacity 0.5s;
+}
+
+/* The kampung behind the words: first a small still, then, when it has come, the same as a film that goes round and round.
+   Both fill the page whatever its shape. The browser plays the film by itself, beside the page's own thread, so that it
+   goes on moving while the engine lays out the land and nothing else on this page can. */
+#status-still, #status-film {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	opacity: 0;
+	transition: opacity 0.6s;
+	pointer-events: none;
+}
+
+#status-still.there, #status-film.there {
+	opacity: 1;
+}
+
+#status-shade {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 24rem;
+	max-height: 75%;
+	background: linear-gradient(to bottom, rgba(18, 26, 28, 0), rgba(18, 26, 28, 0.62) 45%, rgba(18, 26, 28, 0.88));
+}
+
+/* the kampung is whole: the cover goes softly, and lets every touch through at once */
+#status.gone {
+	opacity: 0;
+	transition: opacity 0.4s;
+	pointer-events: none;
 }
 
 #status-splash.show-image--false {
@@ -136,11 +173,26 @@ body {
 	display: none;
 }
 
+#status-foot {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: calc(5% + env(safe-area-inset-bottom, 0px));
+	text-align: center;
+}
+
+#status-name {
+	margin: 0 1.5rem 0.9rem;
+	color: #ffe9a8;
+	font-size: 1.7rem;
+	font-weight: 600;
+}
+
 #status-progress {
-	bottom: 10%;
+	position: static;
 	width: 50%;
 	height: 8px;
-	margin: 0 auto;
+	margin: 0 auto 1.6rem;
 	appearance: none;
 	-webkit-appearance: none;
 	border: 0;
@@ -164,14 +216,6 @@ body {
 
 /* The engine is here and starts up: the page itself stands still for a while, so what moves is moved by transform and
    opacity alone, which the browser goes on drawing. */
-#status-opening {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 6%;
-	text-align: center;
-}
-
 #status-opening i {
 	display: block;
 	width: 50%;
@@ -213,9 +257,12 @@ body {
 	to { opacity: 0.85; }
 }
 
+#status-name, #status-opening, #status-notice {
+	font-family: system-ui, -apple-system, 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+}
+
 #status-opening, #status-notice {
 	color: #f0e6d0;
-	font-family: system-ui, -apple-system, 'Noto Sans', 'Droid Sans', Arial, sans-serif;
 	line-height: 1.45;
 }
 
@@ -270,11 +317,102 @@ body {
 
 		<div id="status">
 			<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-opening"><i></i><p id="status-text"></p><p id="status-hint"></p></div>
+			<img id="status-still" alt="">
+			<video id="status-film" muted playsinline loop disablepictureinpicture disableremoteplayback preload="auto" tabindex="-1" aria-hidden="true"></video>
+			<div id="status-shade"></div>
+			<div id="status-foot">
+				<p id="status-name"></p>
+				<progress id="status-progress"></progress>
+				<div id="status-opening"><i></i><p id="status-text"></p><p id="status-hint"></p></div>
+			</div>
 			<div id="status-notice" role="alert"></div>
 		</div>
 
+		<script>
+// The film behind the loading words (tools/make_loading_film.sh makes it: film-wide and film-tall, a still and a film of each).
+// It must never be what one waits for. The still has a few KB and is asked for now, before the engine. The film (some MB) is asked for
+// only when the line has shown that it has room for it, or when it has been here before; it is taken as a whole, so that it
+// never stops to wait for more; and if it does not come or does not play, the still stays. So it does on "save data", where
+// less movement is asked for, with the game's own Saver on, and when the page fell over the last time it was playing.
+window.kmFilm = (function () {
+	const still = document.getElementById('status-still');
+	const film = document.getElementById('status-film');
+	const name = 'film-' + (innerHeight > innerWidth ? 'tall' : 'wide');
+	const line = navigator.connection || {};
+	const note = (key, value) => {   // (some browsers keep nothing for a page like this, and say so with an error)
+		try {
+			if (value === undefined) return localStorage.getItem(key);
+			if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+		} catch (err) { /* then not */ }
+		return null;
+	};
+	const FAST = 1000;     // KB a second: so much room that the game comes hardly later with the film beside it
+	const ENOUGH = 400;    // ...and so much that the film alone is here in a few seconds, once the game is
+	const fell = note('km-film') === 'playing';   // (it is taken back when the kampung stands, and when the page is left)
+	let may = !fell && !line.saveData && !/2g|3g/.test(line.effectiveType || '') && note('km-saver') !== '1'
+		&& !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)
+		&& !!film.canPlayType && film.canPlayType('video/mp4; codecs="avc1.64001f"') !== '';
+	let asked = false;
+	let over = false;
+	let link = '';
+	let from = 0;
+	let first = 0;
+	let last = 0;
+	note('km-film', '');
+	still.addEventListener('load', () => {
+		still.classList.add('there');
+		document.getElementById('status-splash').style.opacity = 0;
+	});
+	still.src = name + '.webp';
+	function get() {
+		if (asked || over || !may) return;
+		asked = true;
+		fetch(name + '.mp4', { priority: 'low' }).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(name + ': ' + r.status)))).then((b) => {
+			if (over) return null;
+			note('km-film-here', name);
+			link = URL.createObjectURL(b);
+			film.addEventListener('playing', () => {
+				if (!over) {
+					film.classList.add('there');
+					note('km-film', 'playing');
+				}
+			}, { once: true });
+			film.muted = true;
+			film.src = link;
+			return film.play();
+		}).catch((err) => console.warn('The film behind the loading words does not play:', err));
+	}
+	window.addEventListener('pagehide', () => note('km-film', ''));
+	if (note('km-film-here') === name) {
+		get();
+	}
+	return {
+		// how the game's own download goes: bytes so far, and whether all of it is here
+		line: (bytes, all) => {
+			const now = performance.now();
+			if (!from && bytes > 0) {
+				from = now;
+				first = bytes;
+			}
+			last = Math.max(last, bytes);
+			const pace = (last - first) / Math.max(now - from, 1);   // (bytes in a millisecond: KB a second)
+			if ((now - from > 1000 && pace > FAST) || (all && (now - from < 1000 || pace > ENOUGH))) {
+				get();
+			}
+		},
+		// the kampung is there: nothing of it is left behind that could cost anything in play
+		end: () => {
+			over = true;
+			note('km-film', '');
+			film.pause();
+			film.removeAttribute('src');
+			film.load();
+			if (link) URL.revokeObjectURL(link);
+		},
+		saver: (on) => note('km-saver', on ? '1' : ''),
+	};
+}());
+		</script>
 		<script src="$GODOT_URL"></script>
 		<script>
 (function () {
@@ -282,10 +420,12 @@ body {
 	const THREADS = $GODOT_THREADS_ENABLED;
 	const STILL = 25;     // seconds without a byte before the download counts as stuck
 	const STORAGE = 8;    // seconds for the browser to open its storage (it takes a few hundredths)
+	const SILENT = 45;    // seconds without a sign of life from the game that has started
 	const FILES = 30;     // seconds to read the saves out of it
 
 	const WORDS = {
 		ms: {
+			name: 'Kampung Malaysia',
 			opening: 'Membuka kampung… boleh mengambil masa hingga seminit.',
 			inapp: 'Lama sangat? Ketik menu ⋯ atau ⋮ di atas, kemudian pilih “Buka dalam pelayar” (Safari atau Chrome).',
 			slow: 'Lama sangat? Tutup tab dan aplikasi lain, kemudian buka halaman ini semula.',
@@ -298,6 +438,7 @@ body {
 			again: 'Cuba lagi', copy: 'Salin pautan', copied: 'Disalin', unsaved: 'Main tanpa simpan',
 		},
 		zh: {
+			name: '甘榜马来西亚',
 			opening: '正在打开甘榜……最多可能需要一分钟。',
 			inapp: '等太久了？点上方的 ⋯ 或 ⋮ 菜单，选择“在浏览器中打开”（Safari 或 Chrome）。',
 			slow: '等太久了？关掉其他标签页和应用，再重新打开这个页面。',
@@ -310,6 +451,7 @@ body {
 			again: '再试一次', copy: '复制链接', copied: '已复制', unsaved: '不存档，直接玩',
 		},
 		en: {
+			name: 'Kampung Malaysia',
 			opening: 'Opening the kampung… this can take up to a minute.',
 			inapp: 'Taking too long? Tap the ⋯ or ⋮ menu at the top, then “Open in browser” (Safari or Chrome).',
 			slow: 'Taking too long? Close other tabs and apps, then open this page again.',
@@ -330,6 +472,7 @@ body {
 	const bar = document.getElementById('status-progress');
 	const opening = document.getElementById('status-opening');
 	const notice = document.getElementById('status-notice');
+	document.getElementById('status-name').textContent = W.name;
 	document.getElementById('status-text').textContent = W.opening;
 	document.getElementById('status-hint').textContent = INAPP ? W.inapp : W.slow;
 
@@ -518,6 +661,7 @@ body {
 	function here() {
 		if (packed && compiled) {
 			loaded = true;
+			kmFilm.line(0, true);
 			go_on();
 		}
 	}
@@ -584,26 +728,39 @@ body {
 				bar.removeAttribute('max');
 			}
 			loaded = loaded || (total > 0 && current >= total);
+			kmFilm.line(current, loaded);
 			go_on();
 		},
 	})).then(() => {
 		if (!over) {
 			over = true;
 			// The game has started, but its first screen is not whole yet, and while it works on that it draws
-			// nothing. This cover, whose bar goes on moving meanwhile, stays until the game says so (Loading.done in
-			// loading.gd calls kmReady). Under it lies the game's own loading screen, with the same picture in the
-			// same place: should the call never come, the cover goes after a while and that one is seen.
+			// nothing. This cover, whose film and bar go on moving meanwhile, stays until the game says so (Loading.done in
+			// loading.gd calls kmReady). Under it lies the game's own loading screen: should the call never come, the
+			// cover goes after a while and that one is seen. The game gives a sign of life with every piece of the work (kmStep),
+			// and only seconds in which the page was free to count them are counted: a slow phone is not a silent one.
+			let quiet = 0;
+			const clock = setInterval(() => {
+				if ((quiet += 1) === SILENT) {
+					window.kmReady();
+				}
+			}, 1000);
+			window.kmStep = () => { quiet = 0; };
 			let gone = false;
 			window.kmReady = () => {
 				if (!gone) {
 					gone = true;
-					overlay.remove();
+					clearInterval(clock);
+					overlay.classList.add('gone');
+					setTimeout(() => {
+						kmFilm.end();
+						overlay.remove();
+					}, 450);
 				}
 			};
 			if (window.kmWhole) {   // (it was whole before this line was reached)
 				window.kmReady();
 			}
-			setTimeout(window.kmReady, 45000);
 		}
 	}, (err) => fail(loaded ? 'engine' : 'net', err));
 }());

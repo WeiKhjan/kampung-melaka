@@ -19,13 +19,15 @@ func _ready() -> void:
 			await card.gone
 		card.queue_free()
 	Stumble.step("read")
+	Loading.gentle = Stumble.gentle
 	if not Loading.cover(get_tree(), "boot", ""):
 		get_tree().change_scene_to_file.call_deferred(MAIN)
 		return
 	await get_tree().process_frame   # the screen is on the glass: now the long part
 	var t0 := Time.get_ticks_msec()
 	var fps := Engine.max_fps
-	Engine.max_fps = 12              # the kite can do with that, and the reading gets the rest of the machine
+	if not Loading.coming():
+		Engine.max_fps = 12          # that will do for a picture that stands still, and the reading gets the rest of the machine
 	# The scripts are read in parts (Later.PARTS), and main.tscn with what is left last of all. Read in one go they all know each other,
 	# and the engine holds the parsed text of every one of them at once: some two million little blocks of one size (448
 	# bytes). Android's allocator (scudo) has 256 MB for each size, then fills those of the larger sizes, and at about 2.4 million
@@ -35,16 +37,20 @@ func _ready() -> void:
 	# (a browser without threads reads it right here as well: the page's own moving cover is still up then, shell.html)
 	var here := Stumble.on or Stumble.gentle
 	if here:
-		for k in 3:   # (the words are on the glass before the picture stands still)
+		while Loading.coming():   # (the first scene and the words are on the glass before the picture stands still)
+			await get_tree().process_frame
+		for k in 3:
 			await get_tree().process_frame
 	var drawn := Time.get_ticks_msec()
 	for id in Later.PARTS + [""]:
 		var path := MAIN if id == "" else "res://scripts/%s.gd" % id
 		if not here and ResourceLoader.load_threaded_request(path) == OK:
 			while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				if Time.get_ticks_msec() - drawn > 80:
+				if Time.get_ticks_msec() - drawn > (0 if Loading.coming() else 80):
 					await get_tree().process_frame
 					drawn = Time.get_ticks_msec()
+					if not Loading.coming():
+						Engine.max_fps = 12
 				else:
 					OS.delay_msec(1)
 			ResourceLoader.load_threaded_get(path)
