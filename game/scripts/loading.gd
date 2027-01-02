@@ -70,6 +70,8 @@ const LEFT := ["还要大约 %d 秒。", "About %d seconds left.", "Kira-kira %d
 const SOON := ["马上就好。", "Almost ready.", "Hampir siap."]
 ## ...and instead of both, when another picture quality has been chosen in the middle of the game (QualityTurn).
 const OTHER := ["正在换成新的画质，请稍等。", "Changing the picture quality. One moment.", "Kualiti gambar sedang ditukar. Sebentar."]
+## In the place of the tip while a phone reads the scripts, which it does on the thread that draws.
+const STILL := ["画面会停几秒，游戏仍在打开。", "The picture may stand still for a few seconds. It is still opening.", "Gambar mungkin terhenti beberapa saat. Permainan masih dibuka."]
 ## The scenes, in their order; each of them once for a wide screen and once for an upright one (webp, 1600 x 900 and 900 x 1600).
 const SCENES := ["fields", "kite", "sampan", "feast", "pair", "jetty"]
 const SCENE := "res://assets/loading/%s_%s.webp"
@@ -109,6 +111,7 @@ var _still_in := ""       # ...and during which step
 var _times: PackedStringArray = []
 var _leaving := false
 var _hidden := false      # at the start in a browser: the page's cover lies over the game until it is whole (shell.html)
+var _reads := false       # the words below say that the picture may stand still
 var _was := ""            # the step before the present one...
 var _turned := false      # ...left since the last picture
 var _face: Control
@@ -182,6 +185,19 @@ static func step(key: String) -> void:
 	await Engine.get_main_loop().process_frame
 	if next:
 		_note("step:" + key)   # (now, with that picture drawn, the piece is begun)
+
+## On a phone, between two parts of the scripts (boot.gd): so many hundredths of them are read.
+static func reading(done: int) -> void:
+	if it == null or not is_instance_valid(it) or it._leaving:
+		return
+	it._reads = true
+	it._tip.text = STILL[tongue()]
+	it._line.text = WORDS["read"][tongue()] + ("  %d%%" % done if done > 0 else "")
+
+## At the start: the words are still coming in, and the first scene out of the emblem (Boot draws as often as it can until then).
+static func coming() -> bool:
+	return it != null and is_instance_valid(it) and it.is_inside_tree() and not it._leaving \
+		and (it._name.modulate.a < 1.0 or (it._scenes != null and Time.get_ticks_msec() - it._t0 < COME))
 
 ## The one long step that an app takes in its first start (Warm): one more lozenge, a line below them that fills, and the words that
 ## say that it is only this once. `left`: so many seconds more, 0: almost ready, -1: that cannot be told yet.
@@ -276,10 +292,6 @@ static func _saver() -> bool:
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
 		return d is Dictionary and bool((d as Dictionary).get("low", false))
 	return false
-
-## At the start: the first scene is still coming up out of the emblem (Boot draws as often as it can until then).
-static func coming() -> bool:
-	return up() and it._scenes != null and it.kind == "boot" and Time.get_ticks_msec() - it._t0 < COME and not it._leaving
 
 # ---------- the screen itself ----------
 
@@ -418,6 +430,9 @@ func _advance(key: String) -> bool:
 			return false
 		_at = k
 		_line.text = WORDS[key][tongue()]
+		if _reads and key != "read":
+			_reads = false
+			_tip.text = TIPS[(uses - 1) % TIPS.size()][tongue()]
 	_dots.queue_redraw()
 	return true
 
