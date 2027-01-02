@@ -8984,13 +8984,16 @@ static func _ld_how_long() -> void:
 		ids.append("plain")
 	ids.append_array(["diorama_bloom", "diorama_hang", "diorama_grave"])
 	var all := 0.0
-	for id: String in ids:
-		all += HowLong.weight(id)
+	var land := 0.0   # what the first half of them come to: that is drawn in any case, in seven pieces, when the time was up before
+	for k in ids.size():
+		all += HowLong.weight(ids[k])
+		if k < 35:
+			land = all
 	for unit: float in [0.01, 0.05, 0.15, 0.4, 0.9]:   # seconds for the least piece of work
 		for other in 3:   # as thought; the large ones half as dear as thought; twice as dear
 			var luck := RandomNumberGenerator.new()
 			luck.seed = 7 + other
-			var w := HowLong.new(all, 45.0)
+			var w := HowLong.new(all, 45.0, land)
 			var now := 0.3
 			var told: Array = []
 			for id: String in ids:
@@ -9000,7 +9003,13 @@ static func _ld_how_long() -> void:
 				now += 0.03 + unit * HowLong.weight(id) * dear * luck.randf_range(0.8, 1.25)
 				w.did(HowLong.weight(id), now)
 				told.append([now, w.said(), w.share()])
-			var end := now + unit * all * 0.05
+			if w.done < land:
+				var piece := (land - w.done) / 7.0
+				for k in 7:
+					now += unit * piece * 0.5
+					w.did(piece, now)
+					told.append([now, w.said(), w.share()])
+			var end := now + unit * all * 0.035
 			var off := 0.0
 			for k in told.size():
 				var s: int = told[k][1]
@@ -9243,6 +9252,8 @@ static func check_loading(m: Node) -> void:
 		for l in 3:
 			if line.size() != 3 or line[l] == "" or (line[l] as String).length() > 48:
 				_ld_fail("a line of the first start is missing or long: %s" % [line])
+			elif (load(Loading.FONT) as Font).get_string_size(line[l], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > 670.0:   # (two of them stand one under the other, and there is no room for a third line)
+				_ld_fail("a line of the first start is broken in two on a phone held upright: %s" % line[l])
 	_ld_how_long()
 	# the picture the engine shows first is there, and its edge is the colour of everything that follows
 	var pic := Image.load_from_file(ProjectSettings.globalize_path("res://splash.png")) if FileAccess.file_exists("res://splash.png") else null

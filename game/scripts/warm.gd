@@ -127,7 +127,7 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var kinds := {}
 	_eyes(kinds)   # (first of all: what stands on the land is drawn under the loading screen in any case, in its first picture, and this is not)
 	_walk(main, kinds)
-	var standing := kinds.size()
+	var standing := kinds.size()   # so many of them are there from the first picture on
 	_soon(kinds)
 	_later(kinds, terrain)
 	_all(kinds)
@@ -182,10 +182,9 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 	var limit := 3600000 if "--warm" in OS.get_cmdline_user_args() else LONGEST
 	var work := 0.0
 	var there := 0.0
-	for g: Array in grains:
-		work += g[3]
-		standing -= 1
-		if standing == 0 and not Stumble.on:   # (on a phone the land has been drawn already: FirstLight)
+	for i in grains.size():
+		work += grains[i][3]
+		if i < standing and not Stumble.on:   # (on a phone the land has been drawn already: FirstLight)
 			there = work
 	var wait := HowLong.new(work, limit / 1000.0, there)
 	told.clear()
@@ -229,6 +228,14 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain) -> void:
 		n = mini(n + 1, AT_ONCE) if longest - empty < QUICK else maxi(1, n / 2)
 	var worked := Time.get_ticks_msec() - t0
 	env.glow_enabled = bloom
+	if k < standing and not Stumble.on and not ear.away:   # the time was up before all of it was made that is drawn next: in one picture that stands still for long
+		work = maxf(0.0, there - wait.done) / FirstLight.PIECES.size()
+		for p: String in FirstLight.PIECES:
+			FirstLight._show(land[p], true)
+			FirstLight._through(eye, p)
+			FirstLight._show(land[p], false)
+			wait.did(work, (Time.get_ticks_msec() - t0) / 1000.0)
+			await Loading.preparing(wait.share(), wait.said())
 	RenderingServer.free_rid(eye[1])
 	RenderingServer.free_rid(eye[2])
 	RenderingServer.free_rid(eye[0])

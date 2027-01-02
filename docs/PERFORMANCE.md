@@ -92,6 +92,8 @@ to the world whole again, and the programs made meanwhile:
 | in the evening, first time | 5,400 | | 0 | 6,400 | | 1 |
 | Preparing cut off at 45 s: by day, first time | 45,656 | 22,547 | 23 | 11,313 | 5,072 | 2 |
 | in the rain, first time | 7,653 | 2,696 | 6 | 5,963 | 1,417 | 0 |
+| A later start, nothing prepared in it: by day, first time | 32,908 | 15,692 | 0 | 14,905 | 6,565 | 0 |
+| the second time | 10,646 | 2,727 | 0 | 5,090 | 1,208 | 0 |
 
 - **The cause:** out of the eyes the haze is lit by the sun (`fog_sun_scatter`), in no other view. For the engine that is another program for
   every surface there is, and no start had drawn any with it. Now a trace of it, too little for any pixel, is always there (`EyeSky.LEAST`), so
@@ -100,12 +102,18 @@ to the world whole again, and the programs made meanwhile:
 - **The shader for solid things** came so late in the order that the limit of 45 seconds cut it off. It is now the first.
 - **The plants** were sorted into forms one picture before those forms were made: thousands of errors, and some of them missing in that picture.
 - **The scripts' own work** was not the cause: 80 to 100 ms for a picture at the switch, the second time as the first.
+- **What is left in a later start:** some fifty programs are read from the store behind the veil, none is made. Having them all drawn beforehand
+  did not shorten it here (6.8 s for the longest picture, 6.6 without), nor did making the plants' forms beforehand, and the scripts take 14 ms
+  of that picture. So it is this renderer's first drawing of them, and nothing was built against it. The two lower rows were measured while
+  other programs took more of the machine (load 4 to 8).
 - **Other views, everything prepared:** the map of the places, sitting back, a house looked into, the album, congkak and wau, a boat and the
   Sultan's day and walk made no new program. The album's first picture still took 8.5 s here and the second 2.4, with none made: that is this
   renderer's own first drawing.
+- **When the limit cuts the preparing off** before all is made that stands on the land, the land is drawn in its seven pieces (`FirstLight`) and
+  not in one picture that stands still: 20 s before, 12 s for the longest piece after (load 5 to 7 in both runs).
 
 **How long it still takes** (`how_long.gd`) is worked out from what has been prepared and how long that took, weighed by what each kind costs, from the
-limit, and from the first picture of the land that comes after. It is first said after 2.5 seconds at the least and a fourteenth of the work;
+limit, and from the first picture of the land that comes after. In four first starts here: 120 s said, some 126 true; 40 and 42; 45 and 50; 45 and 54. It is first said after 2.5 seconds at the least and a fourteenth of the work;
 it never goes up, and below 4 seconds it says "almost ready". The check `loading` plays it at five speeds and with three kinds of luck.
 
 The check `first` looks out of the eyes by day, in rain, in the evening and at night and lets no program be made; with the code before it
