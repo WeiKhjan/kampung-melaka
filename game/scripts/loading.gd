@@ -553,7 +553,7 @@ class Scenes extends Control:
 		if _melt >= 0 and _next != null:
 			_fill(_next, smoothstep(0.0, 1.0, (_last - _melt) / float(Loading.BLEND)))
 		# a soft dark ground under the words
-		var top := ground - 130.0
+		var top := ground - 100.0
 		var mid := ground + 30.0
 		_shade(top, mid, 0.0, 0.62)
 		_shade(mid, size.y, 0.62, 0.86)
@@ -731,7 +731,7 @@ class Dots extends Control:
 		for k in n:
 			var p := Vector2(x0 + k * gap, size.y * 0.5)
 			var r := 7.0
-			var col := Loading.TRACK
+			var col := Color(Loading.CREAM, 0.3) if still else Loading.TRACK
 			if k < of._at:
 				col = Loading.GOLD
 			elif k == of._at:
@@ -744,5 +744,5 @@ class Dots extends Control:
 		if of._share >= 0.0:
 			var w := gap * (n - 1)
 			var y := size.y * 0.5 + 15.0
-			draw_line(Vector2(x0, y), Vector2(x0 + w, y), Loading.TRACK, 3.0)
+			draw_line(Vector2(x0, y), Vector2(x0 + w, y), Color(Loading.CREAM, 0.3) if still else Loading.TRACK, 3.0)
 			draw_line(Vector2(x0, y), Vector2(x0 + w * of._share, y), Loading.GOLD, 3.0)

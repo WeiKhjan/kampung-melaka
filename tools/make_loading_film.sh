@@ -53,7 +53,7 @@ done
 
 for s in $ORDER; do
 	for shape in wide tall; do
-		ffmpeg -v error -y -i "$T/$s-$shape.png" -c:v libwebp -quality ${STILL_Q:-36} -compression_level 6 "game/assets/loading/${s}_$shape.webp"
+		ffmpeg -v error -y -i "$T/$s-$shape.png" -c:v libwebp -quality ${STILL_Q:-46} -compression_level 6 "game/assets/loading/${s}_$shape.webp"
 		printf '[remap]\n\nimporter="keep"\n' > "game/assets/loading/${s}_$shape.webp.import"
 	done
 done

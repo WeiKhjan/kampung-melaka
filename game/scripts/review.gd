@@ -9084,7 +9084,7 @@ static func _ld_scenes(tree: SceneTree) -> void:
 						sc.tend(t, true)
 						most = maxi(most, t - sc._since)
 					var got := Loading.shown.slice(n0)
-					if got.is_empty() or not got.all(func(e: String) -> bool: return e.ends_with(":melt" if quick else ":cut")) or most > Loading.SHOW + Loading.BLEND + 2 * gap:
+					if got.is_empty() or not Array(got).all(func(e: String) -> bool: return e.ends_with(":melt" if quick else ":cut")) or most > Loading.SHOW + Loading.BLEND + 2 * gap:
 						_ld_fail("pictures every %d msec: %s, the longest stood %d msec" % [gap, ",".join(got), most])
 			me.queue_free()
 			Loading.it = null
