@@ -445,7 +445,7 @@ static func strip(ui: UI, id: String, b: Game.Bld = null) -> PanelContainer:
 		say.text = no.get("say", "")
 		row.visible = say.text != ""
 		p.set_meta("lack", no)
-	ui.updaters.append(live)
+	ui.follow(p, live)
 	live.call()
 	return p
 

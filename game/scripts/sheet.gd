@@ -98,10 +98,10 @@ static func _decor(it: String) -> Array:
 		return [_decor_scene(it.substr(6))]
 	var ids: Array = [it]
 	if it.begins_with("all:"):
-		ids = ModelsDecor.CATALOGUE.keys().filter(func(k: String) -> bool: return ModelsDecor.CATALOGUE[k]["group"] == it.get_slice(":", 1))
+		ids = DecorList.CATALOGUE.keys().filter(func(k: String) -> bool: return DecorList.CATALOGUE[k]["group"] == it.get_slice(":", 1))
 	for one: String in ids:
 		var id := one.get_slice("#", 0)
-		var c: Dictionary = ModelsDecor.CATALOGUE[id]
+		var c: Dictionary = DecorList.CATALOGUE[id]
 		var vs: Array = range(int(c["variants"]))
 		var mask := 0
 		if one.contains("#"):
@@ -109,7 +109,7 @@ static func _decor(it: String) -> Array:
 			mask = int(one.get_slice("/", 1)) if one.contains("/") else 0
 		for v: int in vs:
 			var mi := MeshInstance3D.new()
-			mi.mesh = Models.mesh(id, 1, ModelsDecor.pack(v, mask))
+			mi.mesh = Models.mesh(id, 1, DecorList.pack(v, mask))
 			out.append([mi, float(c["w"]), float(c["d"]), "d:%s#%d/%d" % [id, v, mask]])
 	return out
 
@@ -160,7 +160,7 @@ static func _decor_scene(name: String) -> Array:
 				var n: Vector2i = at + (q[0] as Vector2i)
 				if tiles.has(n) and tiles[n][0] in set_:
 					mask |= int(q[1])
-			v = ModelsDecor.pack(v, mask)
+			v = DecorList.pack(v, mask)
 		var mi := MeshInstance3D.new()
 		mi.mesh = Models.mesh(id, 1, v)
 		mi.position = Vector3(at.x, 0, at.y)

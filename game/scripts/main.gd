@@ -13,7 +13,7 @@ var _cloud_t := 0.0
 var care: ScreenCare         # the picture after the phone was turned or folded, or comes back from another app
 static var _cloud_tested := false
 
-## A script of the checks (review*.gd, demo.gd, sheet.gd), read only when one is asked for. Never name their classes in the game's own
+## A script of the checks (review*.gd, demo.gd, sheet.gd, stand.gd), read only when one is asked for. Never name their classes in the game's own
 ## scripts: whatever is named there is read at every start, all in one go, and a phone's memory has room for so much
 ## of it and no more (READ_MOST in tools/test_start.gd).
 static var _by := {}
@@ -799,9 +799,9 @@ func _ready() -> void:
 			return
 		if arg("check") == "stand":   # stand
 			if arg("days") != "":
-				await Stand.town(self, float(arg("days")))
+				await by("stand").town(self, float(arg("days")))
 			else:
-				Stand.houses(self)
+				by("stand").houses(self)
 			get_tree().quit()
 			return
 		if arg("check") == "hands":

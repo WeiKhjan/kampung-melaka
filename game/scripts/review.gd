@@ -5124,7 +5124,7 @@ static func check_yards(m: Node) -> void:
 	# ---- the pieces the player places ----
 	var placed := ["datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong"]
 	for id: String in placed:
-		if not D.B.has(id) or not D.is_decor(id) or not D.ORDER.has(id) or not ModelsDecor.CATALOGUE.has(id):
+		if not D.B.has(id) or not D.is_decor(id) or not D.ORDER.has(id) or not DecorList.CATALOGUE.has(id):
 			bad.append("%s is not a decoration the player can place" % id)
 			continue
 		for key: String in ["b_" + id, "d_" + id]:
@@ -5133,8 +5133,8 @@ static func check_yards(m: Node) -> void:
 		var mesh := Models.mesh(id, 1, 0)
 		var box := mesh.get_aabb()
 		var n := Sheet.tris(mesh)
-		if n < 300 or n != int(ModelsDecor.CATALOGUE[id]["tris"]):
-			bad.append("%s has %d triangles, the catalogue says %d" % [id, n, int(ModelsDecor.CATALOGUE[id]["tris"])])
+		if n < 300 or n != int(DecorList.CATALOGUE[id]["tris"]):
+			bad.append("%s has %d triangles, the catalogue says %d" % [id, n, int(DecorList.CATALOGUE[id]["tris"])])
 		if box.position.x < -0.08 or box.position.z < -0.08 or box.end.x > 1.08 or box.end.z > 1.08 or box.position.y < -0.02 or box.size.y < 0.4:
 			bad.append("%s does not stand on its own tile: %s" % [id, str(box)])
 	# ---- the small pieces ----

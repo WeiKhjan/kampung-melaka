@@ -94,8 +94,8 @@ static func glows(b: Game.Bld) -> bool:
 	return b.id != "jalan" and _lamp(b) > 0.0 and (Game.glow_of(b.id) > 0.0 or not D.flat(b.id))
 
 static func _lamp(b: Game.Bld) -> float:
-	var decor := ModelsDecor.CATALOGUE.has(b.id)
-	return Look.LAMP.get(b.id, minf(1.0, float(ModelsDecor.CATALOGUE[b.id].get("glow", 0.0)) * 0.6) if decor else 0.5)
+	var decor := DecorList.CATALOGUE.has(b.id)
+	return Look.LAMP.get(b.id, minf(1.0, float(DecorList.CATALOGUE[b.id].get("glow", 0.0)) * 0.6) if decor else 0.5)
 
 ## By this hour its lamps are lit, whoever has come.
 func due(b: Game.Bld) -> float:

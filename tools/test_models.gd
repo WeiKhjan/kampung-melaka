@@ -15,11 +15,11 @@ func _initialize() -> void:
 	_check_wildlife()
 	for id: String in D.B:
 		if D.is_decor(id):
-			var info: Dictionary = ModelsDecor.CATALOGUE[id]
+			var info: Dictionary = DecorList.CATALOGUE[id]
 			var heaviest := 0
 			for variant in int(info.variants):
 				for mask in (16 if D.joins(id) else 1):
-					var v := ModelsDecor.pack(variant, mask)
+					var v := DecorList.pack(variant, mask)
 					var piece := Models.mesh(id, 1, v)
 					_check("decor", "%s/%d" % [id, v], piece)
 					if mask == 0 and piece != null:

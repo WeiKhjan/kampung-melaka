@@ -163,6 +163,7 @@ class Boat:
 	var vel := 0.0
 	var berth := Vector2.ZERO
 	var berth_yaw := 0.0
+	var foot := Vector2.ZERO   # the foot of its pier, known also once that has been taken away
 	var off := Vector2.ZERO    # the point off the pier where every way begins and ends
 	var rounds: Array = []     # the rounds from this landing (PackedVector2Array each, from `off` outwards)
 	var lanes := {}            # other landing (uid) -> the way to it over the lane (PackedVector2Array, `off` to its head)
@@ -398,6 +399,7 @@ static func make_wake() -> MeshInstance3D:
 
 ## Puts a boat at its berth, as the landing stands now.
 func _lay(bt: Boat) -> void:
+	bt.foot = at_pier(bt.pier, FOOT)
 	bt.berth = at_pier(bt.pier, Vector2(BERTH.x, BERTH.z + (LONG_BERTH if bt.long else 0.0)))
 	var out := dir_pier(bt.pier, Vector2(0, 1))
 	bt.berth_yaw = _yaw(out)
@@ -818,6 +820,12 @@ func tick(dt: float) -> void:
 		if not is_instance_valid(bt.pier.node) or not g.blds.has(bt.pier):
 			_sig = ""
 			continue
+		if bt.dest != null and not is_instance_valid(bt.dest.node):   # the landing it was bound for has been taken away
+			for m: Mem in bt.mem.duplicate():
+				_drop(m, false)
+			bt.dest = null
+			bt.at_dest = false
+			_lay(bt)
 		_run(bt, dt, why)
 		for m: Mem in bt.mem:   # (somebody on the pier, getting in or out, or in the boat; not those still on their way)
 			any = any or m.st in ["wait", "to_step", "hop_in", "sit", "hop_out"]
@@ -1113,7 +1121,7 @@ func _spot(bt: Boat, m: Mem) -> void:
 
 func _ours(m: Mem) -> bool:
 	var u := m.u
-	if m.st == "gone" or u == null or u.gone or u.dead or not is_instance_valid(u.node):
+	if m.st == "gone" or u == null or u.gone or u.dead or not is_instance_valid(u.node) or not is_instance_valid(m.pier.node):
 		return false
 	if m.me:
 		return u.led
@@ -1148,7 +1156,7 @@ func _drop(m: Mem, well: bool) -> void:
 		u.gy_till = -1.0
 		u.fl_till = -1.0
 		if wet:   # nobody is left on the water
-			u.pos = at_pier(m.pier if m.pier != null else bt.pier, FOOT)
+			u.pos = _set_down(m.pier if m.pier != null else bt.pier, bt)
 			u.lift = 0.0
 			u.sl = 0.0
 		elif g.agents.pier_at(u.pos) != null:
@@ -1179,6 +1187,11 @@ func _drop(m: Mem, well: bool) -> void:
 		rode[u.age] += 1
 		if g.hayat != null:
 			g.hayat.did(u, "sit")
+
+## Where somebody off the water is set down: at the foot of the landing. Taken down meanwhile, or a new kampung begun with the boats out?
+## Then on open ground where it was.
+func _set_down(b: Game.Bld, bt: Boat) -> Vector2:
+	return at_pier(b, FOOT) if is_instance_valid(b.node) else g.agents.clear_spot(bt.foot)
 
 # ---------- whoever's way leads across ----------
 

@@ -936,10 +936,10 @@ func _show(b: Game.Bld) -> void:
 	mi.set_meta("key", key)
 	if not _meshes.has(key):
 		var mb := MB.new()
-		var lean := Props.lean
-		Props.lean = 2
+		var lean: int = Later.of("props").lean
+		Later.of("props").lean = 2
 		AnimsHomeWater.jar(mb, lvl, pots, bamboo, pole, Color(0.18, 0.38, 0.5) if glaze == 1 else Color(0.5, 0.29, 0.18), from)
-		Props.lean = lean
+		Later.of("props").lean = lean
 		_meshes[key] = mb.build()
 	mi.mesh = _meshes[key]
 

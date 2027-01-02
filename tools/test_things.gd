@@ -47,9 +47,9 @@ func _run() -> void:
 		var b := MB.new()
 		Sheet._thing(b, id)
 		_look("yard", id, b.build())
-	for id: String in ModelsDecor.CATALOGUE:
+	for id: String in DecorList.CATALOGUE:
 		if not id in SHRINES:
-			for v in int(ModelsDecor.CATALOGUE[id]["variants"]):
+			for v in int(DecorList.CATALOGUE[id]["variants"]):
 				_look("decor", id, Models.mesh(id, 1, v), str(v))
 			Models._cache.clear()   # (they would all stay in memory)
 	for id: String in PLAY:

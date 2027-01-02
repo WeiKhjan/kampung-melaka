@@ -7,7 +7,7 @@ extends SceneTree
 ## The most memory (MB, as the engine counts it) that reading the scripts may take. A phone closes the game a little above what
 ## build 274 took (see boot.gd). Over it? Then a circle between scripts has been closed again that later.gd keeps open (its four
 ## rules), or it is time for one more part. Do not simply raise it: no computer here shows the fault.
-const READ_MOST := 530   # build 229, which ran on the phone that closed build 274, took 1015; 288 took 758, this one 465
+const READ_MOST := 450   # build 229, which ran on the phone that closed build 274, took 1015; 288 took 758, 371 about 520, this one 439
 ## ...and what may be left of it once they are read. More? Then the engine holds on to parsed text: rule 2 or 3 of later.gd.
 const READ_LEFT := 190   # 288 kept 396, this one 150
 
@@ -50,8 +50,19 @@ func _all_in_parts() -> void:
 						asked[hit.get_string(1)] = f
 	for id: String in Later.BEFORE + Later.PARTS:
 		_check(Later.DONE.has(id), "%s: how far the reading is then is known" % id)
+	var twice := PackedStringArray()
+	for id: String in Later.PARTS:   # (without Later.BEFORE, as on a computer)
+		if id == "the_rest":
+			var listed := FileAccess.get_file_as_string("res://scripts/the_rest.gd").get_slice("return [", 1)
+			for c: Dictionary in ProjectSettings.get_global_class_list():
+				if RegEx.create_from_string("\\b%s\\b" % c["class"]).search(listed) != null and ResourceLoader.has_cached(c["path"]):
+					twice.append(c["class"])
 		Later.of(id)
+	_check(twice.is_empty(), "the last part names nothing that has been read before it: %s" % ", ".join(twice))
 	load("res://main.tscn")
+	var ours := Array(DirAccess.get_files_at("res://scripts")).filter(func(f: String) -> bool: return f.ends_with(".gd") and (f.begins_with("review") or f in ["demo.gd", "sheet.gd", "stand.gd"]))
+	var too_many := ours.filter(func(f: String) -> bool: return ResourceLoader.has_cached("res://scripts/" + f))
+	_check(ours.size() > 40 and too_many.is_empty(), "of the %d scripts of the checks the game reads none: %s" % [ours.size(), ", ".join(too_many)])
 	var out: Array = asked.keys().filter(func(id: String) -> bool: return not ResourceLoader.has_cached("res://scripts/%s.gd" % id))
 	_check(asked.size() > 40 and out.is_empty(), "all %d scripts asked for through Later are read at the start; not so: %s" % [asked.size(), out.map(func(id: String) -> String: return "%s (%s)" % [id, asked[id]])])
 
@@ -445,7 +456,9 @@ func _go() -> void:
 	var took := RegEx.create_from_string("right here in (\\d+) ms \\(([^)]*)\\)").search(r[1])
 	var longest := 0
 	for part in (took.get_string(2).split(", ") if took != null else PackedStringArray()):
-		longest = maxi(longest, int(part.get_slice(" ", part.get_slice_count(" ") - 1)))
+		var ms := int(part.get_slice(" ", part.get_slice_count(" ") - 1))
+		longest = maxi(longest, ms)
+		_check(ms > 50, "%s ms: nothing before it has brought that part" % part)   # otherwise two parts are one: a circle has been closed (later.gd)
 	_check(longest > 0 and longest * 2 < int(took.get_string(1)), "the longest part is less than half of the reading: %d ms of %s" % [longest, took.get_string() if took != null else "?"])
 	var found := RegEx.create_from_string("(\\d+) MB at the most").search(r[1])
 	var mb := int(found.get_string(1)) if found != null else 0

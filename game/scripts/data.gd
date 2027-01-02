@@ -175,7 +175,7 @@ const B := {
 	"kubur_india": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "emas": 60}, "unlock": 3, "unique": true, "variant": 0, "rest": true, "seri": 2},
 	"kubur_kadazan": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 40, "padi": 30}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
 	"kubur_iban": {"w": 3, "d": 3, "cat": "faith", "cost": {"kayu": 50, "padi": 20}, "unlock": 2, "unique": true, "variant": 0, "rest": true, "seri": 2},
-	# ---- decorations (the pieces of ModelsDecor.CATALOGUE) ----
+	# ---- decorations (the pieces of DecorList.CATALOGUE) ----
 	#   grp     the tab they stand under (border, garden, street, monument)
 	#   beauty  what a piece adds to the fun people have in the kampung (see BEAUTY_FUN)
 	"pagar": {"w": 1, "d": 1, "cat": "decor", "grp": "border", "max": 1, "cost": {"kayu": 1}, "unlock": 1, "beauty": 0.1, "lim": [40, 20]},
@@ -547,10 +547,10 @@ static func joins(id: String) -> bool:
 	return id == "pagar" or id == "gate" or id == "laluan"
 
 static func flat(id: String) -> bool:
-	return is_decor(id) and Later.of("models_decor").CATALOGUE[id].get("flat", false)
+	return is_decor(id) and DecorList.CATALOGUE[id].get("flat", false)
 
 static func passable(id: String) -> bool:
-	return is_decor(id) and Later.of("models_decor").CATALOGUE[id].get("pass", false)
+	return is_decor(id) and DecorList.CATALOGUE[id].get("pass", false)
 
 static func spans(id: String) -> bool:
 	return id == "gate" or id == "pintu_gerbang"

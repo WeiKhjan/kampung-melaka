@@ -1015,7 +1015,7 @@ func _by_lamp(b: Game.Bld) -> Vector2:
 	return Vector2.INF
 
 static func path_lamp(b: Game.Bld) -> bool:
-	return (b.id == "pelita" or ModelsDecor.CATALOGUE.has(b.id)) and b.id != "unggun" and DayLamps.glows(b)
+	return (b.id == "pelita" or DecorList.CATALOGUE.has(b.id)) and b.id != "unggun" and DayLamps.glows(b)
 
 func _plan_lamps() -> void:
 	var out := 0

@@ -556,7 +556,7 @@ func _true_lines() -> void:
 	for u: Agents.Unit in a.folk + a.kin:   # (children and the old take the verandahs as well, and are often there first)
 		if u.state != "shelter" or u.pi < u.path.size() or not u.node.is_visible_in_tree():
 			continue
-		if Dry.dry_at(g, u.node.global_position):
+		if dry_at(g, u.node.global_position):
 			roofed += 1
 		elif u.anim == "leaf_wait":
 			leaf += 1
@@ -781,3 +781,37 @@ func _strip(path: String) -> void:
 		out.blit_rect(im, Rect2i(0, 0, w, h), Vector2i(4 + (k % cols) * (w + 4), 4 + (k / cols) * (h + 4)))
 	out.save_png(path)
 	print("SITBACK strip: %d pictures in %s" % [frames.size(), path])
+
+# ---------- a roof over the head ----------
+
+static var _tris := {}
+
+## Has somebody standing or sitting at `at`, feet at that height, a roof over the head?
+static func dry_at(g: Game, at: Vector3) -> bool:
+	for dj: int in [0, -1, 1]:
+		for di: int in [0, -1, 1]:
+			var b: Game.Bld = g.occ.get(Vector2i(floori(at.x) + di, floori(at.z) + dj))
+			if b == null or b.mesh == null or not is_instance_valid(b.mesh) or b.mesh.mesh == null or not b.mesh.is_inside_tree():
+				continue
+			var m := b.mesh.mesh
+			if not _tris.has(m):
+				var t := Stand.Tris.new()
+				t.add(m, Transform3D.IDENTITY, 3.0, false)
+				_tris[m] = t
+			if _above(_tris[m], b.mesh.global_transform.affine_inverse() * at):
+				return true
+	return false
+
+static func _above(t: Stand.Tris, p: Vector3) -> bool:
+	for k: int in t.near(p, 0.001):
+		var a := t.v[k * 3]
+		var b := t.v[k * 3 + 1]
+		var c := t.v[k * 3 + 2]
+		var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+		if t.top[k] < p.y + 0.3 or absf(den) < 1e-7:
+			continue
+		var u := ((b.z - c.z) * (p.x - c.x) + (c.x - b.x) * (p.z - c.z)) / den
+		var w := ((c.z - a.z) * (p.x - c.x) + (a.x - c.x) * (p.z - c.z)) / den
+		if u >= 0.0 and w >= 0.0 and u + w <= 1.0 and u * a.y + w * b.y + (1.0 - u - w) * c.y > p.y + 0.3:
+			return true
+	return false

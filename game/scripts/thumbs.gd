@@ -161,9 +161,9 @@ func all_keys() -> Array:
 	for id: String in D.B:
 		if D.is_decor(id):
 			looks.append(id)
-	looks.sort_custom(func(a: String, b: String) -> bool: return str(ModelsDecor.CATALOGUE[a].get("group", "")) < str(ModelsDecor.CATALOGUE[b].get("group", "")))
+	looks.sort_custom(func(a: String, b: String) -> bool: return str(DecorList.CATALOGUE[a].get("group", "")) < str(DecorList.CATALOGUE[b].get("group", "")))
 	for id: String in looks:
-		for k in int(ModelsDecor.CATALOGUE[id]["variants"]):
+		for k in int(DecorList.CATALOGUE[id]["variants"]):
 			out.append("%s~%d" % [id, k])
 	for lvl in range(2, 9):
 		for id: String in ids:

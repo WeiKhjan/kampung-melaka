@@ -169,12 +169,12 @@ func _paint_buildings(g: Game) -> void:
 			for j in range(maxi(b.j, 0), mini(b.j + b.d(), N)):
 				for i in range(maxi(b.i, 0), mini(b.i + b.w(), N)):
 					_shut[j * N + i] = 1
-		var decor := ModelsDecor.CATALOGUE.has(b.id)
+		var decor := DecorList.CATALOGUE.has(b.id)
 		var height := 0.0
 		if is_instance_valid(b.mesh) and b.mesh.mesh:
 			height = b.mesh.mesh.get_aabb().end.y
 		var wear: float = WEAR.get(b.id, 0.35 if decor else 0.85)
-		var lamp: float = LAMP.get(b.id, minf(1.0, float(ModelsDecor.CATALOGUE[b.id].get("glow", 0.0)) * 0.6) if decor else 0.5)
+		var lamp: float = LAMP.get(b.id, minf(1.0, float(DecorList.CATALOGUE[b.id].get("glow", 0.0)) * 0.6) if decor else 0.5)
 		var w := b.w()
 		var d := b.d()
 		for j in range(maxi(b.j - 2, 0), mini(b.j + d + 2, N)):

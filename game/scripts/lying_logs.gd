@@ -203,10 +203,10 @@ func _show() -> void:
 
 static func _log() -> ArrayMesh:
 	var b := MB.new()
-	var lean := Props.lean
-	Props.lean = 2
+	var lean: int = Later.of("props").lean
+	Later.of("props").lean = 2
 	b.tube(PackedVector3Array([Vector3(-0.2, 0, 0), Vector3(0.2, 0, 0)]), 0.05, Color(0.49, 0.38, 0.27), MB.WOOD, 8)
 	for s: float in [-1.0, 1.0]:
-		Props.end_grain(b, Vector3(s * 0.202, 0, 0), Vector3(s, 0, 0), 0.05, Color(0.9, 0.76, 0.53), 1.0, 8)
-	Props.lean = lean
+		Later.of("props").end_grain(b, Vector3(s * 0.202, 0, 0), Vector3(s, 0, 0), 0.05, Color(0.9, 0.76, 0.53), 1.0, 8)
+	Later.of("props").lean = lean
 	return b.build()

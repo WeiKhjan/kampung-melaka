@@ -382,7 +382,7 @@ func _sheet_mesh() -> ArrayMesh:
 # ---------- lightning and fire ----------
 
 func can_burn(b: Game.Bld) -> bool:
-	return b.woe == "" and not (b.id in NO_FIRE) and not D.B[b.id].get("water", false) and not ModelsDecor.CATALOGUE.has(b.id) \
+	return b.woe == "" and not (b.id in NO_FIRE) and not D.B[b.id].get("water", false) and not DecorList.CATALOGUE.has(b.id) \
 		and b.node != null and not g.works.busy(b)
 
 ## The fire watch that answers a fire or a flood at `b`: the nearest one with men on duty. However far off that is, its

@@ -77,7 +77,7 @@ func _tables() -> void:
 		if int(def["site"]) < 0 or int(def["site"]) >= Terrain.SITES.size():
 			bad.append("no such place")
 		var tr := str(def["trophy"])
-		if not Piala.is_trophy(tr) or int(ModelsDecor.CATALOGUE.get(tr, {}).get("variants", 0)) != 3 or trophies.has(tr):
+		if not Piala.is_trophy(tr) or int(DecorList.CATALOGUE.get(tr, {}).get("variants", 0)) != 3 or trophies.has(tr):
 			bad.append("trophy %s" % tr)
 		trophies[tr] = true
 		var m := Cabaran.times(c)

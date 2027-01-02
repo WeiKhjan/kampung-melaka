@@ -694,4 +694,31 @@ static func _two(m: Node) -> void:
 	var stood := tr.stuck_most
 	_ok(round_done, "a party for pleasure rode to the other landing and back%s" % ("" if round_done else " (%s%s)" % [dbg, str(log["s"])]))
 	_ok(stood < 30.0, "no boat lies waiting for another that waits for it (the longest any boat had something in its way: %.1f s)" % stood)
+	await _left(m, a, b)
 	tr.force = false
+
+## What becomes of a party on the water when its landing is taken down, and when a new kampung is begun (an error in a script fails the check).
+static func _left(m: Node, a: Game.Bld, b: Game.Bld) -> void:
+	var g: Game = m.game
+	var tr: BoatTrips = g.boats
+	for pier: Game.Bld in [b, a]:
+		var bt := tr.boat_of(pier)
+		await _until(m, 120.0, func() -> bool: return bt.state == "moor" and bt.mem.is_empty())
+		var party := free_folk(g, 3, bt.berth)
+		for u: Agents.Unit in party:
+			u.pos = g.agents.clear_spot(BoatTrips.at_pier(pier, BoatTrips.FOOT) - BoatTrips.dir_pier(pier, Vector2(0, 1)) * (1.0 + 0.5 * party.find(u)))
+			u.path = PackedVector2Array()
+		tr.send(pier, party)
+		await _until(m, 120.0, func() -> bool: return bt.state == "out" and bt.s > 1.0)
+		var out: Array = bt.mem.map(func(e: BoatTrips.Mem) -> Agents.Unit: return e.u)
+		if pier == b:
+			g.demolish(b)
+			await _until(m, 10.0, func() -> bool: return tr.boat_of(b) == null)   # (looked at at once: a moment later they may be on a bridge)
+			var wet := out.filter(func(u: Agents.Unit) -> bool: return not _dry(g, u) or tr.of(u) != null)
+			for u: Agents.Unit in wet:
+				print("BOATTRIP   not on land: at %s, water %.2f, %s, aboard %s, the landing's foot was at %s" % [u.pos, Terrain.water_dist(u.pos.x, u.pos.y), u.state, u.aboard, bt.foot])
+			_ok(out.size() >= 2 and wet.is_empty() and tr.boat_of(b) == null, "a landing is taken down with %d of its people on the water: they are on land, and its boat is gone (%d not)" % [out.size(), wet.size()])
+		else:
+			g.reset_game()
+			_ok(out.size() >= 2 and tr.boats.is_empty() and g.blds.size() < 10, "a new kampung is begun with %d people on the water: no boat is left over from the old one" % out.size())
+			await _frames(m, 40)

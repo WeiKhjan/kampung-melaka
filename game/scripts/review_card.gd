@@ -443,6 +443,21 @@ static func check(m: Node) -> void:
 	ok.call("a well shows on the ground how far it reaches", ui.ghost.has_node("Reach"))
 	ui.cancel_place()
 	ui.close_sheet()
+	# ---- with no sheet open: what kept a card and the bar up to date goes with them ----
+	await _wait(m, 3)
+	ui.about.open("balak")
+	await _wait(m, 3)
+	var kept := ui.updaters.size()
+	ui.close_card()
+	await _wait(m, 3)
+	var after := ui.updaters.size()
+	ui.start_place("rumah")
+	var bar_one := ui.updaters.size()
+	ui._place_words()   # (the price anew)
+	var bar_two := ui.updaters.size()
+	ui.cancel_place()
+	ok.call("a card is kept up to date (%d things to look after) until it closes (%d); so is the price in the bar, and only the one that stands there (%d, %d)" % [kept, after, bar_one, bar_two],
+		kept > 0 and after == 0 and bar_one > 0 and bar_two == bar_one)
 	# ---- it fits ----
 	var cut := PackedStringArray()
 	var seen := 0

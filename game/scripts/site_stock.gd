@@ -491,7 +491,7 @@ static func _one(b: MB, id: String, lk: String, k: int) -> void:
 			b.base = Transform3D.IDENTITY
 			b.tube(PackedVector3Array([Vector3(-ln, y, z), Vector3(ln, y, z)]), rr, Cargo.BARK.lightened(0.04 * (k % 3)), MB.WOOD, 7)
 			for sx: float in [-1.0, 1.0]:
-				Props.end_grain(b, Vector3(sx * (ln + 0.002), y, z), Vector3(sx, 0, 0), rr, Color(0.88, 0.7, 0.46), 0.6, 7)
+				Later.of("props").end_grain(b, Vector3(sx * (ln + 0.002), y, z), Vector3(sx, 0, 0), rr, Color(0.88, 0.7, 0.46), 0.6, 7)
 		"beams":   # hewn timbers, two to a layer, each layer across the one below
 			var layer := k / 2
 			var side := (k % 2) * 2.0 - 1.0
@@ -525,8 +525,8 @@ static func mesh(id: String, lk: String, n: int, only := -1) -> ArrayMesh:
 	if _meshes.has(key):
 		return _meshes[key]
 	var b := MB.new()
-	var lean := Props.lean
-	Props.lean = 2
+	var lean: int = Later.of("props").lean
+	Later.of("props").lean = 2
 	if only >= 0:
 		_one(b, id, lk, only)
 	else:
@@ -546,7 +546,7 @@ static func mesh(id: String, lk: String, n: int, only := -1) -> ArrayMesh:
 		for k in n:
 			_one(b, id, lk, k)
 	b.reset()
-	Props.lean = lean
+	Later.of("props").lean = lean
 	# one surface, one draw call: the few leaves among the goods go in with the rest
 	var off0 := b.solid.v.size()
 	b.solid.v.append_array(b.leaf.v)

@@ -358,7 +358,7 @@ static func facts(g: Game, id: String, most := MOST, at := Vector2i(-1, -1), tur
 		"pelabuhan": add.call(100, "deals", "trade", w("deals"), "3", "good")
 		"akademi": add.call(97, "studies", "book", w("studies"), w("studies_n", [D.STUDIES.size()]), "good")
 		"rumah_pelawat": add.call(100, "visitor", "coin", w("visitor"), "%d+" % (int(Tours.PAY["land"]) + int(Tours.PAY["leave"])), "good")
-		"tabib": add.call(82, "sickbeds", "bed", w("sickbeds"), str(1 + (ModelsTown.TABIB_COTS[0] as Array).size()))
+		"tabib": add.call(82, "sickbeds", "bed", w("sickbeds"), str(1 + (Later.of("models_town").TABIB_COTS[0] as Array).size()))
 		"hospital": add.call(82, "sickbeds", "bed", w("sickbeds"), "6")
 		"pangkalan": add.call(100, "ferry", "trade", w("ferry"), w("ferry_n", [g.count(id), g.count(id) + 1]), "good" if g.count(id) > 0 else "")
 		"pangkalan_balak": add.call(100, "raft", "kayu", w("raft"), w("raft_n", [int(LogRaft.LOGS)]), "good")
@@ -737,7 +737,7 @@ func open(id: String) -> void:
 		go.disabled = no != ""
 		if no != "" and not full and no != L.t("not_enough"):
 			ui.set_glyph(go, "lock", 28)
-	ui.updaters.append(live)
+	ui.follow(go, live)
 	live.call()
 
 func _go(id: String) -> void:

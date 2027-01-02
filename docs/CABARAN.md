@@ -68,7 +68,7 @@ The reasons to play again: a better medal changes how the trophy looks; the best
 | `game/scripts/demo.gd` | the auto-player (`--run=<challenge> --bot=2300`), and `--ui=cabaran…` for pictures of the screens |
 | `tools/test_cabaran.gd` | checks of the tables, the rules, the saves and the unlocks |
 
-To add a challenge: one entry in `Cabaran.ALL` (and its name in `ORDER`), a trophy in `data.gd` and `ModelsDecor.CATALOGUE`, and its words in `lang.gd` (`cab_<id>`, `cab_<id>_twist`, `b_<trophy>`).
+To add a challenge: one entry in `Cabaran.ALL` (and its name in `ORDER`), a trophy in `data.gd` and `DecorList.CATALOGUE`, and its words in `lang.gd` (`cab_<id>`, `cab_<id>_twist`, `b_<trophy>`).
 
 ## Not in this version
 

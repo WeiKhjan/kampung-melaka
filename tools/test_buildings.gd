@@ -95,13 +95,13 @@ func _painted(m: Mesh) -> float:
 
 ## Every building, every level: made of something, not of paint.
 func _check_buildings() -> void:
-	var ids: Array = D.B.keys().filter(func(id: String) -> bool: return not ModelsDecor.CATALOGUE.has(id) and not id in OTHERS)
+	var ids: Array = D.B.keys().filter(func(id: String) -> bool: return not DecorList.CATALOGUE.has(id) and not id in OTHERS)
 	ids += ModelsShrine.YARDS.keys() + ["datuk_kong", "beduk", "kuil_kecil", "sininggazanak", "pandong", "wood_half", "wood_beam", "wood_wedge", "busut_billet", "busut_skirt", "busut_coal"]
 	var n := 0
 	var most := 0.0
 	var which := ""
 	for id: String in ids:
-		for lv in range(1, (D.max_lvl(id) if D.B.has(id) and not ModelsDecor.CATALOGUE.has(id) else 1) + 1):
+		for lv in range(1, (D.max_lvl(id) if D.B.has(id) and not DecorList.CATALOGUE.has(id) else 1) + 1):
 			for shape in (3 if id == "rumah" else 1):
 				var m := Models.mesh(id, lv, shape)
 				var share := _painted(m)
@@ -116,10 +116,10 @@ func _check_buildings() -> void:
 
 ## The other models: they are not judged by their paint here, but by their smoke and their planes.
 func _check_others() -> void:
-	for id: String in OTHERS + ModelsDecor.CATALOGUE.keys():
-		var dec := ModelsDecor.CATALOGUE.has(id)
+	for id: String in OTHERS + DecorList.CATALOGUE.keys():
+		var dec := DecorList.CATALOGUE.has(id)
 		for lv in range(1, (1 if dec else D.max_lvl(id)) + 1):
-			for shape in (int(ModelsDecor.CATALOGUE[id]["variants"]) if dec else 1):
+			for shape in (int(DecorList.CATALOGUE[id]["variants"]) if dec else 1):
 				_look("%s, level %d, shape %d" % [id, lv, shape], id, Models.mesh(id, lv, shape), true)
 		Models._cache.clear()
 	for f: Dictionary in (ModelsFest as Script).get_script_method_list():
@@ -347,7 +347,7 @@ func _check_fires() -> void:
 	var few := 999
 	var which := ""
 	for id: String in D.B:
-		if id in Hazard.NO_FIRE or D.B[id].get("water", false) or ModelsDecor.CATALOGUE.has(id) or D.flat(id) or D.joins(id):
+		if id in Hazard.NO_FIRE or D.B[id].get("water", false) or DecorList.CATALOGUE.has(id) or D.flat(id) or D.joins(id):
 			continue
 		for lv: int in ([1, D.max_lvl(id)] if D.max_lvl(id) > 1 else [1]):
 			var m := Models.mesh(id, lv, 0)

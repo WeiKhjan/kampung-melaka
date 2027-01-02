@@ -371,6 +371,12 @@ func tappable(c: Control, cb: Callable, scrolls := false) -> void:
 					main.sfx.play("tap")
 					cb.call())
 
+## Calls `upd` with every refresh as long as `on` is on the screen. For whatever may stand elsewhere than on a sheet (a card, the bar while
+## something is placed): those close without the list being emptied, and it would go on with what is no longer there.
+func follow(on: Node, upd: Callable) -> void:
+	updaters.append(upd)
+	on.tree_exiting.connect(func() -> void: updaters.erase(upd))
+
 ## A row of resource amounts; turns red where the player is short.
 func cost_row(cost: Dictionary, check := true, size := 19, dark := false, pic_px := 0) -> HBoxContainer:
 	var h := hbox(6)
@@ -384,7 +390,7 @@ func cost_row(cost: Dictionary, check := true, size := 19, dark := false, pic_px
 		h.add_child(c)
 		if check:
 			var need := float(cost[k])
-			updaters.append(func() -> void:
+			follow(l, func() -> void:
 				if is_instance_valid(l):
 					l.add_theme_color_override("font_color", fg if float(g.res.get(k, 0.0)) >= need else short))
 	return h
@@ -2511,7 +2517,7 @@ func stat_lines(id: String, lvl: int, b: Game.Bld = null) -> String:
 		"bomba": out.append(L.t("s_bomba", [Hazard.out_in(lvl)]))
 		"akademi": out.append(L.t("s_akademi"))
 		"rumah_pelawat": out.append(L.t("s_rumah_pelawat"))
-		"tabib": out.append(L.t("s_beds", [1 + (ModelsTown.TABIB_COTS[lvl - 1] as Array).size()]))
+		"tabib": out.append(L.t("s_beds", [1 + (Later.of("models_town").TABIB_COTS[lvl - 1] as Array).size()]))
 		"hospital": out.append(L.t("s_beds", [6]))
 		"pemburu":
 			out.append(L.t("s_hunt", [b.workers if b != null else D.slots(id, lvl)]) + "  ×%.1f" % D.per_worker(id, lvl))
@@ -5278,7 +5284,7 @@ func _fill_looks() -> void:
 		place_opts.remove_child(c)
 		c.queue_free()
 	var id: String = placing["id"]
-	var n := int(ModelsDecor.CATALOGUE[id]["variants"]) if D.is_decor(id) else 1
+	var n := int(DecorList.CATALOGUE[id]["variants"]) if D.is_decor(id) else 1
 	if Piala.is_trophy(id):
 		n = mini(n, Piala.looks(id))   # the looks its medal has opened
 	place_opts.visible = n > 1 and placing["move"] == null
@@ -5327,7 +5333,7 @@ func _update_ghost() -> void:
 		return
 	var why := g.can_place(id, i, j, placing["move"], placing["turn"])
 	if D.joins(id):   # the piece already takes the shape it will have there
-		ghost_mesh.mesh = Models.mesh(id, 1, ModelsDecor.pack(placing["look"], g.join_mask(id, i, j)))
+		ghost_mesh.mesh = Models.mesh(id, 1, DecorList.pack(placing["look"], g.join_mask(id, i, j)))
 	var sm: StandardMaterial3D = ghost_tile.material_override
 	sm.albedo_color = Color(0.3, 0.95, 0.42, 0.55) if why == "" else Color(1.0, 0.25, 0.2, 0.55)
 	var em: StandardMaterial3D = ghost_edge.material_override

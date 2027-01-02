@@ -652,7 +652,7 @@ func _where(m: Agents.Unit) -> String:
 	if m == null or m.gone or not is_instance_valid(m.node):
 		return ""
 	var b: Game.Bld = g.occ.get(Vector2i(int(m.pos.x), int(m.pos.y)))
-	if b != null and (b.id == "jalan" or D.B[b.id].get("cat", "") == "decor" or ModelsDecor.CATALOGUE.has(b.id)):   # (a path or a flower bed is no address)
+	if b != null and (b.id == "jalan" or D.B[b.id].get("cat", "") == "decor" or DecorList.CATALOGUE.has(b.id)):   # (a path or a flower bed is no address)
 		b = null
 	if not m.node.visible and m.home != null:
 		b = m.home

@@ -314,9 +314,9 @@ func _check_edges() -> void:
 	for id: String in D.B.keys() + ModelsShrine.YARDS.keys():
 		if id == "sawah":
 			continue   # (field joins field: their dikes have to meet)
-		var decor := ModelsDecor.CATALOGUE.has(id)
+		var decor := DecorList.CATALOGUE.has(id)
 		for lv in range(1, (1 if decor or not D.B.has(id) else D.max_lvl(id)) + 1):
-			for v in (int(ModelsDecor.CATALOGUE[id]["variants"]) if decor else (3 if id == "rumah" else 1)):
+			for v in (int(DecorList.CATALOGUE[id]["variants"]) if decor else (3 if id == "rumah" else 1)):
 				var m := Models.mesh(id, lv, v)
 				var ln := _straight(m) if m != null else -1.0
 				if ln < 0.0:
