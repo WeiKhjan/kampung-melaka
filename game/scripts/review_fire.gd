@@ -295,6 +295,12 @@ static func cart(m: Node) -> void:
 	var t1 := Time.get_ticks_usec()
 	FireCart.land(g)
 	var t2 := Time.get_ticks_usec()
+	var near := [0, 0]   # meshes, triangles: cart and buffalo near by
+	for n: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false):
+		if n.mesh != null and n != c.far:
+			near[0] += n.mesh.get_surface_count()
+			near[1] += n.mesh.get_faces().size() / 3
+	print("FIREWATCH drawn: cart and buffalo near by %d pieces, %d triangles; from farther off the buffalo is one piece of %d" % [near[0], near[1], c.far.mesh.get_faces().size() / 3])
 	print("FIREWATCH cost: the cart in its yard %.3f ms a frame (drawn near by), the land looked over once %.1f ms" % [(t1 - t0) / 200000.0, (t2 - t1) / 1000.0])
 	# one cart to a watch, and nothing of it left behind
 	await _rest(m, 25.0)
@@ -333,7 +339,8 @@ static func cart(m: Node) -> void:
 				g.occ.clear()
 				g.agents.clear_all()
 				g.agents.folk.clear()
-				_ok(was == FireCart.OUT and text != "" and not text.contains("cart") and g.load_game(), "the game is saved while it is out, without a word of it, and loaded")
+				var back := g.load_game()
+				_ok(was == FireCart.OUT and text != "" and not text.contains("cart") and back, "the game is saved while it is out, without a word of it, and loaded")
 				Game.SAVE_OFF = off
 				m.playing = true
 				await _rest(m, 1.0)
