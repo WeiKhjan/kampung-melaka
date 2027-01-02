@@ -7154,7 +7154,7 @@ static func check_fell(m: Node) -> void:
 	if t.x < 0:
 		print("bad: no tree that can be felled by hand")
 		return
-	for n in 3:
+	for n in 40:   # (a button that has just come under the finger does not take the press yet: ActRow.guard)
 		await _frame(m)
 	if not acts_of.call().has(L.t("act_fell")):
 		bad.append("beside the jungle no Clear Land is offered: %s" % str(acts_of.call()))
@@ -7273,7 +7273,7 @@ static func check_fell(m: Node) -> void:
 	if not fe.falls.is_empty() or fe.get_child_count() > 0:
 		bad.append("%d trees and %d things are left over after the felling" % [fe.falls.size(), fe.get_child_count()])
 	var t2 := _by_jungle(m, u, [t], true)
-	for n in 3:
+	for n in 40:
 		await _frame(m)
 	if t2.x < 0 or not tap.call(L.t("act_fell")):
 		bad.append("no second tree to fell")
@@ -7333,7 +7333,7 @@ static func check_fell(m: Node) -> void:
 		w.walk()
 		await _frame(m)
 		var kt := _by_jungle(m, kid, [t], true)
-		for n in 3:
+		for n in 40:
 			await _frame(m)
 		var offered: PackedStringArray = acts_of.call()
 		g.res["kayu"] = minf(float(g.res["kayu"]), float(g.cap) - 100.0)
