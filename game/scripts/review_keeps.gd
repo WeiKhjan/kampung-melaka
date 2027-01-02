@@ -37,7 +37,7 @@ static func check(m: Node) -> void:
 	Prefs.tutor_me = -1
 	var keep := [L.lang, m.get_window().size]
 	var only: String = m.arg("part")
-	for e: Array in [["row", _row], ["tabs", _tabs], ["talk", _talk], ["look", _look], ["raid", _raid], ["bubbles", _bubbles], ["aims", _aims], ["pics", _pics]]:
+	for e: Array in [["row", _row], ["tabs", _tabs], ["talk", _talk], ["look", _look], ["raid", _raid], ["bubbles", _bubbles], ["aims", _aims], ["inland", _inland], ["names", _names], ["pics", _pics]]:
 		if only == "" and e[0] != "pics" or e[0] in only.split(","):
 			await (e[1] as Callable).call(m)
 			if m.walk.mode != "":
@@ -513,6 +513,76 @@ static func _aims(m: Node) -> void:
 		some[t] = true
 	_ok("every aim can be read whole, in three languages", cut.is_empty() and n > 400 and px >= 13, "%d looked at, smallest letters %d, %d cut: %s" % [n, px, cut.size(), "; ".join(some.keys().slice(0, 12))])
 
+# ---------- a place without a sea ----------
+
+const NO_SEA := ["negara", "cameron", "chini", "bengoh"]   # a river far up, two highland lakes, a lake in the forest
+
+static func _inland(m: Node) -> void:
+	var g: Game = m.game
+	var was := [Terrain.site_id, L.lang]
+	var wrong := PackedStringArray()
+	var calm := PackedStringArray()
+	var boats := PackedStringArray()
+	var dice := {}
+	for n in Terrain.SITES.size():
+		Terrain.use_site(n)
+		var id := str(Terrain.SITES[n]["id"])
+		var away := id in NO_SEA
+		for lang in 3:
+			L.lang = lang
+			for k: String in ["era3", "q_ist3", "raid_warn", "raid_warn_portugis", "raid_warn_belanda", "raid_warn_inggeris", "foe_lanun", "q_raid", "ship_in", "ship_ming", "ship_arab", "tour_land", "need_sea"]:
+				var t := L.t(k).to_lower()
+				var salt := ["港城", "战船", "海盗", "宝船", "商船", "海边", "乘船", "port city", "ship", "pirate", "dhow", "seashore", "pelabuhan", "kapal", "lanun", "laut"].any(func(x: String) -> bool: return x in t)
+				if away and salt:
+					wrong.append("%s: %s" % [id, L.t(k)])
+				if not away and L.t(k) != (L.T[k] as Array)[lang]:
+					calm.append("%s: %s" % [id, L.t(k)])
+		for who: String in ["lanun", "inggeris"]:
+			seed(77)
+			g.agents.spawn_raid(5, who)
+			dice[[who, randi()]] = true
+			var ship: bool = (g.agents.raid_boat as MeshInstance3D).mesh in [Models.mesh("lanun"), Models.mesh("kapal_inggeris")]
+			if ship == away:
+				boats.append("%s %s" % [id, who])
+			g.agents.raid = {}
+			g.agents.raid_boat.queue_free()
+			g.agents.raid_boat = null
+	Terrain.use_site(was[0])
+	L.lang = was[1]
+	_ok("no port, no ship and no pirate in the words of a place without a sea", wrong.is_empty(), "%d: %s" % [wrong.size(), "; ".join(wrong.slice(0, 8))])
+	_ok("the places by the sea and the great rivers keep theirs", calm.is_empty(), "; ".join(calm.slice(0, 4)))
+	_ok("no ship of war and no pirate's boat comes there, and elsewhere they do", boats.is_empty(), ", ".join(boats))
+	_ok("the dice fall the same everywhere", dice.size() == 2)
+
+# ---------- one name for one thing ----------
+
+const ABOUT_A_CRAFT := ["pondok_serat", "tenun", "celup", "zirah", "gerai_kain"]   # the page is about what is made there, and is called so
+
+static func _names(m: Node) -> void:
+	var other := PackedStringArray()
+	var n := 0
+	for id: String in D.B:
+		if not Cards.CARDS.has(id) or Cards.CARDS[id]["group"] != "building" or id in ABOUT_A_CRAFT:
+			continue
+		for lang in 3:
+			n += 1
+			var b: String = L.T["b_" + id][lang]
+			var c: String = Cards.CARDS[id]["title"][lang]
+			if c.trim_prefix("The ") != b:
+				other.append("%s / %s" % [b, c])
+	_ok("a building is called the same in the book as in the build menu", other.is_empty() and n > 90, "%d names; %s" % [n, "; ".join(other)])
+	var twice := PackedStringArray()
+	for k: String in L.T:
+		var t: String = L.T[k][0]
+		if not "%s" in t:
+			continue
+		for c: String in D.COMM:
+			var said := t.replace("%s", L.T["c_" + c][0])
+			if "人人" in said:
+				twice.append(said)
+	_ok("no people is a people twice over", twice.is_empty(), "; ".join(twice))
+	_ok("a switch is on or off in Malay, not open or shut", L.T["on"][2] == "Hidup" and L.T["off"][2] == "Mati")
+
 # ---------- pictures ----------
 
 static func _pic(m: Node, name: String) -> void:
@@ -528,6 +598,7 @@ static func _pics(m: Node) -> void:
 	var which: PackedStringArray = (m.arg("which") if m.arg("which") != "" else "walk,book,build,talk,aims,bubbles").split(",")
 	var w: Walk = m.walk
 	var ui: UI = m.ui
+	var g: Game = m.game
 	for e: Array in [[Vector2i(1280, 720), 1], [Vector2i(844, 390), 2], [Vector2i(390, 844), 0]]:
 		await _screen(m, e[0], e[1])
 		var u := _walker(m)
@@ -577,6 +648,34 @@ static func _pics(m: Node) -> void:
 			await _pic(m, "bubbles")
 			w.close()
 			await _frames(m, 30)
+		if "inland" in which:   # (with --site=7)
+			ui.notes.clear()
+			g.agents.spawn_raid(6, "inggeris")
+			g.spot.emit(L.t("raid_warn_inggeris"), 1, g.agents.foe_at)
+			m.rig.focus(g.agents.foe_at(), 7.0)
+			await _frames(m, 400)
+			await _pic(m, "raid")
+			while not g.agents.foes.is_empty() or not g.agents.raid.is_empty():
+				for f: Agents.Unit in g.agents.foes.duplicate():
+					f.hp = 0.0
+					g.agents.foes.erase(f)
+					f.node.queue_free()
+				await _frames(m, 30)
+				if g.agents.raid.get("spawned", false) and g.agents.foes.is_empty():
+					g.agents._raid_check()
+			ui.notes.clear()
+			if g.find("pelabuhan") != null:
+				g.ship_cd = 0.0
+				m.rig.focus(g.find("pelabuhan").center() + Vector3(0, 0, 3), 9.0)
+				await _frames(m, 780)
+				await _pic(m, "merchants")
+				ui.open_trade()
+				await _frames(m, 20)
+				await _pic(m, "trade")
+				ui.close_sheet()
+				g.ship = {}
+				g.agents.ship_leave()
+			await _frames(m, 20)
 		if "book" in which:
 			for t: Array in BookUI.TABS:
 				ui.book.open(t[0])
