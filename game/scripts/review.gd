@@ -2637,8 +2637,6 @@ static func check_fight(m: Node) -> void:
 	a.beasts.append(deer)
 	hunter.pos = at + Vector2(1.6, 0.4)
 	hunter.path = PackedVector2Array()
-	var shots0 := a.shots.size()
-	var thrown0: int = s["thrown"]
 	Fight.begin(a, hunter, deer, 12.0, 1.5, "throw")
 	var t_shot := -1.0
 	var t_hit := -1.0
@@ -2648,7 +2646,7 @@ static func check_fight(m: Node) -> void:
 	while w < 3.0:
 		w += await _frame(m)
 		a._animate(hunter, 0.0)   # (he is not at his lodge: nobody else looks after him here)
-		if t_shot < 0.0 and (a.shots.size() > shots0 or s["thrown"] > thrown0):
+		if t_shot < 0.0 and a.shots.any(func(x: Dictionary) -> bool: return x["by"] == hunter):   # (his own spear: others hunt in the same moment)
 			t_shot = w
 		if t_hit < 0.0 and deer.hp < 30.0:
 			t_hit = w
