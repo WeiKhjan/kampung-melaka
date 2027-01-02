@@ -57,6 +57,8 @@ var _second := -99            # a second one beside it: the two of them widen or
 var _spots := {}
 var _wide := 0.0
 var _talk: Agents.Unit        # whom one has turned to already
+var _before := Vector2.INF    # where one looked before a talk (spin, pitch): there the look goes back to when it is over
+var _home := false            # ...and is on its way
 
 func _init(walk: Walk) -> void:
 	w = walk
@@ -175,6 +177,8 @@ func _switch(to: bool) -> void:
 		_to_pitch = LEVEL
 		_free = 9.0
 		_talk = null
+		_before = Vector2.INF
+		_home = false
 		_high = _height()
 		_pos = _who.node.position + Vector3(0, _high, 0)
 		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -228,15 +232,31 @@ func _live(dt: float) -> void:
 			turn(q * KEY_TURN * dt, 0.0)
 	if w.meet.kind == "talk" and w.meet.m != null and is_instance_valid(w.meet.m.node):
 		if _talk != w.meet.m:   # (once: whoever looks away after that may)
+			if _talk == null:
+				_before = Vector2(_to_spin, _to_pitch)
 			_talk = w.meet.m
+			_home = false
 			_free = 9.0
 		if _free > 1.0:
 			_face(w.meet.m)
 	else:
-		_talk = null
+		if _talk != null:   # it is over. Whoever has looked about for themselves meanwhile, or walks off (straight on is where they look), is left alone
+			_talk = null
+			if _before != Vector2.INF and not w.stick_moved():
+				_to_spin = _before.x
+				_to_pitch = _before.y
+				_home = true
+			else:
+				_to_spin = CamRig.spin
+				_to_pitch = pitch
+			_before = Vector2.INF
+		if _home and (walks or absf(angle_difference(CamRig.spin, _to_spin)) + absf(pitch - _to_pitch) < 0.01):
+			_home = false
+			if walks:
+				_to_spin = CamRig.spin
 		if walks and _free > AGAIN:
 			_to_pitch = lerpf(_to_pitch, LEVEL, 1.0 - exp(-dt * 0.9))
-	var k := 1.0 - exp(-dt * (20.0 if _free < 0.4 else 7.0))
+	var k := 1.0 - exp(-dt * (20.0 if _free < 0.4 else (3.5 if _home else 7.0)))
 	CamRig.spin = wrapf(CamRig.spin + angle_difference(CamRig.spin, _to_spin) * k, -PI, PI)
 	pitch = lerpf(pitch, _to_pitch, k)
 	# the eyes go along with the feet: at once over the ground, softly up and down
@@ -272,6 +292,11 @@ func _face(m: Agents.Unit) -> void:
 ## Turned by hand: so far to the right, so far up (radians).
 func turn(side: float, rise: float) -> void:
 	_free = 0.0
+	_before = Vector2.INF
+	if _home:   # (from where one looks, not from where the look was going)
+		_home = false
+		_to_spin = CamRig.spin
+		_to_pitch = pitch
 	_to_spin = wrapf(_to_spin - side, -PI, PI)
 	_to_pitch = clampf(_to_pitch + rise, DOWN, UP)
 
