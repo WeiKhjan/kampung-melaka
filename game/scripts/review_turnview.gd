@@ -245,7 +245,7 @@ static func check(m: Node) -> void:
 	var size := win.size
 	win.size = Vector2i(844, 390)   # (fingers are measured in points: a phone's screen, not the small one a check begins with)
 	await _wait(m, 1.0)
-	var parts := {"fingers": _fingers, "two": _one_thing, "mouse": _mouse, "compass": _compass, "thumb": _thumb}
+	var parts := {"fingers": _fingers, "mouse": _mouse, "compass": _compass, "turned": _turned, "brought": _brought, "lights": _lights, "told": _told, "two": _one_thing, "thumb": _thumb}
 	for k: String in parts:
 		if m.arg("part") in ["", k]:   # (--part=thumb: that one alone, while one works on it)
 			await (parts[k] as Callable).call(m)
@@ -254,10 +254,6 @@ static func check(m: Node) -> void:
 	if m.arg("part") != "":
 		print("AROUND only a part, %d things wrong" % _bad)
 		return
-	await _turned(m)
-	await _brought(m)
-	await _lights(m)
-	await _told(m)
 	await _hills(m)
 	rig.home(true)
 	print("AROUND all well" if _bad == 0 else "AROUND %d things wrong" % _bad)
@@ -302,7 +298,7 @@ static func _one_thing(m: Node) -> void:
 		if walking:
 			m.walk.open(_someone(m.game))
 			m.walk.walk()
-			await _wait(m, 1.5)
+			await _wait(m, 4.0)   # (the view has come down to them)
 		var p := rig.point()
 		var at: Vector2 = m.ui._vp * (Vector2(0.64, 0.42) if walking else Vector2(0.4, 0.5))   # (away from the stick, from what stands at the edges, and from the compass)
 		var far := 6.0 if walking else 12.0
@@ -498,6 +494,7 @@ static func _thumb(m: Node) -> void:
 	rig.tapped.connect(on_tap)
 	rig.dragged.connect(on_drag)
 	Compass.touch = true
+	Prefs.told_thumb = false
 	var per := 180.0 / Compass.HALF   # degrees for a point
 	for screen: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
 		var name_ := "%d x %d" % [screen.x, screen.y]
@@ -669,6 +666,7 @@ static func _thumb(m: Node) -> void:
 	var c: Compass = ui.compass
 	var at := c.get_global_rect().get_center()
 	var p := rig.point()
+	_ok("whoever has turned it with the thumb need not be told of it", Prefs.told_thumb)
 	# at an event the view stays with it
 	m.moments.on = true
 	var ist := g.find("istana").center()
@@ -827,14 +825,11 @@ static func _turned(m: Node) -> void:
 		var same := want.size() <= g.marked.size() and want.size() > 0 and g.marked.size() <= want.size() + 3   # (between two looks of _passed there may be one more)
 		for t: Vector2i in want:
 			same = same and g.marked.has(t)
-		_ok("%.0f: the trees under the finger are marked" % deg, same, "%d of %d" % [g.marked.size(), want.size()])
+		_ok("%.0f: the trees under the finger are marked" % deg, same, "%d of %d" % [g.marked.size(), want.size()] + ("" if same else ": %s for %s" % [g.marked.keys(), want.keys()]))
 		ui.cancel_place()
 		g.marked.clear()
 		g._show_marks()
 	_ok("houses built from every side", made == 3, "%d of 3" % made)
-	win.size = size
-	await _wait(m, 0.5)
-	vp = ui._vp
 	# the stick
 	ui.set_speed(1)
 	var u := _someone(g)
@@ -863,6 +858,8 @@ static func _turned(m: Node) -> void:
 	await _two(m, mid, 0.3, 0.3 + PI * 0.5, 200.0, 200.0)
 	_ok("two fingers turn it while walking", _deg() > 125.0, "%.1f degrees" % _deg())
 	m.walk.close()
+	win.size = size
+	await _wait(m, 0.5)
 	# what hides somebody is found from there
 	var see: SeeThrough = m.walk.through
 	if see != null:
@@ -950,7 +947,7 @@ static func _told(m: Node) -> void:
 			if note != null and (note.text in Compass.TIP["touch"] or note.text in Compass.TIP["mouse"]):
 				return true
 		return false
-	_ok("whoever has turned it is not told", Prefs.told_turn and Prefs.told_thumb)
+	_ok("whoever has turned it is not told", Prefs.told_turn)
 	m.moments.on = true
 	# [fingers, has been told of the other ways, and of the thumb, is told now]
 	for e: Array in [[true, true, true, false], [false, true, false, false], [false, false, false, true], [true, true, false, true]]:
