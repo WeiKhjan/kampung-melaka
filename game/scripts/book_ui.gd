@@ -57,37 +57,36 @@ func open(which := "") -> void:
 	ui.sheet_body.add_child(tabs)
 	for t: Array in TABS:
 		var id: String = t[0]
-		var word := L.t("book_" + id) if w >= 560.0 or id == tab else ""
+		var word := L.t("book_" + id)
 		if id == "album" and g.album.fresh > 0 and id != tab:   # a new picture: a dot, and nothing more
-			word += " •" if word != "" else "•"
+			word += " •"
 		var b := ui.ibtn(t[1], func() -> void:
 			AlbumUI.big = ""
 			AlbumUI.page = -1
-			open(id), 0 if id == tab else 1, word, 24)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			open(id), 0 if id == tab else 1, word, 24, true)
+		# all as wide as each other, whichever is open and in every language: none of them moves when another is opened
+		var each := floorf((w - 6.0 * (TABS.size() - 1)) / TABS.size())
+		b.custom_minimum_size = Vector2(each, 62.0)
+		b.clip_text = true
+		var px := 16
+		while px > 11 and ui.text_w(word, px) > each - 14.0:
+			px -= 1
+		b.add_theme_font_size_override("font_size", px)
 		if id == "finds":
 			b.icon = ui.tex_of("fd_kembung", 24, true)
 		tabs.add_child(b)
-	if tabs.get_combined_minimum_size().x > w:   # six words are too many here: only the open one says its name
-		for k in TABS.size():
-			if TABS[k][0] != tab:
-				var b := tabs.get_child(k) as Button
-				b.text = "•" if b.text.ends_with("•") else ""
-				if b.text == "":
-					b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.scroll_deadzone = 12
-	sc.custom_minimum_size = Vector2(0, clampf(ui._sheet_max_h() - 150.0, 160.0, 760.0 if tab in ["cards", "goods", "finds"] else 560.0))
+	var high := clampf(ui._sheet_max_h() - 164.0, 160.0, 760.0)   # as high for every page, for the same reason
+	sc.custom_minimum_size = Vector2(0, high)
 	ui.sheet_body.add_child(sc)
 	var list := ui.vbox(6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(list)
 	match tab:
 		"album":
-			var room := ui._sheet_max_h() - 150.0
-			album.show(list, w, room)
-			sc.custom_minimum_size.y = clampf(list.get_combined_minimum_size().y, 160.0, room)
+			album.show(list, w, high)
 			refresh()
 		"cards": Later.of("book_cards").cards(ui, list, w)
 		"goods": Later.of("book_cards").goods(ui, list, w)

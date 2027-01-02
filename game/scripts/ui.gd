@@ -1247,10 +1247,8 @@ func _sheet_w() -> float:
 		return full
 	if sheet_kind == "build":
 		return minf(full, 1060.0)
-	if sheet_kind == "book" and BookUI.tab == "album" and _wide and not g.album.pics.is_empty():   # an open book: a picture on either side
-		return minf(full, 820.0)
-	if sheet_kind == "book" and BookUI.tab in ["cards", "goods", "finds"] and _wide:   # pictures side by side
-		return minf(full, 660.0)
+	if sheet_kind == "book" and _wide:   # one width for all its pages, or the tabs would move under the finger: pictures side by side; with an album an open book, a picture on either side
+		return minf(full, 820.0 if not g.album.pics.is_empty() else 660.0)
 	return minf(full, 440.0 if _wide else 720.0)
 
 func _sheet_max_h() -> float:
@@ -2169,9 +2167,16 @@ func _tabs() -> ScrollContainer:
 		tabs.add_child(b)
 	return ts
 
-## The four shelves of the decorations, each shown by one of its pieces.
-func _decor_tabs() -> HBoxContainer:
-	var h := hbox(6)
+## The four shelves of the decorations, each shown by one of its pieces. On a wide screen they stand beside the pieces, two by two: a
+## row above them would lift the tabs out from under the finger that has just pressed one.
+func _decor_tabs() -> Container:
+	var h: Container = hbox(6)
+	if _wide:
+		h = GridContainer.new()
+		(h as GridContainer).columns = 2
+		h.add_theme_constant_override("h_separation", 6)
+		h.add_theme_constant_override("v_separation", 6)
+		h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var tabs: Array = [["border", "pagar"], ["garden", "bunga"], ["street", "lampu"], ["monument", "tugu_kancil"]]
 	if g.run == null:
 		tabs.append(["trophy", "astaka_juara"])   # what was won in the short runs stands at home
@@ -2181,7 +2186,7 @@ func _decor_tabs() -> HBoxContainer:
 		var on: bool = e[0] == build_grp
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", sbox(PAPER if on else PAPER2, R_CHIP, MAROON if on else Color(TEAK, 0.35), 3 if on else 1, 3))
-		p.custom_minimum_size = Vector2(0, TOUCH)
+		p.custom_minimum_size = Vector2(136 if _wide else 0, 50 if _wide else int(TOUCH))
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var c := hbox(4)
 		c.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2205,15 +2210,24 @@ func open_build() -> void:
 	else:
 		head_box.add_child(lbl(L.t("build"), F_L + 2, MAROON))
 		sheet_body.add_child(_tabs())
-	if build_cat == "decor":
-		sheet_body.add_child(_decor_tabs())
 	var ids: Array[String] = []
 	for id: String in D.ORDER:
 		if D.B.has(id) and (D.B[id]["cat"] == build_cat or build_cat == "*") and (build_cat != "decor" or D.decor_group(id) == build_grp) and g.offered(id):
 			ids.append(id)
 	var sc := ScrollContainer.new()
 	sc.scroll_deadzone = 12
-	sheet_body.add_child(sc)
+	var shelves := _decor_tabs() if build_cat == "decor" else null
+	if shelves != null and _wide:
+		var beside := hbox(GAP)
+		beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sheet_body.add_child(beside)
+		beside.add_child(shelves)
+		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		beside.add_child(sc)
+	else:
+		if shelves != null:
+			sheet_body.add_child(shelves)
+		sheet_body.add_child(sc)
 	var grid := GridContainer.new()
 	grid.add_theme_constant_override("h_separation", GAP)
 	grid.add_theme_constant_override("v_separation", GAP)
@@ -2230,9 +2244,8 @@ func open_build() -> void:
 		var cols := 4 if _vp.x >= 640.0 else 3
 		grid.columns = cols
 		cw = floorf((_sheet_w() - 24.0 - 12.0 - GAP * (cols - 1)) / cols)
-		var rows := int(ceil(float(ids.size()) / cols))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		sc.custom_minimum_size = Vector2(0, minf(rows * (CARD_H + GAP) - GAP, 2.3 * (CARD_H + GAP)))
+		sc.custom_minimum_size = Vector2(0, 2.3 * (CARD_H + GAP) - (TOUCH + GAP if shelves != null else 0.0))   # (as high for few pieces as for many: the tabs above do not move)
 	for id in ids:
 		grid.add_child(_build_card(id, cw))
 

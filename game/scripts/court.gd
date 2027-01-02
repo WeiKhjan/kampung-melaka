@@ -1073,15 +1073,11 @@ func buttons(w: Walk) -> void:
 	if key == w._acts_key:
 		return
 	w._acts_key = key
-	for c in w.acts.get_children():
-		w.acts.remove_child(c)
-		c.queue_free()
+	var deeds: Array = []
 	for what: String in l:
-		if what.begins_with("eyes"):
-			var e := w.ui.ibtn("view", w.eyes.toggle, 1, L.t("act_" + what), 34, true)
-			e.custom_minimum_size = Vector2(84, 78)
-			w.acts.add_child(e)
-			continue
-		var b := w.ui.ibtn({"alms": "coin", "bless": "star", "seat": "sit", "rise": "up"}[what], do.bind(what), 1 if what == "rise" else 2, t(what), 34, true)
-		b.custom_minimum_size = Vector2(84, 78)
-		w.acts.add_child(b)
+		var eye := what.begins_with("eyes")
+		deeds.append([what, str(L.lang), what, func() -> Button:
+			if eye:
+				return w.ui.ibtn("view", w.eyes.toggle, 1, L.t("act_" + what), 34, true)
+			return w.ui.ibtn({"alms": "coin", "bless": "star", "seat": "sit", "rise": "up"}[what], do.bind(what), 1 if what == "rise" else 2, t(what), 34, true)])
+	w.acts.offer(deeds)
