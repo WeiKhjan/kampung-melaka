@@ -28,8 +28,21 @@ class Scene extends Festival.Act:
 			var q := f.prop(self, e[0], v.at(e[1], e[2]), v.rot + float(e[3]), float(e[4]) if e.size() > 4 else 0.0)
 			if _walled(v.at(e[1], e[2])):
 				q.set_meta("walled", true)
-		todo = marks.duplicate()
+		todo = marks.duplicate() if f.g.run != null else marks.map(_beside).filter(func(k: Dictionary) -> bool: return not k.is_empty())
 		_fill()
+	## The same place, or if another building stands there the nearest free one beside it, with room to the others: nobody looks on from
+	## within a wall. {}: there is none, and one fewer comes.
+	func _beside(k: Dictionary) -> Dictionary:
+		if k.has("u") or k.has("role") or k.get("grp", "") != "" or float(k.get("y", 0.0)) > 0.05 or not _walled(v.at(k["x"], k["z"])):
+			return k
+		for r: float in [0.35, 0.6, 0.85, 1.1]:
+			for n in 12:
+				var q := Vector2(k["x"], k["z"]) + Vector2.from_angle(n * TAU / 12.0) * r
+				if f.free_at(v.at(q.x, q.y)) and not marks.any(func(o: Dictionary) -> bool: return o != k and Vector2(o["x"], o["z"]).distance_to(q) < 0.48):
+					k["x"] = q.x
+					k["z"] = q.y
+					return k
+		return {}
 	func _fill() -> void:
 		var later: Array = []
 		var bad := {}
@@ -75,6 +88,8 @@ class Scene extends Festival.Act:
 		p.next_t = randf_range(2.0, 6.0)
 		f.send(p, v.at(k["x"], k["z"]), v)
 		p.walled = _walled(p.goal)
+		if p.lift < 0.05:
+			clear(p.goal)
 	## Does another building than their own stand there?
 	func _walled(at: Vector2) -> bool:
 		var t := Vector2i(floori(at.x), floori(at.y))

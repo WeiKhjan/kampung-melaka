@@ -239,6 +239,8 @@ class Gallery extends Staged.Tale:   # (Later: this class is built on elsewhere,
 			_aside(true)
 		road = Later.of("long_mat").Road.new(5 if b != null else 4, x0 + 0.05, x1 - 0.05)
 		put(road, 0, MAT_Z, fy)
+		if b == null:
+			clear(v.at((x0 + x1) * 0.5, MAT_Z), Vector2((x1 - x0) * 0.5, 0.24), v.rot)
 		var c := v.at((x0 + x1) * 0.5, 1.3)
 		mid = Vector3(c.x, 0, c.y)
 		if not Prefs.low and not Agents.HEADLESS:   # the lamps under the eaves light the mat and those who sit on it
