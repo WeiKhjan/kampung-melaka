@@ -239,6 +239,20 @@ everything back. Between the two lies a veil in the colour of the air for a fift
 `tools/check.sh eyes` goes in and out, looks round, walks through the town, does a deed and talks. The usual view must afterwards be
 exactly what it was.
 
+## Room for whoever is walked
+
+- **Always seen:** `SeeThrough` lets trees and roofs step aside for the one who is walked at every distance one can walk at; what
+  still covers them (`Outline.barred`) is answered with a line round the hidden part only.
+- **Slender things:** `Posts` reads the poles of a feast and the posts of a building off what is drawn. `ElbowRoom` keeps heads and
+  hats out of them (only the picture moves, never the place where somebody stands), and `Walk._drive` goes round those of a feast.
+- **Mats and cloths:** whatever `Festival.prop` lays flat on the ground goes through `Turf.spread`: no grass comes through it, and
+  all of it stands again when the thing is taken away. What is laid down in another way calls `Festival.Act.clear`.
+- **Places for lookers-on:** `Crowd.place` (round the scene, 0.5 apart, in no shrub, no wall and no pole). In a Cabaran it is as it
+  was, so that seeded runs end the same.
+
+`tools/check.sh ways` plays all of it; `--ways=seen`, `plot`, `mat`, `wall`, `banner`, `rain` and `feast:<id>:<hour>` with `--shot=`
+take a picture.
+
 ## Checking it
 
 ```bash
