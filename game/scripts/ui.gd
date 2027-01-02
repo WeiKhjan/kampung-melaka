@@ -181,6 +181,59 @@ func lbl_clip(text: String, size: int, col: Color, maxw: float) -> Label:
 	l.custom_minimum_size = Vector2(minf(text_w(text, size) + 2.0, maxw), 0)
 	return l
 
+## A text that is to be read whole in this width: in one line, or in two of smaller letters (as large as they can be), and no wider than it has to be.
+func lbl_two(text: String, size: int, col: Color, maxw: float) -> Label:
+	var w := ceilf(text_w(text, size)) + 2.0
+	if w <= maxw:
+		return lbl(text, size, col)
+	var px := mini(size, 16)
+	while px > 11 and _rows(text, px, maxw) > 2:
+		px -= 1
+	var n := _rows(text, px, maxw)
+	var a := maxw * 0.4
+	w = maxw
+	for k in 7:   # (so narrow that the two lines come out alike)
+		var mid := (a + w) * 0.5
+		if _rows(text, px, mid) <= n:
+			w = mid
+		else:
+			a = mid
+	var l := lbl(text, px, col, true)
+	l.add_theme_constant_override("line_spacing", -3)
+	l.custom_minimum_size = Vector2(ceilf(w), 0)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
+
+func _rows(text: String, px: int, w: float) -> int:
+	for word in text.split(" ", false):   # (a word is never cut in two)
+		if word.unicode_at(0) < 0x2e80 and text_w(word, px) > w:
+			return 99
+	var tp := TextParagraph.new()
+	tp.width = w
+	tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	tp.add_string(text, font if font != null else ThemeDB.fallback_font, px)
+	return tp.get_line_count()
+
+## A holder that tells a mouse at rest what a tap would say. (The lines are folded only then: on a phone it costs nothing.)
+class Told extends PanelContainer:
+	var ui: UI
+	var tip := ""
+	func _get_tooltip(_at: Vector2) -> String:
+		return ui.folded(tip) if tip != "" else tooltip_text
+
+## In lines short enough to be read at a glance.
+func folded(text: String, w := 340.0) -> String:
+	var out: PackedStringArray = []
+	for part in text.split("\n"):
+		var tp := TextParagraph.new()
+		tp.width = w
+		tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		tp.add_string(part, font if font != null else ThemeDB.fallback_font, 18)
+		for k in tp.get_line_count():
+			var r := tp.get_line_range(k)
+			out.append(part.substr(r.x, r.y - r.x).strip_edges())
+	return "\n".join(out)
+
 func text_w(text: String, size: int) -> float:
 	var f: Font = font if font != null else ThemeDB.fallback_font
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -220,7 +273,14 @@ func ibtn(glyph: String, cb: Callable, kind := 1, word := "", px := 26, stack :=
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.custom_minimum_size = Vector2(TOUCH + 28.0, TOUCH + 18.0)
 	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, TOUCH)
+	if word == "" and NAME_OF.has(glyph):
+		b.tooltip_text = L.t(NAME_OF[glyph])
 	return b
+
+## What a button without a word is called when a mouse rests on it. (A tap does what the button does: on a phone nothing is added.)
+const NAME_OF := {"close": "close", "back": "back", "left": "tip_prev", "right": "tip_next", "rotate": "tip_turn", "camera": "tip_photo", "pause": "tip_pause",
+	"speed1": "tip_pace", "eye": "sit_back", "menu": "settings", "minus": "tip_fewer", "plus": "tip_more", "star": "card_pin", "book": "me_life", "hero": "me_page",
+	"info": "tip_about", "demolish": "demolish"}
 
 func set_glyph(b: Button, glyph: String, px := 26) -> void:
 	b.icon = Glyphs.tex(glyph, px, CREAM)
@@ -376,12 +436,14 @@ func chip(r: Dictionary, size := F_M, plain := false, dark := false) -> PanelCon
 	# the chip is drawn 36 high inside a clear holder 44 high, so that it is easy to hit without looking heavy
 	p.custom_minimum_size = Vector2(0, 36)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var hold := PanelContainer.new()
+	var hold := Told.new()
+	hold.ui = self
 	hold.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	hold.custom_minimum_size = Vector2(0, TOUCH)
 	hold.add_child(p)
 	var tip := tip_text(r)
 	if tip != "":
+		hold.tip = tip
 		tappable(hold, func() -> void: bubble(tip, p), true)
 		hold.gui_input.connect(func(_ev: InputEvent) -> void: p.self_modulate = hold.self_modulate)
 	else:
@@ -427,7 +489,8 @@ func bar_row(r: Dictionary) -> PanelContainer:
 	var tone := str(r.get("tone", ""))
 	if not TONE_FG.has(tone):
 		tone = ""
-	var p := PanelContainer.new()
+	var p := Told.new()
+	p.ui = self
 	p.add_theme_stylebox_override("panel", sbox(Color(0, 0, 0, 0), R_CHIP, Color(0, 0, 0, 0), 0, 2))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.custom_minimum_size = Vector2(0, TOUCH)
@@ -453,6 +516,7 @@ func bar_row(r: Dictionary) -> PanelContainer:
 	h.add_child(l)
 	var tip := tip_text(r)
 	if tip != "":
+		p.tip = tip
 		tappable(p, func() -> void: bubble(tip, p), true)
 	else:
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -632,7 +696,11 @@ func set_pace(p: float) -> void:
 ## The camera goes to a place the player has asked to see (a note that was tapped). `where` says where that is from now on,
 ## for a scene or somebody the view should stay with (EventCam).
 func go_see(p: Vector3, z := 6.5, where := Callable()) -> void:
-	if p == Vector3.INF or main.walk.mode == "walk":
+	if p == Vector3.INF:
+		return
+	if main.walk.mode == "walk":   # (and back again to whoever is walked)
+		if main.walk.look_out(where if where.is_valid() else func() -> Vector3: return p, z) and sheet.visible:
+			close_sheet()
 		return
 	if main.walk.mode != "":
 		main.walk.close()
@@ -757,6 +825,7 @@ func rebuild() -> void:
 	if font:
 		th.default_font = font
 	th.default_font_size = 20
+	_mouse_things(th)
 	root.theme = th
 	add_child(root)
 	var vs := root.get_viewport_rect().size
@@ -970,6 +1039,7 @@ func rebuild() -> void:
 	order_box.visible = false
 	hud.add_child(order_box)
 	hud.move_child(order_box, quest_box.get_index())
+	order_box.tooltip_text = L.t("orders")
 	tappable(order_box, open_orders)
 	_order_key = ""
 	me_box = PanelContainer.new()
@@ -982,6 +1052,7 @@ func rebuild() -> void:
 			book.open_me()
 		else:
 			main.walk.as_me())
+	me_box.tooltip_text = L.t("walk_as")
 	_me_key = ""
 	kui = KisahUI.new(self)
 	pui = RepaveUI.new(self)
@@ -1000,6 +1071,27 @@ func rebuild() -> void:
 	_vp = Vector2.ZERO
 	_dirty = true
 	_layout()
+
+## What a mouse meets: the name of an icon, on a ground of its own, and the bar at the side of a list, whose handle is darker
+## than its track.
+func _mouse_things(th: Theme) -> void:
+	var sb := sbox(PAPER, R_CHIP, TEAK, 2, 4)
+	sb.content_margin_left = 9.0
+	sb.content_margin_right = 9.0
+	th.set_stylebox("panel", "TooltipPanel", sb)
+	th.set_color("font_color", "TooltipLabel", INK)
+	th.set_color("font_shadow_color", "TooltipLabel", Color(0, 0, 0, 0))
+	th.set_constant("outline_size", "TooltipLabel", 0)
+	th.set_font_size("font_size", "TooltipLabel", 18)
+	for kind: String in ["VScrollBar", "HScrollBar"]:   # (8 wide, as it always was: the lists are measured for that)
+		th.set_stylebox("scroll", kind, sbox(Color(TEAK, BAR_TRACK), 3, Color(0, 0, 0, 0), 0, 0))
+		th.set_stylebox("scroll_focus", kind, sbox(Color(TEAK, BAR_TRACK), 3, Color(0, 0, 0, 0), 0, 0))
+		th.set_stylebox("grabber", kind, sbox(Color(TEAK, BAR_HANDLE), 3, Color(0, 0, 0, 0), 0, 4))
+		th.set_stylebox("grabber_highlight", kind, sbox(TEAK, 3, Color(0, 0, 0, 0), 0, 4))
+		th.set_stylebox("grabber_pressed", kind, sbox(TEAK, 3, Color(0, 0, 0, 0), 0, 4))
+
+const BAR_TRACK := 0.16
+const BAR_HANDLE := 0.85
 
 func _vsep() -> Control:
 	var c := ColorRect.new()
@@ -1025,6 +1117,7 @@ func _top_chip(key: String, icon_key: String, minw: float, cb: Callable) -> Labe
 	l.custom_minimum_size = Vector2(minw, 0)
 	h.add_child(l)
 	tappable(p, func() -> void: cb.call(p))
+	p.tooltip_text = L.t({"food": "tip_food"}.get(key, key))
 	chip_box.add_child(p)
 	chips[key] = l
 	chip_pan[key] = p
@@ -1095,7 +1188,6 @@ func _build_top() -> void:
 	btn_box.add_child(speed_btn)
 	set_speed(speed)
 	sit_btn = ibtn("eye", func() -> void: sit_back(), 1)   # sitting back. No word on it: every bit of width here is room a note has (Notes._room)
-	sit_btn.tooltip_text = L.t("sit_back")
 	btn_box.add_child(sit_btn)
 	btn_box.add_child(ibtn("menu", open_settings, 1))
 
@@ -1230,14 +1322,23 @@ func _clear_edge() -> void:
 ## Does one of the chips, bars or notes of the game lie over this part of the picture? (What is said and shown over people's
 ## heads keeps out from under them.)
 func under_chips(r: Rect2) -> bool:
-	if compass != null and compass.visible and compass.get_global_rect().intersects(r):
-		return true
+	return standing().any(func(c: Rect2) -> bool: return c.intersects(r))
+
+## All that stands on the screen and would hide what people say: the chips, bars and notes, and those of whoever is walked.
+func standing() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if compass != null and compass.visible:
+		out.append(compass.get_global_rect())
+	var w: Walk = main.walk
+	for c: Control in [w.card, w.err_box, w.find_box, w.meet.box] + (w.acts.get_children() if w.acts.visible else []):
+		if c != null and c.is_visible_in_tree():
+			out.append(c.get_global_rect())
 	for c: Node in hud.get_children():
 		var over: Array = [c] if c is PanelContainer or c == bar or c == btn_box else c.get_children()   # (the notes, the day's scores)
 		for p: Node in over:
-			if (p is PanelContainer or p is HBoxContainer) and (p as Control).is_visible_in_tree() and (p as Control).get_global_rect().intersects(r):
-				return true
-	return false
+			if (p is PanelContainer or p is HBoxContainer) and (p as Control).is_visible_in_tree():
+				out.append((p as Control).get_global_rect())
+	return out
 
 ## A building's panel, the village and the menus sit at the side in landscape and at the bottom in portrait;
 ## the build menu is a strip along the bottom.
@@ -1247,10 +1348,8 @@ func _sheet_w() -> float:
 		return full
 	if sheet_kind == "build":
 		return minf(full, 1060.0)
-	if sheet_kind == "book" and BookUI.tab == "album" and _wide and not g.album.pics.is_empty():   # an open book: a picture on either side
-		return minf(full, 820.0)
-	if sheet_kind == "book" and BookUI.tab in ["cards", "goods", "finds"] and _wide:   # pictures side by side
-		return minf(full, 660.0)
+	if sheet_kind == "book" and _wide:   # one width for all its pages, or the tabs would move under the finger: pictures side by side; with an album an open book, a picture on either side
+		return minf(full, 820.0 if not g.album.pics.is_empty() else 660.0)
 	return minf(full, 440.0 if _wide else 720.0)
 
 func _sheet_max_h() -> float:
@@ -1343,12 +1442,18 @@ func _draw_fade(on: Control, at: Vector2, size: Vector2, all: float, y: float) -
 		on.draw_polygon([b - Vector2(0, down), b + Vector2(w, -down), b + Vector2(w, 0), b], [none, none, PAPER, PAPER])
 	var x := at.x + w + 3.5
 	var bar_h := maxf(36.0, h * h / all)
-	on.draw_line(Vector2(x + 2.0, at.y + 2.0), Vector2(x + 2.0, at.y + h - 2.0), Color(TEAK, 0.14), 4.0)
-	on.draw_style_box(sbox(Color(TEAK, 0.6), 2, Color(0, 0, 0, 0), 0, 0), Rect2(x, at.y + (h - bar_h) * clampf(y / over, 0.0, 1.0), 4.0, bar_h))
+	on.draw_line(Vector2(x + 2.0, at.y + 2.0), Vector2(x + 2.0, at.y + h - 2.0), Color(TEAK, BAR_TRACK), 4.0)
+	on.draw_style_box(sbox(Color(TEAK, BAR_HANDLE), 2, Color(0, 0, 0, 0), 0, 0), Rect2(x, at.y + (h - bar_h) * clampf(y / over, 0.0, 1.0), 4.0, bar_h))
 
 ## A finger comes down on the sheet: whatever it lands on lets the drag through to the list it lies in, so that a
 ## swipe may begin on a tile, a card or a text (Godot then takes the press back). Bars to drag keep it for themselves.
+static var fingers := DisplayServer.is_touchscreen_available()   # what the player uses: fingers on glass, or a mouse and keys
+
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		fingers = true
+	elif ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION or ev is InputEventKey and ev.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		fingers = false
 	if tutor != null:
 		tutor.saw(ev)
 	if lay != null:
@@ -1647,7 +1752,7 @@ func _quest_draw() -> void:
 		c.queue_free()
 	var ok := g.quest_ok and not done
 	quest_box.add_theme_stylebox_override("panel", sbox(Color(JADE.darkened(0.25), 0.92) if ok else Color(INK, 0.84), R_BTN, GOLD, 2, 7))
-	var maxw := minf(360.0, _vp.x - 16.0)
+	var maxw := minf(400.0 if ok and not quest_open else 360.0, _vp.x - 16.0)
 	var v := vbox(4)
 	quest_box.add_child(v)
 	var h := hbox(GAP)
@@ -1660,7 +1765,8 @@ func _quest_draw() -> void:
 		h.add_child(tl)
 	else:
 		quest_box.custom_minimum_size = Vector2(0, TOUCH)
-		h.add_child(lbl_clip(text, 18, CREAM, maxw - (190.0 if ok else 110.0)))
+		var rest := 64.0 + (0.0 if done else text_w("%d/%d" % [prog[0], prog[1]], 17)) + (text_w(L.t("claim"), 22) + 62.0 if ok else 0.0)   # (the picture, the count, the button)
+		h.add_child(lbl_two(text, 18, CREAM, maxw - rest))
 	if not done:
 		h.add_child(lbl("%d/%d" % [prog[0], prog[1]], 17, GOLD))
 	if ok:
@@ -2085,6 +2191,7 @@ func _store_cell(grid: GridContainer, k: String, list: Array[Callable]) -> void:
 	var tap := func() -> void:
 		bubble(good_tip(k, true) + (g.homewater.note() if k == "air" else ""), cell)   # (water: who uses it, homes included)
 	tappable(cell, tap)
+	cell.tooltip_text = L.t(k)
 	store_taps[k] = tap
 	list.append(func() -> void:
 		if not is_instance_valid(l):
@@ -2169,9 +2276,16 @@ func _tabs() -> ScrollContainer:
 		tabs.add_child(b)
 	return ts
 
-## The four shelves of the decorations, each shown by one of its pieces.
-func _decor_tabs() -> HBoxContainer:
-	var h := hbox(6)
+## The four shelves of the decorations, each shown by one of its pieces. On a wide screen they stand beside the pieces, two by two: a
+## row above them would lift the tabs out from under the finger that has just pressed one.
+func _decor_tabs() -> Container:
+	var h: Container = hbox(6)
+	if _wide:
+		h = GridContainer.new()
+		(h as GridContainer).columns = 2
+		h.add_theme_constant_override("h_separation", 6)
+		h.add_theme_constant_override("v_separation", 6)
+		h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var tabs: Array = [["border", "pagar"], ["garden", "bunga"], ["street", "lampu"], ["monument", "tugu_kancil"]]
 	if g.run == null:
 		tabs.append(["trophy", "astaka_juara"])   # what was won in the short runs stands at home
@@ -2181,7 +2295,7 @@ func _decor_tabs() -> HBoxContainer:
 		var on: bool = e[0] == build_grp
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", sbox(PAPER if on else PAPER2, R_CHIP, MAROON if on else Color(TEAK, 0.35), 3 if on else 1, 3))
-		p.custom_minimum_size = Vector2(0, TOUCH)
+		p.custom_minimum_size = Vector2(136 if _wide else 0, 50 if _wide else int(TOUCH))
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var c := hbox(4)
 		c.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2205,15 +2319,24 @@ func open_build() -> void:
 	else:
 		head_box.add_child(lbl(L.t("build"), F_L + 2, MAROON))
 		sheet_body.add_child(_tabs())
-	if build_cat == "decor":
-		sheet_body.add_child(_decor_tabs())
 	var ids: Array[String] = []
 	for id: String in D.ORDER:
 		if D.B.has(id) and (D.B[id]["cat"] == build_cat or build_cat == "*") and (build_cat != "decor" or D.decor_group(id) == build_grp) and g.offered(id):
 			ids.append(id)
 	var sc := ScrollContainer.new()
 	sc.scroll_deadzone = 12
-	sheet_body.add_child(sc)
+	var shelves := _decor_tabs() if build_cat == "decor" else null
+	if shelves != null and _wide:
+		var beside := hbox(GAP)
+		beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sheet_body.add_child(beside)
+		beside.add_child(shelves)
+		sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		beside.add_child(sc)
+	else:
+		if shelves != null:
+			sheet_body.add_child(shelves)
+		sheet_body.add_child(sc)
 	var grid := GridContainer.new()
 	grid.add_theme_constant_override("h_separation", GAP)
 	grid.add_theme_constant_override("v_separation", GAP)
@@ -2230,9 +2353,8 @@ func open_build() -> void:
 		var cols := 4 if _vp.x >= 640.0 else 3
 		grid.columns = cols
 		cw = floorf((_sheet_w() - 24.0 - 12.0 - GAP * (cols - 1)) / cols)
-		var rows := int(ceil(float(ids.size()) / cols))
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		sc.custom_minimum_size = Vector2(0, minf(rows * (CARD_H + GAP) - GAP, 2.3 * (CARD_H + GAP)))
+		sc.custom_minimum_size = Vector2(0, 2.3 * (CARD_H + GAP) - (TOUCH + GAP if shelves != null else 0.0))   # (as high for few pieces as for many: the tabs above do not move)
 	for id in ids:
 		grid.add_child(_build_card(id, cw))
 
@@ -2553,6 +2675,8 @@ func _cost_btn(glyph: String, word: String, kind: int, cb: Callable) -> Dictiona
 	h.add_child(icon(glyph, 28, true))
 	var wl := lbl(word, 20, CREAM)
 	wl.visible = word != ""
+	if word == "" and glyph == "upgrade":
+		b.tooltip_text = L.t("upgrade")
 	h.add_child(wl)
 	var costs := flow(8, 0)
 	costs.alignment = FlowContainer.ALIGNMENT_END
@@ -2625,6 +2749,7 @@ func _worker_row(b: Game.Bld) -> void:
 				faces[k].set_meta("key", want)
 				faces[k].texture = tex_of(want, 38)
 			faces[k].set_meta("u", u)
+			faces[k].tooltip_text = g.agents.name_of(u) if u != null else L.t("tip_free")
 			faces[k].modulate = Color.WHITE if k < b.workers else Color(0.3, 0.24, 0.2, 0.3)
 		cnt.text = "%d/%d" % [b.workers, b.slots]
 		minus.disabled = b.workers <= 0
@@ -3061,6 +3186,7 @@ func _order_chip() -> void:
 
 ## Who asks, for what (have / wanted), and what they pay.
 func open_orders() -> void:
+	var again := sheet.visible and sheet_kind == "orders"
 	_open("orders", L.t("orders"), "order")
 	var shown = g.orders.open.duplicate()   # one has run out, or another has come, while this is read: made again
 	updaters.append(func() -> void:
@@ -3076,7 +3202,7 @@ func open_orders() -> void:
 		sheet_body.add_child(p)
 		var h := hbox(GAP)
 		p.add_child(h)
-		h.add_child(pic(str(o["who"]), 58, true))
+		h.add_child(pic("perahu~0" if o["by"] == "ship" and L.inland() else str(o["who"]), 58, true))
 		var v := vbox(2)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3105,6 +3231,9 @@ func open_orders() -> void:
 					open_orders()
 			else:
 				toast(L.t("not_enough"), 1), 2, "", 26)
+		b.tooltip_text = L.t("tip_give")
+		if again:   # one is gone and the next has come under the finger: it was not meant
+			ActRow.guard(b, Luck.ms())
 		b.custom_minimum_size = Vector2(56, TOUCH + 4.0)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)
@@ -3317,7 +3446,7 @@ func open_trade() -> void:
 	var kind: String = g.ship["kind"]
 	var hd := hbox(GAP)
 	sheet_body.add_child(hd)
-	hd.add_child(pic(kind + "1", 64, true))
+	hd.add_child(pic(kind + "1" if not L.inland() else "perahu~0", 64, true))
 	hd.add_child(lbl(L.t("ship_" + str(g.ship.get("from", kind))), 20, INK, true))
 	var deals: Array = g.ship["deals"]
 	for k in deals.size():
@@ -3794,10 +3923,10 @@ func _tile(glyph: String, word: String, state: String, kind: int, cb: Callable) 
 		b.add_theme_font_size_override("font_size", clampi(int(17.0 * word_room(b) / maxf(need, 1.0)), 13, 17)))
 	return b
 
-## How much room there is for the words of a button, beside its picture.
+## How much room there is for the words of a button, beside its picture (or under it, where the whole width is theirs).
 static func word_room(b: Button) -> float:
 	var room := b.size.x - b.get_theme_stylebox("normal").get_minimum_size().x
-	if b.icon != null:
+	if b.icon != null and b.vertical_icon_alignment != VERTICAL_ALIGNMENT_TOP:
 		room -= minf(b.icon.get_width(), b.get_theme_constant("icon_max_width")) + b.get_theme_constant("h_separation")
 	return room
 
@@ -3835,7 +3964,11 @@ func _vol_row(glyph: String, word: String, is_sound: bool) -> Control:
 	s.add_theme_stylebox_override("grabber_area_highlight", _bar_box(GOLD if is_sound else JADE))
 	for k: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		s.add_theme_icon_override(k, _knob())
+	var num_ := lbl("%d%%" % roundi(s.value * 100.0), 18, INK)
+	num_.custom_minimum_size = Vector2(54, 0)
+	num_.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	s.value_changed.connect(func(v: float) -> void:
+		num_.text = "%d%%" % roundi(v * 100.0)
 		if is_sound:
 			Prefs.vol_sound = v
 			Prefs.sound = v > 0.02
@@ -3850,6 +3983,7 @@ func _vol_row(glyph: String, word: String, is_sound: bool) -> Control:
 		if (Prefs.sound if is_sound else Prefs.music) != on:
 			open_settings())       # the button shows off / on
 	h.add_child(s)
+	h.add_child(num_)
 	return h
 
 func _bar_box(c: Color) -> StyleBoxFlat:
@@ -3926,7 +4060,7 @@ func open_settings() -> void:
 			TurnNote.set_sideways(not Prefs.sideways)
 			open_settings()))
 	home_note.tile(grid)
-	if Feel.can_buzz():
+	if Feel.in_hand():
 		grid.add_child(_tile("buzz", L.t("buzz"), L.t("on") if Prefs.buzz else L.t("off"), 2 if Prefs.buzz else 1, func() -> void:
 			Prefs.buzz = not Prefs.buzz
 			Prefs.save_all()

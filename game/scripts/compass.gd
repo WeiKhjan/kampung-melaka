@@ -48,6 +48,7 @@ func _init(u: UI) -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_meta("tap", true)
+	tooltip_text = L.t("tip_north")
 	ui.rig.touched.connect(_looked)
 	ui.rig.turned.connect(_known)
 
@@ -134,7 +135,7 @@ func _others() -> Array[Rect2]:
 			all.append_array(c.get_children())
 	var out: Array[Rect2] = []
 	for c: Variant in all:
-		if is_instance_valid(c) and (c is PanelContainer or c is BoxContainer or c is GridContainer or c is Button) and c != ui.toasts and c.is_visible_in_tree() and c.modulate.a > 0.05:
+		if is_instance_valid(c) and (c is PanelContainer or c is BoxContainer or c is GridContainer or c is ActRow or c is Button) and c != ui.toasts and c.is_visible_in_tree() and c.modulate.a > 0.05:
 			out.append(c.get_global_rect())
 	return out
 

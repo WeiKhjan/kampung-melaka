@@ -58,6 +58,8 @@ func zoom() -> float:
 
 ## The player has pinched or turned the wheel while walking: within bounds, and remembered for the next walk.
 func pinched() -> void:
+	if w.out():   # (not the view of a walk)
+		return
 	rig.zoom = clampf(rig.zoom, CamRig.ZOOM_MIN, FAR)
 	if rig._wheel > 0.0:   # (a wheel is still on its way there)
 		rig._wheel = clampf(rig._wheel, CamRig.ZOOM_MIN, FAR)
@@ -72,7 +74,7 @@ func _fit() -> float:
 
 ## Every frame, whether anybody walks or not.
 func frame(dt: float) -> void:
-	var on = w.mode == "walk" and w.who != null and is_instance_valid(w.who.node) and not off and not (w.play != null and w.play.own_view)
+	var on = w.mode == "walk" and w.who != null and is_instance_valid(w.who.node) and not off and not w.out() and not (w.play != null and w.play.own_view)
 	if not on:
 		_to = Vector3.INF
 		if _t <= 0.0:
