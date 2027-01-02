@@ -1817,11 +1817,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var k := _fingers.values()
 			var d := (k[0] as Vector2).distance_to(k[1])
 			if d > 1.0 and _pinch > 1.0:
-				rig._zoom_by(_pinch / d)
+				if (play != null and play.own_view) or not rig.twist(k[0], k[1], false):   # (they pinch or they turn, never both)
+					rig._zoom_by(_pinch / d)
 				_glide = false
 				view.pinched()
-				if play == null or not play.own_view:
-					rig.twist(k[0], k[1], false)
 			_pinch = d
 	elif (play == null or not play.own_view) and rig.swing(ev):
 		pass
