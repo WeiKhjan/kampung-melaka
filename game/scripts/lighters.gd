@@ -128,7 +128,7 @@ var hands_off := 0.0           # the furthest a pair of hands was from what it h
 
 ## Is there room off this pier for a ship at anchor and the round of the boats?
 static func room(game: Game, b: Game.Bld) -> bool:
-	if off or game == null or game.run != null or b == null or absf(b.rot) > 0.01 or not deep(b.i, b.j):
+	if off or L.inland() or game == null or game.run != null or b == null or absf(b.rot) > 0.01 or not deep(b.i, b.j):
 		return false
 	var sea := Rect2(b.i - 1.6, b.j + 4.9, 9.0, 5.8)
 	for o: Game.Bld in game.blds:

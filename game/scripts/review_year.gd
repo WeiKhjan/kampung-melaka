@@ -242,13 +242,19 @@ static func check(m: Node) -> void:
 			print("bad: the flowers of the feast are not as they should be")
 			bad += 1
 		var n_eve := y.flowers
-		# the Saver setting: none at all, and the shaders hear of none
+		# the Saver setting: the very same ones in the very same places (nothing on the land changes with the setting), and no dearer than this
+		var stood := y.spots.duplicate(true)
 		Prefs.low = true
 		y._tend()
 		y.refresh(true)
 		sent = y._sent   # (what Year told the shaders: a headless run has no renderer to ask)
-		if y.flowers != 0 or not y._beds.is_empty() or sent.z != 0.0:
-			print("bad: the Saver setting still draws flowers")
+		if y.spots != stood or y.flowers != n_eve or sent.z < 0.99 or y._beds.size() > 3 or y.weight() > 45000:
+			print("bad: in the Saver setting other flowers stand on the land (%d for %d, %d triangles)" % [y.flowers, n_eve, y.weight()])
+			bad += 1
+		y._clear()   # ...and when the kampung is opened in that setting
+		y._tend()
+		if y.spots != stood:
+			print("bad: opened in the Saver setting other flowers stand on the land")
 			bad += 1
 		Prefs.low = false
 		y._tend()

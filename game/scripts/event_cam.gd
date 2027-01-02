@@ -154,7 +154,7 @@ func tick(dt: float) -> void:
 	if not on:
 		return
 	var open := _panel()
-	if (open != "" and open != _had) or main.walk.mode != "" or not ui.placing.is_empty():
+	if (open != "" and open != _had) or (main.walk.mode != "" and not main.walk.out()) or not ui.placing.is_empty():
 		let_go()
 		return
 	if _aim != Vector3.INF and rig._goal != _aim:   # somebody has sent the camera elsewhere
@@ -280,6 +280,8 @@ func _free() -> Rect2:
 			end = ui.sheet.position.y
 		elif ui.bar.visible:
 			end = ui.bar.position.y
+		if main.walk.card.visible and main.walk.card.size.x > s.x * 0.5:   # (a look from a walk, on an upright phone)
+			top = maxf(top, main.walk.card.position.y + main.walk.card.size.y)
 	if not ui._bars.is_empty() and ui._bars[0].visible:
 		top = maxf(top, s.y * 0.085)
 		end = minf(end, s.y * 0.915)

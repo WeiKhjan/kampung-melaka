@@ -85,6 +85,16 @@ static func can_buzz() -> bool:
 			_can = 1 if bool(JavaScriptBridge.eval("typeof navigator.vibrate === 'function'", true)) else 0
 	return _can == 1
 
+## Something that is held in a hand and can buzz: a phone, or a web page on one (a browser on a computer says it can, and does nothing).
+static func in_hand() -> bool:
+	if as_phone >= 0:
+		return as_phone == 1
+	if OS.has_feature("web"):
+		return can_buzz() and bool(JavaScriptBridge.eval("window.matchMedia('(pointer: coarse)').matches", true))
+	return OS.has_feature("mobile")
+
+static var as_phone := -1   # checks: 1 as on a phone, 0 as on a computer
+
 static func buzz(ms: int) -> void:
 	if not Prefs.buzz or not can_buzz():
 		return

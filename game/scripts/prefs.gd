@@ -41,6 +41,7 @@ static var full := false         # computers: the whole screen (Desk)
 static var walk_zoom := 0.0     # how near the player likes the view when walking as a villager (0: not chosen yet; WalkCam)
 
 static var eyes := false         # walking as a villager one looks out of their own eyes (Eyes)
+static var told_keys := false    # which keys walk has been said, to somebody without fingers on the glass (Walk)
 static var told_eyes := false    # ...and how to look round there has been said
 
 static var tutor := 0           # how far the first-minutes hints have got; -1: seen or skipped
@@ -88,6 +89,7 @@ static func load_all() -> void:
 	walk_zoom = float(d.get("wz", 0.0))
 	eyes = bool(d.get("ey", false))
 	told_eyes = bool(d.get("te", false))
+	told_keys = bool(d.get("tk", false))
 	full = bool(d.get("full", false))
 	book_page = str(d.get("bk", "building"))
 
@@ -95,5 +97,5 @@ static func save_all() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"lang": L.lang, "sound": sound, "music": music, "vs": vol_sound, "vm": vol_music, "low": low, "intro": seen_intro, "hand": by_hand, "tutor": tutor, "tutor_me": tutor_me,
-			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "tw": told_side, "hm": told_home, "hn": home_next, "sw": sideways, "ts": told_trees, "tl": told_lay, "tv": told_turn, "tt": told_thumb, "wz": walk_zoom, "ey": eyes, "te": told_eyes, "full": full, "sb": sit_back, "tsb": told_sit, "al": album, "sf": soft, "bk": book_page}))
+			"qn": quick_night, "cam": auto_cam, "hz": hazards, "bz": buzz, "dg": doing, "tn": told_night, "tg": told_glim, "tm": told_malam, "tc": told_code, "tw": told_side, "hm": told_home, "hn": home_next, "sw": sideways, "ts": told_trees, "tl": told_lay, "tv": told_turn, "tt": told_thumb, "wz": walk_zoom, "ey": eyes, "te": told_eyes, "tk": told_keys, "full": full, "sb": sit_back, "tsb": told_sit, "al": album, "sf": soft, "bk": book_page}))
 		f.close()

@@ -5,13 +5,78 @@ extends RefCounted
 static var lang := 0   # 0 zh, 1 en, 2 ms
 const NAMES := ["中文", "English", "Bahasa Melayu"]
 
+static var _here := {}   # what is called otherwise in the place one has settled in (INLAND)
+
 static func t(key: String, args: Array = []) -> String:
 	if not T.has(key):
 		return key
-	var s: String = (T[key] as Array)[lang]
+	var s: String = (_here.get(key, T[key]) as Array)[lang]
 	if args.is_empty():
 		return s
 	return s % args
+
+## Where one has settled (Terrain.use_site): a place without a sea has words of its own for its rank, for raids and for whoever
+## comes by boat.
+static func settle(id: String) -> void:
+	_here = {}
+	for which: String in INLAND_OF.get(id, []):
+		_here.merge(INLAND[which])
+
+static func inland() -> bool:
+	return not _here.is_empty()
+
+const INLAND_OF := {"negara": ["all", "river"], "chini": ["all", "river", "lake"], "cameron": ["all", "hills"], "bengoh": ["all", "hills"]}   # Terrain.SITES
+const INLAND := {
+	"all": {
+		"need_sea": ["要建在南边的水岸上", "Must stand on the shore in the south", "Mesti di tebing air di selatan"],
+		"q_pel": ["在南边的水岸建造港口", "Build the Harbour on the south shore", "Bina Pelabuhan di tebing selatan"],
+		"raid_warn": ["强盗来袭！", "Robbers are raiding!", "Penyamun menyerang!"],
+		"foe_lanun": ["强盗", "The robbers", "Penyamun"],
+		"q_raid": ["击退一次强盗来袭", "Repel a robber raid", "Tewaskan serangan penyamun"],
+		"log_raid": ["第一次打退了强盗。", "Robbers were beaten back for the first time.", "Penyamun dipatahkan buat kali pertama."],
+		"d_gelanggang": ["训练马来武术武士（Pendekar），抵御老虎和强盗。", "Trains silat warriors (pendekar) to fight off tigers and robbers.", "Melatih pendekar silat untuk menentang harimau dan penyamun."],
+		"d_pelabuhan": ["各国商人乘船来到这里。把货物卖给大明和古吉拉特的商人。", "Merchants from many lands come here by boat. Sell goods to Ming and Gujarati merchants.", "Pedagang dari pelbagai negeri datang ke sini dengan perahu."],
+		"ship_in": ["%s到了", "%s have arrived", "%s telah tiba"],
+		"ship_gone": ["商人们上路回去了", "The merchants have gone on their way", "Para pedagang telah berangkat pulang"],
+		"no_ship": ["港里没有商人", "No merchants are in port", "Tiada pedagang di pelabuhan"],
+		"cant_ship": ["港口现在没有商人。", "There are no merchants in port just now.", "Tiada pedagang di pelabuhan sekarang."],
+		"tip_deals": ["商人每次带来的买卖笔数", "Deals the merchants bring each time", "Urus niaga setiap kali pedagang datang"],
+		"ship_junk": ["大明商人", "Ming merchants", "Pedagang Ming"],
+		"ship_dhow": ["古吉拉特商人", "Gujarati merchants", "Pedagang Gujarat"],
+		"ship_ming": ["大明商人", "Ming merchants", "Pedagang Ming"],
+		"ship_ryukyu": ["琉球商人", "Ryukyu merchants", "Pedagang Ryukyu"],
+		"ship_gujarat": ["古吉拉特商人", "Gujarati merchants", "Pedagang Gujerat"],
+		"ship_keling": ["科罗曼德商人", "Coromandel merchants", "Pedagang Koromandel"],
+		"ship_arab": ["阿拉伯商人", "Arab merchants", "Pedagang Arab"],
+		"log_ship": ["第一批商人到了，是从%s来的。", "The first merchants came, from %s.", "Pedagang pertama tiba, dari %s."],
+		"al_ship": ["从%s来的商人", "Merchants from %s", "Pedagang dari %s"],
+		"news_gift": ["商人来过，留下一件礼物：%s", "Merchants called, and left a gift: %s", "Pedagang singgah dan meninggalkan hadiah: %s"],
+		"log_th_nakhoda": ["从%s来的商人正在港里，领头的上岸给新人贺喜，还带来一箱礼物。", "Merchants from %s were in port: their headman came to the wedding with a chest of gifts.", "Pedagang dari %s berada di pelabuhan: ketuanya datang meraikan pengantin dengan sepeti hadiah."],
+		"th_nakhoda_t": ["★ 港里的商人来贺喜", "★ The headman of the merchants in port has come to the wedding", "★ Ketua pedagang di pelabuhan datang meraikan pengantin"],
+		"log_th_teller": ["和从%s来的商人同路，来了一位说书人。", "A teller of tales came with the merchants from %s.", "Seorang penglipur lara datang bersama pedagang dari %s."],
+		"th_lipur_t": ["★ 与商人同来的说书人点起了灯", "★ The teller of tales who came with the merchants has lit his lamp", "★ Penglipur lara yang datang bersama pedagang sudah memasang pelita"],
+	},
+	"river": {
+		"era3": ["江城", "River City", "Bandar Sungai"],
+		"q_ist3": ["把王宫升到 3 级，成为江城", "Raise the Palace to level 3", "Naikkan Istana ke tahap 3"],
+		"raid_warn_portugis": ["葡萄牙人沿河而来！火枪兵登岸了", "The Portuguese have come up the river! Musketeers are landing", "Portugis mudik ke hulu! Askar bersenapang mendarat"],
+		"raid_warn_belanda": ["荷兰人沿河而来！火枪兵登岸了", "The Dutch have come up the river! Musketeers are landing", "Belanda mudik ke hulu! Askar bersenapang mendarat"],
+		"raid_warn_inggeris": ["英国人沿河而来！红衫军登岸了", "The British have come up the river! Redcoats are landing", "Inggeris mudik ke hulu! Askar baju merah mendarat"],
+		"tour_land": ["有游人沿河而来，要到处走走看看", "Visitors have come up the river to see the place", "Pelawat telah mudik ke hulu untuk melihat-lihat"],
+	},
+	"lake": {
+		"era3": ["湖城", "Lake City", "Bandar Tasik"],
+		"q_ist3": ["把王宫升到 3 级，成为湖城", "Raise the Palace to level 3", "Naikkan Istana ke tahap 3"],
+	},
+	"hills": {
+		"era3": ["山城", "Hill City", "Bandar Tanah Tinggi"],
+		"q_ist3": ["把王宫升到 3 级，成为山城", "Raise the Palace to level 3", "Naikkan Istana ke tahap 3"],
+		"raid_warn_portugis": ["葡萄牙人翻山而来！火枪兵渡湖登岸了", "The Portuguese have come over the hills! Musketeers are crossing the lake", "Portugis datang merentas bukit! Askar bersenapang menyeberangi tasik"],
+		"raid_warn_belanda": ["荷兰人翻山而来！火枪兵渡湖登岸了", "The Dutch have come over the hills! Musketeers are crossing the lake", "Belanda datang merentas bukit! Askar bersenapang menyeberangi tasik"],
+		"raid_warn_inggeris": ["英国人翻山而来！红衫军渡湖登岸了", "The British have come over the hills! Redcoats are crossing the lake", "Inggeris datang merentas bukit! Askar baju merah menyeberangi tasik"],
+		"tour_land": ["有游人翻山渡湖而来，要到处走走看看", "Visitors have come over the hills to see the place", "Pelawat telah datang merentas bukit untuk melihat-lihat"],
+	},
+}
 
 const T := {
 	"title": ["甘榜马来西亚", "Kampung Malaysia", "Kampung Malaysia"],
@@ -354,8 +419,8 @@ const T := {
 	"quality": ["画质", "Graphics", "Grafik"],
 	"high": ["精细", "Fine", "Halus"],
 	"low": ["省电", "Saver", "Jimat"],
-	"on": ["开", "On", "Buka"],
-	"off": ["关", "Off", "Tutup"],
+	"on": ["开", "On", "Hidup"],
+	"off": ["关", "Off", "Mati"],
 	# the player's kampungs (Shelf)
 	"kp_title": ["我的甘榜", "My kampungs", "Kampung saya"],
 	"kp_n": ["%d 个", "%d kept", "%d disimpan"],
@@ -587,13 +652,13 @@ const T := {
 	"q_ist2": ["把王宫升到 2 级，成为市镇", "Raise the Palace to level 2", "Naikkan Istana ke tahap 2"],
 	"q_gel": ["建造武术场", "Build the Silat Arena", "Bina Gelanggang Silat"],
 	"q_train": ["训练 2 位武士", "Train 2 warriors", "Latih 2 orang pendekar"],
-	"q_tiger": ["击退一只老虎（入夜后出没）", "Drive off a tiger (they come at night)", "Tewaskan seekor harimau (muncul waktu malam)"],
+	"q_tiger": ["击退一只老虎（入夜后出没）", "Drive off a tiger (they come at night)", "Tewaskan harimau (muncul waktu malam)"],
 	"q_kebun": ["开一座香料园", "Plant a Spice Garden", "Buka Kebun Rempah"],
 	"q_hero": ["把一位英雄升到 3 级", "Raise a hero to level 3", "Naikkan seorang wira ke tahap 3"],
 	"q_gudang": ["建一座谷仓", "Build a Granary", "Bina Gudang"],
 	"q_ist3": ["把王宫升到 3 级，成为港城", "Raise the Palace to level 3", "Naikkan Istana ke tahap 3"],
 	"q_pel": ["在海边建造港口", "Build the Harbour on the shore", "Bina Pelabuhan di tepi laut"],
-	"q_trade": ["和商船做成 2 笔买卖", "Close 2 deals with trading ships", "Selesaikan 2 urus niaga dengan kapal dagang"],
+	"q_trade": ["和商船做成 2 笔买卖", "Close 2 deals with trading ships", "Buat 2 urus niaga dengan kapal dagang"],
 	"q_kedai": ["建造峇峇娘惹店屋", "Build the Baba Nyonya Shophouse", "Bina Rumah Kedai Baba Nyonya"],
 	"q_raid": ["击退一次海盗来袭", "Repel a pirate raid", "Tewaskan serangan lanun"],
 	"q_decor": ["繁荣达到 20", "Reach 20 Prosperity", "Capai 20 Seri"],
@@ -692,7 +757,7 @@ const T := {
 	"c_kadazan": ["卡达山杜顺人", "Kadazan-Dusun", "Kadazan-Dusun"],
 	"c_iban": ["伊班人", "Iban", "Iban"],
 	"comm_welcome": ["%s家庭听说了，会陆续搬来！", "%s families will come to settle!", "Keluarga %s akan datang menetap!"],
-	"comm_first": ["第一户%s人家搬来了", "The first %s family has arrived", "Keluarga %s yang pertama telah tiba"],
+	"comm_first": ["第一户%s家庭搬来了", "The first %s family has arrived", "Keluarga %s yang pertama telah tiba"],
 	"comm_new": ["新村民：%s", "New villager: %s", "Penduduk baharu: %s"],
 	# needs and the town overview
 	"happy": ["幸福", "Happiness", "Kegembiraan"],
@@ -1137,7 +1202,7 @@ const T := {
 	"peace_off": ["有了瞭望塔或武术场，海盗和老虎才会来", "Raids and tigers come once you post guards", "Lanun dan harimau datang selepas ada pengawal"],
 	"guard_on": ["有了守卫：老虎和海盗可能来犯", "Guards posted: tigers and raids may come", "Pengawal bertugas: harimau dan lanun mungkin datang"],
 	"q_tiger_p": ["猎到 40 只猎物", "Bring down 40 animals", "Tumpaskan 40 ekor buruan"],
-	"q_raid_p": ["和商船做成 4 笔买卖", "Close 4 deals with trading ships", "Selesaikan 4 urus niaga dengan kapal dagang"],
+	"q_raid_p": ["和商船做成 4 笔买卖", "Close 4 deals with trading ships", "Buat 4 urus niaga dengan kapal dagang"],
 	"orders": ["订单", "Orders", "Pesanan"],
 	"order_give": ["交货", "Deliver", "Hantar"],
 	"no_orders": ["暂时没有订单", "No orders just now", "Tiada pesanan sekarang"],
@@ -1386,7 +1451,7 @@ const T := {
 	"log_begin": ["从这一天起，甘榜的事有人记下来了。", "From this day the kampung's story is written down.", "Mulai hari ini, kisah kampung dicatatkan."],
 	"log_era": ["甘榜进入新的阶段：%s。", "A new age for the kampung: %s.", "Zaman baru bagi kampung: %s."],
 	"log_first_b": ["第一座%s建成了。", "The first %s was built.", "%s yang pertama siap dibina."],
-	"log_comm": ["第一户%s人家搬来了。", "The first %s family arrived.", "Keluarga %s yang pertama tiba."],
+	"log_comm": ["第一户%s家庭搬来了。", "The first %s family arrived.", "Keluarga %s yang pertama tiba."],
 	"log_wedding_th": ["%s和%s成亲了：就是前几天傍晚坐在河边的那两位。", "%s and %s were married: the two who sat by the river the other evening.", "%s dan %s berkahwin: pasangan yang duduk di tepi sungai petang tempoh hari."],
 	"log_th_durian": ["夜里下了雨，榴梿落了一地。天一亮大家都出来捡，围坐着分着吃。", "Rain in the night brought the durians down. At first light everyone was out gathering, and shared them on the spot.", "Hujan malam menggugurkan durian. Sebaik subuh semua keluar memungut, lalu makan beramai-ramai."],
 	"log_th_syukur": ["着过火的那户人家摆了感恩宴，谢谢帮忙救火的邻居。", "The house that caught fire gave a meal of thanks to the neighbours who put it out.", "Rumah yang terbakar itu mengadakan kenduri kesyukuran untuk jiran yang memadamkan api."],
@@ -1413,11 +1478,11 @@ const T := {
 	"book_tales_d": ["这里记下你亲眼看过的事：一件事引出另一件事。点一下就能读。", "What you have seen happen here, one thing leading to another. Tap one to read it.", "Apa yang telah anda saksikan di sini, satu perkara membawa kepada yang lain. Ketik untuk membacanya."],
 	"book_tale_seen": ["第 %d 天第一次看到 · 共 %d 次", "First seen on day %d · %d times in all", "Pertama kali dilihat pada hari %d · %d kali semuanya"],
 	"log_wedding": ["%s和%s成亲了。", "%s and %s were married.", "%s dan %s berkahwin."],
-	"log_wedding_c": ["%s人家办了喜事。", "A wedding among the %s families.", "Kenduri kahwin dalam kalangan keluarga %s."],
+	"log_wedding_c": ["%s家庭办了喜事。", "A wedding among the %s families.", "Kenduri kahwin dalam kalangan keluarga %s."],
 	"log_birth": ["%s出生了，母亲是%s。", "%s was born, a child of %s.", "%s dilahirkan, anak kepada %s."],
 	"log_birth_c": ["%s出生了。", "%s was born.", "%s dilahirkan."],
 	"log_grown": ["%s长大了，开始为甘榜出力。", "%s came of age and joined the work of the kampung.", "%s sudah dewasa dan mula bekerja untuk kampung."],
-	"log_funeral": ["%s人家送别了一位老人。", "The %s families laid an elder to rest.", "Keluarga %s mengebumikan seorang orang tua."],
+	"log_funeral": ["%s家庭送别了一位老人。", "The %s families laid an elder to rest.", "Keluarga %s mengebumikan seorang orang tua."],
 	"log_sukan_0": ["运动会：红队第一，%s戴上了花环。", "Sports Day: the Red team took the day, and %s won a garland.", "Hari Sukan: Pasukan Merah juara, dan %s menerima kalungan bunga."],
 	"log_sukan_t0": ["运动会：红队第一。", "Sports Day: the Red team took the day.", "Hari Sukan: Pasukan Merah juara."],
 	"log_sukan_1": ["运动会：黄队第一，%s戴上了花环。", "Sports Day: the Yellow team took the day, and %s won a garland.", "Hari Sukan: Pasukan Kuning juara, dan %s menerima kalungan bunga."],
@@ -1564,6 +1629,7 @@ const T := {
 	"me_make": ["当我的角色", "Play as them", "Jadikan watak saya"],
 	"me_ill": ["%s病了，先歇一歇。", "%s is ill and must rest first.", "%s sakit, biar berehat dulu."],
 	"me_busy": ["%s正忙着，等一下再试。", "%s is busy just now. Try again soon.", "%s sedang sibuk. Cuba sebentar lagi."],
+	"me_page": ["我的角色", "My own villager", "Watak saya"],
 	"me_life": ["生平", "Life", "Kisah hidup"],
 	"me_friends": ["%d 位朋友", "%d friends", "%d kawan"],
 	"me_errands": ["帮忙 %d 次", "%d errands", "%d pertolongan"],
@@ -1689,7 +1755,7 @@ const T := {
 	"log_died_sea": ["%s出海没有回来，终年 %d 岁。", "%s was lost at sea, aged %d.", "%s hilang di laut, pada umur %d tahun."],
 	"log_died_tree": ["%s被倒下的大树压住，终年 %d 岁。", "%s was killed by a falling tree, aged %d.", "%s maut ditimpa pokok tumbang, pada umur %d tahun."],
 	"log_died_mine": ["%s在矿坑里出了事，终年 %d 岁。", "%s died in the mine, aged %d.", "%s maut di lombong, pada umur %d tahun."],
-	"log_funeral_of": ["%s入土为安，%s人家都来送行。", "%s was laid to rest, with the %s families beside the grave.", "%s selamat dikebumikan, diiringi keluarga %s."],
+	"log_funeral_of": ["%s入土为安，%s家庭都来送行。", "%s was laid to rest, with the %s families beside the grave.", "%s selamat dikebumikan, diiringi keluarga %s."],
 	"ev_funeral_of": ["今天送别%s", "%s is laid to rest today", "%s dikebumikan hari ini"],
 	"hm_title": ["怀念%s", "In memory of %s", "Mengenang %s"],
 	"hm_was_child": ["%s是这家的孩子。", "%s was a child of the house.", "%s ialah anak dalam rumah ini."],
@@ -1790,6 +1856,19 @@ const T := {
 	"res_own": ["你的村民%s在这里，点一点", "%s, your villager: tap here", "%s, watak anda: ketik di sini"],
 	"res_walk": ["点「%s」，由你来走", "Tap %s to walk as them", "Ketik %s untuk jadi dia"],
 	"res_stick": ["用拇指推一推，就会走", "Push with your thumb to walk", "Tolak dengan ibu jari untuk jalan"],
+	"walk_keys": ["W A S D 走路 · E 做眼前的事 · V 换视角", "W A S D to walk · E to do what is offered · V for your own eyes", "W A S D untuk berjalan · E untuk buat · V untuk mata sendiri"],
+	"tip_prev": ["上一页", "Back a page", "Halaman sebelumnya"],
+	"tip_next": ["下一页", "Next page", "Halaman seterusnya"],
+	"tip_turn": ["转个方向", "Turn", "Pusing"],
+	"tip_photo": ["拍照", "Photograph", "Ambil gambar"],
+	"tip_pause": ["暂停", "Pause", "Jeda"],
+	"tip_pace": ["速度", "Speed", "Kelajuan"],
+	"tip_fewer": ["少一个人", "One worker fewer", "Kurang seorang pekerja"],
+	"tip_more": ["多一个人", "One worker more", "Tambah seorang pekerja"],
+	"tip_free": ["空着的位置", "A free place", "Tempat kosong"],
+	"tip_give": ["交货", "Hand it over", "Serahkan"],
+	"tip_about": ["介绍", "About it", "Tentangnya"],
+	"tip_north": ["转回原来的方向", "Turn the view back", "Pusing semula pandangan"],
 	"res_keys": ["按 W A S D 走路", "Walk with W A S D", "Berjalan dengan W A S D"],
 	"res_to": ["走到%s身边", "Walk up to %s", "Dekati %s"],
 	"res_greet": ["点「%s」，打个招呼", "Tap %s to say hello", "Ketik %s untuk menyapa"],

@@ -27,7 +27,7 @@ var act := ""                # while walking: "" on foot, sit, eat, join, pet
 var act_t := 0.0
 var root: Control
 var card: PanelContainer
-var acts: GridContainer      # what one can do here: one row if there is room, else more
+var acts: ActRow             # what one can do here, each deed in a place of its own
 var stick: Control
 var word: Label              # what they are doing
 var say: Label               # what they are saying (Talk)
@@ -37,6 +37,7 @@ var bubbles         # ...and who puts them there (what is said: Says)
 var doing             # small pictures over heads: what somebody has just begun to do
 var _key := ""
 var _acts_key := ""
+var _acts_act := ""          # what was being done when they were last laid out
 var _held := 0.0             # the player has moved the view: wait a little before going back
 var _glide := false
 var _tour_progress := 0.0
@@ -76,6 +77,7 @@ var err_box: PanelContainer  # what the errand in hand asks for next
 var _err_key := ""
 var _spot_b: Game.Bld
 var _place_t := 0.0
+var _word_w := 0.0           # how wide the longest of what they have been doing was
 var _cross := true           # the crossroads of whoever is walked as lies open on the card (false: put by for now)
 var find_box: PanelContainer # the line that is out, and what has just been caught or picked up (Finds)
 var _find := {}              # the last catch or find, as Finds.take gives it
@@ -117,9 +119,7 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	doing = Doing.new(self)
 	card = PanelContainer.new()
 	root.add_child(card)
-	acts = GridContainer.new()
-	acts.add_theme_constant_override("h_separation", 10)
-	acts.add_theme_constant_override("v_separation", 10)
+	acts = ActRow.new()
 	root.add_child(acts)
 	card.visible = false
 	meet = Meet.new(self)
@@ -136,7 +136,10 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 	root.add_child(find_box)
 	rig.dragged.connect(func() -> void:
 		_held = 3.5
-		_tour_progress = 0.0)
+		_tour_progress = 0.0
+		come_back(true))
+	rig.touched.connect(come_back)
+	rig.tapped.connect(func(_at: Vector2) -> void: come_back())
 	a.lead = _drive
 	g.court.walk = self
 	a.seen = func(u: Agents.Unit, d: Vector2) -> Vector2: return Front.face(self, u, d)
@@ -146,6 +149,8 @@ func setup(game: Game, cam: CamRig, u: UI, m: Node) -> void:
 func open(u: Agents.Unit) -> void:
 	if mode == "walk":
 		return
+	if u != who:
+		_word_w = 0.0
 	who = u
 	if mode != "follow":
 		mode = "card"
@@ -179,6 +184,8 @@ func walk() -> void:
 	_glide = true
 	_key = ""
 	_acts_key = "-"
+	acts.clear()
+	_word_w = 0.0
 	act = ""
 	if ui.sheet.visible:
 		ui.close_sheet()
@@ -194,6 +201,10 @@ func walk() -> void:
 	if g.bonds.my_unit() == null:
 		become(u)
 	boat.greet()
+	if not UI.fingers and not Prefs.told_keys and not (ui.tutor != null and ui.tutor.on):   # (the guide shows the keys itself)
+		Prefs.told_keys = true
+		Prefs.save_all()
+		ui.toast(L.t("walk_keys"), 0)
 
 ## The first villager one walks as is the player's own from then on, until another is chosen.
 func become(u: Agents.Unit) -> void:
@@ -224,6 +235,7 @@ func as_me() -> void:
 ## The villager goes back to what they were about, from where they stand.
 func leave() -> void:
 	var u := who
+	_out = -1.0
 	meet.shut()
 	if mode == "walk" and g.court.is_sultan(u):
 		g.court.let_go()   # (he walks back to the Palace with his people)
@@ -303,6 +315,66 @@ func back() -> bool:
 		close()
 	return true
 
+# ---------- a look at something else ----------
+
+const VISIT := 12.0          # seconds the view stays with what the player asked to see; with a raid, until that is over
+const AFTER := 3.5           # ...and so long after it is over
+var _out := -1.0             # for how long the view has been away from whoever is walked (-1: it is with them)
+var _out_where := Callable()
+var _out_zoom := 6.5
+var _out_end := 0.0          # since when it has been over
+var _out_spin := 0.0         # how the view was turned before
+
+## Is the view at something the player has asked to see, while the one walked stands and waits?
+func out() -> bool:
+	return _out >= 0.0
+
+## Off to see something (UI.go_see) in the middle of a walk, as at any event (EventCam), and then back again: when it is over, after a
+## while, or as soon as the player steers, drags or taps. False: not now, there is a game in hand.
+func look_out(where: Callable, zoom: float) -> bool:
+	if mode != "walk" or who == null or play != null:
+		return false
+	meet.shut()
+	if not out():
+		_out_spin = Eyes.was if Eyes.on else rig.heading()
+	_out = 0.0
+	_out_end = 0.0
+	_out_where = where
+	_out_zoom = zoom
+	rig.with_one = false
+	if not Eyes.on:   # (else when they are shut: the usual view goes)
+		ui.main.moments.eye.go(where, zoom)
+	return true
+
+## The view is with the one walked again. `held`: the player is dragging it, and it waits as ever for them to have done.
+func come_back(held := false) -> void:
+	if not out():
+		return
+	_out = -1.0
+	ui.main.moments.eye.let_go()
+	_glide = true
+	if not held:
+		_held = 0.0
+		if absf(angle_difference(rig.heading(), _out_spin)) > 0.01 and not Eyes.on:
+			rig.round_to(_out_spin)
+
+func _visit(dt: float) -> void:
+	if not out() or Eyes.on:
+		return
+	_out += dt
+	var eye: EventCam = ui.main.moments.eye
+	var p: Vector3 = _out_where.call() if _out_where.is_valid() else Vector3.INF
+	if stick_moved() or play != null or meet.on():
+		come_back()
+	elif p == Vector3.INF:   # over: what is left of it
+		_out_end += dt
+		if _out_end > AFTER:
+			come_back()
+	elif _out > VISIT and not a.has_foe():
+		come_back()
+	elif not eye.on:   # (the next of the raiders: the one it was with has fallen)
+		eye.go(_out_where, _out_zoom)
+
 # ---------- every frame ----------
 
 func _process(dt_: float) -> void:
@@ -318,7 +390,8 @@ func _process(dt_: float) -> void:
 			close()
 	if mode == "walk" and who.director != null:   # a festival has asked for them
 		leave()
-	rig.with_one = mode == "walk" or (mode == "follow" and _held <= 0.0)
+	_visit(dt)
+	rig.with_one = mode == "walk" and not out() or (mode == "follow" and _held <= 0.0)
 	if _glide:
 		rig._wheel = -1.0
 	_duck(dt)
@@ -339,7 +412,7 @@ func _process(dt_: float) -> void:
 		return
 	Solid.work()
 	_held = maxf(0.0, _held - dt)
-	if mode != "card" and _held <= 0.0:
+	if mode != "card" and _held <= 0.0 and not out():
 		var at := who.node.position
 		rig._has_goal = false
 		var goal := Vector3(at.x, 0, at.z)
@@ -395,13 +468,8 @@ func _place() -> void:
 	var s := root.get_viewport_rect().size
 	card.reset_size()
 	var left := stick_home().x + R + 14.0   # (the thumb's place)
-	if acts.get_child_count() > 0:
-		var one := 0.0
-		for c in acts.get_children():
-			one = maxf(one, (c as Control).get_combined_minimum_size().x + 10.0)
-		acts.columns = clampi(int((s.x - left - 14.0 - ui._side.y + 10.0) / one), 2, maxi(2, acts.get_child_count()))
-	acts.reset_size()
-	acts.position = Vector2(s.x - acts.size.x - 14.0 - ui._side.y, s.y - acts.size.y - 16.0 - ui._inset_b)
+	acts.columns = clampi(int((s.x - left - 14.0 - ui._side.y + ActRow.GAP) / (ActRow.W + ActRow.GAP)), 2, ActRow.MOST)
+	acts.seat(Vector2(s.x - 14.0 - ui._side.y, s.y - 16.0 - ui._inset_b))
 	var y := s.y - card.size.y - 10.0 - ui._inset_b
 	if mode != "walk" and ui.bar.visible:
 		y = ui.bar.position.y - card.size.y - 8.0
@@ -412,9 +480,10 @@ func _place() -> void:
 		card.position.x = clampf(meet.box.position.x - card.size.x - 8.0, 8.0, card.position.x)
 	elif mode == "walk" and not g.hayat.now(who).is_empty():   # their crossroads or their promise is on it: to the side, not in front of whoever is walking
 		card.position = Vector2(s.x - card.size.x - 14.0 - ui._side.y, ui._top_bottom + 8.0)
-	elif mode == "walk" and s.x >= s.y * 1.2 and acts.visible and acts.get_child_count() > 0:   # between the thumb's place and what one can do, or if it is too wide for that, out of the way at the top
-		if card.size.x <= acts.position.x - 10.0 - left:
-			card.position.x = clampf(card.position.x, left, acts.position.x - 10.0 - card.size.x)
+	elif mode == "walk" and s.x >= s.y * 1.2:   # between the thumb's place and the place of all one could do, or if it is too wide for that, out of the way at the top: not by how many buttons there are just now, or its own would move with them
+		var end := s.x - 14.0 - ui._side.y - acts.columns * (ActRow.W + ActRow.GAP)
+		if card.size.x <= end - left:
+			card.position.x = clampf(card.position.x, left, end - card.size.x)
 		else:
 			card.position = Vector2(s.x - card.size.x - 14.0 - ui._side.y, ui._top_bottom + 8.0)
 	card.visible = not ui.hidden and not shy and ui.placing.is_empty() and (mode == "walk" or not ui.sheet.visible)
@@ -511,6 +580,9 @@ func _draw_card() -> void:
 	var now := L.t(Life.doing(u)) if act != "deed" or _errand_here else Deeds.title(_deed)
 	if word.text != now:
 		word.text = now
+		_word_w = maxf(_word_w, ceilf(ui.text_w(now, 16 if mode != "card" else 18)))
+		if mode != "card":   # (the buttons beside it do not move with every word)
+			word.custom_minimum_size.x = maxf(112.0, _word_w)
 	if say != null and is_instance_valid(say):
 		var asleep := u.anim == "sleep" or not u.node.visible
 		var line := "" if asleep else "“%s”" % Talk.line(g, u, int(Luck.ms() / 9000.0))
@@ -555,7 +627,7 @@ func _life_rows(col: VBoxContainer, u: Agents.Unit) -> void:
 		var r := ui.hbox(6)
 		col.add_child(r)
 		r.add_child(ui.icon("check" if int(e[1]) >= int(e[2]) else "clock", 18))
-		r.add_child(ui.lbl_clip("%s  %d/%d" % [e[0], e[1], e[2]], 15, UI.INK, wide - 26.0))
+		r.add_child(ui.lbl_two("%s  %d/%d" % [e[0], e[1], e[2]], 15, UI.INK, wide - 26.0))
 	if hy.by_self(u):
 		col.add_child(ui.lbl_clip(L.t("hy_self"), 13, UI.TEAK, wide))
 	var whom := _where(hy.other(u))
@@ -662,7 +734,7 @@ static func face_key(u: Agents.Unit) -> String:
 ## Whatever stands between the camera and the one we are with goes for as long as it does (Sight, SeeThrough).
 func _duck(dt: float) -> void:
 	# (whoever is walked at every distance one can walk at, WalkCam.FAR and all: from there a crown covers the whole of them)
-	var on := (mode == "walk" or (mode == "follow" and rig.zoom < 9.0)) and who != null and who.node.visible and not Eyes.on
+	var on := (mode == "walk" or (mode == "follow" and rig.zoom < 9.0)) and who != null and who.node.visible and not Eyes.on and not out()
 	var reach := clampf(rig.zoom * 0.34, 0.9, 1.8) * lerpf(1.0, rig.tight * 0.85, rig.walk)   # (walking, the picture is nearer: less will do)
 	_see_r = lerpf(_see_r, reach if on else 0.0, 1.0 - exp(-dt * 8.0))
 	if not on and _see_r < 0.03:
@@ -670,7 +742,7 @@ func _duck(dt: float) -> void:
 	if on:
 		_see_p = who.node.global_position + Vector3(0, 0.3, 0)
 	sight.frame(dt, rig, on, _see_p, [[who.pos, who.node.global_position.y]] if on else [], _see_r,
-		not Eyes.on and mode == "" and ui.title == null and ui.placing.is_empty() and not shy)   # (from here on it may be an event's: EventCam)
+		not Eyes.on and (mode == "" or out()) and ui.title == null and ui.placing.is_empty() and not shy)   # (from here on it may be an event's: EventCam)
 	if through == null:
 		through = SeeThrough.new(g, rig, sight)
 	through.frame(dt, ui.sel)
@@ -1361,12 +1433,26 @@ func _arrow(at: Vector2, high: float, tint: Color) -> void:
 	tri.append(tri[0])
 	stick.draw_polyline(tri, Color(0.3, 0.18, 0.08), 2.5, true)
 
+var _greets: Agents.Unit     # who was the nearest a moment ago
+const STILL := 0.15          # somebody else has to be so much nearer before the word goes to them
+
+## Whom the button of a talk is about: the nearest, and it does not go to and fro between two who stand equally near.
+func _whom() -> Agents.Unit:
+	var m := _near_person()
+	if m != null and _greets != null and m != _greets and _may_greet(_greets) and _greets.pos.distance_to(who.pos) < minf(REACH, m.pos.distance_to(who.pos) + STILL):
+		return _greets
+	_greets = m
+	return m
+
+func _may_greet(m: Agents.Unit) -> bool:
+	return m != who and not m.gone and is_instance_valid(m.node) and m.node.visible and not m.lying and m.gr <= 0.0 and m.role != "lanun" and m.director == null
+
 func _near_person() -> Agents.Unit:
 	var best: Agents.Unit = null
 	var bd := REACH * REACH
 	for l: Array[Agents.Unit] in a._everyone:
 		for m: Agents.Unit in l:
-			if m == who or not m.node.visible or m.lying or m.gr > 0.0 or m.role == "lanun" or m.director != null:
+			if not _may_greet(m):
 				continue
 			var q := m.pos.distance_squared_to(who.pos)
 			if q < bd:
@@ -1441,7 +1527,7 @@ func _do(what: String) -> void:
 	var u := who
 	match what:
 		"greet":
-			var m := _near_person()
+			var m := _whom()
 			if m != null:
 				a.greet(u, m, 2.6)
 				g.hayat.did(u, "greet", m)
@@ -1573,7 +1659,11 @@ func _actions() -> void:
 	if g.court.is_sultan(who):   # alms, a blessing, the seat: no work for him
 		g.court.buttons(self)
 		return
+	if act != _acts_act:
+		_acts_act = act
+		acts.turn()
 	var l: Array = []
+	var whom: Agents.Unit = null   # whom one would talk to
 	var here: Game.Bld = near_place() if act == "" and not boat.on else null   # asked once: the answer may change between two askings
 	var fd := -1       # the thing on the ground at hand
 	var bite := false  # something is on the line
@@ -1587,7 +1677,8 @@ func _actions() -> void:
 			if boat.can_land():
 				l.append(["land", "walk"])
 	elif act == "":
-		if _near_person() != null:
+		whom = _whom()
+		if whom != null:
 			l.append(["greet", "chat"])
 		if here != null:
 			l.append(["place", "home"])
@@ -1635,27 +1726,66 @@ func _actions() -> void:
 			l.append(["stand", "up"])
 	if eyes.offered():
 		l.append(["eyes_out" if Eyes.on else "eyes", "view"])
-	var key := str(l) + str(L.lang) + (here.id if here != null else "") + (str(g.finds.spots[fd]["id"]) if fd >= 0 else "") + ("!" if bite else "")
-	acts.visible = not ui.hidden
+	var key := str(l) + str(L.lang) + ("%d %d" % [here.get_instance_id(), here.lvl] if here != null else "") + (str(whom.serial) if whom != null else "") + (str(g.finds.spots[fd]["id"]) if fd >= 0 else "") + ("!" if bite else "")
+	acts.visible = not ui.hidden and not out()
 	if key == _acts_key:
 		return
 	_acts_key = key
-	for c in acts.get_children():
-		acts.remove_child(c)
-		c.queue_free()
+	var deeds: Array = []
 	for e: Array in l:
-		var b := ui.ibtn(e[1], _do.bind(e[0]), (1 if e[0] in ["stand", "eyes", "eyes_out"] else 2) if not (bite and e[0] == "pull") else 3, L.t(play.bye if e[0] == "done" else "act_" + e[0]), 34, true)
-		b.custom_minimum_size = Vector2(84, 78) if e[0] != "pull" else Vector2(118, 96)
-		if e[0] == "pick":   # the thing's own picture
-			b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
-		elif e[0] == "cast" or e[0] == "pull":
-			b.icon = ui.tex_of("fd_kembung", 34, true)
-		elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole" or e[0] == "ride":
-			b.icon = ui.tex_of("perahu~0", 34, true)
-		if e[0] == "place":   # the building's own picture
-			var at := here
-			b.icon = ui.tex_of("%s%d" % [at.id, at.lvl] if not D.is_decor(at.id) else "%s~%d" % [at.id, at.variant & 15], 34, true)
-		acts.add_child(b)
+		var about := ""      # what it is about: another one of these, and the button is another one
+		var look := str(L.lang)
+		match e[0]:
+			"greet":
+				about = str(whom.serial)
+			"place":
+				about = str(here.get_instance_id())
+				look += "%s%d" % [here.id, here.lvl]
+			"pick":
+				about = str(g.finds.spots[fd]["id"])
+			"eyes", "eyes_out":
+				about = e[0]
+			"pull":
+				look += "!" if bite else ""
+			"done":
+				look += play.bye
+		deeds.append([e[0], look + about, about, _act_button.bind(e, here, fd, bite, whom)])
+	acts.offer(deeds)
+
+func _act_button(e: Array, here: Game.Bld, fd: int, bite: bool, whom: Agents.Unit) -> Button:
+	var b := ui.ibtn(e[1], _do.bind(e[0]), (1 if e[0] in ["stand", "eyes", "eyes_out"] else 2) if not (bite and e[0] == "pull") else 3, L.t(play.bye if e[0] == "done" else "act_" + e[0]), 34, true)
+	if e[0] == "greet":
+		_name_on(b, a.name_of(whom))
+	elif e[0] == "pick":   # the thing's own picture
+		b.icon = ui.tex_of("fd_" + str(g.finds.spots[fd]["id"]), 34, true)
+	elif e[0] == "cast" or e[0] == "pull":
+		b.icon = ui.tex_of("fd_kembung", 34, true)
+	elif e[0] == "boat" or e[0] == "sail" or e[0] == "pole" or e[0] == "ride":
+		b.icon = ui.tex_of("perahu~0", 34, true)
+	if e[0] == "place":   # the building's own picture
+		var at := here
+		b.icon = ui.tex_of("%s%d" % [at.id, at.lvl] if not D.is_decor(at.id) else "%s~%d" % [at.id, at.variant & 15], 34, true)
+	return b
+
+## Whom one would talk to, small below the word. A long name is cut: the button never grows.
+func _name_on(b: Button, name_: String) -> void:
+	b.icon = Glyphs.tex("chat", 26, UI.CREAM)
+	b.add_theme_constant_override("icon_max_width", 26)
+	for st: String in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+		sb.content_margin_top = 6.0
+		sb.content_margin_bottom = 24.0
+		b.add_theme_stylebox_override(st, sb)
+	var n := ui.lbl(name_, 15, Color(UI.CREAM, 0.85))
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	n.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	n.offset_left = 5.0
+	n.offset_right = -5.0
+	n.offset_top = -27.0
+	n.offset_bottom = -5.0
+	b.add_child(n)
 
 # ---------- a line in the water, and things on the ground (Finds) ----------
 
@@ -1814,7 +1944,8 @@ func _input(ev: InputEvent) -> void:
 			var l: Array[Node] = box.find_children("*", "Button", true, false)
 			for b: Button in l:
 				if b.is_visible_in_tree() and not b.disabled and b.get_global_rect().grow(6.0).has_point(ev.position):
-					b.pressed.emit()
+					if not ActRow.young(b):
+						b.pressed.emit()
 					get_viewport().set_input_as_handled()
 					return
 
@@ -1823,7 +1954,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		if mode == "walk" and not ui.covered() and (ev.physical_keycode == KEY_E or ev.physical_keycode == KEY_SPACE) and acts.get_child_count() > (1 if eyes.offered() else 0):   # (the eye, the last of them, has a key of its own)
-			(acts.get_child(0) as Button).pressed.emit()
+			if not ActRow.young(acts.get_child(0)):
+				(acts.get_child(0) as Button).pressed.emit()
 			get_viewport().set_input_as_handled()
 		elif mode == "walk" and not ui.covered() and ev.physical_keycode == KEY_V:
 			eyes.toggle()
@@ -1900,11 +2032,16 @@ func stick_home() -> Vector2:
 	var s := root.get_viewport_rect().size
 	return Vector2(R + 34.0 + ui._side.x, s.y - R - 40.0 - ui._inset_b)
 
+func stick_shown() -> bool:
+	if meet.on() or (play != null and not play.stick):
+		return false
+	return UI.fingers or _joy != -1   # (a mouse and keys need none; it is there as soon as a finger touches the glass, or the mouse leads)
+
 func _draw_stick() -> void:
 	if mode != "walk" or ui.hidden:
 		return
 	_draw_goal()
-	if meet.on() or (play != null and not play.stick):
+	if not stick_shown():
 		return
 	var at := _joy_at if _joy != -1 else stick_home()
 	var k := 1.0 if _joy != -1 else 0.55

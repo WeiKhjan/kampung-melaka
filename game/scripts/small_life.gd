@@ -133,6 +133,7 @@ class Band:
 	var spots: Array = []  # where it can be on this land (what an entry is depends on the kind)
 	var all: Array[Critter] = []
 	var mms: Array[MultiMeshInstance3D] = []
+	var drawn := false      # are they shown at all? (near enough, and one of them about)
 	var props: Array[Node3D] = []
 	var state := "away"
 	var t := 0.0
@@ -239,6 +240,7 @@ func _begin() -> void:
 		band.spots.clear()
 		band.state = "away"
 		band.want = false
+		band.drawn = false
 		band.at = -1
 		band.next = -1
 		band.stir = 0.0
@@ -286,6 +288,8 @@ func _swarm(mesh: Mesh, n: int, flies: bool, shade: bool, beat: Array = [1.0, 0.
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.custom_aabb = AABB(Vector3(0, -1, 0), Vector3(Terrain.N, 12, Terrain.N))
+	mi.layers = Terrain.SMALL
+	mi.visible = false
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shade and not low else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	return mi
@@ -337,7 +341,12 @@ func _process(dt: float) -> void:
 	for id: String in bands:
 		var band: Band = bands[id]
 		band.stir = maxf(0.0, band.stir - dt)
-		if not band.want and not band.out():
+		var about := band.want or band.out()
+		if band.drawn != (near and about):   # (of the twenty-odd kinds four to six are about: the others take no draw)
+			band.drawn = not band.drawn
+			for mi in band.mms:
+				mi.visible = band.drawn
+		if not about:
 			continue
 		if band.spots.is_empty():   # its last place has gone
 			if band.out():
@@ -377,8 +386,6 @@ func _process(dt: float) -> void:
 			_make_way(band)
 		if profile:
 			_told(id, t0)
-		for mi in band.mms:
-			mi.visible = near
 	_run_rings(dt)
 	_run_tag(dt)
 	cost_last = Time.get_ticks_usec() - us

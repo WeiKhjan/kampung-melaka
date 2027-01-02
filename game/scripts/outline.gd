@@ -61,7 +61,7 @@ func chosen() -> Object:
 	# whoever is walked is the player just then, and needs no pointing out
 	if (walk.mode == "card" or walk.mode == "follow") and walk.who != null and not walk.who.gone:
 		return walk.who
-	if walk.mode == "walk" and not Eyes.on and _bar_t > 0.0 and walk.who != null and not walk.who.gone:
+	if walk.mode == "walk" and not Eyes.on and not walk.out() and _bar_t > 0.0 and walk.who != null and not walk.who.gone:
 		return walk.who
 	return null
 
