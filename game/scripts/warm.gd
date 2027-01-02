@@ -103,13 +103,13 @@ static func _write(d: Dictionary) -> void:
 		f.store_string(JSON.stringify(d))
 		f.close()
 
-## Hears when the player goes to another app or closes the game meanwhile: if it ends there, it has not fallen (Stumble).
+## Hears when the player goes to another app or closes the game meanwhile: nothing is handed over then. (That it has not fallen if it ends there, Stumble
+## notes by itself.)
 class Ear extends Node:
 	var away := false
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 			away = true
-			Stumble.step("away")
 		elif what == NOTIFICATION_APPLICATION_RESUMED:
 			away = false
 

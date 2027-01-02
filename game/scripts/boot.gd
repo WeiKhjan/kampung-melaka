@@ -10,11 +10,13 @@ const MAIN := "res://main.tscn"
 
 func _ready() -> void:
 	Stumble.begin()
+	Stumble.listen(get_tree().root)
 	if Stumble.card:
-		var asked := Stumble.at != "report"   # (asking the phone is not what brought it down)
+		var asked := Stumble.at != "report" and not Stumble.deaf   # (asking the phone is not what brought it down)
 		Stumble.step("report")
 		var card := StumbleCard.new(Stumble.report(asked))
 		add_child(card)
+		Stumble.step("card")   # (whoever closes it here has read it)
 		if "--stumble" not in OS.get_cmdline_user_args():   # (checks: nobody there to tap)
 			await card.gone
 		card.queue_free()
