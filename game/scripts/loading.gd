@@ -448,7 +448,7 @@ func _process(_dt: float) -> void:
 			if c != null:
 				c.modulate.a = clampf((now - _t0) / float(COME), 0.0, 1.0)
 	if _scenes != null and not _leaving:
-		_scenes.tend(now, kind != "boot" or now - _t0 > COME)
+		_scenes.tend(now, kind != "boot" or now - _t0 > COME, _reads)
 	if get_index() != get_parent().get_child_count() - 1:
 		get_parent().move_child(self, -1)   # last in the tree: first to be asked about every tap and key
 	if _scenes == null:
@@ -533,8 +533,9 @@ class Scenes extends Control:
 		_k = (_k + 1) % Loading.SCENES.size()
 		Loading._turn = _k
 
-	## Before every picture. `may`: another one may come.
-	func tend(now: int, may: bool) -> void:
+	## Before every picture. `may`: another one may come. `one`: a phone reads the scripts, which needs more memory than anything after
+	## it, and stands still meanwhile; so the next one is only read when its turn has come, and there are never two of them for long.
+	func tend(now: int, may: bool, one := false) -> void:
 		_slow = 0 if now - _last > Loading.QUICK else _slow + 1
 		_last = now
 		if _melt >= 0:
@@ -543,13 +544,13 @@ class Scenes extends Control:
 			queue_redraw()
 		elif not may:
 			return
-		elif _next == null:
-			if now - _since > Loading.SHOW / 2:
+		if _melt < 0 and _next == null:
+			if now - _since > (Loading.SHOW if one else Loading.SHOW / 2):
 				_next = _read()
 				if _next == null:
 					_since = now   # (not to be read: the present one stays)
-		elif now - _since > Loading.SHOW:
-			if _slow >= 3:
+		if _melt < 0 and _next != null and now - _since > Loading.SHOW:
+			if _slow >= 3 and not one:
 				_mark("melt")
 				_melt = now
 			else:

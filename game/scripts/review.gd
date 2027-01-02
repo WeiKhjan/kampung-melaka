@@ -9086,6 +9086,19 @@ static func _ld_scenes(tree: SceneTree) -> void:
 					var got := Loading.shown.slice(n0)
 					if got.is_empty() or not Array(got).all(func(e: String) -> bool: return e.ends_with(":melt" if quick else ":cut")) or most > Loading.SHOW + Loading.BLEND + 2 * gap:
 						_ld_fail("pictures every %d msec: %s, the longest stood %d msec" % [gap, ",".join(got), most])
+				# while a phone reads the scripts there is only ever one of them, whatever the pace
+				var at := sc._last
+				var n1 := Loading.shown.size()
+				for k in 300:
+					at += 16 if k % 50 < 40 else 2500
+					sc.tend(at, true, true)
+					if sc._melt < 0 and sc._next != null or sc._now == null:
+						_ld_fail("a second scene is held while the scripts are read")
+						break
+					if k == 0:
+						n1 = Loading.shown.size()   # (what had begun to melt is through)
+				if Loading.shown.size() - n1 < 5 or not Array(Loading.shown.slice(n1)).all(func(e: String) -> bool: return e.ends_with(":cut")):
+					_ld_fail("while the scripts are read: %s" % [Loading.shown.slice(n1)])
 			me.queue_free()
 			Loading.it = null
 			Loading.busy = false
