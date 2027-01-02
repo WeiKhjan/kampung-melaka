@@ -160,7 +160,7 @@ func _kite() -> void:
 		if m.walk.play != null:
 			m.walk.play.glow.visible = false
 			for e: Array in m.walk.play._blooms:
-				(e[0] as Node3D).visible = false
+				(e[0] as VisualInstance3D).layers = 0   # (it shows them itself when the kite touches one)
 		m.walk._joy_v = Vector2.ZERO       # (nobody leads it: it floats)
 		for k in mini(near.size(), 3):     # two or three look on
 			var u: Agents.Unit = near[k]

@@ -80,7 +80,7 @@ for shape in wide tall; do
 	graph+="[$last]trim=start_frame=$skip:end_frame=$((skip + round)),setpts=PTS-STARTPTS[out]"
 	# (a whole picture every two seconds and one reference back are kind to an old phone; at most so much a second, so that no scene weighs too much)
 	ffmpeg -v error -y "${in[@]}" -filter_complex "$graph" -map "[out]" -an -r $FPS -c:v libx264 -profile:v high -level:v 3.1 -preset veryslow -tune animation \
-		-crf ${FILM_Q:-27} -maxrate 1800k -bufsize 3600k -g $((FPS * 2)) -bf 3 -refs 3 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart -map_metadata -1 "$T/once-$shape.mp4"
+		-crf ${FILM_Q:-27} -maxrate 1400k -bufsize 4200k -g $((FPS * 2)) -bf 3 -refs 3 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart -map_metadata -1 "$T/once-$shape.mp4"
 	python3 tools/film_rounds.py "$T/once-$shape.mp4" "game/web/film/film-$shape.mp4" $ROUNDS
 	# the first picture, small: what is there before the film is
 	ffmpeg -v error -y -i "$T/once-$shape.mp4" -frames:v 1 -vf "scale=iw*3/5:-2:flags=lanczos" -c:v libwebp -quality 30 -compression_level 6 "game/web/film/film-$shape.webp"

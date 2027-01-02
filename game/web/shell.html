@@ -177,7 +177,8 @@ body {
 	position: absolute;
 	left: 0;
 	right: 0;
-	bottom: calc(5% + env(safe-area-inset-bottom, 0px));
+	bottom: calc(3% + env(safe-area-inset-bottom, 0px));
+	min-height: 10.5rem;   /* (room for the words that come later: the name and the bar stay where they are) */
 	text-align: center;
 }
 
@@ -239,6 +240,7 @@ body {
 
 #status-opening p {
 	margin: 0 1.5rem 0.6rem;
+	text-wrap: balance;
 }
 
 #status-hint {
