@@ -113,7 +113,7 @@ to the world whole again, and the programs made meanwhile:
   not in one picture that stands still: 20 s before, 12 s for the longest piece after (load 5 to 7 in both runs).
 
 **How long it still takes** (`how_long.gd`) is worked out from what has been prepared and how long that took, weighed by what each kind costs, from the
-limit, and from the first picture of the land that comes after. In four first starts here: 120 s said, some 126 true; 40 and 42; 45 and 50; 45 and 54. It is first said after 2.5 seconds at the least and a fourteenth of the work;
+limit, and from the first picture of the land that comes after. In six first starts here: 120 s said, some 126 true; 40 and 42; 45 and 46, 50, 50 and 54. It is first said after 2.5 seconds at the least and a fourteenth of the work;
 it never goes up, and below 4 seconds it says "almost ready". The check `loading` plays it at five speeds and with three kinds of luck.
 
 The check `first` looks out of the eyes by day, in rain, in the evening and at night and lets no program be made; with the code before it
