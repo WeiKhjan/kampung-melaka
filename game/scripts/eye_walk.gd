@@ -45,6 +45,9 @@ var _to_spin := 0.0           # where the head is turning to
 var _to_pitch := LEVEL
 var _pos := Vector3.ZERO      # the eyes, softly
 var _high := 0.5
+var _off := Vector2.ZERO       # how far the eyes keep from a wall one stands close to...
+var _off_to := Vector2.ZERO
+var _off_t := 0.0              # ...looked at again in so long
 var _who: Agents.Unit
 var _layers := {}             # one's own figure: VisualInstance3D -> the layer it had
 var _near := {}               # who stands so near that they are not drawn just now
@@ -242,7 +245,12 @@ func _live(dt: float) -> void:
 	# the eyes go along with the feet: at once over the ground, softly up and down
 	var n := _who.node
 	_high = lerpf(_high, _height(), 1.0 - exp(-dt * 5.0))
-	var to := n.position + Vector3(0, _high, 0)
+	_off_t -= dt
+	if _off_t <= 0.0:
+		_off_t = 0.1
+		_off_to = _berth()
+	_off = _off.lerp(_off_to, 1.0 - exp(-dt * 7.0))
+	var to := n.position + Vector3(_off.x, _high, _off.y)
 	if Vector2(to.x - _pos.x, to.z - _pos.z).length() > 1.0:   # (carried somewhere else)
 		_pos = to
 	var s := 1.0 - exp(-dt * 24.0)
@@ -252,6 +260,25 @@ func _live(dt: float) -> void:
 		var l := -CamRig.toward()
 		w._way = l
 		n.rotation.y = lerp_angle(n.rotation.y, atan2(l.x, l.y), 1.0 - exp(-dt * 8.0))
+
+## The eyes are a hand's breadth away from a wall, a post or a gate beside the feet: right before them it would be the whole picture.
+## Between two walls they stay in the middle.
+func _berth() -> Vector2:
+	if w.act != "" or _who.lift > 0.9:
+		return Vector2.ZERO
+	var p := _who.pos
+	var out := Vector2.ZERO
+	for k in 8:
+		var d := Vector2.from_angle(k * TAU / 8.0)
+		for r: float in [0.1, 0.18, 0.26]:
+			if w.stand(p + d * r, _who.lift) < -0.5:
+				out -= d * (0.3 - r)
+				break
+	out = out.limit_length(0.14)
+	for s: float in [1.0, 0.5]:
+		if w.stand(p + out * s * 1.5, _who.lift) >= -0.5:
+			return out * s
+	return Vector2.ZERO
 
 ## The head turns to somebody: their face in the middle of what the panel leaves of the picture.
 func _face(m: Agents.Unit) -> void:

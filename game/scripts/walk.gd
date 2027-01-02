@@ -846,7 +846,7 @@ func _drive(u: Agents.Unit, dt: float) -> void:
 	if not done:
 		u.vel = 0.0
 	# do they get anywhere? (a slow leaning along a wall counts for a while, so that one comes round a crate)
-	_push_t = maxf(0.0, _push_t - dt * 2.0) if (u.pos - was).dot(_way) > mv * 0.3 else _push_t + dt * (1.0 if done else 4.0)
+	_push_t = maxf(0.0, _push_t - dt * 2.0) if (u.pos - was).dot(_way) > mv * 0.3 else _push_t + dt * ((0.35 if Eyes.on else 1.0) if done else 4.0)
 	if _push_t > 1.1:
 		_held_way = _way
 	if u.tipsy > 0 and done:   # tavern: the ground sways a little
