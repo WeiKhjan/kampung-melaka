@@ -445,22 +445,19 @@ static func check(m: Node) -> void:
 	ui.close_sheet()
 	# ---- with no sheet open: what kept a card and the bar up to date goes with them ----
 	await _wait(m, 3)
-	ui.start_place("balak")
-	await _wait(m, 3)
 	ui.about.open("balak")
 	await _wait(m, 3)
 	var kept := ui.updaters.size()
 	ui.close_card()
-	ui.cancel_place()
-	ui.start_place("rumah")   # (the price in the bar is another one)
 	await _wait(m, 3)
-	var bar_now := ui.updaters.size()
+	var after := ui.updaters.size()
+	ui.start_place("rumah")
+	var bar_one := ui.updaters.size()
+	ui._place_words()   # (the price anew)
+	var bar_two := ui.updaters.size()
 	ui.cancel_place()
-	ui.start_place("perigi")
-	ui.cancel_place()
-	ui._refresh()
-	ok.call("the card and the bar are kept up to date (%d, then %d things to look after), and nothing is looked after that is gone (%d)" % [kept, bar_now, ui.updaters.size()],
-		kept > bar_now and bar_now > 0 and ui.updaters.size() <= D.cost("perigi", 0).size())
+	ok.call("a card is kept up to date (%d things to look after) until it closes (%d); so is the price in the bar, and only the one that stands there (%d, %d)" % [kept, after, bar_one, bar_two],
+		kept > 0 and after == 0 and bar_one > 0 and bar_two == bar_one)
 	# ---- it fits ----
 	var cut := PackedStringArray()
 	var seen := 0
