@@ -5390,6 +5390,10 @@ static func check_feel(m: Node) -> void:
 	Prefs.low = false
 	for w: String in ["buzz"]:
 		ok.call("words in three languages", L.T.has(w) and (L.T[w] as Array).size() == 3 and not (L.T[w] as Array).has(""))
+	Feel.as_phone = 0
+	ui.open_settings()
+	ok.call("no such switch on a computer", ui.sheet_body.find_children("*", "Button", true, false).all(func(c: Button) -> bool: return not c.text.begins_with(L.t("buzz"))))
+	Feel.as_phone = 1
 	ui.open_settings()
 	var tile: Button = null
 	for c in ui.sheet_body.find_children("*", "Button", true, false):

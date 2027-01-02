@@ -48,6 +48,7 @@ func _init(u: UI) -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_meta("tap", true)
+	tooltip_text = L.t("tip_north")
 	ui.rig.touched.connect(_looked)
 	ui.rig.turned.connect(_known)
 

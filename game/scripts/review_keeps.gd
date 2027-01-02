@@ -37,7 +37,7 @@ static func check(m: Node) -> void:
 	Prefs.tutor_me = -1
 	var keep := [L.lang, m.get_window().size]
 	var only: String = m.arg("part")
-	for e: Array in [["row", _row], ["tabs", _tabs], ["talk", _talk], ["look", _look], ["raid", _raid], ["bubbles", _bubbles], ["aims", _aims], ["inland", _inland], ["names", _names], ["pics", _pics]]:
+	for e: Array in [["row", _row], ["tabs", _tabs], ["talk", _talk], ["look", _look], ["raid", _raid], ["bubbles", _bubbles], ["aims", _aims], ["inland", _inland], ["names", _names], ["mouse", _mouse], ["pics", _pics]]:
 		if only == "" and e[0] != "pics" or e[0] in only.split(","):
 			await (e[1] as Callable).call(m)
 			if m.walk.mode != "":
@@ -583,6 +583,172 @@ static func _names(m: Node) -> void:
 	_ok("no people is a people twice over", twice.is_empty(), "; ".join(twice))
 	_ok("a switch is on or off in Malay, not open or shut", L.T["on"][2] == "Hidup" and L.T["off"][2] == "Mati")
 
+# ---------- a mouse and keys ----------
+
+static func _mouse(m: Node) -> void:
+	var ui: UI = m.ui
+	var g: Game = m.game
+	var w: Walk = m.walk
+	var rules: GDScript = load("res://scripts/ui.gd")
+	await _screen(m, Vector2i(1280, 720), 1)
+	ui.notes.clear()
+	# every picture that can be pressed and has no word on it
+	var mute := {}
+	var n := [0]
+	var look := func(where: String, box: Node) -> void:
+		for c: Control in box.find_children("*", "Control", true, false):
+			if not c.is_visible_in_tree() or c.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+				continue
+			if c is Button:
+				if (c as Button).text.strip_edges() != "" or not c.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.visible and _wordy(l.text)).is_empty():
+					continue
+			elif not c.has_meta("tap") or c is Label or c.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.visible and _wordy(l.text)):
+				continue
+			n[0] += 1
+			if c.get_tooltip(Vector2.ZERO) == "":
+				mute["%s: %s" % [where, str(c.name) if c is Button else c.get_class()]] = true
+	var first: Agents.Unit = _walker(m)
+	g.bonds.become(first)
+	await _frames(m, 20)
+	look.call("bars", ui.top)
+	look.call("bars", ui.btn_box)
+	for c: Control in [ui.order_box, ui.me_box, ui.compass]:
+		n[0] += 1
+		if c.tooltip_text == "":
+			mute["bars: " + ("the basket" if c == ui.order_box else "the footsteps" if c == ui.me_box else "the compass")] = true
+	ui.open_stores()
+	await _frames(m, 10)
+	look.call("stores", ui.pop_layer)
+	# ...and it is told on a ground that can be read, to a mouse that rests on it
+	var cell: Control = null
+	for c: Control in ui.pop_layer.find_children("*", "PanelContainer", true, false):
+		if c.has_meta("tap") and c.is_visible_in_tree() and c.size.y < 70.0:
+			cell = c
+	var told := await _rest_on(m, cell.get_global_rect().get_center(), false)
+	_ok("a mouse on a good is told its name", told != null and told.text == cell.tooltip_text and told.text != "", "\"%s\"" % (told.text if told != null else ""))
+	if told != null:
+		var sb := (told.get_parent() as Window).get_theme_stylebox("panel", "TooltipPanel") as StyleBoxFlat
+		var fg := told.get_theme_color("font_color", "TooltipLabel")
+		_ok("on a ground of its own, in dark on light", sb != null and sb.bg_color.a > 0.9 and absf(sb.bg_color.get_luminance() - fg.get_luminance()) > 0.45, "%s on %s" % [fg, sb.bg_color if sb != null else Color.BLACK])
+	await _rest_on(m, Vector2(600, 400), false)
+	told = await _rest_on(m, cell.get_global_rect().get_center(), true)
+	_ok("a finger on it is told nothing more than before", told == null)
+	ui.close_pop()
+	for e: Array in [["heroes", func() -> void: ui.open_heroes()], ["build", func() -> void: ui.open_build()], ["settings", func() -> void: ui.open_settings()], ["book", func() -> void: ui.book.open()]]:
+		ui.bubble("", null)
+		(e[1] as Callable).call()
+		await _frames(m, 10)
+		look.call(e[0], ui.sheet)
+		ui.close_sheet()
+	for b: Game.Bld in g.blds:
+		if b.slots > 0:
+			ui.open_info(b)
+			await _frames(m, 6)
+			look.call("a workplace", ui.sheet)
+			ui.close_sheet()
+			break
+	# nothing of a phone in the settings, and figures beside the bars
+	ui.open_settings()
+	await _frames(m, 6)
+	var words := ""
+	for b: Button in ui.sheet_body.find_children("*", "Button", true, false):
+		words += b.text + "|"
+	_ok("no switch for a phone's buzzing on a computer", not L.t("buzz") in words)
+	var figures := 0
+	for s: HSlider in ui.sheet_body.find_children("*", "HSlider", true, false):
+		s.value = 0.42
+		for l: Label in s.get_parent().find_children("*", "Label", true, false):
+			figures += int(l.text == "42%")
+	_ok("sound and music say how loud they are, and follow the hand", figures == 2, str(figures))
+	m.sfx.apply()
+	ui.close_sheet()
+	# the bar at the side of a list
+	var sc := ScrollContainer.new()
+	ui.sheet_body.add_child(sc)
+	var bar := sc.get_v_scroll_bar()
+	var ink := func(k: String) -> float:
+		var sb := bar.get_theme_stylebox(k) as StyleBoxFlat
+		return UI.PAPER.lerp(Color(sb.bg_color, 1.0), sb.bg_color.a).get_luminance() if sb != null else 1.0
+	_ok("the handle of a list's bar is plainly darker than its track", ink.call("grabber") < ink.call("scroll") - 0.25, "%.2f on %.2f" % [ink.call("grabber"), ink.call("scroll")])
+	sc.free()
+	# a walk
+	(load("res://scripts/prefs.gd") as GDScript).set("told_keys", false)
+	ui.notes.log.clear()
+	ui.notes.logging = true
+	rules.set("fingers", false)
+	if ui.tutor != null:
+		ui.tutor.stop()
+	ui.notes.clear()
+	w.open(first)
+	await _frames(m, 4)
+	look.call("a villager's card", w.card)
+	w.walk()
+	await _frames(m, 20)
+	look.call("walk", w.root)
+	_ok("every picture without a word has a name for the mouse", mute.is_empty() and n[0] > 40, "%d looked at; without: %s" % [n[0], ", ".join(PackedStringArray(mute.keys()))])
+	var said := 0
+	w.leave()
+	w.open(first)
+	w.walk()   # (not a second time)
+	await _wait(m, 3.0)
+	for l: String in ui.notes.log:
+		said += int(L.T.has("walk_keys") and l.contains(L.t("walk_keys")))
+	ui.notes.logging = false
+	_ok("the keys are told at the first walk, once", said == 1, "%d; %s" % [said, " | ".join(ui.notes.log)])
+	_ok("no stick while nobody touches the glass", w.has_method("stick_shown") and not w.call("stick_shown"))
+	var ev := InputEventScreenTouch.new()
+	ev.index = 0
+	ev.pressed = true
+	ev.position = Vector2(900, 300)
+	Input.parse_input_event(ev)
+	await _frames(m, 3)
+	_ok("there as soon as a finger does", w.has_method("stick_shown") and w.call("stick_shown"))
+	ev = ev.duplicate()
+	ev.pressed = false
+	Input.parse_input_event(ev)
+	await _frames(m, 3)
+	w.leave()
+	w.close()
+
+static func rules_fingers(on: bool) -> void:
+	(load("res://scripts/ui.gd") as GDScript).set("fingers", on)
+
+static func _wordy(t: String) -> bool:   # (a figure is no word)
+	return t.strip_edges().lstrip("0123456789+-/%.,:×x ") != ""
+
+## The mouse (or a finger that is held) comes to rest there: the label that tells something, if one comes.
+static func _rest_on(m: Node, at: Vector2, finger: bool) -> Label:
+	if finger:
+		var t := InputEventScreenTouch.new()
+		t.pressed = true
+		t.position = m.get_viewport().get_screen_transform() * at
+		Input.parse_input_event(t)
+	for k in 3:
+		var ev: InputEvent
+		if finger:
+			ev = InputEventScreenDrag.new()
+			(ev as InputEventScreenDrag).relative = Vector2(1, 0)
+		else:
+			ev = InputEventMouseMotion.new()
+			(ev as InputEventMouseMotion).relative = Vector2(1, 0)
+		ev.position = m.get_viewport().get_screen_transform() * (at + Vector2(k, 0))
+		Input.parse_input_event(ev)
+		await _frames(m, 2)
+	var out: Label = null
+	var until := Time.get_ticks_msec() + 1500
+	while out == null and Time.get_ticks_msec() < until:
+		await _frames(m, 1)
+		for c: Node in m.get_tree().root.find_children("*", "PopupPanel", true, false):
+			if (c as Window).visible and (c as Window).theme_type_variation == &"TooltipPanel":
+				for l: Node in c.find_children("*", "Label", true, false):
+					out = l
+	if finger:
+		var t := InputEventScreenTouch.new()
+		t.position = m.get_viewport().get_screen_transform() * at
+		Input.parse_input_event(t)
+		await _frames(m, 2)
+	return out
+
 # ---------- pictures ----------
 
 static func _pic(m: Node, name: String) -> void:
@@ -676,6 +842,31 @@ static func _pics(m: Node) -> void:
 				g.ship = {}
 				g.agents.ship_leave()
 			await _frames(m, 20)
+		if "mouse" in which and e[0] != Vector2i(390, 844):
+			rules_fingers(false)
+			ui.open_stores()
+			await _frames(m, 20)
+			for c: Control in ui.pop_layer.find_children("*", "PanelContainer", true, false):
+				if c.has_meta("tap") and c.is_visible_in_tree() and c.size.y < 70.0 and c.get_index() == 4:
+					m.get_tree().paused = false
+					await _rest_on(m, c.get_global_rect().get_center(), false)
+					break
+			await _pic(m, "stores")
+			ui.close_pop()
+			ui.open_settings()
+			await _frames(m, 20)
+			await _pic(m, "settings")
+			ui.open_heroes()
+			await _frames(m, 20)
+			await _pic(m, "heroes")
+			ui.close_sheet()
+			w.open(g.bonds.my_unit() if g.bonds.my_unit() != null else _walker(m))
+			w.walk()
+			await _frames(m, 40)
+			await _pic(m, "walk-keys")
+			w.leave()
+			w.close()
+			await _frames(m, 10)
 		if "book" in which:
 			for t: Array in BookUI.TABS:
 				ui.book.open(t[0])

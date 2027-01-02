@@ -200,6 +200,10 @@ func walk() -> void:
 	if g.bonds.my_unit() == null:
 		become(u)
 	boat.greet()
+	if not UI.fingers and not Prefs.told_keys and not (ui.tutor != null and ui.tutor.on):   # (the guide shows the keys itself)
+		Prefs.told_keys = true
+		Prefs.save_all()
+		ui.toast(L.t("walk_keys"), 0)
 
 ## The first villager one walks as is the player's own from then on, until another is chosen.
 func become(u: Agents.Unit) -> void:
@@ -1976,11 +1980,16 @@ func stick_home() -> Vector2:
 	var s := root.get_viewport_rect().size
 	return Vector2(R + 34.0 + ui._side.x, s.y - R - 40.0 - ui._inset_b)
 
+func stick_shown() -> bool:
+	if meet.on() or (play != null and not play.stick):
+		return false
+	return UI.fingers or _joy != -1   # (a mouse and keys need none; it is there as soon as a finger touches the glass, or the mouse leads)
+
 func _draw_stick() -> void:
 	if mode != "walk" or ui.hidden:
 		return
 	_draw_goal()
-	if meet.on() or (play != null and not play.stick):
+	if not stick_shown():
 		return
 	var at := _joy_at if _joy != -1 else stick_home()
 	var k := 1.0 if _joy != -1 else 0.55

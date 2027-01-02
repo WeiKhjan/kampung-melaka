@@ -214,6 +214,26 @@ func _rows(text: String, px: int, w: float) -> int:
 	tp.add_string(text, font if font != null else ThemeDB.fallback_font, px)
 	return tp.get_line_count()
 
+## A holder that tells a mouse at rest what a tap would say. (The lines are folded only then: on a phone it costs nothing.)
+class Told extends PanelContainer:
+	var ui: UI
+	var tip := ""
+	func _get_tooltip(_at: Vector2) -> String:
+		return ui.folded(tip) if tip != "" else tooltip_text
+
+## In lines short enough to be read at a glance.
+func folded(text: String, w := 340.0) -> String:
+	var out: PackedStringArray = []
+	for part in text.split("\n"):
+		var tp := TextParagraph.new()
+		tp.width = w
+		tp.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		tp.add_string(part, font if font != null else ThemeDB.fallback_font, 18)
+		for k in tp.get_line_count():
+			var r := tp.get_line_range(k)
+			out.append(part.substr(r.x, r.y - r.x).strip_edges())
+	return "\n".join(out)
+
 func text_w(text: String, size: int) -> float:
 	var f: Font = font if font != null else ThemeDB.fallback_font
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -253,7 +273,14 @@ func ibtn(glyph: String, cb: Callable, kind := 1, word := "", px := 26, stack :=
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.custom_minimum_size = Vector2(TOUCH + 28.0, TOUCH + 18.0)
 	b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, TOUCH)
+	if word == "" and NAME_OF.has(glyph):
+		b.tooltip_text = L.t(NAME_OF[glyph])
 	return b
+
+## What a button without a word is called when a mouse rests on it. (A tap does what the button does: on a phone nothing is added.)
+const NAME_OF := {"close": "close", "back": "back", "left": "tip_prev", "right": "tip_next", "rotate": "tip_turn", "camera": "tip_photo", "pause": "tip_pause",
+	"speed1": "tip_pace", "eye": "sit_back", "menu": "settings", "minus": "tip_fewer", "plus": "tip_more", "star": "card_pin", "book": "me_life", "hero": "me_page",
+	"info": "tip_about", "demolish": "demolish"}
 
 func set_glyph(b: Button, glyph: String, px := 26) -> void:
 	b.icon = Glyphs.tex(glyph, px, CREAM)
@@ -409,12 +436,14 @@ func chip(r: Dictionary, size := F_M, plain := false, dark := false) -> PanelCon
 	# the chip is drawn 36 high inside a clear holder 44 high, so that it is easy to hit without looking heavy
 	p.custom_minimum_size = Vector2(0, 36)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var hold := PanelContainer.new()
+	var hold := Told.new()
+	hold.ui = self
 	hold.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	hold.custom_minimum_size = Vector2(0, TOUCH)
 	hold.add_child(p)
 	var tip := tip_text(r)
 	if tip != "":
+		hold.tip = tip
 		tappable(hold, func() -> void: bubble(tip, p), true)
 		hold.gui_input.connect(func(_ev: InputEvent) -> void: p.self_modulate = hold.self_modulate)
 	else:
@@ -460,7 +489,8 @@ func bar_row(r: Dictionary) -> PanelContainer:
 	var tone := str(r.get("tone", ""))
 	if not TONE_FG.has(tone):
 		tone = ""
-	var p := PanelContainer.new()
+	var p := Told.new()
+	p.ui = self
 	p.add_theme_stylebox_override("panel", sbox(Color(0, 0, 0, 0), R_CHIP, Color(0, 0, 0, 0), 0, 2))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.custom_minimum_size = Vector2(0, TOUCH)
@@ -486,6 +516,7 @@ func bar_row(r: Dictionary) -> PanelContainer:
 	h.add_child(l)
 	var tip := tip_text(r)
 	if tip != "":
+		p.tip = tip
 		tappable(p, func() -> void: bubble(tip, p), true)
 	else:
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -794,6 +825,7 @@ func rebuild() -> void:
 	if font:
 		th.default_font = font
 	th.default_font_size = 20
+	_mouse_things(th)
 	root.theme = th
 	add_child(root)
 	var vs := root.get_viewport_rect().size
@@ -1007,6 +1039,7 @@ func rebuild() -> void:
 	order_box.visible = false
 	hud.add_child(order_box)
 	hud.move_child(order_box, quest_box.get_index())
+	order_box.tooltip_text = L.t("orders")
 	tappable(order_box, open_orders)
 	_order_key = ""
 	me_box = PanelContainer.new()
@@ -1019,6 +1052,7 @@ func rebuild() -> void:
 			book.open_me()
 		else:
 			main.walk.as_me())
+	me_box.tooltip_text = L.t("walk_as")
 	_me_key = ""
 	kui = KisahUI.new(self)
 	pui = RepaveUI.new(self)
@@ -1037,6 +1071,27 @@ func rebuild() -> void:
 	_vp = Vector2.ZERO
 	_dirty = true
 	_layout()
+
+## What a mouse meets: the name of an icon, on a ground of its own, and the bar at the side of a list, whose handle is darker
+## than its track.
+func _mouse_things(th: Theme) -> void:
+	var sb := sbox(PAPER, R_CHIP, TEAK, 2, 4)
+	sb.content_margin_left = 9.0
+	sb.content_margin_right = 9.0
+	th.set_stylebox("panel", "TooltipPanel", sb)
+	th.set_color("font_color", "TooltipLabel", INK)
+	th.set_color("font_shadow_color", "TooltipLabel", Color(0, 0, 0, 0))
+	th.set_constant("outline_size", "TooltipLabel", 0)
+	th.set_font_size("font_size", "TooltipLabel", 18)
+	for kind: String in ["VScrollBar", "HScrollBar"]:
+		th.set_stylebox("scroll", kind, sbox(Color(TEAK, BAR_TRACK), 3, Color(0, 0, 0, 0), 0, 3))
+		th.set_stylebox("scroll_focus", kind, sbox(Color(TEAK, BAR_TRACK), 3, Color(0, 0, 0, 0), 0, 3))
+		th.set_stylebox("grabber", kind, sbox(Color(TEAK, BAR_HANDLE), 3, Color(0, 0, 0, 0), 0, 3))
+		th.set_stylebox("grabber_highlight", kind, sbox(TEAK, 3, Color(0, 0, 0, 0), 0, 3))
+		th.set_stylebox("grabber_pressed", kind, sbox(TEAK, 3, Color(0, 0, 0, 0), 0, 3))
+
+const BAR_TRACK := 0.16
+const BAR_HANDLE := 0.85
 
 func _vsep() -> Control:
 	var c := ColorRect.new()
@@ -1062,6 +1117,7 @@ func _top_chip(key: String, icon_key: String, minw: float, cb: Callable) -> Labe
 	l.custom_minimum_size = Vector2(minw, 0)
 	h.add_child(l)
 	tappable(p, func() -> void: cb.call(p))
+	p.tooltip_text = L.t({"food": "tip_food"}.get(key, key))
 	chip_box.add_child(p)
 	chips[key] = l
 	chip_pan[key] = p
@@ -1132,7 +1188,6 @@ func _build_top() -> void:
 	btn_box.add_child(speed_btn)
 	set_speed(speed)
 	sit_btn = ibtn("eye", func() -> void: sit_back(), 1)   # sitting back. No word on it: every bit of width here is room a note has (Notes._room)
-	sit_btn.tooltip_text = L.t("sit_back")
 	btn_box.add_child(sit_btn)
 	btn_box.add_child(ibtn("menu", open_settings, 1))
 
@@ -1387,12 +1442,18 @@ func _draw_fade(on: Control, at: Vector2, size: Vector2, all: float, y: float) -
 		on.draw_polygon([b - Vector2(0, down), b + Vector2(w, -down), b + Vector2(w, 0), b], [none, none, PAPER, PAPER])
 	var x := at.x + w + 3.5
 	var bar_h := maxf(36.0, h * h / all)
-	on.draw_line(Vector2(x + 2.0, at.y + 2.0), Vector2(x + 2.0, at.y + h - 2.0), Color(TEAK, 0.14), 4.0)
-	on.draw_style_box(sbox(Color(TEAK, 0.6), 2, Color(0, 0, 0, 0), 0, 0), Rect2(x, at.y + (h - bar_h) * clampf(y / over, 0.0, 1.0), 4.0, bar_h))
+	on.draw_line(Vector2(x + 2.0, at.y + 2.0), Vector2(x + 2.0, at.y + h - 2.0), Color(TEAK, BAR_TRACK), 4.0)
+	on.draw_style_box(sbox(Color(TEAK, BAR_HANDLE), 2, Color(0, 0, 0, 0), 0, 0), Rect2(x, at.y + (h - bar_h) * clampf(y / over, 0.0, 1.0), 4.0, bar_h))
 
 ## A finger comes down on the sheet: whatever it lands on lets the drag through to the list it lies in, so that a
 ## swipe may begin on a tile, a card or a text (Godot then takes the press back). Bars to drag keep it for themselves.
+static var fingers := DisplayServer.is_touchscreen_available()   # what the player uses: fingers on glass, or a mouse and keys
+
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		fingers = true
+	elif ev is InputEventMouseButton and ev.device != InputEvent.DEVICE_ID_EMULATION or ev is InputEventKey and ev.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		fingers = false
 	if tutor != null:
 		tutor.saw(ev)
 	if lay != null:
@@ -2130,6 +2191,7 @@ func _store_cell(grid: GridContainer, k: String, list: Array[Callable]) -> void:
 	var tap := func() -> void:
 		bubble(good_tip(k, true) + (g.homewater.note() if k == "air" else ""), cell)   # (water: who uses it, homes included)
 	tappable(cell, tap)
+	cell.tooltip_text = L.t(k)
 	store_taps[k] = tap
 	list.append(func() -> void:
 		if not is_instance_valid(l):
@@ -2613,6 +2675,8 @@ func _cost_btn(glyph: String, word: String, kind: int, cb: Callable) -> Dictiona
 	h.add_child(icon(glyph, 28, true))
 	var wl := lbl(word, 20, CREAM)
 	wl.visible = word != ""
+	if word == "" and glyph == "upgrade":
+		b.tooltip_text = L.t("upgrade")
 	h.add_child(wl)
 	var costs := flow(8, 0)
 	costs.alignment = FlowContainer.ALIGNMENT_END
@@ -2685,6 +2749,7 @@ func _worker_row(b: Game.Bld) -> void:
 				faces[k].set_meta("key", want)
 				faces[k].texture = tex_of(want, 38)
 			faces[k].set_meta("u", u)
+			faces[k].tooltip_text = g.agents.name_of(u) if u != null else L.t("tip_free")
 			faces[k].modulate = Color.WHITE if k < b.workers else Color(0.3, 0.24, 0.2, 0.3)
 		cnt.text = "%d/%d" % [b.workers, b.slots]
 		minus.disabled = b.workers <= 0
@@ -3895,7 +3960,11 @@ func _vol_row(glyph: String, word: String, is_sound: bool) -> Control:
 	s.add_theme_stylebox_override("grabber_area_highlight", _bar_box(GOLD if is_sound else JADE))
 	for k: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
 		s.add_theme_icon_override(k, _knob())
+	var num_ := lbl("%d%%" % roundi(s.value * 100.0), 18, INK)
+	num_.custom_minimum_size = Vector2(54, 0)
+	num_.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	s.value_changed.connect(func(v: float) -> void:
+		num_.text = "%d%%" % roundi(v * 100.0)
 		if is_sound:
 			Prefs.vol_sound = v
 			Prefs.sound = v > 0.02
@@ -3910,6 +3979,7 @@ func _vol_row(glyph: String, word: String, is_sound: bool) -> Control:
 		if (Prefs.sound if is_sound else Prefs.music) != on:
 			open_settings())       # the button shows off / on
 	h.add_child(s)
+	h.add_child(num_)
 	return h
 
 func _bar_box(c: Color) -> StyleBoxFlat:
@@ -3986,7 +4056,7 @@ func open_settings() -> void:
 			TurnNote.set_sideways(not Prefs.sideways)
 			open_settings()))
 	home_note.tile(grid)
-	if Feel.can_buzz():
+	if Feel.in_hand():
 		grid.add_child(_tile("buzz", L.t("buzz"), L.t("on") if Prefs.buzz else L.t("off"), 2 if Prefs.buzz else 1, func() -> void:
 			Prefs.buzz = not Prefs.buzz
 			Prefs.save_all()
