@@ -309,27 +309,26 @@ func _swiped() -> void:
 	Stumble.whole()
 	root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	_check(not Stumble._read().has("away") and Stumble._read()["at"] == "", "once the kampung stands it is of no account")
-	# the game itself: down while it reads, and Android says that it was the player
-	var well := JSON.stringify({"n": n, "at": "", "fell": 0})
-	_put(Stumble.FILE, well)
-	_start(["--fall=read"])
-	_check(Stumble._read().get("at") == "read" and int(Stumble._read().get("pid", 0)) > 0, "brought down: %s" % Stumble._read())
-	var r := _start(["--phone=10,0,400"])
-	_check("start whole" in r[1] and not "gently" in r[1] and "closed by hand, 1 in a row" in r[1] and Stumble._read().get("cold") == "" and int(Stumble._read().get("fell", 9)) == 0 and not Stumble._read().has("hand"), "swiped away while it read, then a start like any other: %s" % Stumble._read())
-	_start(["--fall=read"])
-	r = _start(["--phone=5,11,100"])
-	_check("start whole" in r[1] and "gently" in r[1] and "a fall" in r[1], "a crash there: gently")
-	# asking brings it down: not asked again, and it opens
-	_put(Stumble.FILE, well)
+	# asking brings the game itself down: not asked again, and it opens. (That it is swiped away while it reads: _warming)
+	_put(Stumble.FILE, JSON.stringify({"n": n, "at": "", "fell": 0}))
 	_start(["--fall=read"])
 	_start(["--phone=10,0,400", "--fall=ask"])
 	_check(Stumble._read().get("asking") == true and Stumble._read().get("at") == "read", "brought down while asking: %s" % Stumble._read())
-	r = _start(["--phone=10,0,400", "--fall=ask"])
+	var r := _start(["--phone=10,0,400", "--fall=ask"])
 	_check("start whole" in r[1] and "gently" in r[1] and "Android is not asked" in r[1] and Stumble._read().get("deaf") == true, "the next start does not ask, and opens: %s" % Stumble._read())
-	_start(["--fall=read"])
-	r = _start(["--phone=10,0,400", "--fall=ask"])
-	_check("start whole" in r[1] and Stumble._read().get("deaf") == true, "nor do later ones of this build")
+	Stumble.begin()
+	Stumble.step("read")
+	Stumble.phone = _phone("10,0,400")
+	Stumble.begin()
+	_check(fallen.call() and Stumble.phone.asked == 0 and Stumble._read().get("deaf") == true, "nor do later ones of this build")
+	_check(_saver(), "(a fall turns Saver on)")
 	DirAccess.remove_absolute(Stumble.FILE)
+	DirAccess.remove_absolute("user://settings.json")
+
+## Has the game that was started turned Saver on?
+func _saver() -> bool:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json")) if FileAccess.file_exists("user://settings.json") else null
+	return d is Dictionary and bool((d as Dictionary).get("low", false))
 
 ## Everything is drawn once in the first start of a build (scripts/warm.gd, --warm: without a screen as well), and never by a phone that
 ## has fallen. Falling there is no fall of the game.
@@ -360,6 +359,7 @@ func _warming() -> void:
 	Stumble.begin()
 	_check(Stumble.cold != "" and Stumble.gentle, "...but not if the build before it fell")
 	Stumble.cold = ""
+	Stumble.phone = null
 	# the game itself. (Without that file the log of this test would be taken for that of an older build that fell)
 	var well := JSON.stringify({"n": Stumble.build(), "at": "", "fell": 0})
 	_put(Stumble.FILE, well)
@@ -387,8 +387,10 @@ func _warming() -> void:
 	_put(Stumble.FILE, well)
 	DirAccess.remove_absolute(Warm.NOTE)
 	_start(["--warm", "--fall=read"])
+	_check(Stumble._read().get("at") == "read" and int(Stumble._read().get("pid", 0)) > 0, "brought down while it read: %s" % Stumble._read())
 	r = _start(["--warm", "--phone=10,0,400"])
-	_check("start whole" in r[1] and said in r[1] and not "gently" in r[1] and Warm._note_of()["done"] == ["full"], "swiped away while it read: the next start draws everything beforehand")
+	_check("start whole" in r[1] and said in r[1] and not "gently" in r[1] and Warm._note_of()["done"] == ["full"], "swiped away, says Android: the next start draws everything beforehand")
+	_check("closed by hand, 1 in a row" in r[1] and Stumble._read().get("cold") == "" and int(Stumble._read().get("fell", 9)) == 0 and not Stumble._read().has("hand") and not _saver(), "...and is a start like any other: %s" % Stumble._read())
 	DirAccess.remove_absolute(Warm.NOTE)
 	# gone to another app in the middle of it, and closed there
 	_put(Stumble.FILE, well)
