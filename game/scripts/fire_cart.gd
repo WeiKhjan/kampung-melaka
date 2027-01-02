@@ -43,6 +43,7 @@ var fire: Hazard.Fire
 var driver: Agents.Unit      # (Moving.give_room asks for it)
 var drawn_by := 2            # (the same)
 var ahead := 0.42            # (the same: how far before the buffalo's middle the way has to be clear)
+var girth := 0.37            # (the same: how far to either side; the wheels are wider than the runners of a sledge)
 var P := Vector2.ZERO        # the buffalo
 var H := 0.0
 var S := Vector2.ZERO        # the axle

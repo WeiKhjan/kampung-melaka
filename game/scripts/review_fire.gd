@@ -237,7 +237,8 @@ static func cart(m: Node) -> void:
 		g._make_node(watch)
 		watch.workers = 1
 		await _rest(m, 2.0)
-		var see := {"amiss": "", "slid": 0.0, "states": {}, "ride": 0, "far": 0.0, "over": 0.0, "last": c.S, "roll": 0.0, "jump": 0.0}
+		Sledge.ROOM_ALWAYS = true
+		var see := {"people": [], "near": 9.0, "met": 0, "amiss": "", "slid": 0.0, "states": {}, "ride": 0, "far": 0.0, "over": 0.0, "last": c.S, "roll": 0.0, "jump": 0.0}
 		var look := func(_act: Rescue.FireAct) -> void:
 			see["states"][c.name_of()] = int(see["states"].get(c.name_of(), 0)) + 1
 			var bad := _amiss(g, c)
@@ -251,6 +252,22 @@ static func cart(m: Node) -> void:
 			see["last"] = c.S
 			if c.state == FireCart.OUT:
 				see["ride"] = maxi(see["ride"], c._crew().size() + 1)
+				if (see["people"] as Array).is_empty():   # three people stand in its way
+					var busy: Array = c._crew().map(func(p: Festival.Part) -> Agents.Unit: return p.u)
+					for u in g.agents.folk:
+						if see["people"].size() < 3 and u != c.driver and not busy.has(u):
+							see["people"].append([u, c._along(c.marks[c.marks.size() - 1] * (0.3 + 0.2 * see["people"].size()))])
+				g.moving.give_room(c)
+				var hv := FireCart._vec(c.H)
+				var sv := FireCart._vec(c.SH)
+				for e: Array in see["people"]:
+					var u: Agents.Unit = e[0]
+					if is_instance_valid(u.node) and (e[1] as Vector2).distance_to(c.P) < 1.5:
+						var p := Vector2(u.node.position.x, u.node.position.z)
+						see["met"] += 1
+						see["near"] = minf(see["near"], minf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, c.P - hv * 0.3, c.P + hv * 0.42)), p.distance_to(Geometry2D.get_closest_point_to_segment(p, c.S - sv * FireCart.HALF, c.S + sv * FireCart.HALF))))
+					u.pos = e[1]
+					u.node.visible = true
 		var wheel: float = c.moved[0] + c.moved[1]
 		var r := await burn(m, b, look)
 		at.append(r["at"])
@@ -264,6 +281,8 @@ static func cart(m: Node) -> void:
 			look.call(null)
 		Engine.time_scale = 1.0
 		_ok(_ready_in_yard(g, c) and not g.fest.acts.has(r["act"]), "then it is driven home (%.0f s) and stands in its yard as before: %s" % [t, see["states"].keys()])
+		Sledge.ROOM_ALWAYS = false
+		_ok(see["met"] > 10 and see["near"] > 0.2, "people in its way step aside: nobody nearer than %.2f to the middle of beast and cart (%d looks)" % [see["near"], see["met"]])
 		_ok(see["amiss"] == "", "never over a plot, a tree or water%s" % ("" if see["amiss"] == "" else ": " + see["amiss"]))
 		_ok(see["slid"] < 0.012, "the buffalo's feet hold the ground (%.3f)" % see["slid"])
 		var rolled: float = (c.moved[0] + c.moved[1] - wheel) * 0.5
@@ -280,7 +299,7 @@ static func cart(m: Node) -> void:
 	# one cart to a watch, and nothing of it left behind
 	await _rest(m, 25.0)
 	_ok(g.fest.pool.is_empty() and g.fest.leaving.size() < 8 and g.fest.act("fire_cart") == null, "the crew has gone its way (%d waiting, %d leaving)" % [g.fest.pool.size(), g.fest.leaving.size()])
-	for how: String in ["a second fire", "the watch is moved", "the house is pulled down", "the watch is pulled down"]:
+	for how: String in ["a second fire", "the watch is moved", "the house is pulled down", "the game is loaded", "the watch is pulled down"]:
 		g.haz.strike(b)
 		var f: Hazard.Fire = g.haz.fires[0]
 		await _rest(m, 5.0)
@@ -300,6 +319,30 @@ static func cart(m: Node) -> void:
 				_ok(to.x >= 0 and g.move(watch, to.x, to.y), "the watch is moved")
 			"the house is pulled down":
 				g.demolish(b)
+			"the game is loaded":
+				var spot := [Vector2i(watch.i, watch.j), Vector2i(b.i, b.j)]
+				var off := Game.SAVE_OFF
+				Game.SAVE_OFF = false
+				g.settled = true
+				var text := g.save_game()
+				g.works.clear()   # as when the game starts
+				for o in g.blds.duplicate():
+					if o.node != null:
+						o.node.queue_free()
+				g.blds.clear()
+				g.occ.clear()
+				g.agents.clear_all()
+				g.agents.folk.clear()
+				_ok(was == FireCart.OUT and text != "" and not text.contains("cart") and g.load_game(), "the game is saved while it is out, without a word of it, and loaded")
+				Game.SAVE_OFF = off
+				m.playing = true
+				await _rest(m, 1.0)
+				watch = g.occ[spot[0]]
+				watch.workers = 1
+				b = g.occ[spot[1]]
+				huts = far_huts(g, watch)
+				_ok(not is_instance_valid(c) and g.haz.carts.size() == 1 and g.fest.act("fire_cart") == null, "nothing of the old cart is left, and there is one")
+				c = _cart(g, watch)
 			"the watch is pulled down":
 				g.demolish(watch)
 				await _rest(m, 1.0)
@@ -368,6 +411,8 @@ static func pose(m: Node) -> void:
 	if m.arg("wet") != "":
 		g.sky.raining = true
 		g.sky.rain_left = 600.0
+		for k in 600:
+			await Review._frame(m)
 	g.haz.strike(b)
 	var f: Hazard.Fire = g.haz.fires[0]
 	var act := f.act as Rescue.FireAct
@@ -462,9 +507,15 @@ static func check(m: Node) -> void:
 		ways(m)
 	if part in ["", "sites"]:
 		for k: int in PLACES:
-			m.game.settled = false
+			var g: Game = m.game
+			var watch := _watch(g)
+			g.haz.strike(far_huts(g, watch)[0])
+			await _rest(m, 4.0)
+			var old: Array = g.haz.carts.values()
+			g.settled = false
 			_ok(await m.found(k), "a new kampung at place %d" % k)
 			await Review._frame(m)
+			_ok(g.haz.carts.is_empty() and old.all(func(c: Variant) -> bool: return not is_instance_valid(c) or (c as Node).is_queued_for_deletion()) and g.fest.act("fire_cart") == null, "nothing of the old kampung's cart is left")
 			m.playing = true
 			await far(m)
 	print("FIREWATCH all well" if _bad == 0 else "FIREWATCH %d wrong" % _bad)
