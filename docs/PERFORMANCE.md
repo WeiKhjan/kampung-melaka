@@ -346,11 +346,11 @@ Fine and Saver are drawn by other programs of the driver. They were all made in 
 
 | | Before | After |
 |---|---:|---:|
-| The longest stop at the click, seconds | 11.2 | 2.7 |
-| From the click to playing on, seconds | 11.2 | 27 (the kite flies, and it says how long) |
+| The longest stop at the click, seconds | 11.2 | 3.8 |
+| From the click to playing on, seconds | 11.2 | 32 (the kite flies, and it says how long) |
 | A second click 1.5 s later | waits, and turns it back | goes nowhere |
 
-Longer in all, because what the next dusk needs in Saver is made too; that used to stop the picture then. A software renderer also needs 0.4 s for each picture of the kite, a graphics chip does not. Going back to a quality already seen in this game needs no screen. The flowers of a feast, which Saver used to take away, stand there too: 3 draw calls and 20,000 triangles at 92 plants.
+Longer in all, because what the next dusk needs in Saver is made too; that used to stop the picture then. A software renderer also needs 0.4 s for each picture of the kite, a graphics chip does not. Going back to a quality already seen in this game needs no screen; on a machine so slow that the first start could not prepare all of it (here 20 of 93 kinds) that still stood still for 4.9 s. The flowers of a feast, which Saver used to take away, stand there too: 3 draw calls and 20,000 triangles at 92 plants.
 
 ## Download and picker
 

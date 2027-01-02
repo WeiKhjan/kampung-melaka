@@ -234,7 +234,7 @@ func _other_quality() -> void:
 		at = Time.get_ticks_msec()
 	_ok(Prefs.low and Prefs.by_hand and QualityTurn.turns == before + 1, "one turn to Saver, whatever was clicked meanwhile")
 	_ok(pictures > 20 and Loading.eaten > eaten, "%d pictures of the kite meanwhile, the longest wait for one %d ms, %d clicks swallowed" % [pictures, longest, Loading.eaten - eaten])
-	_ok(Warm.ms > longest * 3, "the work is in pieces: %d ms in all" % Warm.ms)
+	_ok(Warm.made > 30 and pictures * Warm.AT_ONCE >= Warm.made, "the work is in pieces, a picture after every handful: %d kinds in %d ms" % [Warm.made, Warm.ms])
 	_count("made ready for Saver")
 	late = 0
 	while Loading.up():

@@ -133,6 +133,11 @@ static func once(main: Node, cam: Camera3D, terrain: Terrain, turning := false) 
 	if not turning:
 		_eyes(kinds)   # (first of all: what stands on the land is drawn under the loading screen in any case, in its first picture, and this is not)
 	_walk(main, kinds)
+	if turning:   # (the trees beyond the land are laid out for some time after the kampung was opened: a click may come before them)
+		_soon(kinds)
+		var far := ShaderMaterial.new()
+		far.shader = load("res://shaders/outland.gdshader")
+		_note(far, false, false, kinds)
 	var standing := kinds.size()   # so many of them are there from the first picture on
 	if turning:
 		_eyes(kinds)
