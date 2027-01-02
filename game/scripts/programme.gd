@@ -163,10 +163,11 @@ func _keep(dt: float) -> void:
 				if there:
 					_p = s.act.where()
 			else:
+				Shots.part_ways(s.who)
 				var c := Vector2.ZERO
 				var n := 0
 				for u: Agents.Unit in s.who:
-					if Shots.seen(u) and u.pos.distance_to(Vector2(_p.x, _p.z)) < Shots.SPREAD * 1.5:
+					if Shots.seen(u):
 						c += u.pos
 						n += 1
 				there = n >= 2
