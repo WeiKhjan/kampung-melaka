@@ -2664,7 +2664,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				var t := g.find_tree(b)
 				var st := g.tree_stand(t, u.slot) if t.x >= 0 else Vector2i(-1, -1)
 				if st.x < 0:
-					u.state = "to_work"   # nothing to fell within reach: wait in the yard
+					u.state = "to_work"   # nothing left to fell: wait in the yard
 					go(u, g.door(b))
 				else:
 					u.tree = t
@@ -2703,7 +2703,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 				var n := g.batch(b)
 				if g.chop(u.tree):
 					g.felling.down(u.tree, u)
-				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.moving.landing_for(b, r, g.drop_for(u.pos, r)))   # (home onto the camp's pile when the stores have plenty)
+				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n, not g.woods.at_hand(b, u.tree)) else g.moving.landing_for(b, r, g.drop_for(u.pos, r)))   # (home onto the camp's pile when the stores have plenty)
 		"to_log":
 			u.anim = "walk"
 			if step(u, dt):
@@ -2726,7 +2726,7 @@ func _woodcutter(u: Unit, dt: float, b: Game.Bld) -> void:
 					return
 				var r := g.out_res(b)
 				var n := g.batch(b)
-				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n) else g.moving.landing_for(b, r, g.drop_for(u.pos, r)))
+				_carry(u, b, r, n, b if g.piles.goes_home(b, r, n, not g.woods.at_hand(b, u.tree)) else g.moving.landing_for(b, r, g.drop_for(u.pos, r)))
 		"to_work":
 			u.anim = "walk"
 			if step(u, dt):

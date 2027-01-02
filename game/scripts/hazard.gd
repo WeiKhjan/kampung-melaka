@@ -5,8 +5,8 @@ extends RefCounted
 ## Every few days a long rain comes. While it lasts the water climbs over the banks: the low ground beside the river,
 ## the ponds and the sea goes under for a while, the workshops standing there wait until it is dry again, and the
 ## fields it covered bear more for the next days (the silt). In the same rain lightning may set a roof alight: the
-## neighbours come running with water. With a staffed fire watch (bomba) in reach the fire is out before it has done
-## anything; without one the rain often puts it out in time, or else the roof is scorched and is mended with a little wood. Nobody is hurt and nothing is lost.
+## neighbours come running with water. With a staffed fire watch (bomba) anywhere in the kampung the fire is out before it has
+## done anything; without one the rain often puts it out in time, or else the roof is scorched and is mended with a little wood. Nobody is hurt and nothing is lost.
 ##
 ## Game owns one (g.haz): Game._step calls tick(), Game._new_day calls new_day(). Switched off in Settings
 ## (Prefs.hazards) no new storm is called; one that has begun runs its course.
@@ -21,6 +21,8 @@ const REACH := 3.0              # tiles from open water that go under at the hig
 const HIGH := 0.05              # ground higher than this (a rise, a hill) stays dry
 const BURN := 48.0              # seconds a roof burns if nobody comes (see Rescue for who shortens it, and by how much)
 const SCORCH_AFTER := 30.0      # a roof that burns longer than this is scorched, unless the fire watch is at it
+const LATE := 4.0               # seconds after the men of the watch should be there: if they are still held up somewhere, the fire does not wait for them
+const CLOSE_BY := 4.0           # seconds they need to a house close by (only for what the card says)
 const RAIN := [0.35, 1.2]       # how much faster a fire goes out in the heavy rain itself, by where it burns: often it alone saves the roof
 const EVAC_AT := 0.8            # share of the flood's height at which the sampans come out
 const MEND := 40.0              # seconds to mend a scorched roof
@@ -35,7 +37,7 @@ class Fire:
 	var b: Game.Bld
 	var left := 0.0
 	var watch: Game.Bld          # the fire watch that answered, or null
-	var near := false            # ...and is near enough to be there before the roof is harmed, come what may
+	var due := 0.0               # ...and the seconds its men need to be there (Rescue._team)
 	var act: Festival.Act
 	var node: HouseFire
 	var splash := 0.0
@@ -73,6 +75,8 @@ var _evac_tried := false
 var banked := {}               # workshops whose door the fire watch has banked with sacks: they work on in the water
 var bail := {}                 # workshops whose own people bail: the water leaves them a little sooner
 var fetched := 0               # people brought out by boat in this flood
+var carts := {}                # fire watch -> its cart (FireCart)
+var _cart_t := 0.0
 var _after: Array = []         # [scene, seconds left]: fires that are out, while the cheering lasts
 
 func _init(game: Game) -> void:
@@ -163,8 +167,12 @@ func tick(dt: float) -> void:
 		_after[k][1] = float(_after[k][1]) - dt
 		if float(_after[k][1]) <= 0.0:
 			if g.fest != null:
-				g.fest._close(_after[k][0])
+				_end_scene(_after[k][0])
 			_after.remove_at(k)
+	_cart_t -= dt
+	if _cart_t <= 0.0:
+		_cart_t = 0.5
+		_look_carts()
 	_mend(dt)
 
 # ---------- the water ----------
@@ -377,8 +385,8 @@ func can_burn(b: Game.Bld) -> bool:
 	return b.woe == "" and not (b.id in NO_FIRE) and not D.B[b.id].get("water", false) and not ModelsDecor.CATALOGUE.has(b.id) \
 		and b.node != null and not g.works.busy(b)
 
-## The fire watch that answers a fire or a flood at `b`: the nearest one with men on duty. It turns out however far
-## off that is; within its reach (see in_reach) it is sure to be in time, beyond that its men have to run for it.
+## The fire watch that answers a fire or a flood at `b`: the nearest one with men on duty. However far off that is, its
+## men are there in time: the farther they have to go, the faster they go (Rescue.haste).
 func watch_for(b: Game.Bld) -> Game.Bld:
 	var best: Game.Bld = null
 	var bd := 1e9
@@ -391,9 +399,6 @@ func watch_for(b: Game.Bld) -> Game.Bld:
 			best = w
 	return best
 
-func in_reach(w: Game.Bld, b: Game.Bld) -> bool:
-	return w != null and Vector2(w.center().x - b.center().x, w.center().z - b.center().z).length() <= reach_of(w.lvl)
-
 ## Is there a fire watch standing that nobody mans? (worth telling when it is wanted)
 func watch_idle() -> bool:
 	for w in g.blds:
@@ -401,8 +406,9 @@ func watch_idle() -> bool:
 			return true
 	return false
 
-static func reach_of(lvl: int) -> float:
-	return 8.0 + 3.0 * lvl
+## From the stroke to the last spark, in seconds, at a house close by a watch of this level: what a higher one is worth.
+static func out_in(lvl: int) -> int:
+	return roundi(CLOSE_BY + (BURN - CLOSE_BY) / (1.0 + Rescue.HAND * 6 + Rescue.team(lvl)))
 
 ## Lightning finds a roof (the one given, or one picked by chance). false: there was nothing to hit.
 func strike(at: Game.Bld = null) -> bool:
@@ -422,7 +428,6 @@ func strike(at: Game.Bld = null) -> bool:
 	var f := Fire.new()
 	f.b = b
 	f.watch = watch_for(b)
-	f.near = in_reach(f.watch, b)
 	f.left = BURN
 	b.woe = "fire"
 	fires.append(f)
@@ -432,7 +437,7 @@ func strike(at: Game.Bld = null) -> bool:
 	var name := L.t("b_" + b.id)
 	var word := "fire_at_alone"
 	if f.watch != null:
-		word = "fire_at" if f.near else "fire_at_far"
+		word = "fire_at"
 	elif watch_idle():
 		word = "fire_at_unmanned"
 	g.spot.emit(L.t(word, [name]), 1, func() -> Vector3:
@@ -455,19 +460,20 @@ func _burn(f: Fire, dt: float) -> void:
 	# the neighbours' pails hardly count; the fire watch (and its captain) is what puts it out
 	var hands := 0
 	var team := 0
+	var men := 0      # ...of them the crew of the watch, without the captain, who may be there long before it
 	var act := f.act as Rescue.FireAct
 	if act != null:
 		for p in act.parts:
 			if p.mode == Festival.AT:
 				if act.team.has(p):
 					team += 1
+					men += 1 if p.extra != "" else 0
 				else:
 					hands += 1
 	f.age += dt
 	var rate := 1.0 + Rescue.HAND * mini(hands, 6)
-	if f.watch != null:
-		if team > 0 or (f.near and f.age > 9.0):
-			rate += Rescue.TEAM * (1.0 + Rescue.hero(g))
+	if f.watch != null and (men > 0 or f.age > f.due + LATE):
+		rate += Rescue.team(f.watch.lvl) * (1.0 + Rescue.hero(g))
 	elif team > 0:
 		rate += Rescue.HERO_ALONE * (1.0 + Rescue.hero(g))
 	if g.run == null and g.sky.heavy:   # the long rain beats it down, one roof more than another (not in a short run, whose results stay)
@@ -484,6 +490,32 @@ func _burn(f: Fire, dt: float) -> void:
 	if f.left <= 0.0:
 		_out(f, true)
 
+## A fire's scene is over. The men who came by cart go home by it.
+func _end_scene(act: Rescue.FireAct) -> void:
+	for c: FireCart in carts.values():
+		c.take_back(act)
+	g.fest._close(act)
+
+## Every fire watch has its cart, and no cart is without its watch. (Not in a short run.)
+func _look_carts() -> void:
+	for w: Game.Bld in carts.keys():
+		if not g.blds.has(w) or w.node == null or g.run != null:
+			_drop_cart(w)
+		else:
+			carts[w].look()
+	if g.run == null:
+		for w in g.blds:
+			if w.id == "bomba" and w.node != null and not carts.has(w) and not g.works.is_site(w):
+				var c := FireCart.new(self, w)
+				carts[w] = c
+				g.add_child(c)
+
+func _drop_cart(w: Game.Bld) -> void:
+	var c: FireCart = carts[w]
+	carts.erase(w)
+	c.park()
+	c.queue_free()
+
 ## How much the heavy rain helps at this roof on this day (its own small dice: the kampung's luck is not touched).
 func rain_on(b: Game.Bld) -> float:
 	return lerpf(RAIN[0], RAIN[1], float(posmod(hash([b.i, b.j, g.day]), 1000)) / 999.0)
@@ -497,7 +529,7 @@ func _out(f: Fire, done: bool) -> void:
 			act.relief()   # a cheer, and the household's thanks, before everybody goes back to their day
 			_after.append([act, Rescue.RELIEF])
 		else:
-			g.fest._close(act)
+			_end_scene(act)
 	if f.node != null and is_instance_valid(f.node):
 		f.node.put_out()
 		var n := f.node
@@ -513,7 +545,7 @@ func _out(f: Fire, done: bool) -> void:
 		g.stats["turnout"] = maxi(int(g.stats.get("turnout", 0)), came)
 		g.sound.emit("cheer", b.center())
 		g.drama.emit(func() -> Vector3: return b.center() if g.blds.has(b) else Vector3.INF, Rescue.RELIEF)
-	if (f.watch != null and f.near) or f.age <= SCORCH_AFTER:
+	if f.watch != null or f.age <= SCORCH_AFTER:
 		b.woe = ""
 		saved += 1
 		g.stats["fires_saved"] = int(g.stats.get("fires_saved", 0)) + 1
@@ -680,6 +712,8 @@ func load_from(d: Variant) -> void:
 		for e: Array in _after:
 			g.fest._close(e[0])
 		g.fest._close(evac)
+	for w: Game.Bld in carts.keys():
+		_drop_cart(w)
 	fires.clear()
 	_after.clear()
 	banked.clear()

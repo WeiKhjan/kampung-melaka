@@ -15,6 +15,7 @@ const LEAST := 0.5        # taking up a log that is ready takes this long at lea
 const CROWD := 5.0        # ...and so much longer for every woodcutter of the camp beyond D.TREE_CHOPS: more than there were loads in a tree
                           #   used to stand at one trunk and go away with nothing, and a full camp must not bring in more than it did
 const MOST := 8           # so many loads may lie waiting while there is still marked land to clear
+const NEAR := 26.0        # tiles: logs that lie so close to a camp are anybody's; those farther off are fetched by the camp nearest to them
 const OUT := 0.4          # from the stump to where they lie
 const SAWING := 2.5       # a load that takes longer than this is sawn on the trestle; a shorter one is only made ready
 
@@ -54,7 +55,7 @@ func secs(t: Vector2i) -> float:
 func work(t: Vector2i, b: Game.Bld) -> float:
 	return secs(t) + CROWD * maxi(0, b.workers - D.TREE_CHOPS)
 
-## What this woodcutter does next: ["tree", tile], ["log", tile] or [] (nothing in reach). Each takes a tree of their
+## What this woodcutter does next: ["tree", tile], ["log", tile] or [] (nothing left). Each takes a tree of their
 ## own while there are enough; marked land comes before the logs, the logs before the next tree of the forest.
 func next(u: Agents.Unit, b: Game.Bld) -> Array:
 	var others := {}      # trees somebody is at, or on the way to
@@ -79,7 +80,7 @@ func next(u: Agents.Unit, b: Game.Bld) -> Array:
 		var left := int(lying[q][0]) - int(asked.get(q, 0))
 		waiting += left
 		var at := Vector2(q.x + 0.5, q.y + 0.5)
-		if left <= 0 or at.distance_to(Vector2(c.x, c.z)) > D.MARK_RANGE + 2.0 or not g.walk_ok(q.x, q.y):
+		if left <= 0 or not g.walk_ok(q.x, q.y) or not g.woods.reaches(b, q) or (at.distance_to(Vector2(c.x, c.z)) > NEAR and not _ours(q, b)):
 			continue
 		var d := at.distance_to(u.pos)
 		if d < bd:
@@ -93,6 +94,15 @@ func next(u: Agents.Unit, b: Game.Bld) -> Array:
 	if shared.x >= 0:
 		return ["tree", shared]
 	return ["tree", t] if t.x >= 0 else []
+
+## Logs a long way off are fetched by the camp that lies nearest to them, and not by every camp of the land.
+func _ours(q: Vector2i, b: Game.Bld) -> bool:
+	var at := Vector2(q.x + 0.5, q.y + 0.5)
+	var d := at.distance_squared_to(Vector2(b.i + 1.0, b.j + 1.0))
+	for o in g.blds:
+		if o != b and o.workers > 0 and D.B[o.id].get("fell", false) and at.distance_squared_to(Vector2(o.i + 1.0, o.j + 1.0)) < d and g.woods.reaches(o, q):
+			return false
+	return true
 
 ## Where they lie.
 func place(t: Vector2i) -> Vector2:

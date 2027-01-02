@@ -60,7 +60,7 @@ class Bld:
 	var del_day := 0.0        # delivered to storage since dawn
 	var del_avg := -1.0       # delivered per minute over recent days (-1: no day on record yet)
 	var tree := Vector2i(-1, -1)   # lumber camp: the tile of trees being cut
-	var no_tree := false      # lumber camp: nothing left to fell within reach
+	var no_tree := false      # lumber camp: nothing left to fell anywhere one can walk to
 	var node: Node3D
 	var mesh: MeshInstance3D
 	var rice: MultiMeshInstance3D
@@ -104,6 +104,7 @@ var homewater = Later.of("home_water").new(self)  # every household's water jar,
 var ways = Later.of("ways").new(self)       # the better way of working: beams for logs, and what the later chains bring (see Ways)
 var album = Later.of("album").new(self)     # small photographs of its special moments, which the game keeps by itself (Album, AlbumWatch)
 var firsts = Later.of("firsts").new(self)   # the first beam, the first charcoal, the first block of tin: a note and a glance, once (see Firsts)
+var woods = Later.of("woods").new(self)     # which tree a Lumber Camp fells next, near or far (see Woods)
 var haz = Later.of("hazard").new(self)      # the long rain, the flood and the lightning
 var tours: Tours                 # the visitors who come to walk the route of the place (see Tours)
 var glim = Later.of("glimmer").new(self)    # the lights of the kampung on the water after dark
@@ -1712,6 +1713,7 @@ var _fastest := 1.0                      # the best walking speed anywhere on th
 
 func _refresh_grid() -> void:
 	var open := terrain.walk_map()
+	woods.ground(open)
 	if _grid_was.is_empty():
 		_grid_was.resize(Terrain.N * Terrain.N)   # (0: nothing told yet)
 	_fastest = 1.0
@@ -1733,6 +1735,8 @@ func _refresh_grid() -> void:
 			var now := -w if solid else w
 			if is_equal_approx(_grid_was[k], now):
 				continue
+			if solid != (_grid_was[k] < 0.0):
+				terrain.turn(k)   # (a building has come or gone: room for an axe, perhaps)
 			_grid_was[k] = now
 			grid.set_point_solid(t, solid)
 			grid.set_point_weight_scale(t, w)
@@ -2158,6 +2162,10 @@ func work_hint(b: Bld) -> String:
 		return "no_road"
 	return ""
 
+## ...and what would help there: a camp whose trees are felled all round has another remedy than a field far from the stores.
+func far_tip(b: Bld) -> String:
+	return "far_trees" if b.tree.x >= 0 and not woods.at_hand(b, b.tree) else "far"
+
 ## Goods per minute reaching storage while the crew is at work: making them plus carrying them.
 func arrives(b: Bld) -> float:
 	var def: Dictionary = D.B[b.id]
@@ -2200,48 +2208,12 @@ func day_rate(b: Bld) -> float:
 # ---------- trees and clearings ----------
 # Woodcutters fell real tiles of jungle. A cleared tile can be walked on and paved; left unpaved it grows back.
 
-## A tile of trees a camp can reach: the nearest one at the jungle's edge within D.CHOP_RANGE.
+## The tile of trees a camp fells next: the nearest one that can be walked to, however far (Woods).
 ## (`skip`: tiles that somebody else is felling.)
 func find_tree(b: Bld, skip := {}) -> Vector2i:
-	var c := Vector2(b.i + b.w() * 0.5, b.j + b.d() * 0.5)
-	var best := Vector2i(-1, -1)
-	var bd := 1e9
-	# land the player has marked comes first, and from farther off
-	var keep := b.tree.x >= 0 and terrain.has_trunk(b.tree.x, b.tree.y) and tree_stand(b.tree, 0).x >= 0 and not skip.has(b.tree)   # stand: a trunk, not just undergrowth
-	if keep and marked.has(b.tree):
-		return b.tree
-	for t: Vector2i in marked:
-		var d := Vector2(t.x + 0.5, t.y + 0.5).distance_to(c)
-		if d > D.MARK_RANGE or not terrain.has_trunk(t.x, t.y) or skip.has(t):
-			continue
-		if tree_hp.has(t):
-			d -= 1.5
-		if d < bd and tree_stand(t, 0).x >= 0:
-			bd = d
-			best = t
-	if best.x >= 0:
-		b.tree = best
-		b.no_tree = false
-		return best
-	if keep:
-		return b.tree
-	var r := int(ceil(D.CHOP_RANGE))
-	for j in range(b.j - r, b.j + r + 2):
-		for i in range(b.i - r, b.i + r + 2):
-			if not terrain.has_trunk(i, j):   # stand
-				continue
-			var t := Vector2i(i, j)
-			var d := Vector2(i + 0.5, j + 0.5).distance_to(c)
-			if d > D.CHOP_RANGE or skip.has(t):
-				continue
-			if tree_hp.has(t):
-				d -= 1.5   # finish a tile that is already half cut
-			if d < bd and tree_stand(t, 0).x >= 0:
-				bd = d
-				best = t
-	b.tree = best
-	b.no_tree = best.x < 0
-	return best
+	b.tree = woods.next(b, skip)
+	b.no_tree = b.tree.x < 0
+	return b.tree
 
 ## A free tile beside a tile of trees where a woodcutter can stand (k picks among them); (-1, -1) if none.
 func tree_stand(t: Vector2i, k: int) -> Vector2i:
@@ -2352,13 +2324,13 @@ func open_land(t: Vector2i) -> void:
 func _show_marks() -> void:
 	terrain.show_marks(marked.keys().filter(func(t: Vector2i) -> bool: return not felling.is_falling(t)))
 
-## Marked land that has a tree on it and a camp of woodcutters within reach / without one.
+## Marked land that the woodcutters of some camp can walk to / that none of them can.
 func marks_reach() -> Array:
 	var n := [0, 0]
 	for t: Vector2i in marked:
 		var ok := false
 		for b in blds:
-			if D.B[b.id].get("fell", false) and Vector2(t.x + 0.5, t.y + 0.5).distance_to(Vector2(b.i + 1.0, b.j + 1.0)) <= D.MARK_RANGE:
+			if D.B[b.id].get("fell", false) and woods.reaches(b, t):
 				ok = true
 				break
 		n[0 if ok else 1] += 1
@@ -3999,7 +3971,7 @@ func status_row(b: Bld) -> Dictionary:
 			return _row(m[0], L.t("st_no_input", [names[0]]), "bad", "w_input", [", ".join(names)])
 	match b.hint:
 		"hungry": return _row("food", L.t("st_hungry"), "bad", "w_hungry")
-		"far": return _row("clock", L.t("st_far"), "warn", "far")
+		"far": return _row("clock", L.t("st_far"), "warn", far_tip(b))
 		"no_road": return _row("road", L.t("st_no_road"), "", "no_road")
 	return _row("ok", L.t("st_work"), "good", "tip_working")
 
@@ -4113,7 +4085,7 @@ func info_rows(b: Bld) -> Array:
 			out.append(_row("tax", "+%.1f%s" % [tax_rate(), L.t("per_min_s")], "", "tip_tax"))
 			out.append(_row("people", "%d/%d" % [pop, pop_cap], "bad" if homeless > 0 else "", "tip_pop"))
 		"perigi": out.append(_row("up", "+%d%%" % (5 + 5 * b.lvl), "good", "tip_boost"))
-		"bomba": out.append(_row("target", str(int(Later.of("hazard").reach_of(b.lvl))), "", "tip_bomba_range"))
+		"bomba": out.append(_row("fire", L.t("about_s", [Later.of("hazard").out_in(b.lvl)]), "good", "tip_bomba_range"))
 		"menara":
 			out.append(_row("target", str(4 + b.lvl), "", "tip_range"))
 			out.append(_row("hit", str(5 + 4 * b.lvl), "", "tip_dmg"))

@@ -89,6 +89,10 @@ func _run() -> void:
 	_look("moving", "sledge", ModelsMoving.sledge())
 	_look("moving", "yoke", ModelsMoving.yoke())
 	_look("moving", "trace", ModelsMoving.trace())
+	for k: int in [1, 2, 3]:
+		_look("moving", "fire_cart", ModelsMoving.fire_cart(k), str(k))
+	_look("moving", "cart_wheel", ModelsMoving.cart_wheel())
+	_look("moving", "shaft", ModelsMoving.shaft())
 	for k: int in [3, 8]:
 		_look("moving", "landing_logs", ModelsMoving.landing_logs(k), str(k))
 		_look("moving", "raft", ModelsMoving.raft(k), str(k))

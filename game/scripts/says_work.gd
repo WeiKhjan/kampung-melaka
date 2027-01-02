@@ -209,7 +209,7 @@ const LINES := {
 		["%s多得没处放。", "More %s than we have room for!", "%s melimpah, tak cukup tempat!"],
 	],
 	"no_tree": [
-		["附近没树可砍了。", "No trees left within reach.", "Pokok dekat-dekat sini dah habis."],
+		["没树可砍了。", "No trees left to fell.", "Pokok dah habis ditebang."],
 		["得多种些树苗了。", "Time we planted more saplings.", "Kena tanam anak pokok lagi."],
 	],
 	"woe_flood": [
